@@ -1,13 +1,41 @@
 # Plants
 
-Reference plant definitions, one directory per plant. Each plant has a definition file
-(format: `docs/specs/plant-format.md`, schema: `schemas/plant.schema.json`, both planned for
-phase B2), a golden program that must pass every assertion, and known-bad programs that
-must fail.
+Reference plant definitions, one directory per plant. Format:
+[`docs/specs/plant-format.md`](../docs/specs/plant-format.md), schema:
+[`schemas/plant.schema.json`](../schemas/plant.schema.json). Served read-only by `plants.v1`
+([`docs/specs/plants.md`](../docs/specs/plants.md)).
 
-| Plant | Exercises | Phase |
-| --- | --- | --- |
-| `motor-start-stop` | Latching, E-stop, interlocks | B2 |
-| `tank-fill-drain` | Level switches, timers, alarms | B2 |
-| `wastewater-sbr` | Pump sequencing, timed aeration, settling, overflow alarm, desludge; matches the hardware rig | B7 |
-| `bottling-line`, `traffic-junction` | Counters, timed state machines | Stretch |
+```text
+plants/<id>/
+  plant.yaml                    the definition; <id> must equal the directory name
+  golden.st                     must pass every assertion and safety rule in every scenario
+  known-bad/*.st                each must fail the assertion its plant.yaml entry names
+  reference/<scenario>.trace.json   the golden program's committed trace (trace.v1)
+```
+
+| Plant | Exercises | Scenarios | Phase |
+| --- | --- | --- | --- |
+| `motor-start-stop` | Latching, active-high E-stop, run feedback with a fault lamp, restart lock-out | normal, estop-mid-run, feedback-lost | B2 |
+| `tank-fill-drain` | Valve and pump on one tank, level switches, analog transmitter (FC4) and HMI register (FC16), interlock, active-low E-stop, alarms | normal, stuck-high-switch, sensor-failure, estop-mid-fill | B2 |
+| `wastewater-sbr` | Pump sequencing, timed aeration, settling, overflow alarm, desludge; matches the hardware rig | | B7 |
+| `bottling-line`, `traffic-junction` | Counters, timed state machines | | Stretch |
+
+## Working with the reference suites
+
+The suites run on the real compiler and OpenPLC Runtime v4, in real time, so start them first:
+`make compiler-image` and `make plc-up`.
+
+```sh
+uv run aiplc-sim run --plant tank-fill-drain --program plants/tank-fill-drain/golden.st --scenario normal
+uv run aiplc-sim check-reference    # goldens pass and match the committed traces (CI runs this)
+uv run aiplc-sim check-known-bad    # every known-bad program fails with its named assertion
+uv run aiplc-sim regen-reference    # rewrite reference/ after an intended change; review the diff
+```
+
+`regen-reference` writes a trace only when the golden program passes. Commit the new traces with
+the change that caused them. Traces are compared for equivalence, not byte for byte
+([`trace-format.md`](../docs/specs/trace-format.md) §5): a regenerated trace differs in its
+timing jitter, which is expected.
+
+Changing `plant.yaml` changes the plant's version hash (formatting and comments do not), so
+regenerate the reference traces in the same change.
