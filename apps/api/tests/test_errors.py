@@ -47,7 +47,9 @@ def build_app() -> FastAPI:
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(build_app(), raise_server_exceptions=False)
+    return TestClient(
+        build_app(), raise_server_exceptions=False, headers={"Origin": "http://localhost:3000"}
+    )
 
 
 def assert_envelope(response: Any, status: int, code: str, *, retryable: bool) -> dict[str, Any]:

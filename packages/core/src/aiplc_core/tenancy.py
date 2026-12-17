@@ -131,10 +131,8 @@ class MembershipService:
         after = decode_cursor(cursor)
         if after is not None:
             stmt = stmt.where(Membership.id < after)
-        rows = [
-            r.tuple()
-            for r in await db.execute(stmt.order_by(Membership.id.desc()).limit(limit + 1))
-        ]
+        result = await db.execute(stmt.order_by(Membership.id.desc()).limit(limit + 1))
+        rows = [(membership, user) for membership, user in result]
         items = rows[:limit]
         has_more = len(rows) > limit
         return Page(items, encode_cursor(items[-1][0].id) if has_more and items else None)
@@ -152,7 +150,7 @@ class MembershipService:
         ).one_or_none()
         if row is None:
             raise NotFoundError(MEMBER_NOT_FOUND)
-        return row.tuple()
+        return row
 
     async def change_role(
         self,

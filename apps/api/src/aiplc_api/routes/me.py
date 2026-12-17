@@ -71,7 +71,7 @@ async def build_me(db: DbDep, services: ServicesDep, user: User, session: UserSe
             organization=OrganizationRef(id=org.id, name=org.name, personal=org.personal),
             role=membership.role,
         )
-        for membership, org in (row.tuple() for row in rows)
+        for membership, org in rows
     ]
     active = session.active_organization_id
     if active not in {m.organization.id for m in memberships}:

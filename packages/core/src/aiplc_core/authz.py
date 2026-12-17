@@ -58,4 +58,4 @@ async def membership_for(
     ).one_or_none()
     if row is None:
         raise NotFoundError(NOT_FOUND)
-    return row.tuple()
+    return row

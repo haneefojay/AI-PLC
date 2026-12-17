@@ -75,7 +75,7 @@ class SessionService:
         ).one_or_none()
         if row is None:
             return None
-        session, user = row.tuple()
+        session, user = row
         now = utcnow()
         if now >= session.idle_expires_at or now >= session.absolute_expires_at:
             return None

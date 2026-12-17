@@ -54,3 +54,6 @@ Thumbs.db
 
 # --- Local agent settings ------------------------------------------------
 .claude/settings.local.json
+
+# Redis snapshots written by a local redis-server
+dump.rdb
