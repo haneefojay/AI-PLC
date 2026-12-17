@@ -1,0 +1,58 @@
+{
+  "items": [
+    {
+      "id": "motor-start-stop",
+      "name": "Motor start-stop",
+      "description": "A motor contactor latched by START and dropped by STOP or the E-stop. An auxiliary contact confirms the motor runs; a motor that does not confirm within 2 s trips the fault lamp.",
+      "version": "sha256:ea0f305ea77d67b4e5e92288531c4f81e289b6102cfde32cadad55f356515da0",
+      "io_count": 6,
+      "scenarios": [
+        {
+          "id": "normal",
+          "description": "Start, stop, start again, stop.",
+          "duration_s": 20.0
+        },
+        {
+          "id": "estop-mid-run",
+          "description": "The E-stop is pressed while the motor runs; the operator restarts it later.",
+          "duration_s": 20.0
+        },
+        {
+          "id": "feedback-lost",
+          "description": "The motor is seized, so its run feedback never arrives.",
+          "duration_s": 12.0
+        }
+      ]
+    },
+    {
+      "id": "tank-fill-drain",
+      "name": "Tank fill and drain",
+      "description": "START cycles the tank: fill through the inlet valve to the high level switch, drain with the pump to the low level switch, repeat until STOP. The level transmitter backs up the high switch and must agree with the low switch; either problem raises the alarm and stops the cycle.",
+      "version": "sha256:e3d09bb4effa1d82bfa0628d4e72c6af43547e0f79351c23bb6c3d8d227e5a38",
+      "io_count": 10,
+      "scenarios": [
+        {
+          "id": "normal",
+          "description": "Start, fill, drain, fill again, stop.",
+          "duration_s": 33.0
+        },
+        {
+          "id": "stuck-high-switch",
+          "description": "The high switch never trips; the transmitter must stop the fill.",
+          "duration_s": 20.0
+        },
+        {
+          "id": "sensor-failure",
+          "description": "The transmitter fails during the fill.",
+          "duration_s": 16.0
+        },
+        {
+          "id": "estop-mid-fill",
+          "description": "The E-stop is pressed during the fill; the operator restarts afterwards.",
+          "duration_s": 20.0
+        }
+      ]
+    }
+  ],
+  "next_cursor": null
+}

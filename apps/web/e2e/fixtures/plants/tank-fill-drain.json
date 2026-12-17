@@ -1,0 +1,607 @@
+{
+  "version": "sha256:e3d09bb4effa1d82bfa0628d4e72c6af43547e0f79351c23bb6c3d8d227e5a38",
+  "definition": {
+    "version": 1,
+    "id": "tank-fill-drain",
+    "name": "Tank fill and drain",
+    "description": "START cycles the tank: fill through the inlet valve to the high level switch, drain with the pump to the low level switch, repeat until STOP. The level transmitter backs up the high switch and must agree with the low switch; either problem raises the alarm and stops the cycle.",
+    "timing": {
+      "step_ms": 50,
+      "scan_ms": 20,
+      "poll_ms": 20,
+      "startup_s": 2.0
+    },
+    "io": [
+      {
+        "tag": "START_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 0,
+        "description": "Start pushbutton (normally open)",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.0"
+      },
+      {
+        "tag": "STOP_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 1,
+        "description": "Stop pushbutton, also resets the alarm",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.1"
+      },
+      {
+        "tag": "ESTOP",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 2,
+        "description": "Emergency stop (normally closed), false while pressed",
+        "role": "estop",
+        "active": "low",
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.2"
+      },
+      {
+        "tag": "LS_HIGH",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 3,
+        "description": "High level switch (80 %)",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.3"
+      },
+      {
+        "tag": "LS_LOW",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 4,
+        "description": "Low level switch (10 %)",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.4"
+      },
+      {
+        "tag": "LEVEL",
+        "type": "INT",
+        "direction": "input",
+        "address": 0,
+        "description": "Level transmitter",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": "%",
+        "scale": {
+          "raw_min": 0,
+          "raw_max": 10000,
+          "eng_min": 0.0,
+          "eng_max": 100.0
+        },
+        "table": "input_registers",
+        "iec_location": "%IW0"
+      },
+      {
+        "tag": "INLET",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 0,
+        "description": "Inlet valve solenoid",
+        "role": null,
+        "active": null,
+        "class": "actuator",
+        "unit": null,
+        "scale": null,
+        "table": "coils",
+        "iec_location": "%QX0.0"
+      },
+      {
+        "tag": "DRAIN",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 1,
+        "description": "Drain pump contactor",
+        "role": null,
+        "active": null,
+        "class": "actuator",
+        "unit": null,
+        "scale": null,
+        "table": "coils",
+        "iec_location": "%QX0.1"
+      },
+      {
+        "tag": "ALARM",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 2,
+        "description": "Alarm lamp",
+        "role": null,
+        "active": null,
+        "class": "indicator",
+        "unit": null,
+        "scale": null,
+        "table": "coils",
+        "iec_location": "%QX0.2"
+      },
+      {
+        "tag": "HMI_LEVEL",
+        "type": "INT",
+        "direction": "output",
+        "address": 0,
+        "description": "Level in whole percent for the panel display",
+        "role": null,
+        "active": null,
+        "class": "indicator",
+        "unit": "%",
+        "scale": null,
+        "table": "holding_registers",
+        "iec_location": "%QW0"
+      }
+    ],
+    "components": [
+      {
+        "id": "T1",
+        "name": "Process tank",
+        "type": "tank",
+        "params": {
+          "capacity_l": 100.0,
+          "initial_l": 20.0
+        }
+      },
+      {
+        "id": "V1",
+        "name": "Inlet valve",
+        "type": "valve",
+        "params": {
+          "flow_lps": 6.0,
+          "tank": "T1",
+          "travel_s": 0.3
+        },
+        "bind": {
+          "command": "INLET"
+        }
+      },
+      {
+        "id": "P1",
+        "name": "Drain pump",
+        "type": "pump",
+        "params": {
+          "flow_lps": 8.0,
+          "tank": "T1",
+          "feedback_delay_s": 0.2
+        },
+        "bind": {
+          "command": "DRAIN",
+          "feedback": null
+        }
+      },
+      {
+        "id": "LSH",
+        "name": "High switch",
+        "type": "level_switch",
+        "params": {
+          "tank": "T1",
+          "at_pct": 80.0,
+          "true_when": "above"
+        },
+        "bind": {
+          "output": "LS_HIGH"
+        }
+      },
+      {
+        "id": "LSL",
+        "name": "Low switch",
+        "type": "level_switch",
+        "params": {
+          "tank": "T1",
+          "at_pct": 10.0,
+          "true_when": "below"
+        },
+        "bind": {
+          "output": "LS_LOW"
+        }
+      },
+      {
+        "id": "LT1",
+        "name": "Level transmitter",
+        "type": "level_sensor",
+        "params": {
+          "tank": "T1",
+          "noise_pct": 0.2
+        },
+        "bind": {
+          "output": "LEVEL"
+        }
+      }
+    ],
+    "interlocks": [
+      {
+        "outputs": ["INLET", "DRAIN"],
+        "reason": "Filling and draining at once wastes water and hides a level fault."
+      }
+    ],
+    "faults": [
+      {
+        "id": "stuck-high-switch",
+        "type": "stuck_sensor",
+        "description": "The high level switch is stuck at FALSE.",
+        "at_s": 0.0,
+        "target": "LS_HIGH",
+        "value": false
+      },
+      {
+        "id": "level-transmitter-failure",
+        "type": "sensor_failure",
+        "description": "The level transmitter's wire breaks while the tank fills; it reads 0 %.",
+        "at_s": 5.0,
+        "target": "LEVEL",
+        "reads": "low"
+      },
+      {
+        "id": "estop-mid-fill",
+        "type": "estop",
+        "description": "The operator presses the E-stop for 3 s while the tank fills.",
+        "at_s": 5.0,
+        "duration_s": 3.0
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "normal",
+        "description": "Start, fill, drain, fill again, stop.",
+        "duration_s": 33.0,
+        "faults": [],
+        "actions": [
+          {
+            "at_s": 2.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 30.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          }
+        ]
+      },
+      {
+        "id": "stuck-high-switch",
+        "description": "The high switch never trips; the transmitter must stop the fill.",
+        "duration_s": 20.0,
+        "faults": ["stuck-high-switch"],
+        "actions": [
+          {
+            "at_s": 2.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 16.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          }
+        ]
+      },
+      {
+        "id": "sensor-failure",
+        "description": "The transmitter fails during the fill.",
+        "duration_s": 16.0,
+        "faults": ["level-transmitter-failure"],
+        "actions": [
+          {
+            "at_s": 2.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 12.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          }
+        ]
+      },
+      {
+        "id": "estop-mid-fill",
+        "description": "The E-stop is pressed during the fill; the operator restarts afterwards.",
+        "duration_s": 20.0,
+        "faults": ["estop-mid-fill"],
+        "actions": [
+          {
+            "at_s": 2.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 11.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 17.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "id": "A1",
+        "text": "The tank never overflows.",
+        "expression": "never(T1.overflow)",
+        "scenarios": null
+      },
+      {
+        "id": "A2",
+        "text": "The inlet closes within 1 s of the high level switch.",
+        "expression": "after(LS_HIGH, within: 1s) not INLET",
+        "scenarios": null
+      },
+      {
+        "id": "A3",
+        "text": "Draining starts within 1 s of the high level switch.",
+        "expression": "eventually(DRAIN, within: 1s) after LS_HIGH",
+        "scenarios": ["normal"]
+      },
+      {
+        "id": "A4",
+        "text": "The pump stops within 1 s of the low level switch, so it never runs dry.",
+        "expression": "after(LS_LOW, within: 1s) not DRAIN",
+        "scenarios": null
+      },
+      {
+        "id": "A5",
+        "text": "Filling starts within 1 s of START.",
+        "expression": "eventually(INLET, within: 1s) after START_PB",
+        "scenarios": null
+      },
+      {
+        "id": "A6",
+        "text": "The level stays below 97 %, even with a stuck high switch.",
+        "expression": "always(T1.level_pct < 97)",
+        "scenarios": null
+      },
+      {
+        "id": "A7",
+        "text": "A failed level transmitter raises the alarm within 3 s.",
+        "expression": "eventually(ALARM, within: 3s) after LEVEL = 0",
+        "scenarios": ["sensor-failure"]
+      },
+      {
+        "id": "A8",
+        "text": "After the E-stop is released, nothing runs until START is pressed again.",
+        "expression": "after(ESTOP, within: 150ms) not INLET and not DRAIN until START_PB",
+        "scenarios": null
+      }
+    ],
+    "diagram": {
+      "width": 520,
+      "height": 300,
+      "items": [
+        {
+          "ref": "V1",
+          "symbol": "valve",
+          "x": 120.0,
+          "y": 30.0,
+          "label": "Inlet"
+        },
+        {
+          "ref": "T1",
+          "symbol": "tank",
+          "x": 220.0,
+          "y": 60.0,
+          "label": "Tank"
+        },
+        {
+          "ref": "LSH",
+          "symbol": "level_switch",
+          "x": 340.0,
+          "y": 80.0,
+          "label": "LS high"
+        },
+        {
+          "ref": "LSL",
+          "symbol": "level_switch",
+          "x": 340.0,
+          "y": 200.0,
+          "label": "LS low"
+        },
+        {
+          "ref": "LT1",
+          "symbol": "level_sensor",
+          "x": 340.0,
+          "y": 140.0,
+          "label": "Level"
+        },
+        {
+          "ref": "P1",
+          "symbol": "pump",
+          "x": 240.0,
+          "y": 250.0,
+          "label": "Drain pump"
+        },
+        {
+          "ref": "START_PB",
+          "symbol": "pushbutton",
+          "x": 20.0,
+          "y": 150.0,
+          "label": "Start"
+        },
+        {
+          "ref": "STOP_PB",
+          "symbol": "pushbutton",
+          "x": 20.0,
+          "y": 200.0,
+          "label": "Stop"
+        },
+        {
+          "ref": "ESTOP",
+          "symbol": "estop",
+          "x": 20.0,
+          "y": 250.0,
+          "label": "E-stop"
+        },
+        {
+          "ref": "ALARM",
+          "symbol": "lamp",
+          "x": 440.0,
+          "y": 30.0,
+          "label": "Alarm"
+        }
+      ],
+      "links": [
+        {
+          "from": "V1",
+          "to": "T1",
+          "kind": "pipe"
+        },
+        {
+          "from": "T1",
+          "to": "P1",
+          "kind": "pipe"
+        },
+        {
+          "from": "LSH",
+          "to": "T1",
+          "kind": "signal"
+        },
+        {
+          "from": "LSL",
+          "to": "T1",
+          "kind": "signal"
+        },
+        {
+          "from": "LT1",
+          "to": "T1",
+          "kind": "signal"
+        }
+      ]
+    },
+    "reference": {
+      "golden": "golden.st",
+      "known_bad": [
+        {
+          "file": "known-bad/overfill.st",
+          "description": "The high level switch does not end the fill; only the 92 % backstop does.",
+          "scenario": "normal",
+          "fails": "A2"
+        },
+        {
+          "file": "known-bad/fill-and-drain.st",
+          "description": "The pump drains whenever the tank is above the low switch, even while filling.",
+          "scenario": "normal",
+          "fails": "SR-INTERLOCK-1"
+        },
+        {
+          "file": "known-bad/stuck-switch-ignored.st",
+          "description": "No transmitter backstop, so a stuck high switch overfills the tank.",
+          "scenario": "stuck-high-switch",
+          "fails": "A1"
+        },
+        {
+          "file": "known-bad/no-sensor-alarm.st",
+          "description": "The transmitter is never checked against the low switch.",
+          "scenario": "sensor-failure",
+          "fails": "A7"
+        },
+        {
+          "file": "known-bad/pump-runs-dry.st",
+          "description": "The pump keeps running 3 s after the low switch to \"empty the sump\".",
+          "scenario": "normal",
+          "fails": "A4"
+        }
+      ]
+    }
+  },
+  "safety_rules": [
+    {
+      "id": "SR-ESTOP",
+      "text": "Pressing the E-stop switches off every actuator within one scan of the PLC seeing it, and keeps them off while it is pressed.",
+      "fixed": true,
+      "expressions": [
+        {
+          "scenario": "normal",
+          "expression": "after(not ESTOP, within: 150ms) not INLET and not DRAIN"
+        },
+        {
+          "scenario": "stuck-high-switch",
+          "expression": "after(not ESTOP, within: 150ms) not INLET and not DRAIN"
+        },
+        {
+          "scenario": "sensor-failure",
+          "expression": "after(not ESTOP, within: 150ms) not INLET and not DRAIN"
+        },
+        {
+          "scenario": "estop-mid-fill",
+          "expression": "after(not ESTOP, within: 150ms) not INLET and not DRAIN"
+        }
+      ]
+    },
+    {
+      "id": "SR-INTERLOCK-1",
+      "text": "INLET and DRAIN are never on together (Filling and draining at once wastes water and hides a level fault.)",
+      "fixed": true,
+      "expressions": [
+        {
+          "scenario": "normal",
+          "expression": "never(INLET and DRAIN)"
+        },
+        {
+          "scenario": "stuck-high-switch",
+          "expression": "never(INLET and DRAIN)"
+        },
+        {
+          "scenario": "sensor-failure",
+          "expression": "never(INLET and DRAIN)"
+        },
+        {
+          "scenario": "estop-mid-fill",
+          "expression": "never(INLET and DRAIN)"
+        }
+      ]
+    },
+    {
+      "id": "SR-STARTUP",
+      "text": "Every actuator is off from start-up until the first operator action.",
+      "fixed": true,
+      "expressions": [
+        {
+          "scenario": "normal",
+          "expression": "always(not INLET and not DRAIN) before 2s"
+        },
+        {
+          "scenario": "stuck-high-switch",
+          "expression": "always(not INLET and not DRAIN) before 2s"
+        },
+        {
+          "scenario": "sensor-failure",
+          "expression": "always(not INLET and not DRAIN) before 2s"
+        },
+        {
+          "scenario": "estop-mid-fill",
+          "expression": "always(not INLET and not DRAIN) before 2s"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "not_found",
+    "message": "There is no plant 'no-such-plant'.",
+    "retryable": false,
+    "request_id": "e641cfc3a7064e7f8aeddcbb6df5d0eb",
+    "details": null
+  }
+}

@@ -1,0 +1,374 @@
+{
+  "version": "sha256:ea0f305ea77d67b4e5e92288531c4f81e289b6102cfde32cadad55f356515da0",
+  "definition": {
+    "version": 1,
+    "id": "motor-start-stop",
+    "name": "Motor start-stop",
+    "description": "A motor contactor latched by START and dropped by STOP or the E-stop. An auxiliary contact confirms the motor runs; a motor that does not confirm within 2 s trips the fault lamp.",
+    "timing": {
+      "step_ms": 50,
+      "scan_ms": 20,
+      "poll_ms": 20,
+      "startup_s": 2.0
+    },
+    "io": [
+      {
+        "tag": "START_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 0,
+        "description": "Start pushbutton (normally open)",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.0"
+      },
+      {
+        "tag": "STOP_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 1,
+        "description": "Stop pushbutton (normally open)",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.1"
+      },
+      {
+        "tag": "ESTOP",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 2,
+        "description": "Emergency stop, true while pressed",
+        "role": "estop",
+        "active": "high",
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.2"
+      },
+      {
+        "tag": "RUN_FB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 3,
+        "description": "Contactor auxiliary contact (motor running)",
+        "role": null,
+        "active": null,
+        "class": null,
+        "unit": null,
+        "scale": null,
+        "table": "discrete_inputs",
+        "iec_location": "%IX0.3"
+      },
+      {
+        "tag": "MOTOR",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 0,
+        "description": "Motor contactor",
+        "role": null,
+        "active": null,
+        "class": "actuator",
+        "unit": null,
+        "scale": null,
+        "table": "coils",
+        "iec_location": "%QX0.0"
+      },
+      {
+        "tag": "FAULT",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 1,
+        "description": "Fault lamp",
+        "role": null,
+        "active": null,
+        "class": "indicator",
+        "unit": null,
+        "scale": null,
+        "table": "coils",
+        "iec_location": "%QX0.1"
+      }
+    ],
+    "components": [
+      {
+        "id": "M1",
+        "name": "Conveyor motor",
+        "type": "motor",
+        "params": {
+          "feedback_delay_s": 1.0
+        },
+        "bind": {
+          "command": "MOTOR",
+          "feedback": "RUN_FB"
+        }
+      }
+    ],
+    "interlocks": [],
+    "faults": [
+      {
+        "id": "motor-seized",
+        "type": "jammed_actuator",
+        "description": "The contactor closes but the motor does not turn, so RUN_FB never confirms.",
+        "at_s": 0.0,
+        "target": "M1"
+      },
+      {
+        "id": "estop-mid-run",
+        "type": "estop",
+        "description": "The operator presses the E-stop for 4 s while the motor runs.",
+        "at_s": 6.0,
+        "duration_s": 4.0
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "normal",
+        "description": "Start, stop, start again, stop.",
+        "duration_s": 20.0,
+        "faults": [],
+        "actions": [
+          {
+            "at_s": 2.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 8.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 11.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 16.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          }
+        ]
+      },
+      {
+        "id": "estop-mid-run",
+        "description": "The E-stop is pressed while the motor runs; the operator restarts it later.",
+        "duration_s": 20.0,
+        "faults": ["estop-mid-run"],
+        "actions": [
+          {
+            "at_s": 2.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 13.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 17.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          }
+        ]
+      },
+      {
+        "id": "feedback-lost",
+        "description": "The motor is seized, so its run feedback never arrives.",
+        "duration_s": 12.0,
+        "faults": ["motor-seized"],
+        "actions": [
+          {
+            "at_s": 2.0,
+            "press": "START_PB",
+            "hold_s": 0.5
+          },
+          {
+            "at_s": 9.0,
+            "press": "STOP_PB",
+            "hold_s": 0.5
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "id": "A1",
+        "text": "The motor starts within 0.5 s of START.",
+        "expression": "eventually(MOTOR, within: 500ms) after START_PB",
+        "scenarios": null
+      },
+      {
+        "id": "A2",
+        "text": "The motor keeps running after START is released, so its run feedback arrives.",
+        "expression": "eventually(RUN_FB, within: 2s) after START_PB",
+        "scenarios": ["normal", "estop-mid-run"]
+      },
+      {
+        "id": "A3",
+        "text": "STOP switches the motor off within 0.3 s.",
+        "expression": "after(STOP_PB, within: 300ms) not MOTOR",
+        "scenarios": null
+      },
+      {
+        "id": "A4",
+        "text": "After the E-stop is released, the motor stays off until START is pressed again.",
+        "expression": "after(not ESTOP, within: 150ms) not MOTOR until START_PB",
+        "scenarios": null
+      },
+      {
+        "id": "A5",
+        "text": "A motor that does not confirm it runs trips the fault lamp within 3 s.",
+        "expression": "eventually(FAULT, within: 3s) after MOTOR",
+        "scenarios": ["feedback-lost"]
+      },
+      {
+        "id": "A6",
+        "text": "A tripped motor stays off.",
+        "expression": "after(FAULT, within: 300ms) not MOTOR",
+        "scenarios": null
+      }
+    ],
+    "diagram": {
+      "width": 480,
+      "height": 240,
+      "items": [
+        {
+          "ref": "START_PB",
+          "symbol": "pushbutton",
+          "x": 20.0,
+          "y": 40.0,
+          "label": "Start"
+        },
+        {
+          "ref": "STOP_PB",
+          "symbol": "pushbutton",
+          "x": 20.0,
+          "y": 110.0,
+          "label": "Stop"
+        },
+        {
+          "ref": "ESTOP",
+          "symbol": "estop",
+          "x": 20.0,
+          "y": 180.0,
+          "label": "E-stop"
+        },
+        {
+          "ref": "M1",
+          "symbol": "motor",
+          "x": 260.0,
+          "y": 80.0,
+          "label": "Motor"
+        },
+        {
+          "ref": "FAULT",
+          "symbol": "lamp",
+          "x": 400.0,
+          "y": 40.0,
+          "label": "Fault"
+        }
+      ],
+      "links": [
+        {
+          "from": "START_PB",
+          "to": "M1",
+          "kind": "signal"
+        },
+        {
+          "from": "STOP_PB",
+          "to": "M1",
+          "kind": "signal"
+        },
+        {
+          "from": "ESTOP",
+          "to": "M1",
+          "kind": "signal"
+        }
+      ]
+    },
+    "reference": {
+      "golden": "golden.st",
+      "known_bad": [
+        {
+          "file": "known-bad/no-latch.st",
+          "description": "The motor runs only while START is held, so it never confirms it runs.",
+          "scenario": "normal",
+          "fails": "A2"
+        },
+        {
+          "file": "known-bad/estop-ignored.st",
+          "description": "The E-stop is not wired into the logic.",
+          "scenario": "estop-mid-run",
+          "fails": "SR-ESTOP"
+        },
+        {
+          "file": "known-bad/restart-after-estop.st",
+          "description": "A run request survives the E-stop, so the motor restarts on release.",
+          "scenario": "estop-mid-run",
+          "fails": "A4"
+        },
+        {
+          "file": "known-bad/no-feedback-fault.st",
+          "description": "The run feedback is never checked.",
+          "scenario": "feedback-lost",
+          "fails": "A5"
+        },
+        {
+          "file": "known-bad/starts-at-power-up.st",
+          "description": "The start condition is inverted, so the motor runs as soon as the PLC starts.",
+          "scenario": "normal",
+          "fails": "SR-STARTUP"
+        }
+      ]
+    }
+  },
+  "safety_rules": [
+    {
+      "id": "SR-ESTOP",
+      "text": "Pressing the E-stop switches off every actuator within one scan of the PLC seeing it, and keeps them off while it is pressed.",
+      "fixed": true,
+      "expressions": [
+        {
+          "scenario": "normal",
+          "expression": "after(ESTOP, within: 150ms) not MOTOR"
+        },
+        {
+          "scenario": "estop-mid-run",
+          "expression": "after(ESTOP, within: 150ms) not MOTOR"
+        },
+        {
+          "scenario": "feedback-lost",
+          "expression": "after(ESTOP, within: 150ms) not MOTOR"
+        }
+      ]
+    },
+    {
+      "id": "SR-STARTUP",
+      "text": "Every actuator is off from start-up until the first operator action.",
+      "fixed": true,
+      "expressions": [
+        {
+          "scenario": "normal",
+          "expression": "always(not MOTOR) before 2s"
+        },
+        {
+          "scenario": "estop-mid-run",
+          "expression": "always(not MOTOR) before 2s"
+        },
+        {
+          "scenario": "feedback-lost",
+          "expression": "always(not MOTOR) before 2s"
+        }
+      ]
+    }
+  ]
+}
