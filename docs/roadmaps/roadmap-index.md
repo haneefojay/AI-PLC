@@ -73,7 +73,7 @@ tools follow the same steps by hand.
 | `B0`              | **COMPLETE**: merged to `main` (PR #1); laptop `docker compose up` check confirmed 17 Dec |
 | `F0`              | **COMPLETE** on `feature/f0-design-system` (17 Dec; started before B0's laptop check, deviation recorded) |
 | `B1`              | **COMPLETE** on `feature/b1-plc-toolchain` (17 Dec; `toolchain.v1` published, ADR-0004 accepted, ADR-0003 validated; started before B0's laptop check, deviation recorded) |
-| `F1`              | **COMPLETE** on `feature/f1-st-editor` (17 Dec; P1 passes against the real compiler, live test in CI) |
+| `F1`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P1 passes against the real compiler, live test in CI) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -344,10 +344,9 @@ reference plant, hardware deployment, and the §5 matrix.
 1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **Merge F1**: open the pull request for `feature/f1-st-editor`, review and merge.
-3. **B2 next**, in a new session: `/start-phase B2` (simulation engine and reference plants).
-4. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
+2. **B2 next**, in a new session: `/start-phase B2` (simulation engine and reference plants).
+3. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
-5. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
+4. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
    dates once the department confirms them.
-6. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
+5. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
