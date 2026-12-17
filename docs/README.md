@@ -10,6 +10,7 @@
 | [Roadmap index](roadmaps/roadmap-index.md) | How to use the roadmaps, phase pairing, contracts, critical path, cut list |
 | [Backend roadmap](roadmaps/backend-roadmap.md) | Backend phases `B0`–`B12`: endpoints, data, jobs, security, tests, Definition of Done |
 | [Frontend roadmap](roadmaps/frontend-roadmap.md) | Frontend phases `F0`–`F12`: screens, state, API calls, accessibility, tests, Definition of Done |
+| [Interface design](design/spec.md) | Approved workspace layout, F1 editor and playground: mockups, states, shortcuts, focus order |
 | [Specifications](specs/README.md) | Contracts written before the code that depends on them |
 | [Development guide](guides/development.md) | Setting up, running and testing the project locally |
 | [Glossary](glossary.md) | PLC, automation and project terms |

@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Interface design for the project workspace (F4–F5) and the F1 Structured Text editor and
+  playground, approved 17 Dec: specification, self-contained HTML mockups in both themes and
+  screenshots (`docs/design/`).
+- Design tokens for code: a quiet syntax palette (`syn-type`, `syn-literal`) and diff line tints
+  (`diff-add`, `diff-del`), covered by the contrast test.
 - Monorepo foundation: Python workspace (API, worker, core and domain packages) managed with
   uv, Next.js web app managed with pnpm.
 - `/health` endpoint, typed settings and structured logging.

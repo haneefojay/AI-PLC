@@ -230,7 +230,7 @@ inline.
 
 ## References
 
-[`ai-plc-ui` §5.3](../../.claude/skills/ai-plc-ui/SKILL.md) · `toolchain.v1` (B1)
+[Interface design §5.3, §5.4, §6](../design/spec.md) (approved; mockup `docs/design/mockups/playground.html`) · [`ai-plc-ui` §5.3](../../.claude/skills/ai-plc-ui/SKILL.md) · `toolchain.v1` (B1)
 
 ## Backend dependencies
 
@@ -488,7 +488,7 @@ it live, and read a report the engineer can trust.
 
 ## References
 
-[`ai-plc-ui` §5.1, §5.5, §5.7](../../.claude/skills/ai-plc-ui/SKILL.md) · `runs.v1`, `run-events.v1` (B4) · [Index §5](./roadmap-index.md)
+[Interface design §3–§5](../design/spec.md) (approved; mockup `docs/design/mockups/workspace.html`) · [`ai-plc-ui` §5.1, §5.5, §5.7](../../.claude/skills/ai-plc-ui/SKILL.md) · `runs.v1`, `run-events.v1` (B4) · [Index §5](./roadmap-index.md)
 
 ## Backend dependencies
 
@@ -580,7 +580,7 @@ I/O specification, and watch the agent generate, verify and repair the program.
 
 ## References
 
-`io-spec.v1`, `agent.v1` (B5) · [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) · [`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md)
+[Interface design §3, §5.1, §5.6, §5.7](../design/spec.md) (approved) · `io-spec.v1`, `agent.v1` (B5) · [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) · [`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md)
 
 ## Backend dependencies
 

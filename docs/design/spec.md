@@ -1,0 +1,387 @@
+# Zoralogic interface design: workspace and F1
+
+**Status:** Approved by Haneef, 2026-12-17 · **Covers:** the project
+workspace (F4 + F5, with room for F2, F6, F7, F9) and the F1 Structured Text editor and
+playground in full detail.
+
+This document goes with the mockups in [`mockups/`](./mockups/). Both are built on the approved
+design system ([`apps/web/design-system/MASTER.md`](../../apps/web/design-system/MASTER.md)) and the
+[`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md) rules. The mockups use the exact tokens from
+`globals.css`, including the additions approved with this design and listed in §9.
+
+## 1. How to view the mockups
+
+Each mockup is one self-contained HTML file (fonts and icons inlined, no network). Open it in a
+browser and choose the screen with query parameters:
+
+| File | Parameter | Values |
+| --- | --- | --- |
+| `mockups/workspace.html` | `screen` | `spec`, `verify` (default), `review`, `deploy` |
+| `mockups/playground.html` | `state` | `empty`, `idle`, `typing`, `compiling`, `clean`, `errors` (default), `warnings`, `eof`, `ratelimited`, `unavailable`, `timeout`, `offline`, `readonly`, `diff` |
+| both | `theme` | `light` (default), `dark` |
+
+Example: `workspace.html?screen=review&theme=dark`. Screenshots of every screen at 1440×900 in both
+themes, and the key screens at 1280×900, are in `screenshots/` (WebP).
+
+## 2. Research: what we adopt and what we reject
+
+| Source | Adopt | Reject |
+| --- | --- | --- |
+| **TIA Portal, Studio 5000, CODESYS** | The mental model engineers already have: project tree on the left, editor in the centre, a bottom "info / errors" area for compiler messages, tags with addresses everywhere. Ctrl+B to compile (TIA). A declaration block above the code. | Modal dialogs for everything, dense toolbars of unlabelled icons, colour-coded syntax that uses red/green/blue for ordinary keywords, separate windows for watch tables. |
+| **Vendor AI assistants** (Siemens Engineering Copilot TIA, Rockwell FactoryTalk Design Studio Copilot, CODESYS MCP server, WAGO PLC Agent) | The assistant lives beside the project, not in a separate app; it reads the I/O list and compiler messages; output is reviewed before import. | A chat panel that only generates code. None of them show verification against a running process as the result; "review" means reading the code. Our result is the evidence, so the evidence gets a permanent place in the layout. |
+| **Research tools** (LLM4PLC, Agents4PLC) | The loop itself: generate, compile, verify, repair, with the engineer guiding it. | Pipelines with no interface for the engineer to inspect a failed round. |
+| **AI code editors** (Cursor and similar) | One review step per agent turn ("Review changes"), a diff per round, compile results in the same flow. Users complain loudly when edits are applied without a visible diff, so the diff is never skipped. | Chat bubbles, auto-applied edits, a review list that does not match what actually changed. |
+| **High-performance HMI** (ISA-101 practice) | Grey by default, colour only for abnormal states, text with every colour, analog values shown in context, a hierarchy from overview to detail. | Saturated "dashboard" palettes and 3D plant graphics. |
+| **The inspiration screenshot** (structural analysis app) | Numbered workflow stages across the top; agent panel beside the work with a "review changes" step; a tree with counts on the left; a bottom table that follows the selection; an informative status bar. | Its light pink and purple fills, 3D centre view and chat bubbles. Our stages are gated, so the stage bar shows locked, done, failed, current and "needs you". |
+
+## 3. The workspace model
+
+One fixed shape for the whole project. Stages change what is in focus, not where things are, so
+an engineer never has to relearn the screen between describing, reviewing, verifying and deploying.
+
+```text
+┌ Header 40 ─────────────────────────────────────────────────────────────────────────────────┐
+│ Zoralogic  Projects / Wastewater SBR rig / sbr_cycle          usage · connection · theme · user │
+├─Rail 44─┬ Stage bar 44 ─────────────────────────────────────────────────────────────────────┤
+│         │ ✓1 Describe › ✓2 Spec › ③ Generate & verify › 🔒4 Review & approve › 🔒5 Deploy   [stage action] │
+│         ├ Spec 264 ─────┬ Program (flex) ─────────────────────────┬ Agent 384 ─────────────┤
+│ Projects│ tree + counts │ ST │ Changes · version · Draft          │ run log: questions,     │
+│ Play-   │ inputs        │ ─────────────────────────────────────── │ spec, rounds with       │
+│ ground  │ outputs       │ editor / spec review / diff             │ compile, assertions,    │
+│ Plants  │ timers, steps │                                         │ faults, changes         │
+│ Bench-  │ interlocks    ├ Evidence dock 236–300 ──────────────────┤                         │
+│ mark    │ assertions    │ Assertions │ Trace & plant │ Problems │ │ composer                │
+│         │ faults        │ Run log                                 │                         │
+├─────────┴───────────────┴─────────────────────────────────────────┴─────────────────────────┤
+│ Status bar 24: connection · run state · selection · cursor · compiler · runtime · plant level │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Region | Holds | Why here |
+| --- | --- | --- |
+| **Left: Spec** | The confirmed I/O spec as a tree with counts: digital inputs and outputs (tag chips), analog, timers, sequence steps, interlocks, assertions (with live status), fault scenarios; the plant and verification level at the foot. | The spec is the contract the program is checked against. Engineers start from the I/O list in every PLC tool, so it sits where the project tree sits in TIA or CODESYS. |
+| **Centre: Program** | Structured Text editor (`<StEditor>`), the Changes view (diff between rounds) and, from F6, the Ladder view. Before the spec is confirmed, the centre shows the spec review instead, with the Program tab locked. | The program is the thing being approved, so it gets the most space. The draft label sits in its toolbar, never off screen. |
+| **Bottom: Evidence dock** | Assertions table, Trace and plant, Problems, Run log. Grows to 300 px during verification; 236 px otherwise; collapses to a 33 px bar. | Evidence must be next to the code it judges. A failed assertion, the trace window and the ST lines are visible together. |
+| **Right: Agent** | A structured run log (not chat bubbles): your description, the agent's questions and your answers, spec proposals, one block per round, explanations and open points. Composer at the bottom. | The agent is a collaborator beside the work, like the copilots in vendor tools. Its log reads top to bottom as the history of the program. |
+| **Status bar** | Connection, run state, current selection with reference count, cursor position, language, compiler and runtime versions, plant and level. | Provenance and state at a glance, without opening anything. |
+
+**Selection is shared.** Selecting a tag, step, assertion or problem anywhere highlights it
+everywhere: the tag chip in the spec tree, every occurrence in the editor, its row in the trace,
+its symbol in the plant and its count in the status bar. The verify mockup shows `T2_HIGH`
+selected, and the failed assertion A8 linked to ST lines 36 and 47.
+
+**Moving between stages.** The stage bar is the only navigation between stages; each stage's single
+main action sits at its right end, so the next step is always in the same place:
+
+| Stage | Main action | Unlocks when |
+| --- | --- | --- |
+| 1 Describe | Send (composer) | Always open |
+| 2 Spec | **Confirm spec vN** (action blue) | The agent has proposed a spec and its assumptions are checked |
+| 3 Generate & verify | Stop run (outline); runs start on confirmation | Spec confirmed |
+| 4 Review & approve | **Approve program vN** (action blue); Request changes | Verification passed at the chosen level |
+| 5 Deploy | **Deploy to rig…** opens the deploy dialog | An engineer approved this exact version |
+
+Editing a confirmed spec creates a new version and sends stages 3–5 back to locked. A locked stage
+shows a dashed number and a lock; its tooltip and accessible description say why it is locked.
+
+## 4. Layout grid and pane sizes
+
+4 px spacing grid. Pane widths are CSS variables so the dev session can bind them to the resizable
+panes from F0 (`WorkspaceLayout`).
+
+| Element | 1440 × 900 | ≤ 1360 (checked at 1280) | Min / max when resized |
+| --- | --- | --- | --- |
+| Header | 40 | 40 | fixed |
+| Stage bar | 44 | 44 | fixed |
+| Nav rail | 44 | 44 | fixed |
+| Spec pane (`--left`) | 264 | 232 | 200 / 360, collapsible to 0 |
+| Agent pane (`--right`) | 384 | 344 | 320 / 520, collapsible to 0 |
+| Centre (program) | flexible, ≈ 746 | flexible, ≈ 658 | min 480 |
+| Evidence dock | 300 in Verify, 236 otherwise | same | 33 (collapsed) / 60 % of the centre |
+| Trace name column (`--tn`) | 164 (tag + address) | 104 (tag only) | — |
+| Plant panel in the dock (`--plant`) | 320 | 264 | — |
+| Editor toolbar | 36 | 36; hides the shortcut hint and the "0 problems" text | — |
+| Status bar | 24 | 24 | fixed |
+
+**1024 px (tablet).** The agent pane becomes an overlay sheet from the right (toggle in the stage
+bar), and the spec pane collapses to its tree icons. Phone: read-only run status, reports and
+approval history only (`ai-plc-ui` §2).
+
+## 5. Components and their states
+
+### 5.1 StageBar (new)
+
+Ordered `<nav aria-label="Workflow stages">`; each stage is a button when reachable, plain text
+when locked.
+
+| State | Number badge | Text | Notes |
+| --- | --- | --- | --- |
+| Done | Filled `fg` circle with check | `fg` + short result ("v2 confirmed") | Reachable |
+| Current | 2 px `primary` ring, number | `fg`, 2 px `primary` underline | `aria-current="step"` |
+| Needs you | `action` surface and arrow icon | `fg` + "needs you" in `action-text` | Also `aria-current="step"` |
+| Failed | `danger` surface, octagon | "failed, round 2" in `danger-text` | Used when a run ends without passing |
+| Locked | Dashed border, lock icon | `fg-muted` | Tooltip and accessible description give the reason |
+
+### 5.2 SpecNavigator (left)
+
+Groups with counts, expandable; tag rows use `TagChip` (`sm`); outputs that are on at the trace
+cursor are energised (magenta plus the word "on"); a row with an injected fault shows the warning
+icon and "fault". Assertions show pass, fail or not-yet-run icons with text in the row. States:
+loading (static skeleton rows), empty ("No spec yet: describe your process to the agent"),
+unconfirmed (badge "Unconfirmed", action tone), confirmed (badge "vN confirmed" with lock),
+filter with no match.
+
+### 5.3 StEditor (F1, reused from F4)
+
+Props: `value`, `onChange`, `mode: "edit" | "readonly" | "diff"`, `diagnostics`, `diffBase`,
+`highlight` (lines related to a selected failure), `selection` (identifier to mark), `stale`.
+
+| Part | Behaviour |
+| --- | --- |
+| Toolbar (36 px) | File name and "edited" marker · mode control (`ST`, `Changes` in the workspace, `Ladder` added in F6; `Edit`, `Changes vs example` in the playground) · version select · **draft label** (workspace) · compile status badge · "Compile when I pause" · Compile button with `Ctrl B` hint · overflow menu |
+| Gutter | Line numbers; severity icon (octagon for errors, triangle for warnings) beside the number; current line in `fg` |
+| Markers | Wavy underline on the reported span (`danger` or `warning`), line tint (`danger-surface` / `warning-surface` at 70 %), and the compiler's message at the end of the line, unchanged |
+| End-of-file error | A diagnostic with `line: null` renders as a red "End of file" row after the last line, with the message unchanged. The API never invents a location, and neither does the editor |
+| Stale results | While editing or compiling, previous markers stay, dimmed to 45 %, and the problems list says which time they are from |
+| Related lines | Lines linked to a selected failed assertion get a 3 px `danger` bar and a light tint, plus a banner above the code with "Show in trace" |
+| Identifier selection | All occurrences get a `primary` 18 % tint with an outline |
+| Diff mode | Unified diff, two line-number columns and a `+` / `−` column; added lines `--diff-add`, removed lines `--diff-del`; hunk navigation; "Side by side" when the centre is ≥ 900 px. Always read-only |
+| Read-only mode | Lock badge, no caret, no compile; "Edit a copy" (playground) or "Open vN to edit" (workspace) |
+| Minimap strip (12 px) | Viewport position plus error and warning ticks |
+
+**Syntax colours (§9.1).** Keywords `fg` bold; types and standard function blocks
+(`BOOL`, `INT`, `TIME`, `TON`, `CTU`, `R_TRIG`) steel `--syn-type`; literals (numbers, `TRUE`,
+`T#5s`, strings) bronze `--syn-literal`; comments `fg-muted` italic; operators `fg-muted`;
+direct addresses (`%IX0.0`, `%QX0.1`, `%IW0`) as small engraved plates (`sunken` with a border),
+echoing the tag chip. Red, amber, green, blue and magenta are never used for syntax, so a marker
+can never be mistaken for a keyword.
+
+**Monarch grammar tokens** (F1 implements these): `keyword`, `type` (elementary types and standard
+FBs), `number`, `time` (`T#`/`TIME#` with units `d h m s ms us ns`, case-insensitive),
+`string`, `boolean`, `address` (`%[IQM][XBWDL]?\d+(\.\d+)*`), `comment` (`(* *)` across lines,
+and `//`), `operator`, `identifier`. Folding on `VAR…END_VAR`, `IF…END_IF`, `CASE…END_CASE`,
+`FOR…END_FOR`, `WHILE…END_WHILE`, `REPEAT…END_REPEAT`, `PROGRAM…END_PROGRAM`, `FUNCTION_BLOCK…`.
+Snippets: `ton`, `tof`, `ctu`, `case`, `if`, `var`.
+
+### 5.4 ProblemsList (F1)
+
+Columns: severity icon, severity word, message (monospace, the compiler's text unchanged),
+location ("Ln 21, Col 30", or "End of file"). Errors first, then warnings, in the compiler's
+order. Selecting a row moves the editor to that line and column; Enter does the same from the
+keyboard; F8 and Shift+F8 step through problems from the editor. The header shows the compiler,
+duration and time of the result ("strucpp 1.0.0 · 1.9 s · 10:14:07"). States:
+
+| State | Shown |
+| --- | --- |
+| Nothing compiled | "Nothing compiled yet. Problems from the compiler appear here, linked to their lines." |
+| Not compiled since load | "Not compiled yet. Press Compile (Ctrl B), or pause typing for 1.5 s." |
+| Clean | Check icon, "No problems.", what compiled, with which compiler, how long |
+| Errors / warnings | The list. Warnings only adds "Warnings do not stop the program from compiling." |
+| End of file | One row located "End of file", plus "The compiler gave no line for this error. It is shown at the end of the file." |
+| Stale (typing, compiling) | A line saying what is happening, then the previous list at 60 % with its time |
+| Rate limited (429) | Warning banner with the `Retry-After` countdown; previous list below |
+| Unavailable (503), timeout (504) | `ErrorState`: title, what happened, that the program is safe, code + HTTP status, copyable request id, Retry (both are retryable) |
+| Too large (413) | `ErrorState` "Program is over 64 KiB (n KiB)": not retryable, no Retry button; the status bar size counter turns `warning` above 56 KiB |
+| Offline | Previous list with its time; the reason is in the editor banner and the status bar |
+
+### 5.5 EvidenceDock (F4–F5)
+
+Tabs with counts: **Assertions** (count in `danger` when any failed), **Trace & plant**,
+**Problems**, **Run log**. The right of the header names the round and scenario shown. The dock
+follows the selection: selecting A8 in the agent log or the spec tree opens Trace & plant at
+A8's failure window.
+
+- **Assertions table**: ID, plain-language rule, result (badge with icon and text: Passed,
+  Failed, Not run, Handled for faults), number of checks, history ("failed in r2"). Side panel:
+  verification level, what was simulated, provenance (program version and hash, compiler, runtime,
+  scans) and "Open report".
+- **Trace** (logic-analyser style, F2 component): one row per signal with its tag chip; digital
+  signals as step lines; analog as a line with its limit dashed in `danger-border`; energised
+  outputs drawn in `energised` with a light fill; a signal with an injected fault shows the warning
+  icon on its chip and a dashed "what it should have read" ghost. The failure window is tinted
+  `danger-surface` from the deadline, with a `danger` edge and a label ("T#8m limit"). Cursor with a
+  time readout; zoom buttons; time axis in minutes of plant time.
+- **Plant** (F2 component): P&ID-style symbols at the trace cursor. Tank level by fill plus a
+  percentage; pumps filled `energised-surface` with a magenta outline and the word "running" when
+  on; an overflowing tank gets a `danger` outline and "100 % · overflow"; an injected fault gets a
+  dashed `warning` frame and the words "FAULT INJECTED" with the fault ("stuck at FALSE").
+  Text alternative: the SVG's accessible name lists every device state.
+
+### 5.6 AgentLog and Composer (F5)
+
+Entries in time order, newest at the bottom, each with author and time in a small header. No
+bubbles: your messages have a 2 px left rule; the agent's are plain text.
+
+| Block | Content | Tone |
+| --- | --- | --- |
+| Questions | Each question with your answer; unanswered questions are inputs | Neutral; "needs you" while open |
+| Spec proposed | Counts of I/O, steps, checks, the plant; "Needs you" until confirmed, then "confirmed 09:12" with lock | Action while unconfirmed |
+| Round n | Compile result, assertions passed (failing ones listed as links to their evidence), fault scenarios, line changes with **Review changes**; live steps show a spinner and "Compiling with strucpp 1.0.0 · 1.1 s" | Danger outline if failed, success outline if passed, neutral while running |
+| Explanation | What changed and why, in two or three bullets | Neutral |
+| Open point | A decision the agent will not take alone (for example a missing reset input), with buttons | Action until resolved, then a neutral "resolved" block |
+
+Composer: multi-line field, Attach, Tag (inserts a tag chip), Send (`Ctrl Enter`). While a round
+is running, messages are queued and the field says so. Budget remaining is in the pane header.
+
+### 5.7 Approval and deploy (F9)
+
+- **Approve program vN** (stage 4) records who approved which hash and when, removes the draft
+  label from that version only, and unlocks stage 5. An open point must be resolved first.
+- **Deploy dialog** (`alertdialog`): program name, version and hash; verification result and
+  level; who approved it and when; target (device, runtime, I/O link, reachability); what is
+  running now; a warning that the rig's hardwired E-stop is the safety device and the software
+  cannot replace it; a check box "I am at the rig and can see the tanks, pumps and valve"; and a
+  typed confirmation of the program name and version. **Cancel has the initial focus**; the
+  deploy button stays disabled until both confirmations are complete. Esc cancels.
+- There is no keyboard shortcut for approve, deploy or stop on hardware. They are deliberate
+  clicks.
+
+### 5.8 StatusBar (new)
+
+24 px, `fg-muted`, items separated by 1 px rules: connection (circle icon, or `danger` "Offline"),
+run or compile state (spinner while working), selection with reference count, cursor, language,
+size against the 64 KiB limit (playground), compiler version, runtime version, plant and level.
+Items with details (compiler, runtime) open a popover with the image and digest from
+`GET /v1/toolchain/info`.
+
+## 6. F1 in detail: `/playground`
+
+The playground is the workspace's centre column lifted out: the same `StEditor`, the same dock
+(Problems and Compiler tabs) and the same status bar. Instead of the spec, the left pane lists
+examples. There is no stage bar because nothing is gated, and no agent.
+
+**Compile behaviour.**
+
+- Compile on demand: the button, `Ctrl B` (`⌘ B`), or the F7 key.
+- Compile when the user pauses: 1.5 s after the last keystroke, on by default, can be switched off,
+  and paused while rate-limited or offline.
+- One request at a time per editor. A newer edit marks the result in flight as stale; when it
+  returns it is ignored unless the source is unchanged ("latest result wins").
+- Typing is never blocked. While compiling, the button reads "Compiling" with a spinner and is
+  disabled; the editor stays editable.
+- A compile takes about 1.8 s, so no progress bar: a spinner and the elapsed seconds.
+
+| State (`?state=`) | Toolbar badge | Compile button | Editor | Problems | Status bar |
+| --- | --- | --- | --- | --- | --- |
+| `empty` | — | hidden | Empty state: what the playground does, Start from blank, Paste, drop a `.st` file, list of examples | "Nothing compiled yet…" | Not compiled |
+| `idle` | Not compiled | enabled | Example loaded | "Not compiled yet…" | Not compiled |
+| `typing` | Edited · compiles when you pause | enabled | Caret, previous markers dimmed | Stale | Edited after last compile |
+| `compiling` | Compiling · 1.2 s | "Compiling", disabled | Editable, markers dimmed | Stale, "Typing is not blocked" | Compiling · strucpp 1.0.0 |
+| `clean` | Compiled · 0 problems (success) | enabled | No markers | No problems | Compiled 10:14:07 · 1.8 s |
+| `errors` | 2 errors · 1 warning (danger) | enabled | Markers, messages at line end | List | Failed 10:14:07 · 1.9 s |
+| `warnings` | Compiled · 1 warning (warning) | enabled | Warning marker | List + note | Compiled … |
+| `eof` | 1 error | enabled | "End of file" row after the last line | Located "End of file" + note | Failed … |
+| `ratelimited` | Compile limit · 24 s (warning) | "Compile in 24 s", disabled; auto off | Previous markers dimmed | Banner with countdown | Paused: compile limit |
+| `unavailable` | Compiler unavailable (danger) | enabled (Retry) | Previous markers dimmed | ErrorState 503 | Compile failed: 503 |
+| `timeout` | Timed out after 10 s (danger) | enabled | Previous markers dimmed | ErrorState 504 | Compile failed: 504 |
+| `offline` | Offline (danger) | disabled; auto off | Banner: keep editing, edits kept in this browser | Previous list with time | Offline · edits kept in this browser |
+| `readonly` | — (Read-only badge) | "Edit a copy" (primary) | Example, read-only banner | "Examples are not compiled until you edit a copy." | Example · read-only |
+| `diff` | Compiled · 0 problems | enabled | "Changes vs example" diff | No problems | Compiled … |
+
+**Compiler version.** In three places, each for a reason: the status bar (always visible), the
+Problems header next to each result (which compiler produced *this* result), and the Compiler tab
+(name, version, image, runtime version from `GET /v1/toolchain/info`, which works even when Docker
+is down).
+
+**Scratch file.** Kept in `localStorage` (wrapped in try/catch) so a reload or going offline loses
+nothing. Examples are fixtures shipped with the web app; they open read-only.
+
+## 7. Keyboard
+
+| Keys (Windows/Linux; Cmd on macOS) | Where | Action |
+| --- | --- | --- |
+| `Ctrl B`, `F7` | Editor, playground | Compile now |
+| `F8` / `Shift F8` | Editor | Next / previous problem |
+| `Ctrl Shift M` | Anywhere in the editor column | Focus the problems list |
+| `F6` / `Shift F6` | Workspace | Move focus to the next / previous pane: stage bar → spec → program → evidence → agent |
+| `Alt Shift 1` / `2` / `3` | Program pane | ST / Changes / Ladder (from F6) |
+| `Ctrl G` | Editor | Go to line |
+| `Ctrl Space` | Editor | Snippets and completion (snippets in F1; tag completion deferred) |
+| `Ctrl Enter` | Composer | Send to the agent |
+| Arrow keys, `Enter` | Trees, problems, assertions | Move, open |
+| `Esc` | Dialogs, popovers; dock | Close; from the dock, return to the editor |
+| `?` (when not typing) | Anywhere | Keyboard shortcuts sheet |
+
+No shortcuts for confirm spec, approve, deploy or anything that touches hardware. Every shortcut is
+listed in the sheet and in each button's tooltip. Browser-reserved keys (`Ctrl W/T/N/J/L`) are not
+used. Check `Alt Shift` digits on macOS keyboard layouts during F4.
+
+## 8. Focus order and accessibility
+
+1. Skip link ("Skip to main content", target: the program pane).
+2. Header: product, breadcrumb, usage, connection (status only), theme, account.
+3. Nav rail.
+4. Stage bar: reachable stages, then the stage action buttons, safe action first ("Edit spec"
+   before "Confirm spec v2"; "Request changes" before "Approve").
+5. Spec pane: filter, tree (one tab stop, arrows inside).
+6. Program pane: toolbar controls left to right, then the editor.
+7. Evidence dock: tabs (one tab stop, arrows inside), then the active panel.
+8. Agent pane: log (links and buttons inside blocks), then the composer.
+9. Status bar items that open details.
+
+- Live regions: compile results and run-stage changes are announced politely ("Compiled with
+  2 errors and 1 warning", "Round 3 passed: 9 of 9 assertions"); a failed verification is
+  announced assertively once.
+- Every state has an icon shape and words: octagon for errors and failure, triangle for warnings
+  and faults, circle-check for passed, arrow for "needs you", lock for locked, lightning plus "on"
+  for energised.
+- Monaco's screen-reader mode is turned on when the OS reports a screen reader; the problems list
+  is the accessible equivalent of the markers, and the assertion table and plant label text are the
+  equivalents of the trace and P&ID.
+- Reduced motion: spinners stop and become static icons; no other animation is used.
+- Contrast: every new colour pair in §9 passes WCAG AA on `panel`, `sunken` and both diff tints, in
+  both themes (checked; lowest is 4.9:1).
+
+## 9. Changes to MASTER.md
+
+Approved by Haneef on 2026-12-17 and applied to `MASTER.md`, `globals.css` and the contrast test
+(`src/app/tokens.test.ts`) together.
+
+### 9.1 Add a quiet syntax palette (new tokens)
+
+| Token | Light | Dark | Use | Contrast on panel (light / dark) |
+| --- | --- | --- | --- | --- |
+| `syn-type` | `#3f5d78` | `#9db4c9` | Types and standard FBs | 6.5 / 7.7 |
+| `syn-literal` | `#7d5a1e` | `#d0ad78` | Numbers, booleans, time literals, strings | 5.9 / 7.8 |
+
+Why: MASTER.md reserves red, amber, green, blue and magenta for meaning, and the accent for
+actions. Conventional IDE themes use exactly those hues for keywords and comments, which would make
+an error marker and a keyword look alike. A low-chroma steel and bronze, plus weight and italics,
+keeps code readable without spending meaning colours. Rule to add: "Syntax highlighting uses only
+`fg`, `fg-muted`, `syn-type` and `syn-literal`, with weight and italic."
+
+### 9.2 Diff line tints (aliases, no new colours)
+
+`--diff-add: var(--success-surface)` and `--diff-del: var(--danger-surface)`, always with a `+` or
+`−` glyph in the gutter and the hunk summary in text ("+10 −2 lines"). Why: added and removed lines
+in green and red are a convention every engineer reads instantly, and the glyphs carry the meaning
+without colour. They only appear inside a view labelled "Changes", so they cannot be confused with
+pass and fail. (A neutral alternative, `sunken` with glyphs only, was considered and not chosen.)
+
+### 9.3 New shared components
+
+Add to §8 of MASTER.md: `StageBar` (§5.1), `StatusBar` (§5.8), `EvidenceDock` (§5.5) and
+`AgentLog` (§5.6), with the states above. Add "The workspace has one fixed shape; stages change
+focus, not layout" to the shell section.
+
+### 9.4 Small clarifications
+
+- Direct addresses in code use the engraved-plate style (`sunken` plus a border), the inline form of
+  the tag chip.
+- The trace failure window is a flat `danger-surface` tint with a `danger` edge (no hatching).
+- Monospace code size in the editor is 12.5 px / 19 px (between `code-md` and `body-md`), which
+  suits Monaco's integer line height.
+
+## 10. Decisions (2026-12-17)
+
+Haneef approved every recommendation in the review of draft 1:
+
+| Question | Decision |
+| --- | --- |
+| Diff colours | Green and red tints (`--diff-add`, `--diff-del`), always with `+` / `−` glyphs, only inside a view labelled "Changes" |
+| Syntax colours | The quiet palette: `syn-type` (steel) and `syn-literal` (bronze), plus weight and italic |
+| Plant view | Beside the trace in the evidence dock's "Trace & plant" tab |
+| Pane sides | Spec on the left, agent on the right |
+| Ladder tab | Hidden until F6 builds the ladder view (unavailable actions are not offered) |
+
+The mockups and screenshots here show these decisions; earlier drafts are not kept.

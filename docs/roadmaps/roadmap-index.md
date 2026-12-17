@@ -73,6 +73,7 @@ tools follow the same steps by hand.
 | `B0`              | **IN PROGRESS**: merged to `main` (PR #1). One item remains: `docker compose up` verified on the laptop (already verified in a cloud session during B1) |
 | `F0`              | **COMPLETE** on `feature/f0-design-system` (17 Dec; started before B0's laptop check, deviation recorded) |
 | `B1`              | **COMPLETE** on `feature/b1-plc-toolchain` (17 Dec; `toolchain.v1` published, ADR-0004 accepted, ADR-0003 validated; started before B0's laptop check, deviation recorded) |
+| Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -343,8 +344,8 @@ reference plant, hardware deployment, and the §5 matrix.
    mark B0 COMPLETE. Optional clean-up: mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **F0**: propose the design system through the `ai-plc-ui` workflow; Haneef approves it before
-   any screen is built. F0 can run in a cloud session.
+2. **F1**: build the Structured Text editor and `/playground` to the approved design
+   ([`docs/design/spec.md`](../design/spec.md) §5.3, §5.4, §6). F1 can run in a cloud session.
 3. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
 4. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
