@@ -63,8 +63,11 @@ jobs:
         working-directory: apps/api
         env:
           AIPLC_API_CORS_ORIGINS: '["http://localhost:3100"]'
+        # Run the venv's fastapi, not `uv run`: a `uv run` left in the background holds the uv
+        # cache lock, and setup-uv's post-job `uv cache prune` (run when uv.lock changed) then
+        # times out waiting for it and fails the job.
         run: |
-          nohup uv run fastapi run --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+          nohup "$GITHUB_WORKSPACE/.venv/bin/fastapi" run --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
           for _ in $(seq 1 30); do
             curl -fsS http://localhost:8000/health && exit 0
             sleep 1
