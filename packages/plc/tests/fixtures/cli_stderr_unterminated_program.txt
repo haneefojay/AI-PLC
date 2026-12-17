@@ -1,0 +1,5 @@
+
+Compilation failed:
+
+unterminated_program.st:NaN:NaN: error: Expected `END_PROGRAM`, found `EOF`.
+

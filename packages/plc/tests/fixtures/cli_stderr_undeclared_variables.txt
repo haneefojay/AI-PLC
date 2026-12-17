@@ -1,0 +1,15 @@
+
+Compilation failed:
+
+undeclared_variables.st:6:8: error: Undeclared variable 'X'
+   6 |   a := x + 1;
+     |        ^
+
+undeclared_variables.st:7:8: error: Undeclared variable 'Y'
+   7 |   b := y;
+     |        ^
+
+undeclared_variables.st:8:3: error: Undeclared variable 'C'
+   8 |   c := 2;
+     |   ^
+

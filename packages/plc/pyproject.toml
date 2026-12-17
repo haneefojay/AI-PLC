@@ -6,6 +6,8 @@ requires-python = ">=3.12"
 readme = "README.md"
 dependencies = [
   "aiplc-core",
+  "httpx2>=2.18",
+  "pydantic>=2.10",
 ]
 
 [build-system]

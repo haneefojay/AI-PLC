@@ -1,0 +1,1 @@
+{"compiler":{"name":"strucpp","version":"1.0.0"},"success":false,"diagnostics":[{"line":6,"column":3,"end_line":null,"end_column":null,"severity":"error","code":null,"message":"Expected `Semicolon`, found identifier `A`."}],"formatted":"program.st:6:3: error: Expected `Semicolon`, found identifier `A`.\n   6 |   a := 3;\n     |   ^"}

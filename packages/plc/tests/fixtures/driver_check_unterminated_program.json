@@ -1,0 +1,1 @@
+{"compiler":{"name":"strucpp","version":"1.0.0"},"success":false,"diagnostics":[{"line":null,"column":null,"end_line":null,"end_column":null,"severity":"error","code":null,"message":"Expected `END_PROGRAM`, found `EOF`."}],"formatted":"program.st:NaN:NaN: error: Expected `END_PROGRAM`, found `EOF`."}

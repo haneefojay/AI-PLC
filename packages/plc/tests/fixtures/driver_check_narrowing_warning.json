@@ -1,0 +1,1 @@
+{"compiler":{"name":"strucpp","version":"1.0.0"},"success":true,"diagnostics":[{"line":6,"column":8,"end_line":null,"end_column":null,"severity":"warning","code":null,"message":"Implicit narrowing conversion from INT to BOOL"}],"formatted":"program.st:6:8: warning: Implicit narrowing conversion from INT to BOOL\n   6 |   b := a;\n     |        ^"}

@@ -1,0 +1,5 @@
+FUNCTION_BLOCK Latch
+VAR_INPUT set_in : BOOL; reset_in : BOOL; END_VAR
+VAR_OUTPUT q : BOOL; END_VAR
+q := (set_in OR q) AND NOT reset_in;
+END_FUNCTION_BLOCK
