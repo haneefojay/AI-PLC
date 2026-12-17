@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { ST_EXAMPLES } from "./examples";
 import { registerStLanguage, type MonacoApi } from "./register-st";
-import { ST_LANGUAGE_ID } from "./st-language";
+import { ST_LANGUAGE_ID, stLanguageConfiguration } from "./st-language";
 
 let monaco: MonacoApi;
 
@@ -143,4 +143,14 @@ describe("Structured Text grammar", () => {
       });
     },
   );
+});
+
+describe("Structured Text language configuration", () => {
+  it("auto-closes only single characters, which Monaco can type over", () => {
+    // A multi-character pair such as "(*" / "*)" leaves a stray close when the user types it.
+    for (const pair of stLanguageConfiguration.autoClosingPairs ?? []) {
+      expect(pair.open).toHaveLength(1);
+      expect(pair.close).toHaveLength(1);
+    }
+  });
 });

@@ -235,3 +235,22 @@ describe("useCompile", () => {
     expect(result.current.canCompile).toBe(false);
   });
 });
+
+describe("useCompile document switch", () => {
+  it("starts the new document from 'not compiled' and drops the old compile", async () => {
+    const first = deferred<CompileResult>();
+    compileSource.mockReturnValueOnce(first.promise);
+    const { result, rerender } = renderHook(
+      ({ source, documentKey }) => useCompile({ source, documentKey }),
+      { initialProps: { source: mixed.source, documentKey: "scratch" }, wrapper },
+    );
+    await act(async () => result.current.compile());
+    expect(result.current.compiling).toBe(true);
+    rerender({ source: clean.source, documentKey: "example/tank_fill" });
+    expect(result.current).toMatchObject({ outcome: null, compiling: false, edited: false });
+    await act(async () => first.resolve(MIXED));
+    expect(result.current.outcome).toBeNull();
+    await advance(COMPILE_PAUSE_MS * 2);
+    expect(compileSource).toHaveBeenCalledTimes(1);
+  });
+});

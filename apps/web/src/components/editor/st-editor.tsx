@@ -78,6 +78,11 @@ export interface StEditorProps {
   onCursorChange?: (position: CursorPosition) => void;
   /** Accessible name of the code area, e.g. "Structured Text: tank_fill.st". */
   ariaLabel: string;
+  /**
+   * A stable id for the document (e.g. "scratch/tank_fill.st"). Each path keeps its own model,
+   * so undo history and markers never leak between documents.
+   */
+  path?: string;
   /** Shown above the code: read-only or offline banners. */
   banner?: ReactNode;
   className?: string;
@@ -105,6 +110,7 @@ export function StEditor({
   onFocusProblems,
   onCursorChange,
   ariaLabel,
+  path,
   banner,
   className,
   ref,
@@ -114,6 +120,8 @@ export function StEditor({
   const [attempt, setAttempt] = useState(0);
   const [codeEditor, setEditor] = useState<CodeEditor | null>(null);
   const [diffCodeEditor, setDiffEditor] = useState<DiffCodeEditor | null>(null);
+  /** Bumped when the editor switches model (another `path`), so decorations are reapplied. */
+  const [modelVersion, setModelVersion] = useState(0);
   const { resolvedTheme } = useTheme();
   const reducedMotion = usePrefersReducedMotion();
   const [containerRef, width] = useElementWidth<HTMLDivElement>();
@@ -151,6 +159,7 @@ export function StEditor({
 
   const handleMount = useCallback<OnMount>((instance, api) => {
     setEditor(instance);
+    instance.onDidChangeModel(() => setModelVersion((n) => n + 1));
     instance.addAction({
       id: "zoralogic.compile",
       label: "Compile",
@@ -183,6 +192,7 @@ export function StEditor({
   useEditorDecorations({
     monaco,
     editor,
+    modelVersion,
     value,
     diagnostics,
     highlight,
@@ -193,7 +203,8 @@ export function StEditor({
     ref,
     () => ({
       revealPosition(line, column) {
-        const target = editor;
+        // In diff mode the problem is revealed in the modified (current) side.
+        const target = editor ?? diffEditor?.getModifiedEditor();
         if (!target) return;
         const model = target.getModel();
         if (!model) return;
@@ -294,6 +305,7 @@ export function StEditor({
     body = (
       <Editor
         value={value}
+        path={path}
         language={ST_LANGUAGE_ID}
         theme={themeName}
         options={options}
@@ -322,6 +334,7 @@ export function StEditor({
 function useEditorDecorations({
   monaco,
   editor,
+  modelVersion,
   value,
   diagnostics,
   highlight,
@@ -329,6 +342,7 @@ function useEditorDecorations({
 }: {
   monaco: MonacoApi | null;
   editor: CodeEditor | null;
+  modelVersion: number;
   value: string;
   diagnostics: readonly Diagnostic[];
   highlight: readonly number[];
@@ -394,7 +408,7 @@ function useEditorDecorations({
     });
     // Markers follow edits; re-running on every keystroke would move them back. Only a new
     // result (diagnostics identity) or a new editor resets them.
-  }, [monaco, editor, diagnostics]);
+  }, [monaco, editor, modelVersion, diagnostics]);
 
   useEffect(() => {
     if (!monaco || !editor) return;
@@ -406,7 +420,7 @@ function useEditorDecorations({
 
   useEffect(() => {
     addressCollection.current?.set(addressDecorations(findAddressRanges(value)));
-  }, [editor, value]);
+  }, [editor, modelVersion, value]);
 
   useEffect(() => {
     if (!editor) return;
@@ -415,7 +429,7 @@ function useEditorDecorations({
       ...highlightDecorations(highlight, lineCount),
       ...(selection ? selectionDecorations(findIdentifierRanges(value, selection)) : []),
     ]);
-  }, [editor, value, highlight, selection]);
+  }, [editor, modelVersion, value, highlight, selection]);
 }
 
 function endOfFileRow(diagnostic: Diagnostic): HTMLElement {
@@ -462,6 +476,19 @@ function DiffView({
   const [summary, setSummary] = useState<{ added: number; removed: number; hunks: number } | null>(
     null,
   );
+
+  // @monaco-editor/react disposes the diff's models before the diff editor on unmount, which
+  // Monaco reports as an error. This cleanup runs first (parents before children in a removed
+  // tree): detach and dispose the models here, so the library only disposes the editor.
+  useEffect(() => {
+    if (!diffEditor) return;
+    return () => {
+      const models = diffEditor.getModel();
+      diffEditor.setModel(null);
+      models?.original.dispose();
+      models?.modified.dispose();
+    };
+  }, [diffEditor]);
 
   useEffect(() => {
     if (!diffEditor) return;

@@ -62,10 +62,13 @@ export interface CompileState {
 export function useCompile({
   source,
   enabled = true,
+  documentKey = "",
 }: {
   source: string;
   /** False for read-only documents: nothing is compiled. */
   enabled?: boolean;
+  /** Identifies the open document; a new key starts from "not compiled". */
+  documentKey?: string;
 }): CompileState {
   const online = useOnlineStatus();
   const [autoCompile, setAutoCompile] = usePersistentFlag(AUTO_COMPILE_STORAGE_KEY, true);
@@ -74,9 +77,17 @@ export function useCompile({
   const [flight, setFlight] = useState<{ source: string; startedAt: number } | null>(null);
   const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
   const now = useClock(flight !== null || rateLimitedUntil !== null ? 200 : null);
+  // Reset when another document opens (the "adjust state on prop change" pattern).
+  const [session, setSession] = useState({ key: documentKey, mountSource: source });
+  const mountSource = session.mountSource;
+  if (session.key !== documentKey) {
+    setSession({ key: documentKey, mountSource: source });
+    setOutcome(null);
+    setFailure(null);
+    setFlight(null);
+  }
 
   const sourceRef = useRef(source);
-  const [mountSource] = useState(source);
   const outcomeRef = useRef(outcome);
   const flightRef = useRef<AbortController | null>(null);
   const queuedRef = useRef(false);
@@ -137,12 +148,14 @@ export function useCompile({
     startRef.current = start;
   }, [start]);
 
+  // Abort a compile for the previous document, and everything on unmount.
   useEffect(
     () => () => {
       flightRef.current?.abort();
       flightRef.current = null;
+      queuedRef.current = false;
     },
-    [],
+    [documentKey],
   );
 
   // Clear the rate limit once its time has passed; "compile when I pause" then resumes.

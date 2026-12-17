@@ -223,7 +223,8 @@ export const stLanguageConfiguration: languages.LanguageConfiguration = {
     { open: "[", close: "]" },
     { open: "'", close: "'", notIn: ["string", "comment"] },
     { open: '"', close: '"', notIn: ["string", "comment"] },
-    { open: "(*", close: " *)", notIn: ["string"] },
+    // No "(*" pair: Monaco cannot type over a two-character "*)", so typing a whole comment would
+    // leave a stray "*)" behind. "(" closes itself and its ")" is typed over.
   ],
   surroundingPairs: [
     { open: "(", close: ")" },
