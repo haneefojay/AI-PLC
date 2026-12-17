@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { apiBaseUrl, apiUrl } from "./api";
+import { apiBaseUrl, apiUrl } from "./url";
 
 describe("apiBaseUrl", () => {
   it("falls back to the local API when unset or blank", () => {

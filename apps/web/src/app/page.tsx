@@ -1,4 +1,4 @@
-import { apiUrl } from "@/lib/api";
+import { apiUrl } from "@/lib/api/url";
 
 // Placeholder until the application shell is designed (frontend roadmap, F0).
 export default function Home() {
