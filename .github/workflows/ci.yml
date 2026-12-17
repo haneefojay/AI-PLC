@@ -73,10 +73,10 @@ jobs:
             sleep 1
           done
           echo "The API did not start"; exit 1
-      - name: Playground against the real compiler
+      - name: Playground and plants against the real API
         env:
           AIPLC_API_URL: http://localhost:8000
-        run: pnpm --filter @aiplc/web exec playwright test playground.live
+        run: pnpm --filter @aiplc/web exec playwright test playground.live plants.live
       - name: Runtime logs
         if: failure()
         run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300
