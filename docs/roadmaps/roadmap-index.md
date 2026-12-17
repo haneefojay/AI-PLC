@@ -72,6 +72,7 @@ tools follow the same steps by hand.
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
 | `B0`              | **IN PROGRESS**: merged to `main` (PR #1). One item remains: `docker compose up` verified on the laptop        |
 | `F0`              | **COMPLETE** on `feature/f0-design-system` (17 Dec; started before B0's laptop check, deviation recorded) |
+| `B1`              | **IN PROGRESS** on `feature/b1-plc-toolchain` (started 17 Dec in a cloud session with Docker; B0's laptop check still open, deviation recorded) |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |

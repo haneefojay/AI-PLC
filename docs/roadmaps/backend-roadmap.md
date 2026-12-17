@@ -50,7 +50,7 @@ notes** are added when the phase closes.
 | ID  | Phase                                     | Gating ADRs                    | Frontend pair | Status      |
 | --- | ----------------------------------------- | ------------------------------ | ------------- | ----------- |
 | B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | IN PROGRESS |
-| B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | NOT STARTED |
+| B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | IN PROGRESS |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | NOT STARTED |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016         | F4            | NOT STARTED |
@@ -195,7 +195,7 @@ None inbound.
 
 # B1 — PLC Toolchain & Runtime Adapter
 
-**Status:** NOT STARTED · **Gating ADRs:** 0003 (validated here), 0004 (**Proposed**, decided here) · **Frontend pair:** F1 · **Target window:** 22 Dec – 2 Jan
+**Status:** IN PROGRESS (started 17 Dec on `feature/b1-plc-toolchain`) · **Gating ADRs:** 0003 (validated here), 0004 (**Proposed**, decided here) · **Frontend pair:** F1 · **Target window:** 22 Dec – 2 Jan
 
 ## Objective
 
