@@ -49,10 +49,9 @@ export function PlaybackControls({
       label: `${e.type === "fault_on" ? "Fault on" : "Fault off"}: ${"fault" in e ? e.fault : ""} at ${formatSeconds(e.t_ms)} s`,
     }));
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // The slider's own arrow keys would step by one sample with Shift for ten; ours are the
-    // trace's (one sample, Shift one second), the same everywhere.
-    if (e.target instanceof HTMLButtonElement && e.key === " ") return;
+  // Radix runs this before its own keys and skips them when it is handled, so the slider moves
+  // as the trace does (one sample, Shift one second) and Space plays or pauses.
+  const onKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
     if (handlePlaybackKey(e, playback, snapshot)) e.preventDefault();
   };
 
@@ -107,9 +106,10 @@ export function PlaybackControls({
         <ChevronRightIcon aria-hidden="true" />
       </Button>
       <SpeedPicker speed={playback.speed} onChange={playback.setSpeed} />
-      <div className="min-w-24 flex-1" onKeyDown={onKeyDown}>
+      <div className="min-w-24 flex-1">
         <Slider
           aria-label="Time"
+          onKeyDown={onKeyDown}
           min={0}
           max={Math.max(last, 1)}
           step={snapshot.stepMs}
