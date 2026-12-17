@@ -259,7 +259,7 @@ export function TraceViewer({ snapshot, playback, context, className }: TraceVie
         tabIndex={0}
         aria-label={`Trace plot, cursor at ${seconds} s. Left and right arrows move the cursor, Space plays or pauses, plus and minus zoom, 0 fits.`}
         data-part="plot"
-        className="relative flex min-h-0 flex-1 flex-col outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        className="relative flex min-h-0 flex-1 flex-col focus-visible:-outline-offset-2"
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

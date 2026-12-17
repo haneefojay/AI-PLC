@@ -449,6 +449,7 @@ function GoldenResult({ trace, narrow }: { trace: Trace; narrow: boolean }) {
       data-testid="golden-result"
       tabIndex={narrow ? 0 : undefined}
       aria-label={narrow ? `${label}: ${tally.words}` : undefined}
+      className="min-h-6"
     >
       {passed ? <CircleCheckIcon aria-hidden="true" /> : <OctagonXIcon aria-hidden="true" />}
       {label}

@@ -44,7 +44,7 @@ function Slider({
         ))}
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
-        className="block size-3.5 rounded-full border-2 border-fg bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="relative block size-3.5 rounded-full border-2 border-fg bg-panel before:absolute before:-inset-[7px] before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         aria-label={ariaLabel}
         aria-valuetext={valueText}
       />

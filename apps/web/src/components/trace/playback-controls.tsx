@@ -169,7 +169,7 @@ function SpeedPicker({ speed, onChange }: { speed: Speed; onChange: (s: Speed) =
       role="radiogroup"
       aria-label="Speed"
       onKeyDown={onKeyDown}
-      className="inline-flex h-6 shrink-0 overflow-hidden rounded-sm border border-border-strong"
+      className="inline-flex shrink-0 overflow-hidden rounded-sm border border-border-strong"
     >
       {SPEEDS.map((s) => (
         <button
@@ -180,7 +180,7 @@ function SpeedPicker({ speed, onChange }: { speed: Speed; onChange: (s: Speed) =
           tabIndex={s === speed ? 0 : -1}
           onClick={() => onChange(s)}
           className={cn(
-            "border-l border-border px-1.5 font-mono text-code-sm first:border-l-0 focus-visible:-outline-offset-2",
+            "h-6 border-l border-border px-1.5 font-mono text-code-sm first:border-l-0 focus-visible:-outline-offset-2",
             s === speed ? "bg-sunken font-semibold text-fg" : "text-fg-muted hover:bg-sunken",
           )}
         >
