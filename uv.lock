@@ -46,6 +46,7 @@ source = { editable = "apps/api" }
 dependencies = [
     { name = "aiplc-core" },
     { name = "aiplc-plc" },
+    { name = "aiplc-simulator" },
     { name = "fastapi", extra = ["standard"] },
 ]
 
@@ -53,6 +54,7 @@ dependencies = [
 requires-dist = [
     { name = "aiplc-core", editable = "packages/core" },
     { name = "aiplc-plc", editable = "packages/plc" },
+    { name = "aiplc-simulator", editable = "packages/simulator" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.115" },
 ]
 

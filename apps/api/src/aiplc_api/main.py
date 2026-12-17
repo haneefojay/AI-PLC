@@ -13,11 +13,12 @@ from aiplc_api.errors import ERROR_RESPONSES, ErrorNormalizationMiddleware, inst
 from aiplc_api.rate_limit import SlidingWindowRateLimiter
 from aiplc_api.request_id import HEADER as REQUEST_ID_HEADER
 from aiplc_api.request_id import RequestIdMiddleware
-from aiplc_api.routes import health, toolchain
+from aiplc_api.routes import health, plants, toolchain
 from aiplc_core.config import Settings, get_settings
 from aiplc_core.logging import configure_logging
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import DockerContainerRunner
+from aiplc_simulator.registry import PlantRegistry
 
 # Requests carry prompts and programs, never large uploads. The limit is set on the top-level
 # router rather than the app: FastAPI's app-level limiter runs outside user middleware, so its
@@ -29,6 +30,7 @@ def build_api_router() -> APIRouter:
     router = APIRouter(max_body_size=MAX_BODY_BYTES)
     router.include_router(health.router)
     router.include_router(toolchain.router)
+    router.include_router(plants.router)
     return router
 
 
@@ -52,6 +54,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         timeout_seconds=settings.compile_timeout_seconds,
         test_timeout_seconds=settings.compile_test_timeout_seconds,
     )
+    # Reference plants are trusted files: load and check them now, so a broken one fails start-up.
+    app.state.plant_registry = PlantRegistry()
+    app.state.plant_registry.plants()
     app.state.compile_rate_limiter = SlidingWindowRateLimiter(
         settings.compile_rate_limit, settings.compile_rate_window_seconds
     )

@@ -180,10 +180,385 @@
           }
         }
       }
+    },
+    "/v1/plants": {
+      "get": {
+        "tags": [
+          "plants"
+        ],
+        "summary": "List Plants",
+        "description": "The reference plant catalogue.",
+        "operationId": "list_plants_v1_plants_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plants/{plant_id}": {
+      "get": {
+        "tags": [
+          "plants"
+        ],
+        "summary": "Get Plant",
+        "description": "The full definition with the fixed safety rules applied to it.\n\nThe ETag is the version hash: a client holding that version gets 304.",
+        "operationId": "get_plant_v1_plants__plant_id__get",
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plant, scenario or reference trace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched)"
+          }
+        }
+      }
+    },
+    "/v1/plants/{plant_id}/reference-trace": {
+      "get": {
+        "tags": [
+          "plants"
+        ],
+        "summary": "Get Reference Trace",
+        "description": "The golden program's committed trace for one scenario (`trace.v1`).",
+        "operationId": "get_reference_trace_v1_plants__plant_id__reference_trace_get",
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "scenario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A scenario id of the plant.",
+              "title": "Scenario"
+            },
+            "description": "A scenario id of the plant."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plant, scenario or reference trace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActionEvent": {
+        "properties": {
+          "t_ms": {
+            "type": "integer",
+            "title": "T Ms"
+          },
+          "type": {
+            "type": "string",
+            "const": "action",
+            "title": "Type"
+          },
+          "signal": {
+            "type": "string",
+            "title": "Signal"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t_ms",
+          "type",
+          "signal",
+          "value"
+        ],
+        "title": "ActionEvent"
+      },
+      "AppliedSafetyRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "examples": [
+              "SR-ESTOP"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "fixed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Fixed",
+            "description": "Applied in code to every run; no API can remove or edit it.",
+            "default": true
+          },
+          "expressions": {
+            "items": {
+              "$ref": "#/components/schemas/SafetyRuleExpression"
+            },
+            "type": "array",
+            "title": "Expressions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "expressions"
+        ],
+        "title": "AppliedSafetyRule"
+      },
+      "AssertionResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fixed": {
+            "type": "boolean",
+            "title": "Fixed",
+            "description": "True for the fixed safety rules (`SR-…`)."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "expression": {
+            "type": "string",
+            "title": "Expression"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "checks": {
+            "type": "integer",
+            "title": "Checks"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/TraceFailure"
+            },
+            "type": "array",
+            "title": "Failures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "fixed",
+          "text",
+          "expression",
+          "status",
+          "checks",
+          "failures"
+        ],
+        "title": "AssertionResult"
+      },
+      "AssertionSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "expression": {
+            "type": "string",
+            "title": "Expression"
+          },
+          "scenarios": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenarios"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "expression"
+        ],
+        "title": "AssertionSpec"
+      },
+      "CommandBind": {
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": "Command"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "title": "CommandBind"
+      },
       "CompileRequest": {
         "properties": {
           "source": {
@@ -348,6 +723,146 @@
         "title": "Diagnostic",
         "description": "One compiler message, located in the submitted source when the compiler says where."
       },
+      "Diagram": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DiagramItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/DiagramLink"
+            },
+            "type": "array",
+            "title": "Links",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "items"
+        ],
+        "title": "Diagram"
+      },
+      "DiagramItem": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "symbol": {
+            "type": "string",
+            "enum": [
+              "tank",
+              "pump",
+              "valve",
+              "motor",
+              "level_switch",
+              "level_sensor",
+              "pushbutton",
+              "selector",
+              "estop",
+              "lamp"
+            ],
+            "title": "Symbol"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "symbol",
+          "x",
+          "y"
+        ],
+        "title": "DiagramItem"
+      },
+      "DiagramLink": {
+        "properties": {
+          "from": {
+            "type": "string",
+            "title": "From"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pipe",
+              "signal"
+            ],
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "title": "DiagramLink"
+      },
+      "DriveBind": {
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": "Command"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "title": "DriveBind"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -421,6 +936,69 @@
         "title": "ErrorResponse",
         "description": "The body of every error response."
       },
+      "EstopFault": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "estop",
+            "title": "Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "at_s": {
+            "type": "number",
+            "title": "At S"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "description",
+          "at_s",
+          "duration_s"
+        ],
+        "title": "EstopFault"
+      },
+      "FaultEvent": {
+        "properties": {
+          "t_ms": {
+            "type": "integer",
+            "title": "T Ms"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "fault_on",
+              "fault_off"
+            ],
+            "title": "Type"
+          },
+          "fault": {
+            "type": "string",
+            "title": "Fault"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t_ms",
+          "type",
+          "fault"
+        ],
+        "title": "FaultEvent"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -439,6 +1017,1191 @@
           "version"
         ],
         "title": "HealthResponse"
+      },
+      "Interlock": {
+        "properties": {
+          "outputs": {
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Outputs"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outputs",
+          "reason"
+        ],
+        "title": "Interlock"
+      },
+      "IoPoint": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOOL",
+              "INT"
+            ],
+            "title": "Type"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output"
+            ],
+            "title": "Direction"
+          },
+          "address": {
+            "type": "integer",
+            "title": "Address"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "estop"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "low"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "actuator",
+                  "indicator"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "table": {
+            "$ref": "#/components/schemas/Table",
+            "description": "The Modbus table, derived from type and direction (output only).",
+            "readOnly": true
+          },
+          "iec_location": {
+            "type": "string",
+            "title": "Iec Location",
+            "description": "The derived IEC located-variable address (output only).",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tag",
+          "type",
+          "direction",
+          "address",
+          "description",
+          "table",
+          "iec_location"
+        ],
+        "title": "IoPoint"
+      },
+      "JammedActuatorFault": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "jammed_actuator",
+            "title": "Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "at_s": {
+            "type": "number",
+            "title": "At S",
+            "default": 0.0
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "description",
+          "target"
+        ],
+        "title": "JammedActuatorFault"
+      },
+      "KnownBad": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "fails": {
+            "type": "string",
+            "title": "Fails"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file",
+          "description",
+          "scenario",
+          "fails"
+        ],
+        "title": "KnownBad"
+      },
+      "LevelSensorParams": {
+        "properties": {
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "noise_pct": {
+            "type": "number",
+            "title": "Noise Pct",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tank"
+        ],
+        "title": "LevelSensorParams"
+      },
+      "LevelSensorSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "level_sensor",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/LevelSensorParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/OutputBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "LevelSensorSpec"
+      },
+      "LevelSwitchParams": {
+        "properties": {
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "at_pct": {
+            "type": "number",
+            "title": "At Pct"
+          },
+          "true_when": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below"
+            ],
+            "title": "True When"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tank",
+          "at_pct",
+          "true_when"
+        ],
+        "title": "LevelSwitchParams"
+      },
+      "LevelSwitchSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "level_switch",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/LevelSwitchParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/OutputBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "LevelSwitchSpec"
+      },
+      "MotorParams": {
+        "properties": {
+          "feedback_delay_s": {
+            "type": "number",
+            "title": "Feedback Delay S",
+            "default": 0.2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MotorParams"
+      },
+      "MotorSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "motor",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/MotorParams",
+            "default": {
+              "feedback_delay_s": 0.2
+            }
+          },
+          "bind": {
+            "$ref": "#/components/schemas/DriveBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "bind"
+        ],
+        "title": "MotorSpec"
+      },
+      "OutputBind": {
+        "properties": {
+          "output": {
+            "type": "string",
+            "title": "Output"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "output"
+        ],
+        "title": "OutputBind"
+      },
+      "PlantDetail": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The definition's content hash; also sent as the ETag."
+          },
+          "definition": {
+            "$ref": "#/components/schemas/PlantSpec",
+            "description": "The `plants.v1` definition, as validated."
+          },
+          "safety_rules": {
+            "items": {
+              "$ref": "#/components/schemas/AppliedSafetyRule"
+            },
+            "type": "array",
+            "title": "Safety Rules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "definition",
+          "safety_rules"
+        ],
+        "title": "PlantDetail"
+      },
+      "PlantList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlantSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Always null: the catalogue fits in one page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PlantList"
+      },
+      "PlantSpec": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/Timing",
+            "default": {
+              "step_ms": 50,
+              "scan_ms": 20,
+              "poll_ms": 20,
+              "startup_s": 2.0
+            }
+          },
+          "io": {
+            "items": {
+              "$ref": "#/components/schemas/IoPoint"
+            },
+            "type": "array",
+            "title": "Io"
+          },
+          "components": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/MotorSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/PumpSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/ValveSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/TankSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/LevelSwitchSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/LevelSensorSpec"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "level_sensor": "#/components/schemas/LevelSensorSpec",
+                  "level_switch": "#/components/schemas/LevelSwitchSpec",
+                  "motor": "#/components/schemas/MotorSpec",
+                  "pump": "#/components/schemas/PumpSpec",
+                  "tank": "#/components/schemas/TankSpec",
+                  "valve": "#/components/schemas/ValveSpec"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Components"
+          },
+          "interlocks": {
+            "items": {
+              "$ref": "#/components/schemas/Interlock"
+            },
+            "type": "array",
+            "title": "Interlocks",
+            "default": []
+          },
+          "faults": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/StuckSensorFault"
+                },
+                {
+                  "$ref": "#/components/schemas/SensorFailureFault"
+                },
+                {
+                  "$ref": "#/components/schemas/JammedActuatorFault"
+                },
+                {
+                  "$ref": "#/components/schemas/EstopFault"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "estop": "#/components/schemas/EstopFault",
+                  "jammed_actuator": "#/components/schemas/JammedActuatorFault",
+                  "sensor_failure": "#/components/schemas/SensorFailureFault",
+                  "stuck_sensor": "#/components/schemas/StuckSensorFault"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Faults",
+            "default": []
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/Scenario"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          },
+          "assertions": {
+            "items": {
+              "$ref": "#/components/schemas/AssertionSpec"
+            },
+            "type": "array",
+            "title": "Assertions"
+          },
+          "diagram": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Diagram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "id",
+          "name",
+          "description",
+          "io",
+          "components",
+          "scenarios",
+          "assertions"
+        ],
+        "title": "PlantSpec",
+        "description": "A plant definition as written (after schema validation)."
+      },
+      "PlantSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "examples": [
+              "tank-fill-drain"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The definition's content hash, `sha256:` + 64 hex digits."
+          },
+          "io_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Io Count",
+            "description": "Entries in the I/O map."
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioSummary"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "version",
+          "io_count",
+          "scenarios"
+        ],
+        "title": "PlantSummary"
+      },
+      "PressAction": {
+        "properties": {
+          "at_s": {
+            "type": "number",
+            "title": "At S"
+          },
+          "press": {
+            "type": "string",
+            "title": "Press"
+          },
+          "hold_s": {
+            "type": "number",
+            "title": "Hold S",
+            "default": 0.5
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at_s",
+          "press"
+        ],
+        "title": "PressAction"
+      },
+      "Provenance": {
+        "properties": {
+          "plant_version": {
+            "type": "string",
+            "title": "Plant Version"
+          },
+          "program_sha256": {
+            "type": "string",
+            "title": "Program Sha256"
+          },
+          "compiler": {
+            "$ref": "#/components/schemas/ToolIdentity"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/RuntimeIdentity"
+          },
+          "simulator_version": {
+            "type": "string",
+            "title": "Simulator Version"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/TraceTiming"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plant_version",
+          "program_sha256",
+          "compiler",
+          "runtime",
+          "simulator_version",
+          "seed",
+          "timing"
+        ],
+        "title": "Provenance"
+      },
+      "PumpParams": {
+        "properties": {
+          "flow_lps": {
+            "type": "number",
+            "title": "Flow Lps"
+          },
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "feedback_delay_s": {
+            "type": "number",
+            "title": "Feedback Delay S",
+            "default": 0.2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "flow_lps",
+          "tank"
+        ],
+        "title": "PumpParams"
+      },
+      "PumpSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "pump",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/PumpParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/DriveBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "PumpSpec"
+      },
+      "Reference": {
+        "properties": {
+          "golden": {
+            "type": "string",
+            "title": "Golden"
+          },
+          "known_bad": {
+            "items": {
+              "$ref": "#/components/schemas/KnownBad"
+            },
+            "type": "array",
+            "title": "Known Bad",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "golden"
+        ],
+        "title": "Reference"
+      },
+      "RuntimeIdentity": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "image"
+        ],
+        "title": "RuntimeIdentity"
+      },
+      "SafetyRuleExpression": {
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "expression": {
+            "type": "string",
+            "title": "Expression",
+            "description": "The rule as evaluated in that scenario."
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario",
+          "expression"
+        ],
+        "title": "SafetyRuleExpression"
+      },
+      "Scale": {
+        "properties": {
+          "raw_min": {
+            "type": "integer",
+            "title": "Raw Min"
+          },
+          "raw_max": {
+            "type": "integer",
+            "title": "Raw Max"
+          },
+          "eng_min": {
+            "type": "number",
+            "title": "Eng Min"
+          },
+          "eng_max": {
+            "type": "number",
+            "title": "Eng Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "raw_min",
+          "raw_max",
+          "eng_min",
+          "eng_max"
+        ],
+        "title": "Scale"
+      },
+      "Scenario": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          },
+          "faults": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Faults",
+            "default": []
+          },
+          "actions": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PressAction"
+                },
+                {
+                  "$ref": "#/components/schemas/SetAction"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "description",
+          "duration_s"
+        ],
+        "title": "Scenario"
+      },
+      "ScenarioSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "description",
+          "duration_s"
+        ],
+        "title": "ScenarioSummary"
+      },
+      "SensorFailureFault": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "sensor_failure",
+            "title": "Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "at_s": {
+            "type": "number",
+            "title": "At S",
+            "default": 0.0
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "reads": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high"
+            ],
+            "title": "Reads"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "description",
+          "target",
+          "reads"
+        ],
+        "title": "SensorFailureFault"
+      },
+      "SetAction": {
+        "properties": {
+          "at_s": {
+            "type": "number",
+            "title": "At S"
+          },
+          "set": {
+            "type": "string",
+            "title": "Set"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at_s",
+          "set",
+          "value"
+        ],
+        "title": "SetAction"
+      },
+      "StuckSensorFault": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "stuck_sensor",
+            "title": "Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "at_s": {
+            "type": "number",
+            "title": "At S",
+            "default": 0.0
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "description",
+          "target",
+          "value"
+        ],
+        "title": "StuckSensorFault"
+      },
+      "Table": {
+        "type": "string",
+        "enum": [
+          "discrete_inputs",
+          "coils",
+          "input_registers",
+          "holding_registers"
+        ],
+        "title": "Table",
+        "description": "The four Modbus tables (ADR-0004)."
+      },
+      "TankParams": {
+        "properties": {
+          "capacity_l": {
+            "type": "number",
+            "title": "Capacity L"
+          },
+          "initial_l": {
+            "type": "number",
+            "title": "Initial L",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "capacity_l"
+        ],
+        "title": "TankParams"
+      },
+      "TankSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "tank",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/TankParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params"
+        ],
+        "title": "TankSpec"
+      },
+      "Timing": {
+        "properties": {
+          "step_ms": {
+            "type": "integer",
+            "title": "Step Ms",
+            "default": 50
+          },
+          "scan_ms": {
+            "type": "integer",
+            "title": "Scan Ms",
+            "default": 20
+          },
+          "poll_ms": {
+            "type": "integer",
+            "title": "Poll Ms",
+            "default": 20
+          },
+          "startup_s": {
+            "type": "number",
+            "title": "Startup S",
+            "default": 2.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Timing"
+      },
+      "ToolIdentity": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "ToolIdentity"
       },
       "ToolchainComponent": {
         "properties": {
@@ -479,6 +2242,368 @@
           "runtime"
         ],
         "title": "ToolchainInfo"
+      },
+      "Trace": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version",
+            "default": 1
+          },
+          "plant": {
+            "$ref": "#/components/schemas/TracePlant"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "faults": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Faults"
+          },
+          "step_ms": {
+            "type": "integer",
+            "title": "Step Ms"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "t_ms": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "T Ms"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/TraceSignal"
+            },
+            "type": "array",
+            "title": "Signals"
+          },
+          "events": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActionEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/FaultEvent"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "assertions": {
+            "items": {
+              "$ref": "#/components/schemas/AssertionResult"
+            },
+            "type": "array",
+            "title": "Assertions"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed"
+            ],
+            "title": "Outcome"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/TraceStats"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plant",
+          "scenario",
+          "faults",
+          "step_ms",
+          "duration_ms",
+          "t_ms",
+          "signals",
+          "events",
+          "assertions",
+          "outcome",
+          "provenance",
+          "stats"
+        ],
+        "title": "Trace",
+        "description": "One scenario run (`trace.v1`)."
+      },
+      "TraceFailure": {
+        "properties": {
+          "start_ms": {
+            "type": "integer",
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "type": "integer",
+            "title": "End Ms",
+            "description": "Exclusive."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start_ms",
+          "end_ms",
+          "message"
+        ],
+        "title": "TraceFailure"
+      },
+      "TracePlant": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The plant's version hash, `sha256:` + 64 hex digits."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "TracePlant"
+      },
+      "TraceSignal": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "An I/O tag, or `<component>.<state>` for plant state."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output",
+              "state"
+            ],
+            "title": "Kind"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOOL",
+              "INT",
+              "REAL"
+            ],
+            "title": "Type"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "plant",
+              "plc"
+            ],
+            "title": "Source"
+          },
+          "iec_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iec Location"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "faulted": {
+            "type": "boolean",
+            "title": "Faulted",
+            "description": "True when an active fault overrides or freezes it."
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "One value per entry of `t_ms`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "type",
+          "source",
+          "iec_location",
+          "unit",
+          "faulted",
+          "values"
+        ],
+        "title": "TraceSignal"
+      },
+      "TraceStats": {
+        "properties": {
+          "modbus_requests": {
+            "type": "integer",
+            "title": "Modbus Requests"
+          },
+          "late_steps": {
+            "type": "integer",
+            "title": "Late Steps"
+          },
+          "scan_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Count",
+            "description": "Null: Runtime v4 does not expose a scan count."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "modbus_requests",
+          "late_steps",
+          "scan_count"
+        ],
+        "title": "TraceStats"
+      },
+      "TraceTiming": {
+        "properties": {
+          "step_ms": {
+            "type": "integer",
+            "title": "Step Ms"
+          },
+          "scan_ms": {
+            "type": "integer",
+            "title": "Scan Ms"
+          },
+          "poll_ms": {
+            "type": "integer",
+            "title": "Poll Ms"
+          },
+          "estop_budget_ms": {
+            "type": "integer",
+            "title": "Estop Budget Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step_ms",
+          "scan_ms",
+          "poll_ms",
+          "estop_budget_ms"
+        ],
+        "title": "TraceTiming"
+      },
+      "ValveParams": {
+        "properties": {
+          "flow_lps": {
+            "type": "number",
+            "title": "Flow Lps"
+          },
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "travel_s": {
+            "type": "number",
+            "title": "Travel S",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "flow_lps",
+          "tank"
+        ],
+        "title": "ValveParams"
+      },
+      "ValveSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "valve",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/ValveParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/CommandBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "ValveSpec"
       }
     }
   }

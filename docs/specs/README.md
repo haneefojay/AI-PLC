@@ -14,6 +14,7 @@ these documents.
 | `io-spec.md` + `schemas/io-spec.schema.json` | The structured I/O specification confirmed by the user | Agent, web, API | B5 | Planned |
 | [`api-conventions.md`](api-conventions.md) + `apps/api/openapi.json` | Error envelope, request ids, idempotency, pagination; REST and WebSocket contracts | Web, API | B0 | Accepted |
 | [`toolchain.md`](toolchain.md) + `apps/api/openapi.json` | `toolchain.v1`: compile ST and return compiler diagnostics; pinned toolchain versions | Web (F1), API | B1 | Accepted |
+| [`plants.md`](plants.md) + `apps/api/openapi.json` | `plants.v1`: reference plant catalogue, definitions with the fixed safety rules applied, golden `trace.v1` traces | Web (F2), API | B2 | Accepted |
 | `ladder-model.md` + `schemas/ladder.schema.json` | Ladder elements, addressing, naming rules | Agent, compiler, renderer | B6 | Planned |
 | `benchmark.md` | Task format, scoring rules, reporting | Evaluation | B7 | Planned |
 | `deploy-protocol.md` + `schemas/target-profile.schema.json` | Target profiles, deploy request, approval, audit record | API, worker, web | B9 | Planned |
