@@ -92,6 +92,21 @@ describe("AppShell", () => {
   });
 });
 
+describe("AppShell status bar slot", () => {
+  it("renders the status bar below the main region, as the contentinfo landmark", () => {
+    mockFetch(async () => Response.json({ status: "ok", version: "0.1.0" }));
+    render(
+      wrap(
+        <AppShell statusBar={<StatusBar start={<StatusBarItem>Online</StatusBarItem>} />}>
+          content
+        </AppShell>,
+      ),
+    );
+    const bar = screen.getByRole("contentinfo", { name: "Status" });
+    expect(screen.getByRole("main")).not.toContainElement(bar);
+  });
+});
+
 describe("StatusBar", () => {
   it("is a labelled footer whose items carry a tone and whose details open on click", () => {
     const onClick = vi.fn();

@@ -286,8 +286,70 @@ function PlaygroundView() {
     </EditorBanner>
   ) : null;
 
+  const statusBar = (
+    <StatusBar
+      start={
+        <>
+          {compile.online ? (
+            <StatusBarItem>
+              <CircleIcon aria-hidden="true" />
+              Online
+            </StatusBarItem>
+          ) : (
+            <StatusBarItem tone="danger">
+              <WifiOffIcon aria-hidden="true" />
+              Offline · edits kept in this browser
+            </StatusBarItem>
+          )}
+          <StatusBarItem
+            tone={doc ? barTone(compileStatus.tone) : "neutral"}
+            data-testid="status-compile"
+          >
+            <CompileIcon aria-hidden="true" className={cn(compileStatus.busy && "animate-spin")} />
+            {doc ? compileStatus.label : "Not compiled"}
+          </StatusBarItem>
+          {doc && cursor ? (
+            <StatusBarItem>
+              Ln {cursor.line}, Col {cursor.column}
+            </StatusBarItem>
+          ) : null}
+        </>
+      }
+      end={
+        <>
+          {doc ? (
+            <>
+              <StatusBarItem className="border-r-0 border-l">Structured Text</StatusBarItem>
+              <StatusBarItem
+                className="border-r-0 border-l"
+                tone={
+                  bytes > MAX_SOURCE_BYTES
+                    ? "danger"
+                    : bytes > SIZE_WARNING_BYTES
+                      ? "warning"
+                      : "neutral"
+                }
+              >
+                UTF-8 · {formatKiB(bytes)} of 64 KiB
+              </StatusBarItem>
+            </>
+          ) : null}
+          <StatusBarButton
+            onClick={() => {
+              setDockTab("compiler");
+            }}
+            disabled={!doc}
+            aria-label={`${compilerLabel ?? "Compiler"}: show compiler details`}
+          >
+            {compilerLabel ?? "Compiler"}
+          </StatusBarButton>
+        </>
+      }
+    />
+  );
+
   return (
-    <AppShell breadcrumb={<Breadcrumb fileName={doc?.fileName ?? null} />}>
+    <AppShell breadcrumb={<Breadcrumb fileName={doc?.fileName ?? null} />} statusBar={statusBar}>
       <h1 className="sr-only">Playground</h1>
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel
@@ -412,69 +474,6 @@ function PlaygroundView() {
           )}
         </ResizablePanel>
       </ResizablePanelGroup>
-
-      <StatusBar
-        start={
-          <>
-            {compile.online ? (
-              <StatusBarItem>
-                <CircleIcon aria-hidden="true" />
-                Online
-              </StatusBarItem>
-            ) : (
-              <StatusBarItem tone="danger">
-                <WifiOffIcon aria-hidden="true" />
-                Offline · edits kept in this browser
-              </StatusBarItem>
-            )}
-            <StatusBarItem
-              tone={doc ? barTone(compileStatus.tone) : "neutral"}
-              data-testid="status-compile"
-            >
-              <CompileIcon
-                aria-hidden="true"
-                className={cn(compileStatus.busy && "animate-spin")}
-              />
-              {doc ? compileStatus.label : "Not compiled"}
-            </StatusBarItem>
-            {doc && cursor ? (
-              <StatusBarItem>
-                Ln {cursor.line}, Col {cursor.column}
-              </StatusBarItem>
-            ) : null}
-          </>
-        }
-        end={
-          <>
-            {doc ? (
-              <>
-                <StatusBarItem className="border-r-0 border-l">Structured Text</StatusBarItem>
-                <StatusBarItem
-                  className="border-r-0 border-l"
-                  tone={
-                    bytes > MAX_SOURCE_BYTES
-                      ? "danger"
-                      : bytes > SIZE_WARNING_BYTES
-                        ? "warning"
-                        : "neutral"
-                  }
-                >
-                  UTF-8 · {formatKiB(bytes)} of 64 KiB
-                </StatusBarItem>
-              </>
-            ) : null}
-            <StatusBarButton
-              onClick={() => {
-                setDockTab("compiler");
-              }}
-              disabled={!doc}
-              aria-label={`${compilerLabel ?? "Compiler"}: show compiler details`}
-            >
-              {compilerLabel ?? "Compiler"}
-            </StatusBarButton>
-          </>
-        }
-      />
 
       <input
         ref={fileInputRef}

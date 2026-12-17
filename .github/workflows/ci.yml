@@ -32,7 +32,7 @@ jobs:
   integration:
     name: PLC toolchain integration (Docker)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -49,9 +49,37 @@ jobs:
       - name: Start OpenPLC Runtime v4
         run: make plc-up
       - run: make integration
+      # Roadmap P1: the editor shows the real compiler's diagnostics. Drive the playground in a
+      # browser against the API and the compiler image built above.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @aiplc/web exec playwright install --with-deps chromium
+      - name: Start the API
+        working-directory: apps/api
+        env:
+          AIPLC_API_CORS_ORIGINS: '["http://localhost:3100"]'
+        run: |
+          nohup uv run fastapi run --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:8000/health && exit 0
+            sleep 1
+          done
+          echo "The API did not start"; exit 1
+      - name: Playground against the real compiler
+        env:
+          AIPLC_API_URL: http://localhost:8000
+        run: pnpm --filter @aiplc/web exec playwright test playground.live
       - name: Runtime logs
         if: failure()
         run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300
+      - name: API logs
+        if: failure()
+        run: tail -n 300 "$RUNNER_TEMP/api.log" || true
 
   web:
     name: Web (lint, types, tests, build)

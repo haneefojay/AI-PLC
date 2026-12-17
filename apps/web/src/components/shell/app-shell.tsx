@@ -5,8 +5,17 @@ import { NavRail } from "./nav-rail";
 
 export const MAIN_CONTENT_ID = "main-content";
 
+export interface AppShellProps extends AppHeaderProps {
+  children: ReactNode;
+  /**
+   * The status bar (design spec §5.8), across the bottom of the window below the navigation and
+   * the main region, so it is the page's contentinfo landmark.
+   */
+  statusBar?: ReactNode;
+}
+
 /** Header, navigation rail and the main region, with a skip link for keyboard users. */
-export function AppShell({ children, breadcrumb }: { children: ReactNode } & AppHeaderProps) {
+export function AppShell({ children, breadcrumb, statusBar }: AppShellProps) {
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-canvas text-fg">
       <a
@@ -22,6 +31,7 @@ export function AppShell({ children, breadcrumb }: { children: ReactNode } & App
           {children}
         </main>
       </div>
+      {statusBar}
     </div>
   );
 }

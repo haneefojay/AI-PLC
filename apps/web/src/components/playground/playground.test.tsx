@@ -48,10 +48,19 @@ vi.mock("@/components/editor/st-editor", () => ({
 
 // The shell's header polls the API; the playground's own content is what is tested here.
 vi.mock("@/components/shell/app-shell", () => ({
-  AppShell: ({ children, breadcrumb }: { children: ReactNode; breadcrumb?: ReactNode }) => (
+  AppShell: ({
+    children,
+    breadcrumb,
+    statusBar,
+  }: {
+    children: ReactNode;
+    breadcrumb?: ReactNode;
+    statusBar?: ReactNode;
+  }) => (
     <div>
       <nav aria-label="Breadcrumb">{breadcrumb}</nav>
       <main>{children}</main>
+      {statusBar}
     </div>
   ),
 }));

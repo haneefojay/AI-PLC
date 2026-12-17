@@ -1,0 +1,89 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The playground against the real compiler (roadmap P1: diagnostics come from STruC++, never a
+// client-side guess). Runs only when AIPLC_API_URL names a running API with the compiler image,
+// and the web build points at it (NEXT_PUBLIC_API_URL, default http://localhost:8000). The API
+// must allow the test origin, e.g. AIPLC_API_CORS_ORIGINS='["http://localhost:3100"]'.
+//
+//   AIPLC_API_URL=http://localhost:8000 pnpm test:e2e playground.live
+
+const API_URL = process.env.AIPLC_API_URL;
+test.skip(!API_URL, "AIPLC_API_URL is not set: no real compiler to test against");
+// Real compiles take about 2 s each and share one rate limit: run these one at a time.
+test.describe.configure({ mode: "serial", timeout: 90_000 });
+
+const EXAMPLES = [
+  ["motor_start_stop", "Motor start/stop latch"],
+  ["tank_fill", "Tank fill with interlocks"],
+  ["aeration_timer", "Timed aeration"],
+  ["batch_counter", "Batch counter"],
+  ["sbr_sequence", "SBR sequence"],
+] as const;
+
+const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Editor" });
+const statusBar = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
+
+async function editCopy(page: Page, title: string) {
+  await page.goto("/playground");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page
+    .getByRole("button", { name: new RegExp(title) })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Edit a copy" }).click();
+  await expect(page.locator(".monaco-editor .view-lines").first()).toBeVisible();
+}
+
+test.beforeAll(async ({ request }) => {
+  const info = await request.get(`${API_URL}/v1/toolchain/info`);
+  expect(info.ok(), `GET ${API_URL}/v1/toolchain/info`).toBeTruthy();
+});
+
+test("a typed error is marked on its line with the compiler's message, and clears when fixed", async ({
+  page,
+}) => {
+  await editCopy(page, "Tank fill with interlocks");
+  const editor = page.locator(".monaco-editor").first();
+
+  // Append a program that uses an undeclared variable on line 20.
+  await editor.locator(".view-lines").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("\nPROGRAM extra\n  ghost := 1;\nEND_PROGRAM\n");
+  await page.keyboard.press("ControlOrMeta+B");
+
+  await expect(toolbar(page).getByText("1 error")).toBeVisible({ timeout: 30_000 });
+  const option = page.getByRole("listbox", { name: /Problems/ }).getByRole("option");
+  await expect(option).toHaveCount(1);
+  await expect(option).toContainText("Ln 20, Col 3");
+  const message = (await option.locator(".font-mono").first().innerText()).trim();
+  expect(message).toMatch(/ghost/i);
+  // The same text, unchanged, at the end of line 20, with the gutter marker on that line.
+  await expect(editor.getByText(message, { exact: true })).toBeVisible();
+  const glyph = await editor.locator(".st-glyph-error").first().boundingBox();
+  const line20 = await editor.locator(".line-numbers", { hasText: /^20$/ }).first().boundingBox();
+  expect(Math.abs(glyph!.y - line20!.y)).toBeLessThan(2);
+
+  // Remove the appended lines (18 to 22) and compile again: the markers clear.
+  await editor.locator(".view-lines").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("F7");
+  await expect(toolbar(page).getByText("Compiled · 0 problems")).toBeVisible({ timeout: 30_000 });
+  await expect(editor.locator(".st-glyph-error")).toHaveCount(0);
+  await expect(page.getByTestId("problems-clean")).toContainText("No problems.");
+});
+
+for (const [id, title] of EXAMPLES) {
+  test(`the ${id} example compiles clean`, async ({ page }) => {
+    await editCopy(page, title);
+    await toolbar(page)
+      .getByRole("button", { name: /^Compile/ })
+      .click();
+    await expect(toolbar(page).getByText("Compiled · 0 problems")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(statusBar(page)).toContainText(/Compiled \d\d:\d\d:\d\d/);
+  });
+}

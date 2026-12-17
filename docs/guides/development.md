@@ -78,6 +78,8 @@ make plc-down
 | Web production build | `pnpm build` |
 | Format everything | `make format` |
 | Web end-to-end tests (Playwright, production build) | `make e2e` (first run: `pnpm --filter @aiplc/web exec playwright install chromium`) |
+| Playground against the real compiler (Playwright) | Build the compiler image, start the API with `AIPLC_API_CORS_ORIGINS='["http://localhost:3100"]'`, then `AIPLC_API_URL=http://localhost:8000 pnpm --filter @aiplc/web exec playwright test playground.live` (skipped when `AIPLC_API_URL` is unset; CI runs it in the Docker integration job) |
+| Playwright with an already-installed Chromium | Set `PLAYWRIGHT_CHROMIUM_PATH` to its executable |
 | Export the OpenAPI document and regenerate TypeScript contracts after API changes | `make openapi` (CI fails if either is stale) |
 
 ## Working on the code
