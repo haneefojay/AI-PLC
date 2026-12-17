@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, isApiError, isErrorResponse } from "./errors";
+import { ApiError, isApiError, isErrorResponse, parseRetryAfter } from "./errors";
 
 const REQUEST_ID = "0b9c2e5f8a3d4e7f9a1b2c3d4e5f6a7b";
 
@@ -90,5 +90,37 @@ describe("ApiError.fromNetworkError", () => {
     expect(error.cause).toBe(cause);
     expect(isApiError(error)).toBe(true);
     expect(isApiError(cause)).toBe(false);
+  });
+});
+
+describe("Retry-After", () => {
+  it("keeps the delay from a 429 envelope response", () => {
+    const error = ApiError.fromResponse(
+      response(429, { "Retry-After": "24" }),
+      envelope("rate_limited", true),
+    );
+    expect(error.retryAfterSeconds).toBe(24);
+  });
+
+  it("keeps the delay when the body is not an envelope", () => {
+    const error = ApiError.fromResponse(response(429, { "Retry-After": "7" }), null);
+    expect(error).toMatchObject({ code: "invalid_response", retryAfterSeconds: 7 });
+  });
+
+  it("is null without the header", () => {
+    expect(
+      ApiError.fromResponse(response(503), envelope("service_unavailable", true)),
+    ).toMatchObject({ retryAfterSeconds: null });
+  });
+
+  it.each([
+    ["delay-seconds", "30", 30],
+    ["padded", " 5 ", 5],
+    ["an HTTP date 12 s ahead", "Thu, 17 Dec 2026 10:00:12 GMT", 12],
+    ["an HTTP date in the past", "Thu, 17 Dec 2026 09:59:00 GMT", 0],
+    ["garbage", "soon", null],
+    ["a negative number", "-3", null],
+  ])("parses %s", (_label, value, expected) => {
+    expect(parseRetryAfter(value, Date.parse("Thu, 17 Dec 2026 10:00:00 GMT"))).toBe(expected);
   });
 });

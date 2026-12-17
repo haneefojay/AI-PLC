@@ -20,6 +20,8 @@ export interface ApiErrorInit {
   retryable: boolean;
   requestId: string | null;
   details?: Record<string, unknown>[] | null;
+  /** Seconds from the response's Retry-After header (429), when it gave a usable value. */
+  retryAfterSeconds?: number | null;
   cause?: unknown;
 }
 
@@ -34,6 +36,8 @@ export class ApiError extends Error {
   /** The request's X-Request-ID, for tracing a user-reported error in the API logs. */
   readonly requestId: string | null;
   readonly details: Record<string, unknown>[] | null;
+  /** How long the server asked the client to wait before retrying (Retry-After), in seconds. */
+  readonly retryAfterSeconds: number | null;
 
   constructor(init: ApiErrorInit) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });
@@ -42,11 +46,13 @@ export class ApiError extends Error {
     this.retryable = init.retryable;
     this.requestId = init.requestId;
     this.details = init.details ?? null;
+    this.retryAfterSeconds = init.retryAfterSeconds ?? null;
   }
 
   /** Build from an HTTP error response and its parsed body (which may not be an envelope). */
   static fromResponse(response: Response, body: unknown): ApiError {
     const headerRequestId = response.headers.get("X-Request-ID");
+    const retryAfterSeconds = parseRetryAfter(response.headers.get("Retry-After"));
     if (isErrorResponse(body)) {
       const { error } = body;
       return new ApiError({
@@ -56,6 +62,7 @@ export class ApiError extends Error {
         retryable: error.retryable,
         requestId: error.request_id || headerRequestId,
         details: error.details ?? null,
+        retryAfterSeconds,
       });
     }
     const fallback = fallbackForStatus(response.status);
@@ -65,6 +72,7 @@ export class ApiError extends Error {
       status: response.status,
       retryable: fallback.retryable,
       requestId: headerRequestId,
+      retryAfterSeconds,
     });
   }
 
@@ -111,4 +119,19 @@ function fallbackForStatus(status: number): { message: string; retryable: boolea
     message: `The API returned an unexpected response (HTTP ${status}).`,
     retryable: false,
   };
+}
+
+/**
+ * Parse a Retry-After header: delay-seconds or an HTTP date (RFC 9110 §10.2.3). Returns whole
+ * seconds from `now`, never negative, or null when the header is missing or unreadable.
+ */
+export function parseRetryAfter(value: string | null, now: number = Date.now()): number | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number.parseInt(trimmed, 10);
+  // An HTTP date always names the day ("Thu, 17 Dec 2026 …"); Date.parse alone accepts "-3".
+  if (!/^[A-Za-z]{3},/.test(trimmed)) return null;
+  const date = Date.parse(trimmed);
+  if (Number.isNaN(date)) return null;
+  return Math.max(0, Math.ceil((date - now) / 1000));
 }

@@ -11,3 +11,12 @@ export type ErrorBody = Schemas["ErrorBody"];
 export type ErrorCode = Schemas["ErrorCode"];
 
 export type HealthResponse = Schemas["HealthResponse"];
+
+/** `toolchain.v1` (docs/specs/toolchain.md). */
+export type CompileRequest = Schemas["CompileRequest"];
+export type CompileResult = Schemas["CompileResult"];
+export type CompilerName = Schemas["CompilerName"];
+export type Diagnostic = Schemas["Diagnostic"];
+export type DiagnosticSeverity = Diagnostic["severity"];
+export type ToolchainComponent = Schemas["ToolchainComponent"];
+export type ToolchainInfo = Schemas["ToolchainInfo"];
