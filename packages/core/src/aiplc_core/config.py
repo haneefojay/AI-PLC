@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     # can only be turned off explicitly, and never in production.
     plc_runtime_ca_file: Path | None = None
     plc_runtime_tls_verify: bool = True
+
+    @field_validator("plc_runtime_password", "plc_runtime_ca_file", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # `.env.example` lists these keys with empty values; an empty value means "not set".
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @model_validator(mode="after")
     def _runtime_tls_on_in_production(self) -> Self:
