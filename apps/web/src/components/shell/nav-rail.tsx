@@ -1,6 +1,12 @@
 "use client";
 
-import { CodeXmlIcon, FlaskConicalIcon, LayoutPanelLeftIcon, type LucideIcon } from "lucide-react";
+import {
+  CodeXmlIcon,
+  FactoryIcon,
+  FlaskConicalIcon,
+  LayoutPanelLeftIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,11 +21,13 @@ interface NavItem {
 
 /**
  * Primary navigation. Only routes that exist are listed (frontend-complete rule 4: unavailable
- * actions are not offered); later phases add Projects, Plants and Benchmark here.
+ * actions are not offered); later phases add Projects and Benchmark here. An item is current on
+ * its own route and the routes below it (`/plants/tank-fill-drain` is under Plants).
  */
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Workspace", icon: LayoutPanelLeftIcon },
   { href: "/playground", label: "Playground", icon: CodeXmlIcon },
+  { href: "/plants", label: "Plants", icon: FactoryIcon },
   ...(process.env.NODE_ENV !== "production"
     ? [{ href: "/workbench", label: "Component workbench", icon: FlaskConicalIcon }]
     : []),
@@ -33,7 +41,8 @@ export function NavRail() {
       className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border bg-panel py-2"
     >
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const current = pathname === href;
+        const current =
+          href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Tooltip key={href}>
             <TooltipTrigger asChild>

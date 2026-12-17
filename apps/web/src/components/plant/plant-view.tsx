@@ -1,0 +1,140 @@
+"use client";
+
+import type { DiagramLink } from "@aiplc/ts-contracts";
+import { useMemo } from "react";
+
+import type { TraceSnapshot } from "@/components/trace/trace-store";
+import { formatSeconds, indexAt } from "@/components/trace/trace-math";
+import { cn } from "@/lib/utils";
+
+import {
+  activeFaultIds,
+  deviceStates,
+  plantDescription,
+  type DeviceState,
+  type PlantModel,
+} from "./plant-model";
+import { FaultFrame, itemBox, labelRight, SymbolLabels, SymbolShape, type Box } from "./symbols";
+
+export interface PlantViewProps {
+  plant: PlantModel;
+  /** The trace being played or streamed; the drawing shows its sample at `cursorMs`. */
+  snapshot: TraceSnapshot;
+  cursorMs: number;
+  className?: string;
+}
+
+/**
+ * The plant drawn from its definition's diagram, showing every device's state at the cursor
+ * (design spec §11.4). Static: flow is shown by the energised device and its figure, so there is
+ * nothing to animate and reduced motion changes nothing.
+ */
+export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewProps) {
+  const diagram = plant.spec.diagram;
+  const k = Math.max(0, indexAt(snapshot.t, cursorMs));
+  const ms = snapshot.t[k] ?? 0;
+  const active = useMemo(() => activeFaultIds(snapshot.events, ms), [snapshot.events, ms]);
+  const states = useMemo(
+    () => deviceStates(plant, snapshot.byName, k, active),
+    // `revision` changes when a live chunk arrives at the same cursor index.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plant, snapshot.byName, snapshot.revision, k, active],
+  );
+
+  if (!diagram) {
+    return (
+      <p className={cn("p-3 text-body-md text-fg-muted", className)}>
+        This plant has no diagram layout, so it cannot be drawn. Its I/O map and the trace show
+        every value.
+      </p>
+    );
+  }
+
+  const byRef = new Map(states.map((s) => [s.ref, s]));
+  const boxes = new Map(diagram.items.map((it) => [it.ref, itemBox(it)]));
+  const ends = new Map(
+    diagram.items.map((it) => [it.ref, labelRight(it, byRef.get(it.ref)!, boxes.get(it.ref)!)]),
+  );
+
+  return (
+    <svg
+      data-slot="plant-view"
+      role="img"
+      aria-label={plantDescription(plant.spec.name, formatSeconds(ms), states)}
+      viewBox={`-8 -16 ${diagram.width + 30} ${diagram.height + 34}`}
+      preserveAspectRatio="xMidYMid meet"
+      className={cn("block size-full font-sans", className)}
+    >
+      <g data-part="links">
+        {diagram.links.map((link) => {
+          const a = boxes.get(link.from);
+          const b = boxes.get(link.to);
+          if (!a || !b) return null;
+          return (
+            <path
+              key={`${link.from}-${link.to}`}
+              d={linkPath(link, a, b, ends.get(link.from)!, plant)}
+              fill="none"
+              className="stroke-fg-muted"
+              strokeWidth={link.kind === "pipe" ? 2 : 1}
+              strokeDasharray={link.kind === "signal" ? "3 3" : undefined}
+            />
+          );
+        })}
+      </g>
+      {diagram.items.map((item) => {
+        const state = byRef.get(item.ref)!;
+        const box = boxes.get(item.ref)!;
+        const comp = plant.components.get(item.ref);
+        return (
+          <g
+            key={item.ref}
+            data-ref={item.ref}
+            data-state={stateKey(state)}
+            data-faulted={state.fault ? "true" : undefined}
+          >
+            <SymbolShape item={item} state={state} box={box} spec={plant.spec} />
+            <SymbolLabels item={item} state={state} box={box} name={comp?.name} />
+            <FaultFrame item={item} state={state} box={box} labelEnd={ends.get(item.ref)!} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** A short machine-readable state, for tests and styling hooks. */
+function stateKey(s: DeviceState): string {
+  if (s.symbol === "tank") return s.overflow ? "overflow" : "level";
+  if (s.pressed) return "pressed";
+  return s.on ? "on" : "off";
+}
+
+/** A point on a box's edge facing another box (links are orthogonal). */
+function anchor(b: Box, toward: Box): { x: number; y: number } {
+  const dx = toward.cx - b.cx;
+  const dy = toward.cy - b.cy;
+  if (Math.abs(dx) > Math.abs(dy)) return { x: dx > 0 ? b.x + b.w : b.x, y: b.cy };
+  return { x: b.cx, y: dy > 0 ? b.y + b.h : b.y };
+}
+
+/**
+ * Pipes run horizontally then vertically, entering a tank from above near its left wall and
+ * leaving from its bottom. Signal links are straight and dashed, and leave a side-labelled device
+ * after its labels, so they never cross text.
+ */
+function linkPath(link: DiagramLink, a: Box, b: Box, fromLabelEnd: number, plant: PlantModel) {
+  let p1 = anchor(a, b);
+  let p2 = anchor(b, a);
+  if (link.kind === "pipe") {
+    if (plant.components.get(link.to)?.type === "tank" && a.cy < b.y) p2 = { x: b.x + 14, y: b.y };
+    if (plant.components.get(link.from)?.type === "tank" && b.cy > a.y + a.h) {
+      p1 = { x: a.cx, y: a.y + a.h };
+    }
+    return `M${p1.x} ${p1.y} H${p2.x} V${p2.y}`;
+  }
+  if (p1.x === a.x + a.w && b.cx > a.cx) p1 = { x: Math.min(fromLabelEnd, p2.x - 8), y: a.cy };
+  return `M${p1.x} ${p1.y} L${p2.x} ${p2.y}`;
+}
+
+export type { DeviceState };

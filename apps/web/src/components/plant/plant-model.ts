@@ -1,0 +1,250 @@
+import type {
+  DiagramItem,
+  DiagramSymbol,
+  IoPoint,
+  PlantComponent,
+  PlantFault,
+  PlantSpec,
+  TraceEvent,
+  TraceSignal,
+} from "@aiplc/ts-contracts";
+
+import { formatNumber, formatValue, toEngineering } from "@/components/trace/trace-math";
+
+/** Lookups over a plant definition, built once per definition. */
+export interface PlantModel {
+  spec: PlantSpec;
+  io: ReadonlyMap<string, IoPoint>;
+  components: ReadonlyMap<string, PlantComponent>;
+  faults: ReadonlyMap<string, PlantFault>;
+  /** The E-stop input's tag, if the plant has one. */
+  estopTag: string | null;
+}
+
+export function plantModel(spec: PlantSpec): PlantModel {
+  return {
+    spec,
+    io: new Map(spec.io.map((p) => [p.tag, p])),
+    components: new Map(spec.components.map((c) => [c.id, c])),
+    faults: new Map(spec.faults.map((f) => [f.id, f])),
+    estopTag: spec.io.find((p) => p.role === "estop")?.tag ?? null,
+  };
+}
+
+/** Faults active at `ms`, in the order they came on, from the trace's `fault_on`/`fault_off` events. */
+export function activeFaultIds(events: readonly TraceEvent[], ms: number): string[] {
+  const on: string[] = [];
+  for (const e of events) {
+    if (e.t_ms > ms) break;
+    if (e.type === "fault_on" && !on.includes(e.fault)) on.push(e.fault);
+    if (e.type === "fault_off") {
+      const i = on.indexOf(e.fault);
+      if (i >= 0) on.splice(i, 1);
+    }
+  }
+  return on;
+}
+
+/** The I/O tag or component id a fault acts on (an E-stop fault acts on the E-stop input). */
+export function faultTarget(fault: PlantFault, model: Pick<PlantModel, "estopTag">): string | null {
+  return fault.type === "estop" ? model.estopTag : fault.target;
+}
+
+/** What a fault does, in a few words ("stuck at FALSE", "wire break, reads 0 %"). */
+export function faultWords(fault: PlantFault): string {
+  switch (fault.type) {
+    case "stuck_sensor":
+      return `stuck at ${typeof fault.value === "boolean" ? (fault.value ? "TRUE" : "FALSE") : fault.value}`;
+    case "sensor_failure":
+      return fault.reads === "low" ? "wire break, reads 0 %" : "short circuit, reads 100 %";
+    case "jammed_actuator":
+      return "jammed";
+    case "estop":
+      return "pressed by the scenario";
+  }
+}
+
+/** The I/O tags a diagram item stands for: itself, or the tags its component is bound to. */
+export function itemTags(ref: string, model: PlantModel): string[] {
+  const comp = model.components.get(ref);
+  if (comp && "bind" in comp) return Object.values(comp.bind).filter((t): t is string => !!t);
+  return model.io.has(ref) ? [ref] : [];
+}
+
+/** The fault active at the cursor that acts on this item, if any. */
+export function faultForItem(
+  ref: string,
+  model: PlantModel,
+  active: readonly string[],
+): PlantFault | undefined {
+  const tags = itemTags(ref, model);
+  for (const id of active) {
+    const fault = model.faults.get(id);
+    if (!fault) continue;
+    const target = faultTarget(fault, model);
+    if (target === ref || (target && tags.includes(target))) return fault;
+  }
+  return undefined;
+}
+
+/** Everything a symbol draws, at the cursor. */
+export interface DeviceState {
+  ref: string;
+  symbol: DiagramSymbol;
+  label: string;
+  /** The state in words; always shown next to the symbol (never colour alone). */
+  words: string;
+  /** Energised: running, open, lit. */
+  on: boolean;
+  /** Pushbuttons, selectors and the E-stop. */
+  pressed: boolean;
+  /** Tank level in % and overflow. */
+  levelPct?: number;
+  overflow?: boolean;
+  /** The I/O tag shown on a level switch's plate. */
+  tag?: string;
+  fault?: PlantFault;
+  /** What the faulted input should read, from the trace's `actual_signal` (trace-format.md §7). */
+  shouldRead?: string;
+}
+
+/** Reads a signal's sample; `undefined` when the trace does not carry it. */
+export type SampleReader = (name: string, k?: number) => boolean | number | undefined;
+
+export function sampleReader(
+  byName: ReadonlyMap<string, TraceSignal>,
+  cursor: number,
+): SampleReader {
+  return (name, k = cursor) => byName.get(name)?.values[k];
+}
+
+const num = (x: boolean | number | undefined) => Number(x ?? 0);
+
+/** One diagram item's state at sample `k`. */
+export function deviceState(
+  item: DiagramItem,
+  model: PlantModel,
+  byName: ReadonlyMap<string, TraceSignal>,
+  k: number,
+  active: readonly string[],
+): DeviceState {
+  const read = sampleReader(byName, k);
+  const comp = model.components.get(item.ref);
+  const label = item.label || comp?.name || item.ref;
+  const fault = faultForItem(item.ref, model, active);
+  const base = { ref: item.ref, symbol: item.symbol, label, on: false, pressed: false, fault };
+
+  switch (item.symbol) {
+    case "tank": {
+      const pct = num(read(`${item.ref}.level_pct`));
+      const litres = num(read(`${item.ref}.level_l`));
+      const overflow = Boolean(read(`${item.ref}.overflow`));
+      const words = overflow
+        ? `${pct.toFixed(0)} % · overflow`
+        : `${formatNumber(pct, "%")} · ${formatNumber(litres, "L")}`;
+      return { ...base, words, levelPct: pct, overflow };
+    }
+    case "valve": {
+      const pos = num(read(`${item.ref}.position`));
+      const prev = num(read(`${item.ref}.position`, Math.max(0, k - 1)));
+      const flow = num(read(`${item.ref}.flow_lps`));
+      let words =
+        pos >= 0.999
+          ? "open"
+          : pos <= 0.001
+            ? "closed"
+            : `${pos >= prev ? "opening" : "closing"} ${(pos * 100).toFixed(0)} %`;
+      if (flow > 0) words += ` · ${formatNumber(flow, "L/s")}`;
+      return { ...base, words, on: pos > 0.001 };
+    }
+    case "pump":
+    case "motor": {
+      const running = Boolean(read(`${item.ref}.running`));
+      const flow = item.symbol === "pump" ? num(read(`${item.ref}.flow_lps`)) : 0;
+      const words = running
+        ? flow > 0
+          ? `running · ${formatNumber(flow, "L/s")}`
+          : "running"
+        : "off";
+      return { ...base, words, on: running };
+    }
+    case "level_switch": {
+      const tag = comp && "bind" in comp && "output" in comp.bind ? comp.bind.output : item.ref;
+      const reads = Boolean(read(tag));
+      return {
+        ...base,
+        words: `reads ${reads ? "TRUE" : "FALSE"}`,
+        tag,
+        shouldRead: shouldRead(tag, byName, k, fault),
+      };
+    }
+    case "level_sensor": {
+      const tag = comp && "bind" in comp && "output" in comp.bind ? comp.bind.output : item.ref;
+      const point = model.io.get(tag);
+      const raw = read(tag);
+      // Under a fault the PLC's reading is the story, so show the register as the PLC sees it.
+      const words = fault
+        ? formatValue({ name: tag, type: "INT", unit: point?.unit ?? null }, raw, model)
+        : point?.scale && raw !== undefined
+          ? formatNumber(toEngineering(point, Number(raw)), point.unit)
+          : formatNumber(num(read(`${item.ref}.reading_pct`)), "%");
+      return { ...base, words, tag, shouldRead: shouldRead(tag, byName, k, fault) };
+    }
+    case "pushbutton":
+    case "selector": {
+      const pressed = Boolean(read(item.ref));
+      return { ...base, words: pressed ? "pressed" : "released", pressed };
+    }
+    case "estop": {
+      const point = model.io.get(item.ref);
+      const raw = Boolean(read(item.ref));
+      const pressed = point?.active === "low" ? !raw : raw;
+      return { ...base, words: pressed ? "PRESSED" : "released", pressed };
+    }
+    case "lamp": {
+      const on = Boolean(read(item.ref));
+      return { ...base, words: on ? "on" : "off", on };
+    }
+  }
+}
+
+/**
+ * "should read TRUE": only when the faulted tag's trace signal names an `actual_signal` and the
+ * two differ at the cursor. Never derived from the plant's bindings (trace-format.md §7).
+ */
+function shouldRead(
+  tag: string,
+  byName: ReadonlyMap<string, TraceSignal>,
+  k: number,
+  fault: PlantFault | undefined,
+): string | undefined {
+  const signal = byName.get(tag);
+  if (!fault || !signal?.actual_signal) return undefined;
+  const actual = byName.get(signal.actual_signal)?.values[k];
+  const reads = signal.values[k];
+  if (actual === undefined || Boolean(actual) === Boolean(reads)) return undefined;
+  return actual ? "TRUE" : "FALSE";
+}
+
+/** Every item's state at the cursor, in diagram order. */
+export function deviceStates(
+  model: PlantModel,
+  byName: ReadonlyMap<string, TraceSignal>,
+  k: number,
+  active: readonly string[],
+): DeviceState[] {
+  return (model.spec.diagram?.items ?? []).map((item) =>
+    deviceState(item, model, byName, k, active),
+  );
+}
+
+/** The plant drawing's text equivalent: every device and its state, faults included. */
+export function plantDescription(name: string, seconds: string, states: readonly DeviceState[]) {
+  const parts = states.map((s) => {
+    let text = `${s.label} ${s.words}`;
+    if (s.fault) text += `, fault injected: ${faultWords(s.fault)}`;
+    if (s.shouldRead) text += `, should read ${s.shouldRead}`;
+    return text;
+  });
+  return `${name} at ${seconds} s: ${parts.join("; ")}.`;
+}

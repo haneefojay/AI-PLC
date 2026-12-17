@@ -12,3 +12,4 @@ export { createQueryClient, retryDelay, shouldRetry } from "./query";
 export { newRequestId } from "./request-id";
 export { apiBaseUrl, apiUrl } from "./url";
 export { compileSource, MAX_SOURCE_BYTES, sourceBytes, toolchainInfoQuery } from "./toolchain";
+export { plantQuery, plantsQuery, PLANT_STALE_MS, referenceTraceQuery } from "./plants";
