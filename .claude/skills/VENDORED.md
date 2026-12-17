@@ -24,5 +24,6 @@ uvx library-skills install --skill fastapi --yes --claude
 
 ## Project skills
 
-Project-specific skills (Structured Text style, ladder model, plant authoring)
+Project skills written for this repository: `ai-plc-ui` (UI rules) and `start-phase` (the
+`/start-phase` command). Further project-specific skills (Structured Text style, ladder model, plant authoring)
 are added next to these as their specs are written (see `docs/roadmaps/`).

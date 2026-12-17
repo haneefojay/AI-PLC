@@ -37,6 +37,11 @@ Never skip a phase silently.
 
 ### Starting a phase (agents and humans)
 
+In Claude Code, run **`/start-phase`** (next phase in the order) or **`/start-phase B1`** (a
+specific phase). It performs the steps below and proposes a plan before writing code. Other
+tools follow the same steps by hand.
+
+
 1. Read `AGENTS.md`, then this index, then the phase's own section in its roadmap.
 2. Check the phase's **gating ADRs** (§7). If one is `Proposed` or missing, stop and get the
    decision first. Building on an undecided question is building on a guess.

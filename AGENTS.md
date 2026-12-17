@@ -125,6 +125,7 @@ Project skills live in `.claude/skills/` (mirrored in `.agents/skills/`).
 | API code in `apps/api` | `fastapi` | Follow it for path operations, dependencies, responses and tooling. |
 | Visual direction | `frontend-design` | Only as directed by `ai-plc-ui`. |
 | Design tokens and UX lookups | `ui-ux-pro-max` | Only as directed by `ai-plc-ui`. |
+| Starting or resuming a roadmap phase | `start-phase` | Run as `/start-phase` (next phase) or `/start-phase B1`. |
 
 ## Part 4. Working from the roadmaps
 
