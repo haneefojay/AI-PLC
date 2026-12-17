@@ -70,7 +70,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | --- | --------------------------------------------- | ------------ | ---------------------------------- | ----------- |
 | F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | COMPLETE    |
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
-| F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | NOT STARTED |
+| F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | IN PROGRESS |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
@@ -370,7 +370,7 @@ B1 published; B1 sandboxed compile reachable from the dev API.
 
 # F2 — Plant Catalogue, Plant View & Trace Viewer
 
-**Status:** NOT STARTED · **Backend pair:** B2 · **Can start before backend:** symbols and viewer with schema-conforming fixtures · **Target window:** 14–20 Jan
+**Status:** IN PROGRESS (`feature/f2-plant-trace-viewer`, 17 Dec) · **Backend pair:** B2 · **Can start before backend:** symbols and viewer with schema-conforming fixtures · **Target window:** 14–20 Jan
 
 ## Objective
 
