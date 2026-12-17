@@ -174,6 +174,20 @@ B0 DoD item 6 (OpenAPI export and envelope).
 
 - Marketing site beyond a simple landing.
 
+## Progress notes (2026-12-17, phase open)
+
+- **Started before B0 closed.** B0's only open item is the laptop `docker compose` check, which F0
+  does not use; F0 consumes only the OpenAPI document and error envelope (B0 DoD 6, done).
+- **Decided:** one hued brand accent for primary actions and focus; Atkinson Hyperlegible Next and
+  Mono (self-hosted); magenta for "energised"; ISA-101 neutral surfaces and IEC 60073 semantic
+  colours per the `ai-plc-ui` skill.
+- **Pending (blocks tokens, primitives, shell and workbench):** the full colour palette, which
+  Haneef is preparing with an external design tool. It is checked against `ai-plc-ui` §3 and the
+  AA contrast test before use.
+- **Done on the branch:** `@aiplc/ts-contracts` with a drift check (CI and `make check`); typed
+  client, `ApiError`, TanStack Query defaults; Playwright smoke test in CI; `/workbench` 404 in
+  production; raw-colour lint rule; component test setup; self-hosted fonts.
+
 ---
 
 # F1 — Structured Text Editor & Compile Feedback
