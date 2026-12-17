@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { AppShell } from "@/components/shell/app-shell";
+import { Workbench } from "@/components/workbench/workbench";
+
 export const metadata: Metadata = {
   title: "Component workbench · Zoralogic",
   robots: { index: false },
@@ -13,9 +16,10 @@ export default function WorkbenchPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">Component workbench</h1>
-      <p>Primitives appear here once the design system is approved.</p>
-    </main>
+    <AppShell>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <Workbench />
+      </div>
+    </AppShell>
   );
 }
