@@ -5,7 +5,9 @@
 | [Product overview](product/overview.md) | Problem, users, scope, success criteria and safety position |
 | [Architecture overview](architecture/overview.md) | System context, containers, the verification loop, data flow and security model |
 | [Architecture decision records](adr/README.md) | Why the main technical choices were made, one decision per record |
-| [Roadmap](roadmap.md) | Milestones, exit criteria and what is cut first if time runs short |
+| [Roadmap index](roadmaps/roadmap-index.md) | How to use the roadmaps, phase pairing, contracts, critical path, cut list |
+| [Backend roadmap](roadmaps/backend-roadmap.md) | Backend phases `B0`–`B12`: endpoints, data, jobs, security, tests, Definition of Done |
+| [Frontend roadmap](roadmaps/frontend-roadmap.md) | Frontend phases `F0`–`F12`: screens, state, API calls, accessibility, tests, Definition of Done |
 | [Specifications](specs/README.md) | Contracts written before the code that depends on them |
 | [Development guide](guides/development.md) | Setting up, running and testing the project locally |
 | [Glossary](glossary.md) | PLC, automation and project terms |

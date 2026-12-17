@@ -5,8 +5,8 @@ body:
   - type: input
     id: milestone
     attributes:
-      label: Roadmap milestone
-      description: For example M2 (see docs/roadmap.md). Leave blank if unplanned.
+      label: Roadmap phase
+      description: For example B2 or F4 (see docs/roadmaps/). Leave blank if unplanned.
   - type: textarea
     id: problem
     attributes:

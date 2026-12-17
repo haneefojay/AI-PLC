@@ -10,8 +10,8 @@ mid-cycle. When a check fails, the agent reads the trace, fixes the program and 
 Verified programs can be exported in vendor-neutral formats or deployed to a controller after
 a person approves the deployment on site.
 
-> **Status:** early development (milestone M0, project foundation). See the
-> [roadmap](docs/roadmap.md).
+> **Status:** early development (phase B0, project foundation). See the
+> [roadmap index](docs/roadmaps/roadmap-index.md).
 
 > **Safety:** generated programs are drafts for review by a qualified engineer. They are not
 > certified for safety-critical use, and verification shows that a program behaved correctly
@@ -77,7 +77,7 @@ Full instructions, including running without `make`: [development guide](docs/gu
 - [Product overview](docs/product/overview.md)
 - [Architecture overview](docs/architecture/overview.md)
 - [Architecture decision records](docs/adr/README.md)
-- [Roadmap](docs/roadmap.md)
+- [Roadmaps](docs/roadmaps/roadmap-index.md) (index, backend, frontend)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
 ## Licence

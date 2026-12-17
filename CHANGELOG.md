@@ -14,4 +14,5 @@ All notable changes to this project are documented here. The format follows
 - Local services (Postgres, Redis) via Docker Compose.
 - CI for linting, type checking, tests, build and repository rules; Dependabot.
 - Documentation: product overview, architecture overview, architecture decision records,
-  roadmap and development guide.
+  development guide, and paired roadmaps (index, backend phases `B0`–`B12`, frontend phases
+  `F0`–`F12`).

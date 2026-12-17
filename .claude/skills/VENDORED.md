@@ -25,4 +25,4 @@ uvx library-skills install --skill fastapi --yes --claude
 ## Project skills
 
 Project-specific skills (Structured Text style, ladder model, plant authoring)
-are added next to these as their specs are written (see `docs/roadmap.md`).
+are added next to these as their specs are written (see `docs/roadmaps/`).

@@ -1,6 +1,6 @@
 # ADR-0003: Compile with STruC++ and execute on OpenPLC Runtime v4, behind adapters
 
-- **Status:** Accepted, subject to the M1 validation spike
+- **Status:** Accepted, subject to the B1 validation spike
 - **Date:** 2026-12-17
 - **Deciders:** Ojutalayo Haneef Abiola
 
@@ -40,7 +40,7 @@ a hosted product.
 
 Use STruC++ for compilation (also as the fast first check in the agent loop) and OpenPLC
 Runtime v4 for execution. Both sit behind adapters in `packages/plc` with pinned versions, so
-the rest of the system never depends on their APIs directly. If the M1 spike shows the v4
+the rest of the system never depends on their APIs directly. If the B1 spike shows the v4
 upload path cannot be automated reliably, switch the execution adapter to OpenPLC v3 and
 record a superseding ADR.
 
@@ -48,4 +48,4 @@ record a superseding ADR.
 
 - The agent gets fast compile feedback from STruC++ without starting a runtime.
 - Upstream API changes are contained in one adapter; image versions are pinned.
-- Licence obligations for the hosted product must be reviewed before the public beta (M9).
+- Licence obligations for the hosted product must be reviewed before the public beta (B12).

@@ -165,7 +165,7 @@ Docker (`compose.yaml`); the API and worker run on the host; one run sandbox at 
 
 **Hosted beta**: web app on a static or edge host; API, worker, Postgres and Redis on a
 container host with Docker so run sandboxes can be started; worker count sets run
-concurrency. Hosting is a milestone of its own ([roadmap](../roadmap.md), M9).
+concurrency. Hosting is a milestone of its own (phase B12, [backend roadmap](../roadmaps/backend-roadmap.md)).
 
 **On site (reference rig)**: a laptop runs the OpenPLC runtime as a soft PLC; an Arduino Mega
 running Modbus RTU firmware acts as its I/O board; the rig runs on 12 V DC with a hardwired

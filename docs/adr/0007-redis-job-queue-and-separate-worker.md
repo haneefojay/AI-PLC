@@ -27,7 +27,7 @@ are published through Redis and forwarded to browsers over the API's WebSocket. 
 record is kept in Postgres. The number of workers sets run concurrency (one on a laptop).
 
 The queue library (candidates include arq and Taskiq, both asyncio-native) is chosen when the
-worker is implemented in M3, after checking maintenance status, and recorded in a follow-up
+worker is implemented in B4, after checking maintenance status, and recorded in a follow-up
 ADR. Redis is accessed through a small interface so the library can change.
 
 ## Consequences

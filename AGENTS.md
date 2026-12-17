@@ -121,7 +121,21 @@ Project skills live in `.claude/skills/` (mirrored in `.agents/skills/`).
 | Visual direction | `frontend-design` | Only as directed by `ai-plc-ui`. |
 | Design tokens and UX lookups | `ui-ux-pro-max` | Only as directed by `ai-plc-ui`. |
 
-## Part 4. Commands
+## Part 4. Working from the roadmaps
+
+The roadmaps in `docs/roadmaps/` drive all implementation work.
+
+- Read `docs/roadmaps/roadmap-index.md` first, then the phase's own section in
+  `backend-roadmap.md` or `frontend-roadmap.md`.
+- **One phase per session.** Never work a backend phase and a frontend phase in the same
+  session or pull request. Order: `Bn`, then `Fn`, then `Bn+1`.
+- Check the phase's gating ADRs; if one is Proposed or unwritten, stop and ask for the decision.
+- Branch per phase (`feature/b4-run-orchestration`); stay inside the phase's scope; record
+  anything else as Candidate / Deferred.
+- Close a phase only when its Definition of Done is met; tick the boxes, add Implementation
+  notes, update the status tables and `CHANGELOG.md`.
+
+## Part 5. Commands
 
 ```sh
 make setup   # dependencies, library skills, Git hooks

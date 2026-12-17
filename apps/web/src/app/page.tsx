@@ -1,6 +1,6 @@
 import { apiUrl } from "@/lib/api";
 
-// Placeholder until the application shell is designed (docs/roadmap.md, M4).
+// Placeholder until the application shell is designed (frontend roadmap, F0).
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-3 px-6">

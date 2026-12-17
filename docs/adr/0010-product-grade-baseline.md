@@ -14,14 +14,14 @@ especially when the product executes AI-generated code and spends money on AI ca
 
 From the first features:
 
-- **Authentication** with a managed provider (Clerk or Supabase Auth; chosen in M4).
+- **Authentication** with a managed provider (Clerk or Supabase Auth; chosen in B3, ADR-0013).
 - **Tenancy:** every record belongs to a user and an organisation.
 - **Isolation:** each run executes in a short-lived container with no network, CPU, memory
   and time limits, a non-root user and a read-only filesystem except a scratch directory.
 - **Cost control:** per-user limits on runs and AI spend, plus a global monthly budget cap.
 - **Observability:** structured logs from the start; error tracking (Sentry) before the beta.
 
-Before the public beta (M9): hosting, terms of use and privacy notice, an internal security
+Before the public beta (B12): hosting, terms of use and privacy notice, an internal security
 review, and clear labelling of generated programs as drafts.
 
 ## Consequences

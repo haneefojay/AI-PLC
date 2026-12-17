@@ -4,17 +4,18 @@ Contracts are written and reviewed before the code that depends on them. Prose s
 here; machine-readable schemas live in [`/schemas`](../../schemas) and are referenced from
 these documents.
 
-| Spec | Defines | Needed by | Milestone | Status |
+| Spec | Defines | Needed by | Phase | Status |
 | --- | --- | --- | --- | --- |
-| [Product overview](../product/overview.md) | Users, scope, success criteria | Everyone | M0 | Done |
-| `plant-format.md` + `schemas/plant.schema.json` | Plant definition: I/O map, components, state rules, operator actions, faults, assertions | Simulator, benchmark, agent | M2 | Planned |
-| `agent-tools.md` | Each agent tool's inputs, outputs and errors | Agent, worker | M3 | Planned |
-| `safety-rules.md` | Rules every generated program must obey, as fixed assertions | Agent, simulator | M3 | Planned |
-| `io-spec.md` + `schemas/io-spec.schema.json` | The structured I/O specification confirmed by the user | Agent, web, API | M3 | Planned |
-| `api.md` (generated OpenAPI + WebSocket events) | REST and WebSocket contract | Web, API | M4 | Planned |
-| `ladder-model.md` + `schemas/ladder.schema.json` | Ladder elements, addressing, naming rules | Agent, compiler, renderer | M5 | Planned |
-| `benchmark.md` | Task format, scoring rules, reporting | Evaluation | M6 | Planned |
-| `deploy-protocol.md` | Deploy request, approval, audit record | API, worker, web | M7 | Planned |
+| [Product overview](../product/overview.md) | Users, scope, success criteria | Everyone | B0 | Done |
+| `plant-format.md` + `schemas/plant.schema.json` | Plant definition: I/O map, components, state rules, operator actions, faults, assertions | Simulator, benchmark, agent | B2 | Planned |
+| `trace-format.md` + `schemas/trace.schema.json` | Simulation trace format and provenance | Simulator, web | B2 | Planned |
+| `agent-tools.md` | Each agent tool's inputs, outputs and errors | Agent, worker | B5 | Planned |
+| `safety-rules.md` | Rules every generated program must obey, as fixed assertions | Agent, simulator | B2 | Planned |
+| `io-spec.md` + `schemas/io-spec.schema.json` | The structured I/O specification confirmed by the user | Agent, web, API | B5 | Planned |
+| `api-conventions.md` + generated OpenAPI | Error envelope, request ids, idempotency, pagination; REST and WebSocket contracts | Web, API | B0 | Planned |
+| `ladder-model.md` + `schemas/ladder.schema.json` | Ladder elements, addressing, naming rules | Agent, compiler, renderer | B6 | Planned |
+| `benchmark.md` | Task format, scoring rules, reporting | Evaluation | B7 | Planned |
+| `deploy-protocol.md` + `schemas/target-profile.schema.json` | Target profiles, deploy request, approval, audit record | API, worker, web | B9 | Planned |
 
 ## Writing a spec
 

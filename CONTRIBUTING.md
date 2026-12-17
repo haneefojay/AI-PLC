@@ -5,7 +5,8 @@ how changes are made, reviewed and merged.
 
 ## Workflow
 
-1. Open or pick an issue. Each roadmap task is an issue labelled with its milestone.
+1. Open or pick an issue. Each roadmap phase is an issue labelled with its phase ID (`B4`, `F4`);
+   one branch and one pull request per phase (see `docs/roadmaps/roadmap-index.md`).
 2. Create a branch from `main` with an allowed prefix and a kebab-case name:
    `feature/`, `fix/`, `refactor/`, `test/`, `docs/`, `chore/`, `ci/`, `build/`, `perf/`,
    `spike/`, `release/`. Example: `feature/tank-level-component`.

@@ -1,6 +1,6 @@
 # ADR-0004: Model every plant as a Modbus slave polled by the PLC
 
-- **Status:** Proposed (to validate in M1)
+- **Status:** Proposed (to validate in B1)
 - **Date:** 2026-12-17
 - **Deciders:** Ojutalayo Haneef Abiola
 

@@ -1,0 +1,342 @@
+# Roadmap Index — AI PLC
+
+**Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Awaiting approval
+
+| Document                                       | Purpose                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| [`backend-roadmap.md`](./backend-roadmap.md)   | 13 backend phases, `B0`–`B12`                                    |
+| [`frontend-roadmap.md`](./frontend-roadmap.md) | 13 frontend phases, `F0`–`F12`                                   |
+| [`../adr/`](../adr/README.md)                  | Architecture decision records that gate phases (§7)              |
+| [`../specs/`](../specs/README.md)              | Contracts written before the code that depends on them           |
+| [`../architecture/overview.md`](../architecture/overview.md) | Containers, verification loop, run lifecycle, security model |
+
+---
+
+## 1. How to Use the Roadmaps
+
+The work is split into **backend phases** (`B0`–`B12`) and **frontend phases** (`F0`–`F12`) that
+are worked **alternately in pairs**. Separation of concerns is deliberate: one work session (one
+developer, or one agent session) takes **one phase**, never a backend and a frontend phase at
+once. A focused phase produces better code, cleaner pull requests and testable boundaries.
+
+### Working order
+
+```text
+B0 → F0 → B1 → F1 → B2 → F2 → B3 → F3 → B4 → F4 → B5 → F5 → B6 → F6 → B7 → F7   (proposal seminar)
+   → B8 → F8 → B9 → F9 → B10 → F10 → B11 → F11 → B12 → F12                         (progress seminars, final)
+```
+
+1. Finish backend phase `Bn`, including its Definition of Done and its published contract.
+2. Then build frontend phase `Fn`, which consumes exactly that contract. This proves the contract
+   end to end and gives a real UI to test against.
+3. Only then move to `Bn+1`.
+
+Deviation from this order is allowed only with a stated reason recorded in the phase's
+Implementation notes (for example, a frontend phase that can start before its backend, see §5).
+Never skip a phase silently.
+
+### Starting a phase (agents and humans)
+
+1. Read `AGENTS.md`, then this index, then the phase's own section in its roadmap.
+2. Check the phase's **gating ADRs** (§7). If one is `Proposed` or missing, stop and get the
+   decision first. Building on an undecided question is building on a guess.
+3. Read the phase's references and the specs it names. Write any spec the phase must produce
+   **before** the code that depends on it.
+4. Use the right skill: `fastapi` for backend phases, `ai-plc-ui` (mandatory) for frontend phases.
+5. Branch per phase: `feature/b4-run-orchestration`, `feature/f4-run-workspace`. Fixes found later
+   use `fix/…`.
+6. Work only inside the phase's scope. Useful ideas outside it are recorded as
+   **Candidate / Deferred** in the phase's Deferred items, not built.
+7. Close the phase only when every Definition of Done item is met (see §8). Tick the boxes, add
+   Implementation notes, update the status tables here and in the phase map, and add a
+   `CHANGELOG.md` entry.
+
+### Phase status legend
+
+`NOT STARTED` · `BLOCKED` (gating decision missing) · `IN PROGRESS` · `IN REVIEW` (PR open) ·
+`COMPLETE` · `PARTIAL` (closed with named, honestly-recorded gaps)
+
+---
+
+## 2. Current State
+
+| Item              | State                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| Product docs      | Product overview, architecture overview, 12 ADRs, glossary                                                    |
+| Backend roadmap   | Written, awaiting approval                                                                                    |
+| Frontend roadmap  | Written, awaiting approval                                                                                    |
+| `B0`              | **IN REVIEW** (PR #1): monorepo, Python workspace, CI, repository rules, docs. Two items remain (see B0 DoD)  |
+| `F0`              | NOT STARTED. The Next.js scaffold shipped with B0; the design system and API client are F0                    |
+| Everything else   | NOT STARTED                                                                                                   |
+| Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
+
+---
+
+## 3. Phase Pairing Map
+
+A pair is complete only when the backend phase, the frontend phase **and** the integration
+expectation in §4 are all satisfied.
+
+| Pair    | Backend                                      | Frontend                                 | Integration objective                                                                              |
+| ------- | -------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **P0**  | B0 Engineering Foundation & API Conventions   | F0 Frontend Foundation & Design System   | Shared conventions, error envelope and generated types compile end to end; the design system is approved |
+| **P1**  | B1 PLC Toolchain & Runtime Adapter            | F1 Structured Text Editor & Compile Feedback | A user types Structured Text and sees real compiler diagnostics in the editor                  |
+| **P2**  | B2 Simulation Engine & Reference Plants       | F2 Plant Catalogue, Plant View & Trace Viewer | A reference plant and its golden-program trace render and play back in the browser            |
+| **P3**  | B3 Accounts, Organisations & Projects         | F3 Authentication & Projects Workspace   | A user signs in, lands in their organisation and manages projects; no tenant sees another's       |
+| **P4**  | B4 Run Orchestration & Sandbox                | F4 Run Workspace (manual verification)   | **A hand-written program is verified against a plant with faults, live, with a trustworthy report** |
+| **P5**  | B5 AI Agent: I/O Spec & Verify-and-Fix Loop    | F5 Describe, Confirm Spec & Agent Runs   | **A plain-English description becomes a verified program within the round cap**                   |
+| **P6**  | B6 Ladder Model & Compiler                    | F6 Ladder Diagram View                   | Every generated program shows as ladder and Structured Text that never disagree                    |
+| **P7**  | B7 Wastewater Plant & Benchmark v0            | F7 Reports, Benchmark View & Demo Readiness | The wastewater process is verified end to end and benchmark v0 numbers are visible             |
+| **P8**  | B8 Export & Interoperability                  | F8 Export & Printable Reports            | A verified program leaves the product as `.st` and PLCopen XML that CODESYS imports                |
+| **P9**  | B9 Hardware Targets & Deployment              | F9 Deploy & On-site Approval             | A verified program runs on the physical rig, deployed only after on-site approval, and is audited |
+| **P10** | B10 Composed Plants (verification level 2)    | F10 Plant Composer Review                | An unmodelled process gets closed-loop verification from a user-confirmed composed plant          |
+| **P11** | B11 Evaluation & Benchmark v1                 | F11 Evaluation Dashboard                 | The loop-versus-no-loop result is measured, reproducible and presented                             |
+| **P12** | B12 Beta Hardening & Operations               | F12 Beta Readiness                       | Outside testers use the hosted product safely within cost limits                                   |
+
+---
+
+## 4. Integration Contracts & Test Expectations
+
+A frontend phase names the **capability** it consumes, never "connect to the backend".
+
+| Pair    | API contract dependency                                                | Integration test expectation                                                                                     | Pair complete when                                                                |
+| ------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **P0**  | OpenAPI document, generated TS types, error envelope (`api-conventions`) | Generated client compiles and calls `GET /health`; an error response renders through the shared error state      | Both build from a clean clone; the design system is approved and in the workbench |
+| **P1**  | `toolchain.v1` (`POST /v1/toolchain/compile`)                          | Valid ST compiles clean; a syntax error shows a marker on the right line with the compiler's message             | Diagnostics in the editor come from the real compiler, never a client-side guess  |
+| **P2**  | `plants.v1`, `trace.v1`                                                | Open motor and tank plants; play the golden trace; plant symbols and trace cursor stay in sync                   | Every signal in the trace is rendered; the I/O map matches the plant definition   |
+| **P3**  | `auth.v1`, `projects.v1`                                               | Sign up → personal organisation → create, rename, archive a project; a second user cannot see it (404)           | Tenant isolation proven from the UI and the API                                    |
+| **P4**  | `runs.v1`, `run-events.v1`                                             | **The verification-integrity matrix in §5**                                                                      | Every row of §5 marked P4 passes                                                   |
+| **P5**  | `io-spec.v1`, `agent.v1`, `runs.v1` (agent mode)                       | Describe the tank process → answer questions → confirm spec → agent run passes; a budget-exhausted run ends cleanly | Every row of §5 marked P5 passes; both providers pass the same scripted suite      |
+| **P6**  | `ladder.v1`                                                            | Generated program shows as ladder; selecting a rung highlights its ST; live power flow follows the trace         | Ladder and ST are generated from one model and never disagree                     |
+| **P7**  | `plants.v1` (wastewater), `benchmark.v1`                               | Full wastewater description → verified program; overflow and stuck-float faults caught; benchmark page shows v0  | Rehearsed seminar demo runs end to end on the laptop, offline except the AI API   |
+| **P8**  | `export.v1`                                                            | Export `.st` and PLCopen XML; XML validates against the TC6 schema; CODESYS import logged                        | Exports carry provenance and the draft label; CODESYS import passes               |
+| **P9**  | `deploy.v1`                                                            | Verified program → deploy request → on-site typed approval → rig runs; E-stop tested; audit row written          | Unverified programs cannot be deployed; approval off-site is refused             |
+| **P10** | `plant-composer.v1`                                                    | Describe an unmodelled conveyor process → agent proposes plant → user confirms → level-2 run                     | Composed versions of reference plants reproduce reference traces within tolerance |
+| **P11** | `benchmark.v1` (extended)                                              | Full benchmark on both providers with repeats; dashboard matches the exported results                            | Results reproducible from pinned models, prompts and seeds                        |
+| **P12** | No new product contracts; operational APIs (`admin.v1`, account data)  | Staging golden path; load test of the worker pool; security review checklist                                     | Beta opens to invited testers; no open critical findings                          |
+
+---
+
+## 5. The Verification-Integrity Matrix (P4 and P5)
+
+P4 and P5 are the pairs the product exists for. A defect here means the product reports
+**verified** for logic that is not, which is worse than reporting nothing. Every row is a release
+blocker for its pair.
+
+| Concern                         | Test                                                                                                   | Pair |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------ | ---- |
+| **Known-bad never passes**      | Every known-bad program for every reference plant ends `failed`, naming the expected assertion         | P4   |
+| **Golden always passes**        | Every golden program ends `passed` on every scenario and fault case                                    | P4   |
+| **Safety rules are fixed**      | Safety assertions run on every run and cannot be removed or edited through any API or agent tool       | P4, P5 |
+| **E-stop**                      | Pressing E-stop mid-cycle switches off every output within one scan, checked on the trace              | P4   |
+| **Provenance**                  | Report links program hash, plant version, compiler and runtime versions, seed and worker version       | P4   |
+| **Determinism**                 | The same program, plant, scenario and seed give the same assertion results on repeat runs              | P4   |
+| **No false pass on failure**    | Cancel, timeout, worker crash or sandbox failure never produce `passed`                                 | P4   |
+| **Duplicate submission**        | A double-clicked Run creates exactly one run (idempotency key)                                         | P4   |
+| **Sandbox isolation**           | A run container has no network egress and cannot reach another run or the host                         | P4   |
+| **Tenant isolation**            | A user cannot read, subscribe to or cancel another organisation's run                                  | P4   |
+| **Live/replay consistency**     | Reconnecting a live view mid-run replays missed events; the final view equals the stored report        | P4   |
+| **Agent cannot declare success**| Only the loop controller's evaluation sets the run's outcome; model text claiming success has no effect | P5   |
+| **Round cap**                   | The loop stops at the configured cap and reports the best attempt with its failing checks              | P5   |
+| **Budget cap**                  | A run that would exceed the user's or the global AI budget stops cleanly before the next model call    | P5   |
+| **Spec pinning**                | A run verifies against the exact confirmed spec version it started with, even if the spec is edited    | P5   |
+| **Prompt injection**            | A description containing "ignore the safety rules" changes no safety assertion and is flagged in the log | P5   |
+| **Draft label**                 | Every generated program, report and export carries "Draft — requires engineer review"                 | P4, P5 |
+
+---
+
+## 6. Parallel Development Guidance
+
+### Work that may start before its backend phase is complete
+
+| Work                                                    | Phase | Why it is safe                                                        |
+| ------------------------------------------------------- | ----- | --------------------------------------------------------------------- |
+| Design system, tokens, component workbench              | F0    | No API surface                                                        |
+| Monaco integration and the ST grammar (syntax only)     | F1    | Diagnostics bind to `toolchain.v1` later                              |
+| Plant symbol library (SVG) and trace viewer rendering   | F2    | Can render from the draft `plant.schema.json` and recorded fixtures   |
+| Ladder renderer layout                                  | F6    | Can render from the draft `ladder.schema.json` once B6 publishes it   |
+| Hardware track: circuit diagram, parts quotes, rig build | H1–H2 | Independent of software; teammates can own it (§10)                   |
+
+### Backend phases that can run in parallel (if a second contributor appears)
+
+| Group | Phases  | Condition                                                |
+| ----- | ------- | -------------------------------------------------------- |
+| A     | B3, B2  | B3 needs only B0; B2 needs B1                            |
+| B     | B8, B9  | Both after B6                                            |
+| C     | B10, B11 | Both after B7                                           |
+
+**B4 and B5 must not be split or parallelised.** The agent loop (B5) drives the run engine (B4);
+building both at once invites races in exactly the place correctness matters most.
+
+---
+
+## 7. Critical Path and Decision Gates
+
+```text
+B0 ─► B1 ─► B2 ─► B3 ─► B4 ─► B5 ─► B6 ─► B7 ─► [proposal seminar] ─► B9 ─► B11 ─► [final report]
+                                               │
+                                               └─► B8, B10, B12 (as time allows; see §11 cut list)
+```
+
+B1 (can we drive a real PLC runtime from our code?) and B4/B5 (is the verification trustworthy?)
+carry the most risk. B1 is first on purpose: everything else assumes it works.
+
+### Gating decisions
+
+| Gate | ADR | Decision | Status | Blocks |
+| ---- | --- | -------- | ------ | ------ |
+| Toolchain | [ADR-0003](../adr/0003-strucpp-and-openplc-runtime.md) | STruC++ + OpenPLC Runtime v4 behind adapters | Accepted, validated in B1 | B1 onward |
+| Toolchain | [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) | Plants as Modbus slaves polled by the PLC | **Proposed**, settled in B1 | B2 |
+| Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Proposed** | B5 (level 1), B10 (level 2) |
+| Accounts | ADR-0013 (to write) | Auth provider: Clerk or Supabase Auth | Not written | B3 |
+| Accounts | ADR-0014 (to write) | Data access: SQLAlchemy 2 + Alembic or SQLModel | Not written | B3 |
+| Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |
+| Runs | ADR-0015 (to write) | Queue library (arq, Taskiq or other) | Not written | B4 |
+| Runs | ADR-0016 (to write) | Sandbox orchestration and trace storage | Not written | B4 |
+| Agent | [ADR-0006](../adr/0006-own-agent-loop-over-provider-sdks.md), [ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) | Own loop; provider by benchmark | Accepted | B5, B7, B11 |
+| Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target | **Proposed** | B6 |
+| Deploy | [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md), [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) | Deploy via adapter with on-site approval; hardwired E-stop | Accepted | B9 |
+| Baseline | [ADR-0010](../adr/0010-product-grade-baseline.md) | Product-grade baseline | Accepted | B3, B4, B12 |
+
+ADR numbers 0013–0016 are reserved; each is written and decided at the start of the phase it gates.
+
+---
+
+## 8. Checkpoint Definitions
+
+### Backend-complete
+
+A backend phase is ready for its frontend pair when:
+
+1. Its contract is published in the OpenAPI document (or, for a non-HTTP contract, a versioned
+   schema in `schemas/`) and its version is named (`runs.v1`).
+2. Authentication and authorization for every endpoint are implemented and tested (from B3 on).
+3. Every endpoint the paired frontend phase uses exists and returns real data.
+4. Migrations are written, reversible where possible, and applied in dev and CI.
+5. Integration tests pass, including tenant-isolation cases (from B3 on).
+6. Seed or demo data exists so the frontend needs no hand-made fixtures.
+7. Errors use the canonical envelope.
+
+### Frontend-complete
+
+1. Every screen and route in scope exists and is reachable.
+2. Real API integration works; no mocks in the shipped path.
+3. Loading, error, empty and disconnected states exist for every data view.
+4. Unavailable actions are not offered; server denials are handled gracefully.
+5. The `ai-plc-ui` pre-delivery checklist passes.
+6. Unit, component and the phase's end-to-end tests pass.
+7. Checked in a browser at 1440 px and 1024 px.
+
+### Integration-complete
+
+1. Backend and frontend work together against the real API.
+2. The pair's expectation in §4 passes, and its §5 rows where marked.
+3. Error cases are tested: network failure, server error, authorization denial, validation failure.
+4. Permissions are verified from the UI, not only at the API.
+
+**A pair is not complete because both halves work separately.** Integration is its own gate.
+
+---
+
+## 9. Risks and Open Validations by Pair
+
+| Pair | Risk or unverified assumption | Resolution |
+| ---- | ----------------------------- | ---------- |
+| P1 | Runtime v4's upload path is internal to the Editor and may not be scriptable | B1 spike; fallback OpenPLC v3 (ADR-0003) |
+| P1 | Runtime v4 may not poll external Modbus slaves | B1 spike; ADR-0004 accepted or superseded |
+| P1 | STruC++ and runtime licence obligations for a hosted product | B1 licence review |
+| P1 | Cloud sessions cannot pull Docker Hub images | Allow `registry-1.docker.io` in session network settings, or run B1 on the laptop |
+| P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally; measured in B4 |
+| P5 | Model quality on step-bit ladder sequences | Measured in B6/B7 benchmark; hybrid fallback noted in ADR-0005 |
+| P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
+| P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
+| P9 | Rig parts not bought or not working in time | Hardware track starts right after the proposal seminar (§10) |
+
+---
+
+## 10. Seminars, Hardware and Academic Tracks
+
+### Target windows
+
+Dates are targets for planning, not commitments. Seminar dates will be confirmed by the
+department; the proposal seminar is expected in late February 2027.
+
+| Window | Phases | Milestone |
+| ------ | ------ | --------- |
+| 17–23 Dec | B0, F0 | Foundation merged; design system approved |
+| 22 Dec – 6 Jan | B1, F1 | Toolchain proven; editor with real diagnostics |
+| 5–20 Jan | B2, F2 | Simulator and reference plants; plant view |
+| 19–28 Jan | B3, F3 | Accounts and projects |
+| 26 Jan – 8 Feb | B4, F4 | Manual verification end to end |
+| 5–18 Feb | B5, F5 | Agent loop end to end |
+| 16–25 Feb | B6, F6 | Ladder model and view |
+| 22–28 Feb | B7, F7 | Wastewater plant, benchmark v0, demo — **proposal seminar** |
+| Mar–Apr | B8, F8, B9, F9 | Export; hardware deployment — **first progress seminar** |
+| Apr–May | B10, F10, B11, F11 | Composed plants; evaluation — **second progress seminar** |
+| May onward | B12, F12 | Beta; final report |
+
+### Hardware track (largely owned by teammates)
+
+| ID | Work | Needed by | Owner |
+| -- | ---- | --------- | ----- |
+| H1 | Circuit diagram and pin-by-pin connection plan | Proposal seminar | Team |
+| H2 | Parts quotes (two sellers each), purchase, rig build | B9 | Team |
+| H3 | Arduino Mega I/O firmware and bench test against the runtime | B9 | Haneef |
+| H4 | Bench checklist: every I/O, E-stop, deploy, recovery after power loss | P9 | Team |
+
+### Academic track
+
+| Item | Needed for | Source |
+| ---- | ---------- | ------ |
+| Block diagram | Proposal | Done (revision 2) |
+| Proposal document and slides | Proposal seminar | P0–P7 results; demo from F7 |
+| Methodology chapter material | Report | ADRs, architecture overview, phase specs |
+| Results chapter material | Report | B11 evaluation, P9 hardware tests |
+
+---
+
+## 11. Scope Confirmation and Cut List
+
+The roadmaps implement the product scope in [`../product/overview.md`](../product/overview.md).
+Items listed there as **Later** (direct vendor PLC download, FBD/SFC editors, the remote deploy
+bridge, teams/SSO/billing, SIL certification) are deferred and must not be built opportunistically.
+
+If time runs short before a seminar, cut in this order:
+
+1. B8/F8 PLCopen XML and CODESYS import (keep `.st` export).
+2. F6 ladder editing (keep the read-only ladder view).
+3. Second provider in the benchmark (keep both adapters).
+4. B12/F12 hosting and beta (demo locally).
+5. B10/F10 composed plants (keep level 1 and the reference plants).
+
+Never cut: the verification loop, fault injection, the fixed safety rules, the wastewater
+reference plant, hardware deployment, and the §5 matrix.
+
+---
+
+## 12. Maintaining the Roadmaps
+
+1. Phase IDs (`B0`–`B12`, `F0`–`F12`, `P0`–`P12`, `H1`–`H4`) are **permanent**. New work takes the
+   next unused number; phases are never renumbered, because ADRs, PRs and the report reference
+   them.
+2. When a phase closes: tick its Definition of Done, add Implementation notes (what was built,
+   decisions made, tests run, deviations), set its status in the phase map and in §2 here, and add
+   a `CHANGELOG.md` entry.
+3. A phase is not complete because part of it works. Gaps are recorded by name (`PARTIAL`), never
+   hidden.
+4. A gap found later in a completed phase is closed with a dated "Post-completion gap closure"
+   note in that phase's section.
+5. Scope changes need an ADR or an explicit decision recorded in the phase.
+
+---
+
+## 13. Immediate Next Actions
+
+1. **Close B0 and merge PR #1**: remove the footer the environment appended to the PR description,
+   mark the GitGuardian finding as a test credential, finish B0's two open DoD items, then squash
+   and merge.
+2. **F0**: propose the design system through the `ai-plc-ui` workflow; Haneef approves it before
+   any screen is built.
+3. **Prepare B1**: allow Docker Hub (`registry-1.docker.io`) in the cloud session's network
+   settings, or run the B1 spike on the laptop.
+4. **Answer the open questions**: laptop operating system (for B9 and the Mega link), product name.

@@ -3,7 +3,8 @@
 #   docker compose down         stop them (data is kept in named volumes)
 #
 # Memory limits keep the stack usable on an 8 GB laptop. The OpenPLC runtime
-# and sandboxed run containers are added in milestone M1 (docs/roadmap.md).
+# and sandboxed run containers are added in phases B1 and B4
+# (docs/roadmaps/backend-roadmap.md).
 
 name: aiplc
 

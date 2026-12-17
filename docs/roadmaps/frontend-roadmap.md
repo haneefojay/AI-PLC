@@ -1,0 +1,1154 @@
+# Frontend Implementation Roadmap — AI PLC
+
+**Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Awaiting approval
+**Companion documents:** [`roadmap-index.md`](./roadmap-index.md) · [`backend-roadmap.md`](./backend-roadmap.md) · [`ai-plc-ui` skill](../../.claude/skills/ai-plc-ui/SKILL.md)
+
+---
+
+## How to Use This Roadmap
+
+This is the frontend execution tracker. Phase IDs (`F0`–`F12`) are permanent and paired with the
+backend phases of the same number (index §3). Work `Fn` after `Bn`, one phase per work session.
+
+### Rules
+
+1. **Every phase names the backend contract it consumes** (`runs.v1`, not "connect to the API").
+2. **A phase does not start before its contract is published**, except the parts marked "can start
+   before backend" (index §6), which build against fixtures that conform to the draft schema.
+3. **The `ai-plc-ui` skill is mandatory** for every phase: read it first, follow its workflow and
+   pass its pre-delivery checklist.
+4. **Authorization is enforced by the server.** Hiding an action is a usability aid, never a
+   security measure; every phase handles a server denial gracefully.
+5. **Loading, error, empty and disconnected states are scope, not polish.** They appear in every
+   Definition of Done.
+6. **Generated code is always shown with its verification status and the draft label.**
+7. **Testing is part of every phase.**
+
+### Phase template
+
+Each phase has: status line (backend pair, can start before backend, target window) · Objective ·
+Scope · References · Backend dependencies · Screens, routes and components · State management and
+data fetching · API calls · Live-run and real-time considerations · Accessibility and `ai-plc-ui`
+checks · Testing requirements · Integration dependencies · Definition of Done · Exit criteria ·
+Deferred items. **Implementation notes** are added when the phase closes.
+
+### Application structure
+
+One Next.js 16 application (`apps/web`, App Router):
+
+```text
+/                          → landing; signed-in users go to /projects
+/sign-in, /sign-up         → auth provider screens (F3)
+/playground                → scratch Structured Text editor with compile feedback (F1)
+/plants, /plants/[id]      → plant catalogue, plant view, trace playback (F2)
+/projects                  → project list (F3)
+/projects/[id]             → project workspace: describe, spec, program, runs (F4–F6)
+/projects/[id]/runs/[run]  → run view: live stages, plant, trace, report (F4–F5)
+/reports/[run]             → read-only verification report, printable (F7–F8)
+/benchmark                 → benchmark results (F7, F11)
+/targets, /deployments     → hardware targets and deployment (F9)
+/settings                  → account, usage and limits (F3, F12)
+/workbench                 → development-only component workbench (F0)
+```
+
+### Shared technical baseline (set in F0, used everywhere)
+
+- Server state: TanStack Query; UI state: local state, Zustand only for workspace layout.
+- API: typed client generated from the API's OpenAPI document (`openapi-typescript` +
+  `openapi-fetch`) into `packages/ts-contracts`, with a CI drift check.
+- Live data: one WebSocket client hook with reconnect and replay (F4); streamed spec replies over
+  fetch streaming (F5).
+- Components: shadcn/ui restyled through design tokens; domain components in
+  `src/components/<domain>/`.
+- Tests: Vitest + Testing Library for units and components; Playwright for end-to-end from F3.
+
+---
+
+## Phase Map
+
+| ID  | Phase                                         | Backend pair | Can start before backend?          | Status      |
+| --- | --------------------------------------------- | ------------ | ---------------------------------- | ----------- |
+| F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | NOT STARTED |
+| F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | NOT STARTED |
+| F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | NOT STARTED |
+| F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
+| F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
+| F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
+| F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
+| F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
+| F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
+| F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
+| F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
+| F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
+| F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
+
+---
+
+# F0 — Frontend Foundation & Design System
+
+**Status:** NOT STARTED · **Backend pair:** B0 · **Can start before backend:** design system yes; API client after B0 · **Target window:** 18–23 Dec
+
+## Objective
+
+Approve the design system and build the foundation every screen composes from: tokens,
+components, application shell, typed API client and the canonical loading, error and empty states.
+
+## Scope
+
+- **Design system** through the `ai-plc-ui` workflow: direction with `frontend-design`, tokens
+  checked with `ui-ux-pro-max`, persisted to `apps/web/design-system/`; **approved by Haneef
+  before any screen is built**.
+- Tokens as CSS variables in `globals.css` (`@theme`), light and dark themes, semantic colours per
+  the skill's section 3; self-hosted fonts.
+- shadcn/ui primitives restyled: button, input, select, textarea, dialog, alert dialog, tabs,
+  table, toast, tooltip, badge, dropdown, resizable panels, skeleton, scroll area.
+- Domain primitives: `TagChip` (tag + address), `StatusBadge` (icon + text), `VerificationBadge`,
+  `DraftLabel`, `EmptyState`, `ErrorState`, `ConnectionIndicator`.
+- Application shell: header, navigation, workspace pane layout (static).
+- Typed API client generated from `apps/api/openapi.json`; error envelope parsed into a typed
+  `ApiError` (with `retryable` and `request_id`); TanStack Query provider with retry defaults.
+- Component workbench at `/workbench`, development only (404 in production).
+- Playwright installed with one smoke test.
+
+## References
+
+[`ai-plc-ui` skill](../../.claude/skills/ai-plc-ui/SKILL.md) · `docs/specs/api-conventions.md` (B0) · Next.js 16 bundled docs
+
+## Backend dependencies
+
+**Consumes from B0:** the OpenAPI document, `GET /health`, the error envelope and `X-Request-ID`.
+
+## Screens, routes and components
+
+| Route         | Screen                                                     |
+| ------------- | ---------------------------------------------------------- |
+| `/`           | Placeholder landing in the approved design                 |
+| `/workbench`  | Every component in default, loading, error, empty states   |
+
+## State management and data fetching
+
+TanStack Query for server state (sensible retries; no retry on 4xx); no global store; documented
+rule that live run data (F4) flows through the run-events hook, not ad-hoc polling.
+
+## API calls
+
+`GET /health` (proves the client end to end).
+
+## Live-run and real-time considerations
+
+`ConnectionIndicator` designed here (connected, reconnecting, offline) for reuse in F4.
+
+## Accessibility and `ai-plc-ui` checks
+
+Contrast AA in both themes for every token pair; focus ring visible on every primitive; reduced
+motion respected; no raw hex in components (lint rule or grep check in CI).
+
+## Testing requirements
+
+| Level       | Requirement                                                        |
+| ----------- | ------------------------------------------------------------------ |
+| Unit        | Error envelope parsing; API URL helpers                            |
+| Component   | Every primitive in its states; keyboard interaction for dialog, tabs, dropdown |
+| E2E         | Smoke: landing renders, `/workbench` 404 in a production build     |
+| Integration | Generated client calls `/health`                                   |
+
+## Integration dependencies
+
+B0 DoD item 6 (OpenAPI export and envelope).
+
+## Definition of Done
+
+1. [ ] Design system proposed, approved by Haneef and persisted.
+2. [ ] Tokens, themes and fonts in place; no raw hex in components.
+3. [ ] Primitives and domain primitives built and shown in the workbench in all states.
+4. [ ] Typed client generated with a CI drift check; `ApiError` handling shared.
+5. [ ] Application shell layout in place.
+6. [ ] Playwright smoke test runs in CI.
+7. [ ] `ai-plc-ui` pre-delivery checklist passes.
+
+## Exit criteria
+
+- Later phases compose screens from these parts without inventing primitives.
+
+## Deferred items
+
+- Marketing site beyond a simple landing.
+
+---
+
+# F1 — Structured Text Editor & Compile Feedback
+
+**Status:** NOT STARTED · **Backend pair:** B1 · **Can start before backend:** editor and grammar yes · **Target window:** 2–6 Jan
+
+## Objective
+
+A Structured Text editor that feels native to PLC engineers and shows real compiler diagnostics
+inline.
+
+## Scope
+
+- Monaco editor (`@monaco-editor/react`), lazy-loaded; Monarch grammar for IEC 61131-3 ST
+  (keywords, types, `%IX`/`%QX` addresses, time literals `T#5s`, comments); bracket matching,
+  folding, snippets for common blocks (TON, CTU, CASE).
+- Compile on demand (button and shortcut) and debounced after typing stops.
+- Diagnostics as editor markers and in a problems list, linked to lines.
+- Editor themes from the design tokens (light and dark).
+- `/playground`: scratch editor with example programs; compiler version shown.
+- Reusable `<StEditor>` component for F4 onward.
+
+## References
+
+[`ai-plc-ui` §5.3](../../.claude/skills/ai-plc-ui/SKILL.md) · `toolchain.v1` (B1)
+
+## Backend dependencies
+
+**Consumes `toolchain.v1`** from B1: compile diagnostics and toolchain info.
+
+## Screens, routes and components
+
+| Route / component  | Purpose                                                  |
+| ------------------ | -------------------------------------------------------- |
+| `/playground`      | Scratch editor, examples, compile, problems list         |
+| `<StEditor>`       | Editor with grammar, markers, read-only and diff modes   |
+| `<ProblemsList>`   | Diagnostics with severity icons and line links           |
+
+## State management and data fetching
+
+Editor content local; compile as a TanStack Query mutation; latest result wins (stale requests
+ignored).
+
+## API calls
+
+`POST /v1/toolchain/compile` · `GET /v1/toolchain/info`
+
+## Live-run and real-time considerations
+
+Compiling state shown without blocking typing; network or timeout errors shown in the problems
+area with a retry.
+
+## Accessibility and `ai-plc-ui` checks
+
+Monaco's accessibility mode works with screen readers; problems list keyboard-navigable;
+severities use icon plus text, not colour alone.
+
+## Testing requirements
+
+| Level     | Requirement                                                           |
+| --------- | --------------------------------------------------------------------- |
+| Unit      | Grammar tokenisation fixtures; diagnostic-to-marker mapping           |
+| Component | Problems list states; compile error and network error states          |
+| E2E       | Type an error, compile, marker appears on the right line; fix clears it |
+
+## Integration dependencies
+
+B1 published; B1 sandboxed compile reachable from the dev API.
+
+## Definition of Done
+
+1. [ ] ST grammar highlights the reference programs correctly.
+2. [ ] Real diagnostics appear inline and in the problems list.
+3. [ ] Loading, error, empty and offline states implemented.
+4. [ ] `<StEditor>` reusable, including read-only and diff modes.
+5. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P1 integration expectation (index §4) passes.
+
+## Deferred items
+
+- Language server features (go to definition, autocomplete of tags) — candidate after F5.
+
+---
+
+# F2 — Plant Catalogue, Plant View & Trace Viewer
+
+**Status:** NOT STARTED · **Backend pair:** B2 · **Can start before backend:** symbols and viewer with schema-conforming fixtures · **Target window:** 14–20 Jan
+
+## Objective
+
+Show plants the way engineers read them, and play back traces with the plant and signals moving
+in sync. These views become the live panes of every run.
+
+## Scope
+
+- Plant symbol library (SVG, simplified P&ID style): tank with level fill, pump, valve, motor,
+  sensor, float switch, conveyor placeholder; state by fill and label, never colour alone.
+- `<PlantView>` rendered from a `plants.v1` definition (layout hints in the definition).
+- `<TraceViewer>`: logic-analyser style, digital signals as steps, analog as lines, shared time
+  axis, cursor showing every value, zoom and pan, virtualised for long traces.
+- Playback controller syncing plant view and trace cursor (play, pause, speed, scrub).
+- `/plants` catalogue and `/plants/[id]` detail: I/O map table, scenarios, faults, assertions
+  (safety rules marked as fixed), golden trace playback.
+
+## References
+
+[`ai-plc-ui` §5.4–5.5](../../.claude/skills/ai-plc-ui/SKILL.md) · `plants.v1`, `trace.v1` (B2)
+
+## Backend dependencies
+
+**Consumes `plants.v1` and `trace.v1`** from B2.
+
+## Screens, routes and components
+
+| Route / component      | Purpose                                          |
+| ---------------------- | ------------------------------------------------ |
+| `/plants`              | Catalogue                                        |
+| `/plants/[id]`         | Plant detail, I/O map, assertions, playback      |
+| `<PlantView>`          | Plant diagram from a definition and live values  |
+| `<TraceViewer>`        | Signals over time with cursor                    |
+| `<PlaybackControls>`   | Play, pause, speed, scrub                        |
+
+## State management and data fetching
+
+Definitions and traces via TanStack Query (long cache, versioned by plant hash); playback state
+local.
+
+## API calls
+
+`GET /v1/plants` · `GET /v1/plants/{id}` · `GET /v1/plants/{id}/reference-trace`
+
+## Live-run and real-time considerations
+
+`<PlantView>` and `<TraceViewer>` accept both a full trace (playback) and an incremental stream
+(F4 live runs) through one data interface.
+
+## Accessibility and `ai-plc-ui` checks
+
+Text equivalents: I/O table with current values at the cursor; reduced motion shows static
+states; injected faults labelled "FAULT INJECTED".
+
+## Testing requirements
+
+| Level     | Requirement                                                              |
+| --------- | ------------------------------------------------------------------------ |
+| Unit      | Trace sampling, cursor lookup, decimation                                |
+| Component | Each symbol in each state; trace viewer with digital and analog signals  |
+| E2E       | Open tank plant, play the golden trace, cursor and plant stay in sync    |
+| Performance | 90 s trace with 20 signals renders and scrubs smoothly                 |
+
+## Integration dependencies
+
+B2's seed plants and reference traces.
+
+## Definition of Done
+
+1. [ ] Symbol library and `<PlantView>` render both reference plants from their definitions.
+2. [ ] `<TraceViewer>` plays golden traces in sync with the plant.
+3. [ ] Catalogue and detail screens with all states.
+4. [ ] Components accept streamed data for F4.
+5. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P2 integration expectation passes.
+
+## Deferred items
+
+- Plant layout editing (B10/F10 only shows composed plants, no free drawing).
+
+---
+
+# F3 — Authentication & Projects Workspace
+
+**Status:** NOT STARTED · **Backend pair:** B3 · **Can start before backend:** no · **Target window:** 24–28 Jan
+
+## Objective
+
+Sign-in, organisation context and the projects workspace, with server-enforced access handled
+gracefully.
+
+## Scope
+
+- Auth provider integration (per ADR-0013): sign-in, sign-up, sign-out, session refresh; protected
+  routes; token attached to API calls.
+- Organisation context from `GET /v1/me`.
+- `/projects`: list, search, create, rename, archive, restore; empty state for new users.
+- Project overview shell at `/projects/[id]` (tabs for later phases).
+- `/settings`: account basics and usage placeholder.
+- Playwright authentication fixture for later E2E tests.
+
+## References
+
+ADR-0013 (B3) · `auth.v1`, `projects.v1` (B3)
+
+## Backend dependencies
+
+**Consumes `auth.v1` and `projects.v1`** from B3.
+
+## Screens, routes and components
+
+| Route              | Screen                                 |
+| ------------------ | -------------------------------------- |
+| `/sign-in`, `/sign-up` | Provider screens styled to the design system |
+| `/projects`        | Project list                           |
+| `/projects/[id]`   | Project overview (tabs placeholder)    |
+| `/settings`        | Account and usage                      |
+
+## State management and data fetching
+
+Session from the provider SDK; `me` and projects via TanStack Query; optimistic rename with
+rollback on error.
+
+## API calls
+
+`GET /v1/me` · `GET/POST /v1/projects` · `GET/PATCH /v1/projects/{id}` · `POST …/archive`, `…/restore`
+
+## Live-run and real-time considerations
+
+Expired session mid-action redirects to sign-in and returns the user to where they were.
+
+## Accessibility and `ai-plc-ui` checks
+
+Forms with visible labels and inline errors; project list keyboard-navigable.
+
+## Testing requirements
+
+| Level     | Requirement                                                              |
+| --------- | ------------------------------------------------------------------------ |
+| Component | Project list states; create and rename forms with validation errors      |
+| E2E       | Sign up → create, rename, archive project; second user cannot open it (not-found screen) |
+| Security  | No tokens in `localStorage`; sign-out clears server-state caches         |
+
+## Integration dependencies
+
+Provider development keys; B3 seed data.
+
+## Definition of Done
+
+1. [ ] Sign-in, sign-up and sign-out work; protected routes redirect.
+2. [ ] Projects list, create, rename, archive and restore work with all states.
+3. [ ] Cross-tenant access shows a not-found screen.
+4. [ ] E2E auth fixture available for later phases.
+5. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P3 integration expectation passes.
+
+## Deferred items
+
+- Organisation member management (product overview: Later).
+
+---
+
+# F4 — Run Workspace (manual verification)
+
+**Status:** NOT STARTED · **Backend pair:** B4 · **Can start before backend:** pane layout only · **Target window:** 2–8 Feb
+
+## Objective
+
+The core workspace: write or paste Structured Text, verify it against a plant with faults, watch
+it live, and read a report the engineer can trust.
+
+## Scope
+
+- Project workspace layout per `ai-plc-ui` §5.1: resizable panes (project and program left,
+  editor centre, plant and trace right, run log bottom), keyboard shortcuts.
+- Program versions: save, list, open, diff (read-only).
+- Run: choose plant, start (idempotency key per click), cancel; queue position and stage timeline.
+- Live view: `useRunEvents` WebSocket hook with reconnect and replay by sequence number; live
+  plant and trace from F2 components; run log.
+- Verification report: outcome, verification level, each assertion with plain-language rule,
+  status icon and link to its failing trace window, scenarios and faults covered, provenance
+  block, draft label.
+- Run history list; usage remaining.
+
+## References
+
+[`ai-plc-ui` §5.1, §5.5, §5.7](../../.claude/skills/ai-plc-ui/SKILL.md) · `runs.v1`, `run-events.v1` (B4) · [Index §5](./roadmap-index.md)
+
+## Backend dependencies
+
+**Consumes `runs.v1` and `run-events.v1`** from B4.
+
+## Screens, routes and components
+
+| Route / component            | Purpose                                         |
+| ---------------------------- | ----------------------------------------------- |
+| `/projects/[id]`             | Workspace with program, editor, runs            |
+| `/projects/[id]/runs/[run]`  | Run view: live or completed                     |
+| `<StageTimeline>`            | Queued → compiling → simulating → evaluating → outcome |
+| `<VerificationReport>`       | Assertions, coverage, provenance, draft label   |
+| `<RunHistory>`               | Past runs with outcomes                         |
+| `useRunEvents()`             | WebSocket subscription with replay              |
+
+## State management and data fetching
+
+Run and report via TanStack Query; live events merged into the query cache by sequence number;
+the final view always re-reads the stored report.
+
+## API calls
+
+`POST/GET /v1/projects/{id}/programs` · `GET /v1/programs/{id}` · `POST /v1/runs` ·
+`GET /v1/runs/{id}` · `GET /v1/projects/{id}/runs` · `POST /v1/runs/{id}/cancel` ·
+`GET /v1/runs/{id}/trace` · `GET /v1/runs/{id}/report` · `WS /v1/runs/{id}/events` · `GET /v1/me/usage`
+
+## Live-run and real-time considerations
+
+- Connection indicator always visible; reconnect replays missed events without duplicates.
+- A run that finishes while disconnected shows the stored report on reconnect.
+- Double-click on Run never starts two runs.
+- Quota exhausted shows when the next run is available.
+
+## Accessibility and `ai-plc-ui` checks
+
+Pane resizing by keyboard; stage changes announced politely to screen readers; failed assertions
+never shown in a success colour; report readable as plain text.
+
+## Testing requirements
+
+| Level     | Requirement                                                                      |
+| --------- | -------------------------------------------------------------------------------- |
+| Unit      | Event merge by sequence; replay de-duplication                                   |
+| Component | Report with pass, fail, error, cancelled, timed-out outcomes                     |
+| E2E       | Golden program passes and known-bad fails from the browser; cancel; disconnect and reconnect mid-run (network emulation) |
+
+## Integration dependencies
+
+B4 seed project; worker running locally.
+
+## Definition of Done
+
+1. [ ] Workspace layout with programs, editor, runs.
+2. [ ] Runs start, stream live, cancel and complete with the report.
+3. [ ] Reconnect replays correctly; final view equals the stored report.
+4. [ ] All outcomes and states designed; draft label always present.
+5. [ ] Index §5 rows for P4 verified from the UI where they have a UI surface.
+6. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P4 integration-complete.
+
+## Deferred items
+
+- Side-by-side comparison of two runs (candidate).
+
+---
+
+# F5 — Describe, Confirm Spec & Agent Runs
+
+**Status:** NOT STARTED · **Backend pair:** B5 · **Can start before backend:** no · **Target window:** 12–18 Feb
+
+## Objective
+
+The headline flow: describe a process in plain English, answer the agent's questions, confirm the
+I/O specification, and watch the agent generate, verify and repair the program.
+
+## Scope
+
+- Describe panel: conversation with streamed replies; clarifying questions as answerable items.
+- Spec review: inputs, outputs (tags, addresses, descriptions), timers, sequence steps,
+  interlocks, assumptions; inline editing; validation errors; confirm locks a version.
+- Plant choice: reference plant (level 3) or none (level 1), with the level explained.
+- Agent run view: rounds list (program version, compile result, failing assertions), diff between
+  rounds, live tool activity, final explanation; outcome with verification level.
+- Usage and budget display; clear message when a run stops on budget or round cap.
+
+## References
+
+`io-spec.v1`, `agent.v1` (B5) · [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) · [`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md)
+
+## Backend dependencies
+
+**Consumes `io-spec.v1`, `agent.v1`** and agent events in `run-events.v1` from B5.
+
+## Screens, routes and components
+
+| Route / component         | Purpose                                            |
+| ------------------------- | -------------------------------------------------- |
+| `/projects/[id]` (Describe tab) | Conversation and spec review                 |
+| `<SpecConversation>`      | Streamed replies, questions, answers               |
+| `<SpecEditor>`            | Structured spec tables with validation             |
+| `<AgentRounds>`           | Rounds, diffs, failing checks                      |
+| `<ProgramExplanation>`    | Plain-English explanation                          |
+
+## State management and data fetching
+
+Streamed reply consumed with fetch streaming; draft spec edits debounced to `PATCH`; confirmed
+versions read-only.
+
+## API calls
+
+`POST /v1/projects/{id}/spec/messages` (stream) · `GET/PATCH /v1/projects/{id}/spec` ·
+`POST /v1/projects/{id}/spec/confirm` · `POST /v1/runs` (agent) · `GET /v1/runs/{id}/rounds` ·
+`GET /v1/runs/{id}/explanation`
+
+## Live-run and real-time considerations
+
+Streaming interruption resumes or offers retry without losing the conversation; agent runs reuse
+F4's live view.
+
+## Accessibility and `ai-plc-ui` checks
+
+Streamed text announced politely; spec tables keyboard-editable; diffs readable without colour
+(added/removed markers).
+
+## Testing requirements
+
+| Level     | Requirement                                                                    |
+| --------- | ------------------------------------------------------------------------------ |
+| Component | Spec editor validation; rounds with pass, fail, round-cap, budget outcomes     |
+| E2E       | With the API's fake-model mode: describe tank → answer → confirm → run passes; budget-stop path |
+
+## Integration dependencies
+
+B5 fake-model mode available in the dev and CI API.
+
+## Definition of Done
+
+1. [ ] Conversation, questions and streamed replies work.
+2. [ ] Spec review, edit and confirm work; confirmed versions are read-only.
+3. [ ] Agent runs show rounds, diffs, explanation and verification level.
+4. [ ] Budget and round-cap outcomes are clear.
+5. [ ] Index §5 P5 rows verified from the UI where they have a UI surface.
+6. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P5 integration-complete; success criterion 1 (under two minutes for a reference task) timed.
+
+## Deferred items
+
+- Voice input; uploading process documents (candidates).
+
+---
+
+# F6 — Ladder Diagram View
+
+**Status:** NOT STARTED · **Backend pair:** B6 · **Can start before backend:** renderer with schema fixtures · **Target window:** 20–25 Feb
+
+## Objective
+
+Render generated programs as IEC 61131-3 ladder diagrams that engineers recognise, cross-linked to
+the Structured Text and alive during playback.
+
+## Scope
+
+- `<LadderDiagram>` SVG renderer from `ladder.v1`: rails, rungs, contacts, coils, function blocks
+  with pins and presets, ST blocks, rung numbers and comments, tag names and addresses.
+- Cross-highlighting: select a rung or element ↔ matching ST lines.
+- Live power flow during playback and live runs (energised colour plus thicker stroke).
+- Keyboard navigation between elements; zoom; fit to width.
+- Light editing: toggle NO/NC, change a preset, edit a comment → compile preview → save as a new
+  version (re-verification required).
+
+## References
+
+[`ai-plc-ui` §5.2](../../.claude/skills/ai-plc-ui/SKILL.md) · `ladder.v1` (B6)
+
+## Backend dependencies
+
+**Consumes `ladder.v1`** from B6.
+
+## Screens, routes and components
+
+| Route / component     | Purpose                                         |
+| --------------------- | ----------------------------------------------- |
+| Workspace Ladder tab  | Ladder view alongside the ST editor             |
+| `<LadderDiagram>`     | Renderer with selection and power flow          |
+| `<LadderEditPanel>`   | Light editing with compile preview              |
+
+## State management and data fetching
+
+Ladder model via TanStack Query; selection shared between ladder and editor through a small
+workspace store.
+
+## API calls
+
+`GET /v1/programs/{id}/ladder` · `POST /v1/ladder/validate` · `POST /v1/ladder/compile` ·
+`POST /v1/projects/{id}/programs` (`source_kind: ladder`)
+
+## Live-run and real-time considerations
+
+Power flow driven by the same trace cursor as the plant view; memoised rungs keep playback smooth.
+
+## Accessibility and `ai-plc-ui` checks
+
+Text equivalent: rung list with conditions in words; arrow-key navigation; energised state not
+colour-only.
+
+## Testing requirements
+
+| Level       | Requirement                                                   |
+| ----------- | ------------------------------------------------------------- |
+| Component   | Each element type renders; nesting cases; selection mapping   |
+| Visual      | Snapshot of each reference program's ladder                   |
+| E2E         | Open generated program, select rung, ST highlights; edit a preset, save, re-run |
+
+## Integration dependencies
+
+B6 generated ladder models in seed data.
+
+## Definition of Done
+
+1. [ ] Every element in the ladder schema renders correctly.
+2. [ ] Cross-highlighting and power flow work.
+3. [ ] Light editing creates a new version and requires re-verification.
+4. [ ] Printable at A4 landscape (used by F8).
+5. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P6 integration expectation passes.
+
+## Deferred items
+
+- Full ladder editing (drag-and-drop rungs) — candidate after the FYP.
+
+---
+
+# F7 — Reports, Benchmark View & Demo Readiness
+
+**Status:** NOT STARTED · **Backend pair:** B7 · **Can start before backend:** no · **Target window:** 25–28 Feb
+
+## Objective
+
+Make the proposal-seminar demonstration reliable and convincing: the wastewater flow end to end,
+shareable reports and the first benchmark results.
+
+## Scope
+
+- `/reports/[run]`: read-only report page (owner or shared link) with plant, trace, ladder, ST and
+  assertions.
+- `/benchmark`: benchmark v0 summary (agent versus baseline), per-task table, methodology notes.
+- Wastewater plant symbols (settling tank, filter column, air pump, turbidity probe).
+- Demo readiness: seeded demo project, demo script in `docs/guides/demo.md`, offline-safe assets
+  (no CDN calls), recorded backup video checklist.
+
+## References
+
+`plants.v1` (wastewater), `benchmark.v1` (B7)
+
+## Backend dependencies
+
+**Consumes `plants.v1` (wastewater) and `benchmark.v1`** from B7.
+
+## Screens, routes and components
+
+| Route / component  | Purpose                              |
+| ------------------ | ------------------------------------ |
+| `/reports/[run]`   | Shareable report                     |
+| `/benchmark`       | Benchmark results                    |
+| New plant symbols  | Wastewater components                |
+
+## State management and data fetching
+
+Standard queries; benchmark summaries cached.
+
+## API calls
+
+`GET /v1/runs/{id}/report` · `GET /v1/benchmark/summaries` · `GET /v1/benchmark/summaries/{id}`
+
+## Live-run and real-time considerations
+
+The demo must run on the laptop with only the AI API online; every view degrades gracefully if
+the network drops.
+
+## Accessibility and `ai-plc-ui` checks
+
+Charts have data tables; report printable as text.
+
+## Testing requirements
+
+| Level | Requirement                                                                      |
+| ----- | -------------------------------------------------------------------------------- |
+| E2E   | Full wastewater flow: describe → confirm → agent run passes → report → benchmark page |
+| Manual | Demo rehearsal following the script, timed                                      |
+
+## Integration dependencies
+
+B7 benchmark summary published.
+
+## Definition of Done
+
+1. [ ] Report page and benchmark page complete with all states.
+2. [ ] Wastewater plant renders and animates.
+3. [ ] Demo script written and rehearsed; backup video recorded.
+4. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P7 integration-complete; **ready for the proposal seminar.**
+
+## Deferred items
+
+- Public share links with expiry (candidate for B12).
+
+---
+
+# F8 — Export & Printable Reports
+
+**Status:** NOT STARTED · **Backend pair:** B8 · **Can start before backend:** print styles yes · **Target window:** March
+
+## Objective
+
+Let users take verified programs and reports out of the product in standard formats.
+
+## Scope
+
+- Export menu: `.st`, PLCopen XML, with the program's verification status shown before download.
+- Print styles for the report and ladder diagram (A4, black on white, page breaks between
+  sections).
+
+## References
+
+`export.v1` (B8)
+
+## Backend dependencies
+
+**Consumes `export.v1`** from B8.
+
+## Screens, routes and components
+
+| Component       | Purpose                       |
+| --------------- | ----------------------------- |
+| `<ExportMenu>`  | Format choice and download    |
+| Print stylesheet | Report and ladder printing   |
+
+## State management and data fetching
+
+Downloads via authenticated fetch and object URLs.
+
+## API calls
+
+`GET /v1/programs/{id}/export?format=st|plcopen-xml`
+
+## Live-run and real-time considerations
+
+None.
+
+## Accessibility and `ai-plc-ui` checks
+
+Export menu keyboard-accessible; printed output readable in greyscale.
+
+## Testing requirements
+
+| Level | Requirement                                              |
+| ----- | -------------------------------------------------------- |
+| E2E   | Download both formats; file names and contents correct   |
+| Visual | Print preview snapshots                                 |
+
+## Integration dependencies
+
+B8 exports.
+
+## Definition of Done
+
+1. [ ] Both exports downloadable with status shown.
+2. [ ] Report and ladder print cleanly.
+3. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P8 integration expectation passes.
+
+## Deferred items
+
+- Server-side PDF generation (not needed while browser printing suffices).
+
+---
+
+# F9 — Deploy & On-site Approval
+
+**Status:** NOT STARTED · **Backend pair:** B9 · **Can start before backend:** no · **Target window:** March–April
+
+## Objective
+
+Deploy verified programs to the rig deliberately and safely, with the approval and audit visible.
+
+## Scope
+
+- `/targets`: registered targets with live status (runtime, I/O board link).
+- Deploy request from a passed run; compatibility check result shown.
+- On-site approval dialog per `ai-plc-ui` §5.6: program name, version hash, verification result,
+  target, typed confirmation; never the default focus; only available on the site instance.
+- `/deployments`: status, stop, history, audit trail.
+
+## References
+
+[`ai-plc-ui` §5.6](../../.claude/skills/ai-plc-ui/SKILL.md) · `deploy.v1` (B9) · [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md)
+
+## Backend dependencies
+
+**Consumes `deploy.v1`** from B9.
+
+## Screens, routes and components
+
+| Route / component        | Purpose                                 |
+| ------------------------ | --------------------------------------- |
+| `/targets`               | Targets and status                      |
+| `/deployments`           | Deployments, stop, audit                |
+| `<DeployApprovalDialog>` | Typed confirmation on site              |
+
+## State management and data fetching
+
+Target status polled at a modest interval; deployment status via queries.
+
+## API calls
+
+`GET/POST /v1/targets` · `GET /v1/targets/{id}/status` · `POST /v1/deployments` ·
+`POST /v1/deployments/{id}/approve` · `POST /v1/deployments/{id}/stop` ·
+`GET /v1/deployments/{id}` · `GET /v1/audit`
+
+## Live-run and real-time considerations
+
+Target offline or I/O board disconnected is shown prominently; stop is always reachable.
+
+## Accessibility and `ai-plc-ui` checks
+
+Hardware-affecting actions are never the default focus; confirmation errors explained.
+
+## Testing requirements
+
+| Level  | Requirement                                                                 |
+| ------ | --------------------------------------------------------------------------- |
+| E2E    | Deploy to a simulated site target; unverified program has no deploy action; off-site approval refused message |
+| Manual | On the rig: deploy, run, stop, E-stop, logged with the bench checklist      |
+
+## Integration dependencies
+
+B9 and the rig (H2–H4).
+
+## Definition of Done
+
+1. [ ] Targets, deployments and audit screens complete.
+2. [ ] Approval dialog follows §5.6 and works only on site.
+3. [ ] Verified wastewater program deployed to the rig from the UI.
+4. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P9 integration-complete.
+
+## Deferred items
+
+- Remote deployment for users' own controllers (ADR-0009).
+
+---
+
+# F10 — Plant Composer Review
+
+**Status:** NOT STARTED · **Backend pair:** B10 · **Can start before backend:** no · **Target window:** April
+
+## Objective
+
+Let users review and confirm the plant the agent proposes for an unmodelled process, so level-2
+verification rests on a plant they agreed to.
+
+## Scope
+
+- Proposed plant view: components, parameters, I/O bindings, assertions (safety rules shown as
+  fixed and locked).
+- Edit parameters within allowed bounds; confirm locks a version.
+- Verification level shown and explained on runs and reports.
+
+## References
+
+`plant-composer.v1` (B10) · [ADR-0008](../adr/0008-verification-levels-for-general-processes.md)
+
+## Backend dependencies
+
+**Consumes `plant-composer.v1`** from B10.
+
+## Screens, routes and components
+
+| Component            | Purpose                                     |
+| -------------------- | ------------------------------------------- |
+| `<PlantProposal>`    | Composed plant with `<PlantView>` preview   |
+| `<PlantParameters>`  | Bounded parameter editing                   |
+
+## State management and data fetching
+
+Draft plant via queries; edits debounced to `PATCH`.
+
+## API calls
+
+`GET /v1/plant-components` · `POST /v1/projects/{id}/plant/propose` ·
+`GET/PATCH /v1/projects/{id}/plant` · `POST /v1/projects/{id}/plant/confirm`
+
+## Live-run and real-time considerations
+
+Proposal is a short job; progress and failure shown.
+
+## Accessibility and `ai-plc-ui` checks
+
+Locked safety rules clearly marked with icon and text.
+
+## Testing requirements
+
+| Level | Requirement                                                         |
+| ----- | ------------------------------------------------------------------- |
+| E2E   | Conveyor description → proposal → confirm → level-2 run passes       |
+
+## Integration dependencies
+
+B10.
+
+## Definition of Done
+
+1. [ ] Proposal review, bounded editing and confirmation work.
+2. [ ] Level shown on runs and reports.
+3. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P10 integration expectation passes.
+
+## Deferred items
+
+- Free-form plant drawing.
+
+---
+
+# F11 — Evaluation Dashboard
+
+**Status:** NOT STARTED · **Backend pair:** B11 · **Can start before backend:** layout only · **Target window:** May
+
+## Objective
+
+Present the evaluation clearly for the report, the seminars and public posts.
+
+## Scope
+
+- Extend `/benchmark`: configuration comparison (provider, model, loop versus baseline),
+  distributions (rounds, time, cost), fault-case results, failure taxonomy, per-task drill-down.
+- Export figures as SVG and data as CSV for the report.
+
+## References
+
+`benchmark.v1` extended (B11) · `ai-plc-ui` colour and chart rules (§3, §7)
+
+## Backend dependencies
+
+**Consumes the extended `benchmark.v1`** from B11.
+
+## Screens, routes and components
+
+| Component              | Purpose                          |
+| ---------------------- | -------------------------------- |
+| `<ComparisonChart>`    | Pass rates with intervals        |
+| `<DistributionChart>`  | Rounds, time, cost               |
+| `<TaskTable>`          | Drill-down                       |
+
+## State management and data fetching
+
+Queries with long cache.
+
+## API calls
+
+Extended `benchmark.v1` endpoints.
+
+## Live-run and real-time considerations
+
+None.
+
+## Accessibility and `ai-plc-ui` checks
+
+Every chart has a data table; no colour-only encoding.
+
+## Testing requirements
+
+| Level     | Requirement                                          |
+| --------- | ---------------------------------------------------- |
+| Unit      | Chart data transforms                                |
+| Component | Charts with fixture results; empty and error states  |
+
+## Integration dependencies
+
+B11 results published.
+
+## Definition of Done
+
+1. [ ] Comparison, distributions and drill-down complete.
+2. [ ] Figures export for the report.
+3. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P11 integration expectation passes.
+
+## Deferred items
+
+- Public benchmark page outside the app (candidate).
+
+---
+
+# F12 — Beta Readiness
+
+**Status:** NOT STARTED · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward
+
+## Objective
+
+Prepare the web app for outside testers: accessible, fast, understandable on first use, honest
+about limits and privacy.
+
+## Scope
+
+- Accessibility audit (WCAG 2.2 AA) across all screens; fixes.
+- Performance budgets (largest contentful paint, bundle size per route); Monaco and charts lazy.
+- First-run onboarding (short guided tour of describe → verify → report).
+- Usage and limits screen; terms and privacy acceptance; account export and deletion.
+- Admin screens: usage overview, user limits, invitations.
+- Error tracking (Sentry) in the browser; browser support matrix tested.
+
+## References
+
+`admin.v1`, account data endpoints (B12) · [`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md)
+
+## Backend dependencies
+
+**Consumes `admin.v1` and account data endpoints** from B12.
+
+## Screens, routes and components
+
+| Route             | Screen                                  |
+| ----------------- | --------------------------------------- |
+| `/settings`       | Usage, limits, data export, deletion    |
+| `/admin`          | Usage overview, limits, invitations     |
+| Onboarding tour   | First-run guidance                      |
+
+## State management and data fetching
+
+Standard queries; admin routes behind the admin role (server-enforced).
+
+## API calls
+
+`GET /v1/me/export` · `DELETE /v1/me` · `POST /v1/me/terms` · `GET /v1/admin/usage` ·
+`PATCH /v1/admin/users/{id}/limits` · `POST /v1/admin/invitations`
+
+## Live-run and real-time considerations
+
+Graceful behaviour on slow networks verified on throttled connections.
+
+## Accessibility and `ai-plc-ui` checks
+
+Full audit; every finding fixed or recorded.
+
+## Testing requirements
+
+| Level         | Requirement                                                   |
+| ------------- | ------------------------------------------------------------- |
+| Accessibility | Automated (axe) on every route plus manual keyboard pass      |
+| Performance   | Budgets checked in CI                                          |
+| E2E           | Onboarding, export, deletion, admin flows                     |
+
+## Integration dependencies
+
+B12 hosting and admin APIs.
+
+## Definition of Done
+
+1. [ ] Accessibility audit complete with no open AA failures.
+2. [ ] Performance budgets met.
+3. [ ] Onboarding, usage, privacy and admin screens complete.
+4. [ ] `ai-plc-ui` checklist passes.
+
+## Exit criteria
+
+- P12 integration-complete; invited testers onboarded.
+
+## Deferred items
+
+- Teams, billing and SSO screens (product overview: Later).

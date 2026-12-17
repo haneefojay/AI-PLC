@@ -1,0 +1,1460 @@
+# Backend Implementation Roadmap — AI PLC
+
+**Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Awaiting approval
+**Companion documents:** [`roadmap-index.md`](./roadmap-index.md) · [`frontend-roadmap.md`](./frontend-roadmap.md) · [`../architecture/overview.md`](../architecture/overview.md) · [`../adr/`](../adr/README.md)
+
+---
+
+## How to Use This Roadmap
+
+This is the backend execution tracker. Every phase has a permanent ID (`B0`–`B12`) referenced by
+the frontend roadmap, the index, ADRs and pull requests. Work the phases in the order the index
+sets (`Bn` then `Fn`), one phase per work session.
+
+### Rules
+
+1. **A phase is complete only when its Definition of Done is fully met.** Compiling is not done.
+2. **Gating decisions come first.** Each phase lists the ADRs that govern it. A `Proposed` or
+   unwritten ADR blocks the phase until it is decided.
+3. **Specs before code.** Where a phase defines a schema or contract, it is written and reviewed
+   before the code that depends on it.
+4. **Testing is part of every phase.** The listed test levels are the minimum.
+5. **Backend-complete means frontend-consumable** (index §8): the paired frontend phase can build
+   against real endpoints and seed data with no hand-made fixtures.
+6. **Use the `fastapi` skill** for API code and follow `AGENTS.md` for Git rules.
+7. **Scope does not grow silently.** Anything useful outside the phase goes under its Deferred
+   items as **Candidate / Deferred**.
+
+### Phase template
+
+Each phase has: status line (gating ADRs, frontend pair, target window) · Objective · Scope ·
+References · Dependencies · Modules and services · API work (named contract and endpoint table) ·
+Database work · Background jobs and workers · Security and authorization work ·
+Verification-integrity considerations · Testing requirements · Frontend dependencies ·
+Integration dependencies · Definition of Done · Exit criteria · Deferred items. **Implementation
+notes** are added when the phase closes.
+
+### Conventions used in every phase
+
+- API routes are versioned under `/v1`; errors use the canonical envelope from B0
+  (`docs/specs/api-conventions.md`).
+- Every user-owned record carries `organization_id` (from B3) and is checked in the service layer.
+- Business logic lives in services in `packages/*`; routers in `apps/api` stay thin.
+- Long work runs in the worker (from B4), never in a request.
+- Generated code is untrusted and only ever runs inside a run sandbox.
+
+---
+
+## Phase Map
+
+| ID  | Phase                                     | Gating ADRs                    | Frontend pair | Status      |
+| --- | ----------------------------------------- | ------------------------------ | ------------- | ----------- |
+| B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | IN REVIEW   |
+| B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | NOT STARTED |
+| B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | NOT STARTED |
+| B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
+| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016         | F4            | NOT STARTED |
+| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
+| B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
+| B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
+| B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
+| B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
+| B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
+| B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
+| B12 | Beta Hardening & Operations               | 0010                           | F12           | NOT STARTED |
+
+---
+
+# B0 — Engineering Foundation & API Conventions
+
+**Status:** IN REVIEW (PR #1) · **Gating ADRs:** 0001, 0002 · **Frontend pair:** F0 · **Target window:** 17–23 Dec
+
+## Objective
+
+Establish the monorepo, tooling, CI, repository rules and documentation, and fix the API
+conventions every later endpoint follows, so no later phase invents its own.
+
+## Scope
+
+- uv workspace: `apps/api`, `apps/worker`, `packages/core`, `agent`, `ladder`, `simulator`, `plc`.
+- Typed settings (`AIPLC_*`), structured logging, `GET /health`.
+- Ruff, strict Pyright, pytest; CI for Python and web; Dependabot; Git hooks and repository-rules
+  CI job.
+- `compose.yaml` with Postgres and Redis for local development.
+- Documentation set: product, architecture, ADRs, roadmaps, development guide.
+- **API conventions** (remaining): `docs/specs/api-conventions.md` and its implementation:
+  `/v1` prefix, canonical error envelope `{error: {code, message, retryable, request_id, details}}`,
+  `X-Request-ID` middleware (generated if absent, echoed, bound to logs), `Idempotency-Key`
+  header semantics (implemented in B4), pagination shape (`items`, `next_cursor`).
+
+## References
+
+[ADR-0001](../adr/0001-record-architecture-decisions.md) · [ADR-0002](../adr/0002-monorepo-with-uv-and-pnpm.md) ·
+[Development guide](../guides/development.md) · `fastapi` skill
+
+## Dependencies
+
+**Depends on:** nothing. **Depended on by:** every phase; F0.
+
+## Modules and services
+
+`aiplc_core.config`, `aiplc_core.logging`; new `aiplc_core.errors` (error types and codes),
+`aiplc_api.middleware` (request id, exception handlers).
+
+## API work
+
+**Contract: `api-conventions` (documented, not versioned) — consumed by F0.**
+
+| Endpoint      | Purpose                                     |
+| ------------- | ------------------------------------------- |
+| `GET /health` | Liveness and version (done)                 |
+
+Exception handlers map validation errors (422), not-found (404), domain errors and unhandled
+errors (500, no internals leaked) to the envelope.
+
+## Database work
+
+None (Postgres runs in Compose; schema starts in B3).
+
+## Background jobs and workers
+
+Worker entry point only (queue arrives in B4).
+
+## Security and authorization work
+
+No secrets in the repo (GitGuardian finding resolved by moving the local password to `.env`);
+request body limit (1 MB); production hides interactive docs; error responses never leak stack
+traces.
+
+## Verification-integrity considerations
+
+None yet. The conventions fixed here (request id in every log line and response) are what later
+phases use to trace a run end to end.
+
+## Testing requirements
+
+| Level       | Requirement                                                                      |
+| ----------- | -------------------------------------------------------------------------------- |
+| Unit        | Settings validation; error envelope serialisation for each exception type        |
+| Integration | `/health`; request id generated and echoed; 413 on oversized body; 422 envelope  |
+| Contract    | OpenAPI document generates and is committed for F0's type generation             |
+
+## Frontend dependencies
+
+**F0 consumes:** the OpenAPI document, the error envelope, and `X-Request-ID`.
+
+## Integration dependencies
+
+None inbound.
+
+## Definition of Done
+
+1. [x] `make setup && make check` passes from a clean clone.
+2. [x] CI runs lint, types, tests and build for Python and web on every PR.
+3. [x] Git hooks and the repository-rules job enforce `AGENTS.md` Part 1.
+4. [x] `/health` returns status and version; oversized bodies get 413.
+5. [x] Documentation set published (product, architecture, ADRs, roadmaps, guide, glossary).
+6. [ ] `docs/specs/api-conventions.md` written; error envelope and request-id middleware
+       implemented and tested; OpenAPI document exported to `apps/api/openapi.json` with a CI drift
+       check.
+7. [ ] `docker compose up -d --wait` verified on the development laptop (Docker Hub is blocked in
+       cloud sessions).
+
+## Exit criteria
+
+- PR #1 merged with all CI checks green (the PR-text rule needs the environment's footer removed;
+  GitGuardian finding marked as a test credential).
+- F0 confirms the OpenAPI document and envelope are enough to build the typed client.
+
+## Deferred items
+
+- Observability beyond structured logs (B12).
+
+---
+
+# B1 — PLC Toolchain & Runtime Adapter
+
+**Status:** NOT STARTED · **Gating ADRs:** 0003 (validated here), 0004 (**Proposed**, decided here) · **Frontend pair:** F1 · **Target window:** 22 Dec – 2 Jan
+
+## Objective
+
+Prove that our own code can compile Structured Text with STruC++ and run it on OpenPLC Runtime v4
+with a real scan cycle, and wrap both behind stable adapters, so every later phase compiles and
+executes real PLC code through one interface.
+
+## Scope
+
+- **Compiler adapter:** pinned STruC++ build in a container image (`infra/images/strucpp/`);
+  `CompilerService` compiles ST to C++ sources and returns structured diagnostics
+  `{line, column, severity, code, message}`; wrapper for STruC++'s ST unit-test runner (used by
+  level-1 checks in B5).
+- **Runtime adapter:** pinned Runtime v4 image (digest); `RuntimeAdapter` interface with an
+  `OpenPlcV4Adapter` implementation: package STruC++ output into the program ZIP the runtime
+  accepts, authenticate (JWT), upload, poll build status, start, stop, read status.
+- **Spike, recorded as evidence:** can the runtime poll an external Modbus TCP slave, and with
+  which address mapping? Settle ADR-0004 (accept, or supersede with the runtime's own Modbus server
+  plus a documented mapping).
+- **Test plant:** minimal Modbus TCP slave (pymodbus) modelling a motor with run feedback; the
+  seed of B2's Modbus link.
+- **Fallback:** if the v4 upload path cannot be automated reliably, implement `OpenPlcV3Adapter`
+  behind the same interface and write a superseding ADR.
+- **Licence review** of STruC++ and the runtime for a hosted product, recorded in
+  `docs/architecture/third-party.md` (new register of third-party components and licences).
+- Compose profile `plc` to run the runtime locally.
+- **`toolchain.v1`**: a stateless compile endpoint for editor feedback.
+
+## References
+
+[ADR-0003](../adr/0003-strucpp-and-openplc-runtime.md) · [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) ·
+[Architecture §3](../architecture/overview.md) · OpenPLC Runtime v4 and STruC++ upstream docs
+
+## Dependencies
+
+**Depends on:** B0. **Depended on by:** B2, B4 and every phase that compiles or runs code; F1.
+
+## Modules and services
+
+`packages/plc`: `CompilerService`, `DiagnosticsParser`, `ProgramPackager`, `RuntimeAdapter`
+(protocol), `OpenPlcV4Adapter`, `RuntimeError` types. `packages/simulator`: `ModbusSlaveServer`
+(test plant only).
+
+## API work
+
+**Contract published as `toolchain.v1` — consumed by F1.**
+
+| Endpoint                       | Purpose                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `POST /v1/toolchain/compile`   | Compile ST (≤ 64 KB) and return diagnostics, compiler version, duration |
+| `GET /v1/toolchain/info`       | Pinned compiler and runtime versions                                    |
+
+Unauthenticated in B1 (local only) and rate-limited by IP; requires authentication from B3.
+
+## Database work
+
+None.
+
+## Background jobs and workers
+
+None. Compile is synchronous with a 10 s timeout; in B4 run-time compilation moves into the worker,
+while this endpoint stays synchronous for the editor.
+
+## Security and authorization work
+
+- Compilation runs in a throwaway container: no network, CPU and memory limits, read-only root
+  filesystem with a tmpfs scratch directory, 10 s wall-clock limit, non-root user.
+- Source is passed as a file, never interpolated into a shell command.
+- Runtime admin credentials come from the environment; the runtime's REST and Modbus ports are on
+  an internal Docker network only.
+- Input size limit and IP rate limit on the compile endpoint.
+
+## Verification-integrity considerations
+
+- Diagnostics are never swallowed or rewritten; the raw compiler message is kept.
+- Every compile result records the compiler version; every runtime interaction records the
+  runtime image digest. These become part of run provenance in B4.
+
+## Testing requirements
+
+| Level       | Requirement                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | Diagnostics parser against captured real STruC++ outputs; packager produces the expected ZIP layout                          |
+| Integration | (`-m integration`, Docker) compile valid and invalid ST; upload a hand-written start-stop program, start it, drive `START_PB` via the test plant and observe `MOTOR` within N scans; E-stop drops the output |
+| Contract    | `toolchain.v1` in the OpenAPI document                                                                                       |
+| Security    | Compile container cannot resolve DNS or open sockets; oversized source → 413; slow compile → timeout error in the envelope    |
+
+## Frontend dependencies
+
+**F1 consumes** `toolchain.v1`'s diagnostic shape to place markers in the editor.
+
+## Integration dependencies
+
+Docker available locally and in CI; registry access to pull the pinned images (cloud sessions need
+`registry-1.docker.io` allowed, or the spike runs on the laptop).
+
+## Definition of Done
+
+1. [ ] STruC++ and Runtime v4 pinned by version and image digest; `docker compose --profile plc up` runs the runtime.
+2. [ ] Valid and invalid ST compile through `CompilerService` with structured diagnostics (line, column, message).
+3. [ ] From Python code alone (no OpenPLC Editor), a start-stop program is compiled, packaged, uploaded, started and observed driving outputs.
+4. [ ] The Modbus slave-polling question is answered with evidence; ADR-0004 is accepted or superseded.
+5. [ ] ADR-0003's validation is recorded: confirmed, or superseded by the v3 fallback ADR.
+6. [ ] Licence review recorded in `docs/architecture/third-party.md`.
+7. [ ] `toolchain.v1` published, sandboxed, size-limited and rate-limited.
+8. [ ] Integration suite runs in a CI job with Docker and passes.
+
+## Exit criteria
+
+- F1 can build against `toolchain.v1`.
+- No open question remains about how a program reaches the runtime.
+
+## Deferred items
+
+- Raspberry Pi runtime target (ADR-0009, later).
+- Faster-than-real-time execution (stretch, revisit after B4 measurements).
+
+---
+
+# B2 — Simulation Engine & Reference Plants
+
+**Status:** NOT STARTED · **Gating ADRs:** 0004 · **Frontend pair:** F2 · **Target window:** 5–15 Jan
+
+## Objective
+
+Build the plant simulator that plays the factory over Modbus, with scripted operator actions,
+fault injection, recorded traces and assertions, and validate it with two reference plants whose
+golden programs pass and known-bad programs fail.
+
+## Scope
+
+- **Specs first:** `docs/specs/plant-format.md` + `schemas/plant.schema.json` (v1): I/O map
+  (tag, type, direction, address, description), components and parameters, initial state,
+  scenarios (operator actions at times), faults, assertions; `docs/specs/trace-format.md` +
+  `schemas/trace.schema.json`; `docs/specs/safety-rules.md`.
+- **Engine:** fixed time step (50 ms default) scheduler; Modbus TCP slave link (per ADR-0004);
+  component library v1: motor with run feedback, tank with level and level switches, pump, valve,
+  analog level sensor; scaled timer presets so scenarios last 30–90 s.
+- **Scenarios and faults:** operator actions (press/release, selector), fault injection (stuck
+  sensor, jammed actuator, E-stop mid-cycle, sensor failure).
+- **Traces:** recorder producing `trace.v1` (signal metadata, samples, scan count, provenance).
+- **Assertions:** a small temporal rule language evaluated on traces, e.g.
+  `never(P1_FEED and T2_HIGH)`, `after(ESTOP, within: 1 scan) all_outputs_off`,
+  `eventually(MOTOR, within: 2 s) after START_PB`; results carry the failing time window.
+- **Fixed safety rules** (from `safety-rules.md`), applied to every plant automatically and not
+  editable through any API: E-stop drops all outputs within one scan; declared interlocked output
+  pairs never on together; all outputs off at start-up.
+- **Scenario runner:** orchestrates runtime (B1 adapter) + plant + script, returns a trace.
+- **Reference plants:** `plants/motor-start-stop/`, `plants/tank-fill-drain/`, each with
+  `plant.yaml`, golden program, known-bad programs (each naming the assertion it must fail), and
+  committed reference traces regenerated and diff-checked in CI.
+- CLI: `uv run aiplc-sim run --plant tank-fill-drain --program golden.st --scenario normal`.
+
+## References
+
+[ADR-0004](../adr/0004-plants-as-modbus-slaves.md) · [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) (level 3) ·
+[Architecture §3](../architecture/overview.md) · [Glossary](../glossary.md)
+
+## Dependencies
+
+**Depends on:** B1. **Depended on by:** B4, B5, B7, B10; F2.
+
+## Modules and services
+
+`packages/simulator`: `PlantRegistry`, `PlantLoader` (schema validation), `SimulationEngine`,
+`components/*`, `ModbusLink`, `ScenarioRunner`, `FaultInjector`, `TraceRecorder`,
+`AssertionEvaluator`, `SafetyRules`.
+
+## API work
+
+**Contracts published as `plants.v1` and `trace.v1` — consumed by F2.**
+
+| Endpoint                                              | Purpose                                                         |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| `GET /v1/plants`                                      | Catalogue: id, name, description, I/O count, scenarios          |
+| `GET /v1/plants/{plant_id}`                           | Full definition: I/O map, components, scenarios, faults, assertions, safety rules applied |
+| `GET /v1/plants/{plant_id}/reference-trace?scenario=` | Golden-program trace for that scenario (`trace.v1`)             |
+
+## Database work
+
+None. Reference plants are versioned files; each definition carries a content hash used as its
+version in provenance.
+
+## Background jobs and workers
+
+None (runs arrive in B4). Reference traces are produced by the CLI and checked in CI.
+
+## Security and authorization work
+
+Reference plant definitions are trusted (in the repo); untrusted definitions arrive in B10 and
+need their own validation. Scenario length and sample count are bounded.
+
+## Verification-integrity considerations
+
+- **Determinism:** the same program, plant, scenario and seed give identical assertion results;
+  sample timing may jitter within a documented tolerance, which assertions respect.
+- Golden programs must pass every assertion, including safety rules; each known-bad program must
+  fail with the assertion it names.
+- Assertions run on the recorded trace, never on live values, so the report can be reproduced.
+- Every trace records plant version hash, program hash, compiler and runtime versions and seed.
+
+## Testing requirements
+
+| Level       | Requirement                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| Unit        | Each component's behaviour; assertion evaluator truth tables and time windows; schema positive and negative examples |
+| Integration | Golden and known-bad suites against the real runtime; every fault case; determinism (run twice, compare) |
+| Contract    | `plants.v1`, `trace.v1` schemas and OpenAPI                                                          |
+| CI          | Reference traces regenerated and diffed against committed copies                                     |
+
+## Frontend dependencies
+
+**F2 consumes** `plants.v1` (to draw plants and I/O maps) and `trace.v1` (to play traces).
+
+## Integration dependencies
+
+B1's adapter and test plant.
+
+## Definition of Done
+
+1. [ ] `plant-format.md`, `trace-format.md`, `safety-rules.md` and both schemas written and reviewed.
+2. [ ] Engine, component library v1, scenarios, fault injection and trace recorder implemented.
+3. [ ] Assertion language implemented with failing-window reporting.
+4. [ ] Safety rules applied to every plant and impossible to disable through any API.
+5. [ ] Motor and tank reference plants: golden passes everything; every known-bad fails with its named assertion.
+6. [ ] Determinism test passes; reference traces regenerate identically in CI.
+7. [ ] `plants.v1` and `trace.v1` endpoints published with seed data (the two plants).
+
+## Exit criteria
+
+- F2 can render plants and play traces from real endpoints.
+- B4 can call `ScenarioRunner` as a library.
+
+## Deferred items
+
+- Wastewater plant (B7). Composed plants (B10). Faster-than-real-time mode.
+
+---
+
+# B3 — Accounts, Organisations & Projects
+
+**Status:** NOT STARTED · **Gating ADRs:** 0010, 0013 (to write), 0014 (to write) · **Frontend pair:** F3 · **Target window:** 19–24 Jan
+
+## Objective
+
+Give every record an owner: sign-in with a managed provider, organisations, tenancy enforced in
+the service layer, and the database foundation every later phase writes to.
+
+## Scope
+
+- **Decide and record** ADR-0013 (Clerk or Supabase Auth: cost, Next.js 16 support, organisations,
+  JWT verification from Python) and ADR-0014 (SQLAlchemy 2 + Alembic or SQLModel).
+- **Database layer:** async engine, session per request, Alembic migrations, naming conventions,
+  UUIDv7 ids, `timestamptz`, `created_at`/`updated_at`, archive columns.
+- **Tenancy:** `Organization`, `User` (provider subject id), `Membership` (owner, member);
+  personal organisation created on first sign-in; every later table carries `organization_id`.
+- **Request context:** verify the provider's JWT against its JWKS (cached), resolve current user
+  and organisation; `CurrentUserDep`, `CurrentOrgDep` dependencies.
+- **Authorization service:** default deny; role plus ownership checks; cross-tenant reads return
+  404, not 403.
+- Provider webhooks for user lifecycle (created, updated, deleted), signature-verified and
+  idempotent.
+- **Projects:** create, list, get, rename, archive, restore.
+- Readiness endpoint checking Postgres and Redis.
+- `toolchain.v1` now requires authentication and is rate-limited per user.
+
+## References
+
+[ADR-0010](../adr/0010-product-grade-baseline.md) · [Architecture §5](../architecture/overview.md) · `fastapi` skill (dependencies, `Annotated` aliases)
+
+## Dependencies
+
+**Depends on:** B0 (B1/B2 not required). **Depended on by:** B4 onward; F3.
+
+## Modules and services
+
+`packages/core`: `db` (engine, session, base model), `tenancy` (`OrganizationService`,
+`MembershipService`), `authz` (`AuthorizationService`). `apps/api`: `auth` (JWT verification,
+webhooks), `projects` router; `ProjectService` in `packages/core`.
+
+## API work
+
+**Contracts published as `auth.v1` and `projects.v1` — consumed by F3.**
+
+| Endpoint                               | Purpose                                        |
+| -------------------------------------- | ---------------------------------------------- |
+| `GET /v1/me`                           | Current user, memberships, active organisation |
+| `POST /v1/auth/webhooks/{provider}`    | User lifecycle events (signature-verified)     |
+| `GET /v1/projects`                     | List projects in the organisation (paginated)  |
+| `POST /v1/projects`                    | Create project                                 |
+| `GET /v1/projects/{project_id}`        | Get project                                    |
+| `PATCH /v1/projects/{project_id}`      | Rename, edit description                       |
+| `POST /v1/projects/{project_id}/archive` · `/restore` | Archive or restore              |
+| `GET /ready`                           | Readiness (Postgres, Redis)                    |
+
+## Database work
+
+Tables `organizations`, `users`, `memberships`, `projects`; indexes led by `organization_id`;
+unique `(provider, subject)` on users; first Alembic migrations with up and down.
+
+## Background jobs and workers
+
+None; webhooks are processed inline and idempotently (event id stored).
+
+## Security and authorization work
+
+- JWT checks: signature (JWKS), issuer, audience, expiry, allowed algorithms only.
+- Webhook signature verification; replayed events ignored.
+- No personal data in logs beyond ids.
+- Tenant isolation enforced in services and tested for every endpoint.
+- Per-user rate limits.
+
+## Verification-integrity considerations
+
+Ownership established here becomes part of run provenance (who ran what) from B4.
+
+## Testing requirements
+
+| Level       | Requirement                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Unit        | Authorization decisions; JWT validation (expired, wrong audience, wrong algorithm, tampered)    |
+| Integration | Migrations up and down; project CRUD; webhook create/update/delete; first sign-in creates organisation |
+| Security    | User B gets 404 for user A's project on every route; unauthenticated requests get 401           |
+| Contract    | `auth.v1`, `projects.v1` in OpenAPI                                                              |
+
+## Frontend dependencies
+
+**F3 consumes** `auth.v1` (with the provider's frontend SDK) and `projects.v1`.
+
+## Integration dependencies
+
+An account with the chosen provider (development keys); Postgres from Compose.
+
+## Definition of Done
+
+1. [ ] ADR-0013 and ADR-0014 written and accepted.
+2. [ ] Migrations create the four tables; up and down tested.
+3. [ ] Sign-in through the provider yields a valid session on the API; first sign-in creates a personal organisation.
+4. [ ] Project endpoints work with pagination and archive semantics.
+5. [ ] Cross-tenant access returns 404 on every route, proven by tests.
+6. [ ] Webhooks verified and idempotent.
+7. [ ] `toolchain.v1` requires authentication.
+8. [ ] Seed script creates a demo user, organisation and projects.
+
+## Exit criteria
+
+- F3 can sign in and manage projects against the real API.
+- Every later table has a tenancy pattern to follow.
+
+## Deferred items
+
+- Teams with several members, invitations, SSO (product overview: Later). The data model supports them.
+
+---
+
+# B4 — Run Orchestration & Sandbox
+
+**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (to write), 0016 (to write) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+
+## Objective
+
+Execute verification runs as queued jobs in isolated sandboxes, stream their progress live, and
+store results with full provenance. This phase verifies **user-written** Structured Text without
+any AI, so the pipeline is proven before the agent depends on it.
+
+## Scope
+
+- **Decide and record** ADR-0015 (queue library: arq, Taskiq or other, after checking maintenance)
+  and ADR-0016 (sandbox orchestration: per-run Docker network with a runtime container and the
+  simulator; trace storage: compressed in Postgres or object storage).
+- **Program versions:** immutable `ProgramVersion` rows (ST source, content hash, origin:
+  `manual`, later `agent` and `ladder`).
+- **Run lifecycle:** `queued → compiling → simulating → evaluating → passed | failed | error |
+  cancelled | timed_out`, transitions enforced in the service and guarded in the database.
+- **Worker:** consumes run jobs; for each run builds a sandbox, compiles (B1), runs every required
+  scenario and fault case (B2), evaluates assertions and safety rules, stores trace and report,
+  tears the sandbox down in a `finally` block.
+- **Live events:** published to Redis pub/sub and persisted with sequence numbers; WebSocket
+  endpoint with authentication and replay from the last seen sequence.
+- **Report:** verification level, every assertion result with its failing window, scenarios and
+  faults covered, provenance block, draft label.
+- **Quotas:** per-user concurrent runs (1) and runs per day; global concurrency equals worker count.
+- **Reapers:** a scheduled job removes orphaned sandboxes and marks stale runs `error`.
+- `Idempotency-Key` on run creation.
+
+## References
+
+[ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) · [ADR-0010](../adr/0010-product-grade-baseline.md) ·
+[Architecture §4 run lifecycle, §5 security](../architecture/overview.md) · [Index §5](./roadmap-index.md)
+
+## Dependencies
+
+**Depends on:** B1, B2, B3. **Depended on by:** B5 onward; F4.
+
+## Modules and services
+
+`packages/core`: `ProgramService`, `RunService` (state machine), `ReportService`, `QuotaService`,
+`EventPublisher`. `apps/worker`: `RunExecutor`, `SandboxManager`, `Reaper`. `apps/api`: `programs`,
+`runs` routers, `runs/events` WebSocket.
+
+## API work
+
+**Contracts published as `runs.v1` and `run-events.v1` — consumed by F4.**
+
+| Endpoint                                    | Purpose                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| `POST /v1/projects/{project_id}/programs`   | Save a program version (ST source)                                 |
+| `GET /v1/projects/{project_id}/programs`    | List versions                                                      |
+| `GET /v1/programs/{program_id}`             | Get a version                                                      |
+| `POST /v1/runs`                             | Start a run (`program_id`, `plant_id`, `mode: manual`); 202; `Idempotency-Key` |
+| `GET /v1/runs/{run_id}`                     | Run status, stage, timing, outcome                                 |
+| `GET /v1/projects/{project_id}/runs`        | Run history (paginated)                                            |
+| `POST /v1/runs/{run_id}/cancel`             | Cancel a queued or running run                                     |
+| `GET /v1/runs/{run_id}/trace`               | Trace (`trace.v1`)                                                 |
+| `GET /v1/runs/{run_id}/report`              | Verification report                                                |
+| `WS /v1/runs/{run_id}/events`               | Live events with replay (`run-events.v1`)                          |
+| `GET /v1/me/usage`                          | Runs used and remaining today                                      |
+
+`run-events.v1` event types: `stage_changed`, `log`, `io_sample` (decimated live I/O),
+`scenario_started`, `assertion_result`, `completed`, `error`; every event has `seq` and `ts`.
+
+## Database work
+
+Tables `program_versions`, `runs`, `run_events`, `run_traces`, `assertion_results`,
+`usage_counters`; check constraint on run status; completed runs are immutable (database trigger
+rejects updates other than archival).
+
+## Background jobs and workers
+
+- `execute_run` (one per run, timeout per run).
+- `reap_sandboxes` every minute: orphaned containers and networks.
+- `expire_stale_runs` every minute: runs stuck beyond their timeout become `error`.
+
+## Security and authorization work
+
+- Only the worker host has Docker access; the API never does.
+- Sandbox: internal network with no egress, CPU/memory/PID limits, read-only filesystems, non-root,
+  per-run credentials, hard wall-clock limit.
+- WebSocket authenticated on connect; a user can only subscribe to their organisation's runs.
+- Quotas and rate limits; idempotent run creation.
+
+## Verification-integrity considerations
+
+This phase carries most of index §5. In particular:
+
+- `passed` only when every assertion and safety rule passes on every required scenario and fault.
+- Cancel, timeout, crash or sandbox failure can only end in `cancelled`, `timed_out` or `error`.
+- Reports are built from stored evaluator results; the live stream is presentation only.
+- Provenance is written at run creation and completed at the end; nothing in it is user-editable.
+
+## Testing requirements
+
+| Level       | Requirement                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| Unit        | State machine (every allowed and forbidden transition); report builder; quota rules                         |
+| Integration | Golden program passes and known-bad fails through the API; cancel mid-run; worker killed mid-run → `error` and sandbox reaped; WebSocket replay after reconnect; idempotent duplicate submit |
+| Security    | Sandbox has no egress; cross-tenant run read, cancel and subscribe all refused                               |
+| Load        | Five queued runs with one worker complete in order without leaking containers                               |
+| Contract    | `runs.v1`, `run-events.v1`                                                                                    |
+
+## Frontend dependencies
+
+**F4 consumes** `runs.v1` and `run-events.v1`.
+
+## Integration dependencies
+
+Docker on the worker host; Redis; B1 images; B2 reference plants.
+
+## Definition of Done
+
+1. [ ] ADR-0015 and ADR-0016 written and accepted.
+2. [ ] Program versions immutable and content-hashed.
+3. [ ] Runs execute in sandboxes through the queue with the lifecycle enforced.
+4. [ ] Live events stream over WebSocket with replay; final view equals stored report.
+5. [ ] Reports include assertions, failing windows, scenarios, faults, provenance and the draft label.
+6. [ ] Quotas, idempotency, cancel and reapers work.
+7. [ ] Every index §5 row marked P4 passes in CI.
+8. [ ] Seed data: a demo project with a passed and a failed run.
+
+## Exit criteria
+
+- F4 runs real verifications from the browser.
+- B5 can create runs programmatically through `RunService`.
+
+## Deferred items
+
+- Faster-than-real-time simulation. Multi-worker hosting (B12).
+
+---
+
+# B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
+
+**Status:** NOT STARTED · **Gating ADRs:** 0006, 0008 (**Proposed**: level 1 needs acceptance), 0012 · **Frontend pair:** F5 · **Target window:** 5–14 Feb
+
+## Objective
+
+Turn a plain-English process description into a confirmed I/O specification, then into a
+verified program through the bounded generate–compile–verify–repair loop, with either AI provider.
+
+## Scope
+
+- **Specs first:** `docs/specs/io-spec.md` + `schemas/io-spec.schema.json` (inputs, outputs,
+  timers, sequence steps, interlocks, assumptions, open questions) and `docs/specs/agent-tools.md`.
+- **Provider adapters:** Anthropic and OpenAI SDKs behind one interface (messages, tool calls,
+  streaming, usage); retries with backoff; model per task from settings.
+- **Tool registry:** `get_scenario`, `compile_program`, `run_simulation`, `inject_fault`,
+  `check_assertions`, each a Python function with a Pydantic input model.
+- **Spec stage:** conversation that asks clarifying questions and produces a draft spec (cheaper
+  model); user edits; confirmation locks an immutable spec version.
+- **Loop controller:** fixed stages (generate → compile → verify → repair), round cap 5, model
+  works inside a stage, controller decides outcomes; each round stores its program version.
+- **Prompt assembly:** versioned prompts in `packages/agent/prompts/` (ST style guide, I/O map,
+  two or three worked examples, safety rules).
+- **Verification level 1** (ADR-0008): when no plant is chosen, generate a test bench from the
+  confirmed spec (scripted input sequences) and verify spec-derived assertions plus safety rules.
+- **Cost control:** usage ledger per call (tokens, cost); per-user monthly and global budget
+  checked before every model call; run ends cleanly when exceeded.
+- **Explanation:** plain-English summary of the final program.
+- **Baseline mode:** single-shot generation without the loop, for the benchmark (flag, not exposed
+  in the UI).
+
+## References
+
+[ADR-0006](../adr/0006-own-agent-loop-over-provider-sdks.md) · [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) ·
+[ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) · [Architecture §3 tools](../architecture/overview.md)
+
+## Dependencies
+
+**Depends on:** B4. **Depended on by:** B6, B7, B10, B11; F5.
+
+## Modules and services
+
+`packages/agent`: `providers/anthropic.py`, `providers/openai.py`, `ToolRegistry`, `tools/*`,
+`SpecConversationService`, `LoopController`, `PromptBuilder`, `BudgetGuard`, `UsageLedger`,
+`TestBenchGenerator` (level 1). `apps/worker`: `AgentRunExecutor`.
+
+## API work
+
+**Contracts published as `io-spec.v1` and `agent.v1`, and `runs.v1` extended — consumed by F5.**
+
+| Endpoint                                        | Purpose                                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| `POST /v1/projects/{project_id}/spec/messages`  | Send a message; streamed reply (SSE) with questions or a draft spec  |
+| `GET /v1/projects/{project_id}/spec`            | Current draft, conversation and confirmed versions                   |
+| `PATCH /v1/projects/{project_id}/spec`          | Edit the draft spec                                                  |
+| `POST /v1/projects/{project_id}/spec/confirm`   | Lock a spec version                                                  |
+| `POST /v1/runs` (`mode: agent`)                 | Start an agent run from a confirmed spec, with or without a plant    |
+| `GET /v1/runs/{run_id}/rounds`                  | Rounds: program version, compile result, failing assertions          |
+| `GET /v1/runs/{run_id}/explanation`             | Plain-English explanation of the final program                       |
+| `GET /v1/runs/{run_id}/agent-log`               | Owner-only: model and tool-call log (redacted), tokens, cost         |
+
+`run-events.v1` gains `round_started`, `tool_call`, `tool_result`, `program_updated`.
+
+## Database work
+
+Tables `spec_conversations`, `spec_messages`, `io_specs` (versions, immutable once confirmed),
+`run_rounds`, `agent_log_entries`, `usage_ledger`; runs gain `mode`, `spec_version_id`,
+`verification_level`.
+
+## Background jobs and workers
+
+`execute_agent_run` on the same queue; spec conversation replies stream from the API (short,
+cheap calls) with a strict token limit.
+
+## Security and authorization work
+
+- User descriptions are data, never instructions to tools; tool arguments validated against their
+  schemas; only registered tools are callable.
+- No tool can read or change safety rules or assertions.
+- API keys only server-side; logs redact secrets and truncate large payloads.
+- Budget and rate limits per user; conversation length limits.
+
+## Verification-integrity considerations
+
+- The controller, not the model, sets the outcome (index §5 "Agent cannot declare success").
+- Runs pin their confirmed spec version.
+- Every round's program version is stored, so the report shows what changed and why.
+- Reports state the verification level achieved.
+
+## Testing requirements
+
+| Level       | Requirement                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Unit        | Adapters against recorded fixtures for both providers; tool schema conversion; budget guard; prompt builder         |
+| Integration | Loop with a scripted fake model: first-try pass, compile error then fix, assertion failure then fix, round cap, budget exhausted, provider error and retry; level-1 run without a plant |
+| Security    | Injection description cannot alter safety rules; malformed tool arguments rejected; no key in logs                  |
+| Live smoke  | Optional, behind an environment flag, never in CI: one real run per provider                                        |
+| Contract    | `io-spec.v1`, `agent.v1`                                                                                            |
+
+## Frontend dependencies
+
+**F5 consumes** `io-spec.v1`, `agent.v1` and the agent events in `run-events.v1`.
+
+## Integration dependencies
+
+API keys for development (Haneef); budget caps configured before first use.
+
+## Definition of Done
+
+1. [ ] ADR-0008 accepted (level 1 at least).
+2. [ ] `io-spec.md`, `agent-tools.md` and the schema written and reviewed.
+3. [ ] Both provider adapters pass the same fixture suite; switching is a setting.
+4. [ ] Spec conversation, editing and confirmation work; confirmed specs are immutable.
+5. [ ] Agent runs pass on the tank plant (fake model in CI, real model in a recorded smoke run).
+6. [ ] Level-1 verification works for a process with no plant.
+7. [ ] Budget caps stop runs cleanly; usage ledger is accurate.
+8. [ ] Every index §5 row marked P5 passes in CI.
+
+## Exit criteria
+
+- F5 runs the full describe-to-verified flow.
+- B7's benchmark can drive the loop and the baseline mode.
+
+## Deferred items
+
+- Fine-tuning (ADR-0012: not planned). Ladder output (B6).
+
+---
+
+# B6 — Ladder Model & Compiler
+
+**Status:** NOT STARTED · **Gating ADRs:** 0005 (**Proposed**, must be accepted first) · **Frontend pair:** F6 · **Target window:** 16–21 Feb
+
+## Objective
+
+Make the ladder model the agent's generation target and compile it deterministically to
+Structured Text, so ladder and ST can never disagree.
+
+## Scope
+
+- **Specs first:** `docs/specs/ladder-model.md` + `schemas/ladder.schema.json`: rungs as trees of
+  series and parallel branches; NO/NC contacts; normal, set and reset coils; TON/TOF/TP timers;
+  CTU/CTD counters; comparisons; ST blocks; rung comments; tag references resolved against the I/O
+  spec; naming rules.
+- Pydantic models, validator (tags exist, types match, no dangling branches).
+- **Compiler** ladder → ST, pure and deterministic, readable output with rung comments.
+- **Agent:** `render_ladder` tool; prompts switched to emit the ladder model; ST-only programs
+  still supported (shown as an ST block).
+- **Light editing:** compile an edited ladder model to ST and save as a new program version.
+
+## References
+
+[ADR-0005](../adr/0005-ladder-model-as-generation-target.md) · IEC 61131-3 Ladder Diagram conventions · [Glossary](../glossary.md)
+
+## Dependencies
+
+**Depends on:** B5. **Depended on by:** B7, B8; F6.
+
+## Modules and services
+
+`packages/ladder`: `models`, `validator`, `compiler`. `packages/agent`: `tools/render_ladder.py`,
+prompt updates.
+
+## API work
+
+**Contract published as `ladder.v1` — consumed by F6.**
+
+| Endpoint                                          | Purpose                                             |
+| ------------------------------------------------- | --------------------------------------------------- |
+| `GET /v1/programs/{program_id}/ladder`            | Ladder model of a program version                   |
+| `POST /v1/ladder/validate`                        | Validate a ladder model against a spec              |
+| `POST /v1/ladder/compile`                         | Compile a ladder model to ST (preview)              |
+| `POST /v1/projects/{project_id}/programs` (`source_kind: ladder`) | Save an edited ladder model as a new version |
+
+## Database work
+
+`program_versions` gains `source_kind` and `ladder_model` (JSONB); generated ST stored alongside.
+
+## Background jobs and workers
+
+None new.
+
+## Security and authorization work
+
+Ladder models from users and the model are untrusted input: size limits, depth limits, schema
+validation before compilation.
+
+## Verification-integrity considerations
+
+- Ladder and ST come from one model; the compiler is our code, so they cannot disagree.
+- A ladder program and its compiled ST produce identical traces on every reference plant.
+
+## Testing requirements
+
+| Level       | Requirement                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Unit        | Exact ST output for every element and nesting case; validator negative cases                   |
+| Property    | Random valid models (Hypothesis) always compile to ST that STruC++ accepts; output deterministic |
+| Integration | Agent emits ladder for the tank plant and passes; equivalence of ladder and ST traces          |
+| Contract    | `ladder.v1`, ladder schema examples                                                             |
+
+## Frontend dependencies
+
+**F6 consumes** `ladder.v1`.
+
+## Integration dependencies
+
+B5's loop and B2's reference plants.
+
+## Definition of Done
+
+1. [ ] ADR-0005 accepted.
+2. [ ] Ladder spec and schema written and reviewed.
+3. [ ] Compiler covers every element in the schema with exact-output tests.
+4. [ ] Property tests pass; compiled ST always compiles.
+5. [ ] Agent generates ladder models that pass on the motor and tank plants.
+6. [ ] `ladder.v1` published.
+
+## Exit criteria
+
+- F6 renders real generated ladder models.
+- Generation quality for step-bit sequences is measured in B7's benchmark.
+
+## Deferred items
+
+- Function Block Diagram and Sequential Function Chart (product overview: Later).
+
+---
+
+# B7 — Wastewater Plant & Benchmark v0
+
+**Status:** NOT STARTED · **Gating ADRs:** 0008, 0012 · **Frontend pair:** F7 · **Target window:** 22–26 Feb
+
+## Objective
+
+Add the wastewater treatment reference plant that matches the physical rig, and measure the agent
+with and without the loop on a first benchmark, so the proposal seminar shows real results.
+
+## Scope
+
+- **Wastewater plant** (`plants/wastewater-sbr/`): feed, aerate, settle, decant, desludge, auto
+  repeat; components: three tanks, P1, P2, air pump, V1, five float switches, turbidity sensor with
+  a settling model; I/O map from the design draft; control rules as assertions; faults (stuck
+  `T2_HIGH`, `T1_LOW` stuck false, turbidity sensor failure, overflow, no level change); golden
+  and known-bad programs; scaled cycle (10–15 min real, shorter in simulation).
+- **Hardware profile draft** for the rig (tag → Mega pin), stored with the plant for B9.
+- **Benchmark harness:** `docs/specs/benchmark.md`; task files (description, plant, expected
+  assertions); runner CLI (agent and baseline modes, provider, model, repeats); metrics
+  (first-attempt compile, final pass, rounds, time, cost, fault-case pass); results stored and
+  exported as JSON/CSV; 10 tasks across the three plants.
+- **`benchmark.v1`** read endpoints for published summaries.
+
+## References
+
+[Product overview: success criteria](../product/overview.md) · [ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) ·
+Wastewater design draft and block diagram (hardware track)
+
+## Dependencies
+
+**Depends on:** B6. **Depended on by:** B9, B11; F7.
+
+## Modules and services
+
+`packages/simulator/components`: settling tank, turbidity sensor, float switch, air pump.
+`benchmark/`: `runner`, `scoring`, `report`. `packages/core`: `BenchmarkService`.
+
+## API work
+
+**Contract published as `benchmark.v1` — consumed by F7.**
+
+| Endpoint                                    | Purpose                                          |
+| ------------------------------------------- | ------------------------------------------------ |
+| `GET /v1/benchmark/summaries`               | Published benchmark summaries                    |
+| `GET /v1/benchmark/summaries/{summary_id}`  | Per-task results, metrics, configuration         |
+
+Publishing is a CLI action by the developer; there is no public write endpoint.
+
+## Database work
+
+Tables `benchmark_tasks`, `benchmark_runs`, `benchmark_results`, `benchmark_summaries`.
+
+## Background jobs and workers
+
+Benchmark runs are enqueued at low priority on the run queue; a budget cap per benchmark run.
+
+## Security and authorization work
+
+Benchmark endpoints are read-only and public within the app; summaries contain no user data.
+
+## Verification-integrity considerations
+
+Benchmark runs use the same controller, sandboxes and assertions as user runs; results record
+model ids, prompt versions and seeds.
+
+## Testing requirements
+
+| Level       | Requirement                                                                 |
+| ----------- | --------------------------------------------------------------------------- |
+| Unit        | Settling and turbidity models; scoring metrics                              |
+| Integration | Wastewater golden passes, known-bad fail; every fault case; benchmark runner with a fake model |
+| Contract    | `benchmark.v1`                                                              |
+
+## Frontend dependencies
+
+**F7 consumes** `plants.v1` (wastewater) and `benchmark.v1`.
+
+## Integration dependencies
+
+AI budget available for benchmark runs; the wastewater design draft.
+
+## Definition of Done
+
+1. [ ] Wastewater plant implemented; golden passes, known-bad fail, all faults covered.
+2. [ ] Hardware profile draft for the rig stored with the plant.
+3. [ ] Benchmark spec, 10 tasks and runner implemented.
+4. [ ] Benchmark v0 run (agent versus baseline) on at least one provider; summary published.
+5. [ ] `benchmark.v1` published.
+
+## Exit criteria
+
+- F7 can present the wastewater demo and benchmark v0.
+
+## Deferred items
+
+- Full benchmark with both providers and repeats (B11).
+
+---
+
+# B8 — Export & Interoperability
+
+**Status:** NOT STARTED · **Gating ADRs:** — · **Frontend pair:** F8 · **Target window:** March
+
+## Objective
+
+Let verified programs leave the product in vendor-neutral formats that real engineering tools
+import.
+
+## Scope
+
+- `.st` export with a header comment block: project, program version hash, verification result
+  and level, provenance, draft label.
+- PLCopen XML (TC6) export: POU with ST body (and LD body where feasible from the ladder model),
+  variable declarations with addresses; validated against the official TC6 schema.
+- CODESYS import procedure (manual, on Windows), logged per release in `docs/evaluation/`.
+- Report data needed for a printable ladder and verification report (F8 renders and prints).
+
+## References
+
+[Product overview: scope](../product/overview.md) · PLCopen TC6 XML specification
+
+## Dependencies
+
+**Depends on:** B6. **Depended on by:** F8.
+
+## Modules and services
+
+`packages/ladder/export`: `StExporter`, `PlcopenXmlExporter`.
+
+## API work
+
+**Contract published as `export.v1` — consumed by F8.**
+
+| Endpoint                                                 | Purpose                         |
+| -------------------------------------------------------- | ------------------------------- |
+| `GET /v1/programs/{program_id}/export?format=st`         | Download `.st`                  |
+| `GET /v1/programs/{program_id}/export?format=plcopen-xml` | Download PLCopen XML            |
+
+## Database work
+
+None.
+
+## Background jobs and workers
+
+None (exports are fast).
+
+## Security and authorization work
+
+Tenant checks on export; filenames sanitised; XML built with a library, never string concatenation.
+
+## Verification-integrity considerations
+
+Exports of unverified or failed programs are allowed but labelled as such in the header.
+
+## Testing requirements
+
+| Level       | Requirement                                                   |
+| ----------- | ------------------------------------------------------------- |
+| Unit        | Golden export snapshots for each reference program            |
+| Integration | XML validates against the TC6 schema in CI                    |
+| Manual      | CODESYS import of each reference program, logged              |
+
+## Frontend dependencies
+
+**F8 consumes** `export.v1`.
+
+## Integration dependencies
+
+A Windows machine with CODESYS for the manual import test.
+
+## Definition of Done
+
+1. [ ] `.st` and PLCopen XML exports implemented with provenance headers.
+2. [ ] XML validates in CI.
+3. [ ] CODESYS import of all three reference programs logged as passing.
+
+## Exit criteria
+
+- Success criterion 5 (product overview) met.
+
+## Deferred items
+
+- TIA Portal and Studio 5000 import tests (need licences or trials).
+
+---
+
+# B9 — Hardware Targets & Deployment
+
+**Status:** NOT STARTED · **Gating ADRs:** 0004, 0009, 0011 · **Frontend pair:** F9 · **Target window:** March–April
+
+## Objective
+
+Deploy a verified program to the physical rig through the same runtime adapter, only after a
+person approves at the rig, with every deployment audited.
+
+## Scope
+
+- **Target profiles:** `docs/specs/deploy-protocol.md` + `schemas/target-profile.schema.json`
+  (tag → I/O board address map, runtime endpoint, board type); compatibility check (program I/O
+  must fit the profile).
+- **Site mode:** an API instance configured with `AIPLC_SITE_ID` runs at the rig; approvals and
+  deployments to that site are accepted only by that instance.
+- **Deployment lifecycle:** `requested → approved → deploying → running | failed`, plus `stopped`;
+  stop at any time.
+- **Approval:** typed confirmation showing program name, version hash, verification result and
+  target; single-use approval token; approver recorded.
+- **Audit log:** append-only `audit_events` (database trigger rejects update and delete) for
+  deploy, approve, stop.
+- **Device status:** runtime state and I/O board link health through the adapter.
+- **Firmware link:** integrate with hardware track H3 (Mega Modbus RTU firmware) and test on the
+  bench.
+
+## References
+
+[ADR-0009](../adr/0009-deploy-through-runtime-adapter.md) · [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) ·
+[ADR-0004](../adr/0004-plants-as-modbus-slaves.md) · Hardware track H2–H4 (index §10)
+
+## Dependencies
+
+**Depends on:** B7 (rig plant and profile draft), B1 adapter, hardware H3. **Depended on by:** F9.
+
+## Modules and services
+
+`packages/core`: `TargetService`, `DeploymentService`, `AuditService`. `packages/plc`: adapter
+extended for on-site runtime and I/O board status.
+
+## API work
+
+**Contract published as `deploy.v1` — consumed by F9.**
+
+| Endpoint                                         | Purpose                                         |
+| ------------------------------------------------ | ----------------------------------------------- |
+| `GET /v1/targets` · `POST /v1/targets`           | List and register target profiles               |
+| `GET /v1/targets/{target_id}/status`             | Runtime and I/O board status                    |
+| `POST /v1/deployments`                           | Request deployment of a verified run's program  |
+| `POST /v1/deployments/{deployment_id}/approve`   | Approve with typed confirmation (site instance only) |
+| `POST /v1/deployments/{deployment_id}/stop`      | Stop the running program                        |
+| `GET /v1/deployments/{deployment_id}`            | Status and history                              |
+| `GET /v1/audit?entity=deployment`                | Audit trail                                     |
+
+## Database work
+
+Tables `targets`, `deployments`, `audit_events` (append-only trigger).
+
+## Background jobs and workers
+
+`deploy_program` job (upload, start, confirm running); periodic target status refresh.
+
+## Security and authorization work
+
+- Only runs with outcome `passed` are deployable.
+- Approval off-site is refused; approval tokens single-use and short-lived.
+- Modbus never exposed beyond the plant network.
+- Audit append-only at the database level.
+
+## Verification-integrity considerations
+
+The deployed program is the exact verified version (hash checked at upload and recorded in the
+audit event).
+
+## Testing requirements
+
+| Level       | Requirement                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| Unit        | Deployment state machine; compatibility check                                                    |
+| Integration | Deploy to a runtime container acting as the site; unverified program refused; off-site approval refused; direct database update of an audit row fails |
+| Hardware    | Bench checklist (H4): every I/O, E-stop (hardwired and PLC), deploy, recovery after power loss — logged |
+
+## Frontend dependencies
+
+**F9 consumes** `deploy.v1`.
+
+## Integration dependencies
+
+Rig built (H2), firmware (H3), laptop OS confirmed for the USB serial link.
+
+## Definition of Done
+
+1. [ ] Target profile spec and schema written.
+2. [ ] Deployment lifecycle, site-only approval and audit implemented.
+3. [ ] Unverified programs cannot be deployed.
+4. [ ] The verified wastewater program runs the physical rig.
+5. [ ] Bench checklist passed and logged.
+
+## Exit criteria
+
+- Success criterion 3 (product overview) met.
+
+## Deferred items
+
+- Remote bridge for users' own controllers (ADR-0009). Raspberry Pi target.
+
+---
+
+# B10 — Composed Plants (Verification Level 2)
+
+**Status:** NOT STARTED · **Gating ADRs:** 0008 (level 2 must be accepted) · **Frontend pair:** F10 · **Target window:** April
+
+## Objective
+
+Give processes without a reference plant closed-loop verification, using plants composed from the
+tested component library and confirmed by the user.
+
+## Scope
+
+- Component library v2: conveyor with photo-eye, heater with temperature sensor, counter sensor,
+  more as needed.
+- `plant.schema.json` v2 (composition: components, connections, I/O bindings); validator for
+  untrusted definitions (size, bounds, connectivity).
+- `propose_plant` agent tool from a confirmed spec; user review and confirmation.
+- Runs with a composed plant report verification level 2.
+- Validation of the library: composed versions of the reference plants reproduce their reference
+  traces within tolerance.
+
+## References
+
+[ADR-0008](../adr/0008-verification-levels-for-general-processes.md)
+
+## Dependencies
+
+**Depends on:** B7. **Depended on by:** F10.
+
+## Modules and services
+
+`packages/simulator`: `PlantComposer`, `CompositionValidator`, new components.
+`packages/agent`: `tools/propose_plant.py`.
+
+## API work
+
+**Contract published as `plant-composer.v1` — consumed by F10.**
+
+| Endpoint                                         | Purpose                                 |
+| ------------------------------------------------ | --------------------------------------- |
+| `GET /v1/plant-components`                       | Component catalogue with parameters     |
+| `POST /v1/projects/{project_id}/plant/propose`   | Agent proposes a plant from the spec    |
+| `GET /v1/projects/{project_id}/plant` · `PATCH`  | View and edit the draft plant           |
+| `POST /v1/projects/{project_id}/plant/confirm`   | Lock a plant version                    |
+
+## Database work
+
+Table `project_plants` (versions, immutable once confirmed).
+
+## Background jobs and workers
+
+Proposal runs as a short job (model call).
+
+## Security and authorization work
+
+Composed definitions are untrusted: validated, bounded, simulated only in the sandbox.
+
+## Verification-integrity considerations
+
+Safety rules still fixed; reports state level 2 and the known limit recorded in ADR-0008.
+
+## Testing requirements
+
+| Level       | Requirement                                                                   |
+| ----------- | ----------------------------------------------------------------------------- |
+| Unit        | New components; validator negative cases                                      |
+| Integration | Reference-plant equivalence within tolerance; proposal with a fake model; level-2 run |
+
+## Frontend dependencies
+
+**F10 consumes** `plant-composer.v1`.
+
+## Integration dependencies
+
+None beyond B7.
+
+## Definition of Done
+
+1. [ ] ADR-0008 accepted for level 2.
+2. [ ] Component library v2 and composition validator implemented.
+3. [ ] Reference-plant equivalence passes.
+4. [ ] Agent proposal and user confirmation work; level-2 runs reported correctly.
+
+## Exit criteria
+
+- An unmodelled process (conveyor sorting) reaches level-2 verification end to end.
+
+## Deferred items
+
+- Free-form plant physics authored by users.
+
+---
+
+# B11 — Evaluation & Benchmark v1
+
+**Status:** NOT STARTED · **Gating ADRs:** 0012 · **Frontend pair:** F11 · **Target window:** April–May
+
+## Objective
+
+Produce the results chapter's main evidence: a reproducible benchmark comparing the agent with and
+without the verification loop across both providers.
+
+## Scope
+
+- 20–30 tasks across all plants and levels; repeats (≥ 3 per task and configuration).
+- Both providers' leading models; pinned model ids and prompt versions; seeds.
+- Statistics: pass rates with bootstrap confidence intervals, rounds, time and cost distributions,
+  fault-case pass rate, failure taxonomy.
+- Results document `docs/evaluation/benchmark-results.md` with tables and figures generated from
+  stored results.
+- Default model chosen from results (ADR-0012), recorded.
+
+## References
+
+[ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) · `docs/specs/benchmark.md`
+
+## Dependencies
+
+**Depends on:** B7 (B10 for level-2 tasks if done). **Depended on by:** F11.
+
+## Modules and services
+
+`benchmark/`: statistics, figures, report generator.
+
+## API work
+
+**`benchmark.v1` extended — consumed by F11:** per-task results, configuration comparison,
+distributions.
+
+## Database work
+
+Benchmark tables gain configuration and repeat indexes.
+
+## Background jobs and workers
+
+Long benchmark sweeps at low priority with a total budget cap.
+
+## Security and authorization work
+
+Budget cap; no user data in benchmark artefacts.
+
+## Verification-integrity considerations
+
+Benchmark and product share one harness; no benchmark-only shortcuts.
+
+## Testing requirements
+
+| Level       | Requirement                                          |
+| ----------- | ---------------------------------------------------- |
+| Unit        | Statistics functions against hand-computed fixtures  |
+| Integration | A small sweep reproduces identical stored metrics    |
+
+## Frontend dependencies
+
+**F11 consumes** the extended `benchmark.v1`.
+
+## Integration dependencies
+
+AI budget for the sweep (agreed with the team).
+
+## Definition of Done
+
+1. [ ] Task set complete and reviewed.
+2. [ ] Sweep run on both providers with repeats.
+3. [ ] Results document generated from stored results and reproducible.
+4. [ ] Default model decision recorded.
+
+## Exit criteria
+
+- Success criterion 4 (product overview) met.
+
+## Deferred items
+
+- User-study results (with practising engineers) — tracked in B12/F12 if time allows.
+
+---
+
+# B12 — Beta Hardening & Operations
+
+**Status:** NOT STARTED · **Gating ADRs:** 0010 · **Frontend pair:** F12 · **Target window:** May onward
+
+## Objective
+
+Run the product safely for invited outside testers: hosted, observable, backed up, reviewed for
+security and held within cost limits.
+
+## Scope
+
+- Hosting: container host with Docker for workers; staging and production environments; deploy
+  workflow; secrets management.
+- Observability: Sentry (API, worker), metrics for loop pass rate and cost per run, alerts.
+- Backups with a tested restore.
+- Rate limit and quota tuning; admin controls for user limits; invitation gate for the beta.
+- Privacy: account deletion and data export; terms and privacy acceptance recorded.
+- Security review (OWASP ASVS level 1 checklist), dependency and container scanning (Trivy),
+  sandbox escape tests, licence register re-check.
+- Load test of the worker pool (k6 or Locust).
+- Incident runbook.
+
+## References
+
+[ADR-0010](../adr/0010-product-grade-baseline.md) · [Security policy](../../SECURITY.md)
+
+## Dependencies
+
+**Depends on:** B4, B5 (all product phases ideally). **Depended on by:** F12.
+
+## Modules and services
+
+`apps/api`: `admin`, `account` routers; `packages/core`: `AccountDataService`, `InvitationService`.
+
+## API work
+
+**Contract published as `admin.v1` and account data endpoints — consumed by F12.**
+
+| Endpoint                                      | Purpose                                  |
+| --------------------------------------------- | ---------------------------------------- |
+| `GET /v1/me/export`                           | Export my data                           |
+| `DELETE /v1/me`                               | Request account deletion                 |
+| `POST /v1/me/terms`                           | Record terms and privacy acceptance      |
+| `GET /v1/admin/usage`                         | Usage and cost overview (admin)          |
+| `PATCH /v1/admin/users/{user_id}/limits`      | Adjust limits (admin)                    |
+| `POST /v1/admin/invitations`                  | Invite beta testers (admin)              |
+
+## Database work
+
+Tables `invitations`, `terms_acceptances`; deletion workflow (soft then hard delete).
+
+## Background jobs and workers
+
+Account deletion job; daily backup verification job.
+
+## Security and authorization work
+
+Admin role; review findings fixed; no open critical issues.
+
+## Verification-integrity considerations
+
+Production keeps every guarantee in index §5; the staging golden path runs on each deploy.
+
+## Testing requirements
+
+| Level    | Requirement                                                   |
+| -------- | ------------------------------------------------------------- |
+| Security | ASVS L1 checklist; Trivy clean of criticals; sandbox escape tests |
+| Load     | Worker pool sustains target concurrent runs without leaks      |
+| Recovery | Restore from backup into staging                              |
+
+## Frontend dependencies
+
+**F12 consumes** `admin.v1` and account data endpoints.
+
+## Integration dependencies
+
+Hosting account and budget agreed with the team.
+
+## Definition of Done
+
+1. [ ] Staging and production deployed from CI.
+2. [ ] Sentry, metrics and alerts live.
+3. [ ] Backup restore tested.
+4. [ ] Security review complete with no open critical findings.
+5. [ ] Invitation-gated beta open.
+
+## Exit criteria
+
+- Success criterion 6 (product overview) met.
+
+## Deferred items
+
+- Billing, teams, SSO (product overview: Later).
