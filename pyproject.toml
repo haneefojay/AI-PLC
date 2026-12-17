@@ -1,0 +1,78 @@
+[project]
+name = "aiplc-workspace"
+version = "0.0.0"
+description = "Workspace root for the AI PLC Programming Assistant (not published)."
+requires-python = ">=3.12"
+readme = "README.md"
+
+[dependency-groups]
+dev = [
+  "ruff>=0.14",
+  "pyright>=1.1.400",
+  "pytest>=8.4",
+  "pytest-asyncio>=1.2",
+  "pytest-cov>=7.0",
+  "httpx2>=2.18",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/worker", "packages/*"]
+
+[tool.uv.sources]
+aiplc-core = { workspace = true }
+aiplc-agent = { workspace = true }
+aiplc-ladder = { workspace = true }
+aiplc-simulator = { workspace = true }
+aiplc-plc = { workspace = true }
+aiplc-api = { workspace = true }
+aiplc-worker = { workspace = true }
+
+# --- Ruff ---------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["apps/*/src", "packages/*/src"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # isort
+  "B",        # bugbear
+  "UP",       # pyupgrade
+  "SIM",      # simplify
+  "N",        # naming
+  "S",        # bandit (security)
+  "ASYNC",    # async pitfalls
+  "RUF",
+]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]   # assert is fine in tests
+
+[tool.ruff.format]
+quote-style = "double"
+
+# --- Pyright ------------------------------------------------------------
+[tool.pyright]
+include = ["apps", "packages"]
+exclude = ["apps/web", "**/node_modules", "**/.venv"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+# --- Pytest -------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["apps", "packages"]
+norecursedirs = ["apps/web", "node_modules", ".venv"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers --import-mode=importlib"
+markers = [
+  "integration: needs Docker services (OpenPLC runtime, Postgres, Redis)",
+]

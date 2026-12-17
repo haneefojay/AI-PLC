@@ -1,0 +1,13 @@
+[project]
+name = "aiplc-agent"
+version = "0.1.0"
+description = "AI agent: provider adapters, tools and the verify-and-fix loop."
+requires-python = ">=3.12"
+readme = "README.md"
+dependencies = [
+  "aiplc-core",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
