@@ -64,6 +64,7 @@ exceptions), has this body:
 | 429  | `rate_limited`        | true        | Rate limit or quota exceeded; `Retry-After` header set |
 | 500  | `internal_error`      | true        | Unhandled error; details only in logs                  |
 | 503  | `service_unavailable` | true        | A dependency (database, queue, runtime) is unavailable |
+| 504  | `timeout`             | true        | Work did not finish within its time limit (added in B1, `toolchain.v1`) |
 
 New codes may be added; existing codes never change meaning.
 
