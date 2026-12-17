@@ -58,6 +58,10 @@
           "iec_location": { "type": ["string", "null"], "pattern": "^%[IQ][XW]\\d+(\\.\\d)?$" },
           "unit": { "type": ["string", "null"], "maxLength": 16 },
           "faulted": { "type": "boolean" },
+          "actual_signal": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Z][A-Z0-9_]{0,15}\\.[a-z][a-z0-9_]{0,31}$"
+          },
           "values": {
             "type": "array",
             "maxItems": 12001,

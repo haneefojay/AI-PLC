@@ -27,6 +27,11 @@ needed to reproduce it. It is a JSON document.
       "values": [false, false, "…"]
     },
     {
+      "name": "LS_HIGH", "kind": "input", "type": "BOOL", "source": "plant",
+      "iec_location": "%IX0.3", "unit": null, "faulted": true, "actual_signal": "LSH.active",
+      "values": [false, false, "…"]
+    },
+    {
       "name": "M1.running", "kind": "state", "type": "BOOL", "source": "plant",
       "iec_location": null, "unit": null, "faulted": false,
       "values": [false, false, "…"]
@@ -74,6 +79,7 @@ needed to reproduce it. It is a JSON document.
 | `signals[].source` | `operator` (operator inputs), `plant` (plant inputs and states) or `plc` (outputs). |
 | `signals[].iec_location`, `unit` | From the I/O map; `null` for states without them. |
 | `signals[].faulted` | True when an active fault in this run overrides or freezes the signal at some point. |
+| `signals[].actual_signal` | Optional. On a faulted signal, the state signal that carries what it should have read (§7); absent or `null` otherwise. |
 | `signals[].values` | Booleans for `BOOL`, integers for `INT`, numbers rounded to 4 decimals for `REAL`. |
 | `events[]` | Operator actions (`action`: `signal`, `value`) and fault edges (`fault_on`, `fault_off`: `fault`), in time order. A fault that lasts the whole run has only `fault_on`. |
 | `assertions[]` | One result per assertion that applies to this scenario, plant assertions first, then safety rules. Each has `id`, `fixed`, `text`, `expression`, `status` (`passed` or `failed`), `checks`, and `failures[]`, each with `start_ms`, `end_ms` (exclusive) and `message`. |
@@ -116,7 +122,8 @@ same program, plant, scenario and seed differ by a step or two in when things ha
 therefore compared for **equivalence**, not byte equality. Two traces are equivalent when all of
 the following hold:
 
-1. They have the same plant version, scenario, faults, step and signal list.
+1. They have the same plant version, scenario, faults, step and signal list (names, types and
+   `actual_signal`).
 2. **Assertion results are identical:** the same ids, statuses and check counts.
 3. **Digital signals:** for every `BOOL` signal, the transitions (sample index and new value)
    occur in the same order with the same values, and each pair is at most **2 steps** apart.
@@ -135,3 +142,29 @@ Traces are at most 12,000 samples ([`plant-format.md`](plant-format.md) §12) ×
 signals. A 40 s reference trace of a small plant is about 50–100 KB of JSON. The columnar shape
 (`t_ms` and one `values` array per signal) is what F2's viewer decimates. F4's live stream will
 send the same signal entries in chunks, defined with `run-events.v1` in B4.
+
+## 7. What a faulted signal should have read
+
+A fault makes the PLC read a value the plant did not produce. To show the difference ("should
+have read"), a faulted signal may name, in `actual_signal`, the state signal that carries the
+plant's true value. The engine sets it; viewers draw it as given and never work it out from the
+plant's bindings, so the two cannot drift.
+
+`actual_signal` is set only where the state signal equals the tag, sample for sample, whenever no
+fault is active:
+
+| Fault | Target | `actual_signal` |
+| --- | --- | --- |
+| `stuck_sensor` | A BOOL input bound to a `level_switch` `output` port | `<switch id>.active` |
+| `stuck_sensor` | Any other input (for example a motor or pump `feedback`, which lags `running` by `feedback_delay_s`) | none |
+| `sensor_failure` | An INT input from a `level_sensor` | none: the register is raw, the state is in engineering units |
+| `jammed_actuator` | A motor, pump or valve | none: its state signals already show the real state, and its feedback follows it |
+| `estop` | The E-stop input | none: the operator's input is the fault itself |
+
+The pairs that qualify are listed in one table in the engine (`aiplc_simulator.engine`), and a
+test proves each of them on the committed reference traces: in every scenario without faults,
+the tag equals its state signal at every sample. A new pair is added to this section, the table
+and the test together.
+
+The field is optional and additive: traces recorded without it stay valid `trace.v1` documents.
+Two traces are equivalent (§5) only if their signals name the same `actual_signal`.

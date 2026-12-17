@@ -14,3 +14,4 @@ the reason listed here (and in a YAML file's first comment line).
 | `trace/invalid-int-values.json` | `INT` signals carry integers, not booleans |
 | `trace/invalid-no-provenance.json` | Every trace carries its provenance |
 | `trace/invalid-outcome.json` | The outcome is `passed` or `failed`, nothing else |
+| `trace/invalid-actual-signal-not-state.json` | `actual_signal` names a component state signal (`<id>.<state>`), never a tag |
