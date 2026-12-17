@@ -99,8 +99,10 @@ component port: sensors and feedback contacts.
 
 Components are the tested building blocks of the plant model (component library v1). Each one
 has an `id` (`^[A-Z][A-Z0-9_]{0,15}$`, unique, distinct from every tag), a `type`, an optional
-`name`, `params` and `bind` (ports bound to I/O tags). Components step in the order listed, once
-per simulation step. Each exposes **state signals**, recorded in the trace as `<id>.<state>` and
+`name`, `params` and `bind` (ports bound to I/O tags). Every simulation step runs in three
+phases: drives (`motor`, `pump`, `valve`), then tanks, then sensors (`level_switch`,
+`level_sensor`), each phase in the order listed. A tank therefore sees the flows of the same
+step, and a sensor sees that step's level. Each component exposes **state signals**, recorded in the trace as `<id>.<state>` and
 usable in assertions.
 
 | `type` | `bind` (port → tag) | `params` (defaults) | State signals |
@@ -114,15 +116,15 @@ usable in assertions.
 
 Behaviour, per step of `dt` seconds:
 
-- **motor:** `running` follows `command`. `feedback` turns true once `command` has been on for
-  `feedback_delay_s`, and false as soon as `command` drops.
+- **motor:** `running` follows `command` (unless jammed, §5). `feedback` turns true once the motor
+  has been running for `feedback_delay_s`, and false as soon as it stops.
 - **pump:** like a motor. While running and the tank holds liquid, it draws
   `flow_lps × dt` litres, never more than the tank holds.
 - **valve:** `position` moves towards 1 (command on) or 0 (command off) at `1 / travel_s` per
   second (instantly when `travel_s` is 0), and adds `flow_lps × position × dt` litres to its tank.
 - **tank:** `level_l` is the sum of inflows minus outflows, clamped to `[0, capacity_l]`.
-  `overflow` is true while the tank is full and inflow exceeds outflow. Valves and pumps are
-  stepped before the tank, so a tank sees the flows from the same step.
+  `overflow` is true while the tank is full and inflow exceeds outflow. When pumps ask for more
+  than the tank holds, each gets a proportional share.
 - **level_switch:** `active` is `level_pct ≥ at_pct` (`above`) or `level_pct ≤ at_pct` (`below`).
 - **level_sensor:** `reading_pct` is the tank's `level_pct`, plus uniform noise of
   `±noise_pct` from the run's seeded generator, clamped to 0–100. The register carries
@@ -216,7 +218,7 @@ malformed expression or unknown signal rejects the plant before anything runs.
 assertion  := "always" "(" expr ")"
             | "never" "(" expr ")"
             | "eventually" "(" expr "," "within" ":" duration ")" [ "after" expr ]
-            | "after" "(" expr "," "within" ":" duration ")" expr
+            | "after" "(" expr "," "within" ":" duration ")" expr [ "until" expr ]
 expr       := term { "or" term }
 term       := factor { "and" factor }
 factor     := "not" factor | comparison
@@ -228,7 +230,7 @@ duration   := number ( "ms" | "s" | "m" )
 
 Keywords are case-insensitive. A bare signal is true when the signal is true (BOOL) or non-zero
 (numbers). In `after expr` and the final `expr` of `after(...)`, the expression runs to the end
-of the assertion.
+of the assertion, or to `until`.
 
 ### 7.2 Semantics
 
@@ -244,7 +246,12 @@ times the rule was checked) and, when it fails, the **failing windows** `[start_
 | `never(P)` | `always(not P)` | 1 | Each run where `P` is true |
 | `eventually(P, within: D) after Q` | For every rising edge of `Q` at `t`, `P` holds at some sample in `[t, t + D]` | One per edge | `[t, t + D]` (clipped to the trace) |
 | `eventually(P, within: D)` | Same, with one check at `t_0` | 1 | `[0, D]` |
-| `after(Q, within: D) P` | For every rising edge of `Q` at `t`, `P` holds at every sample from `t + D` until `Q` next becomes false (or the trace ends) | One per edge | From the first to the last violating sample |
+| `after(Q, within: D) P` | For every rising edge of `Q` at `t`, `P` holds at every sample from `t + D` until `Q` next becomes false (or the trace ends) | One per edge | Each run of violating samples |
+| `after(Q, within: D) P until R` | Same, but the check also ends at the first sample after `t` where `R` holds | One per edge | Each run of violating samples |
+
+`until` expresses "after this, stay so until the operator acts". For example,
+`after(not ESTOP, within: 150ms) not MOTOR until START_PB` says the motor stays off after the
+E-stop is released until START is pressed again.
 
 If the trace ends before an `eventually` deadline and `P` has not held, the check **fails**
 ("trace ended before the deadline"): a check that cannot be decided is never a pass. If `Q`
