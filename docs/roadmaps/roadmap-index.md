@@ -70,9 +70,9 @@ tools follow the same steps by hand.
 | Product docs      | Product overview, architecture overview, 12 ADRs, glossary                                                    |
 | Backend roadmap   | Approved 2026-12-17                                                                                           |
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
-| `B0`              | **IN PROGRESS**: merged to `main` (PR #1). One item remains: `docker compose up` verified on the laptop        |
+| `B0`              | **IN PROGRESS**: merged to `main` (PR #1). One item remains: `docker compose up` verified on the laptop (already verified in a cloud session during B1) |
 | `F0`              | **COMPLETE** on `feature/f0-design-system` (17 Dec; started before B0's laptop check, deviation recorded) |
-| `B1`              | **IN PROGRESS** on `feature/b1-plc-toolchain` (started 17 Dec in a cloud session with Docker; B0's laptop check still open, deviation recorded) |
+| `B1`              | **COMPLETE** on `feature/b1-plc-toolchain` (17 Dec; `toolchain.v1` published, ADR-0004 accepted, ADR-0003 validated; started before B0's laptop check, deviation recorded) |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -193,7 +193,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Gate | ADR | Decision | Status | Blocks |
 | ---- | --- | -------- | ------ | ------ |
 | Toolchain | [ADR-0003](../adr/0003-strucpp-and-openplc-runtime.md) | STruC++ + OpenPLC Runtime v4 behind adapters | Accepted, validated in B1 | B1 onward |
-| Toolchain | [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) | Plants as Modbus slaves polled by the PLC | **Proposed**, settled in B1 | B2 |
+| Toolchain | [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) | Plants as Modbus slaves polled by the PLC | Accepted (B1) | B2 |
 | Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Proposed** | B5 (level 1), B10 (level 2) |
 | Accounts | ADR-0013 (to write) | Auth provider: Clerk or Supabase Auth | Not written | B3 |
 | Accounts | ADR-0014 (to write) | Data access: SQLAlchemy 2 + Alembic or SQLModel | Not written | B3 |
@@ -249,10 +249,10 @@ A backend phase is ready for its frontend pair when:
 
 | Pair | Risk or unverified assumption | Resolution |
 | ---- | ----------------------------- | ---------- |
-| P1 | Runtime v4's upload path is internal to the Editor and may not be scriptable | B1 spike; fallback OpenPLC v3 (ADR-0003) |
-| P1 | Runtime v4 may not poll external Modbus slaves | B1 spike; ADR-0004 accepted or superseded |
-| P1 | STruC++ and runtime licence obligations for a hosted product | B1 licence review |
-| P1 | Cloud sessions cannot pull Docker Hub images | Allow `registry-1.docker.io` in session network settings, or run B1 on the laptop |
+| P1 | Runtime v4's upload path is internal to the Editor and may not be scriptable | **Resolved in B1:** scripted end to end through the documented REST API ([spike](../spikes/b1-openplc-v4.md)); v3 fallback not needed |
+| P1 | Runtime v4 may not poll external Modbus slaves | **Resolved in B1:** it does, via `modbus_master`; ADR-0004 accepted with the address table |
+| P1 | STruC++ and runtime licence obligations for a hosted product | **Reviewed in B1** ([third-party.md](../architecture/third-party.md)); hosting is not distribution, B9 deployment is; confirm before B12 |
+| P1 | Cloud sessions cannot pull Docker Hub images | **Did not block B1:** Docker Hub and GHCR pulls worked in the cloud session once `dockerd` ran; image builds need the session proxy's CA (`make compiler-image EXTRA_CA=…`) |
 | P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally; measured in B4 |
 | P5 | Model quality on step-bit ladder sequences | Measured in B6/B7 benchmark; hybrid fallback noted in ADR-0005 |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |

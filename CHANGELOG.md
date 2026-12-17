@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- ADR-0004 accepted (plants are Modbus slaves polled by the runtime); ADR-0003 validated.
 - Product named Zoralogic: README, docs, web app title and API title updated; internal `aiplc`
   identifiers unchanged.
 - Project state (decisions, open questions, next actions) is kept in the repository only;
@@ -35,3 +36,21 @@ All notable changes to this project are documented here. The format follows
   check, `ApiError` parsed from the error envelope, `X-Request-ID` on every request and TanStack
   Query retry defaults.
 - Playwright smoke test and an end-to-end CI job.
+- PLC toolchain (B1): pinned STruC++ 1.0.0 compile sandbox image (`infra/images/strucpp`) and
+  OpenPLC Runtime v4.4.1 under the compose profile `plc`, with a local TLS certificate.
+- `packages/plc`: `CompilerService` (one locked-down container per compile; structured
+  diagnostics; ST unit-test runner), `ProgramPackager` (the runtime's upload ZIP with Modbus
+  master configuration) and `OpenPlcV4Adapter` (admin bootstrap, JWT, upload, build, start,
+  stop, status, logs).
+- `packages/simulator`: Modbus TCP slave (FC 1–6, 15, 16) and a motor test plant.
+- `toolchain.v1` API: `POST /v1/toolchain/compile` and `GET /v1/toolchain/info`, size-limited
+  and rate-limited; new `timeout` error code (504).
+- Docker integration suite (`make integration`) and a CI `integration` job: real compiles, the
+  sandbox's lockdown and a motor start, E-stop and fault run on Runtime v4.
+- Third-party component and licence register (`docs/architecture/third-party.md`) and the B1
+  spike report (`docs/spikes/b1-openplc-v4.md`).
+
+### Fixed
+
+- `.env.example` now loads as written: `AIPLC_API_CORS_ORIGINS` is a JSON list, and blank
+  secrets mean "unset".

@@ -50,7 +50,7 @@ notes** are added when the phase closes.
 | ID  | Phase                                     | Gating ADRs                    | Frontend pair | Status      |
 | --- | ----------------------------------------- | ------------------------------ | ------------- | ----------- |
 | B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | IN PROGRESS |
-| B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | IN PROGRESS |
+| B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | NOT STARTED |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016         | F4            | NOT STARTED |
@@ -195,7 +195,7 @@ None inbound.
 
 # B1 — PLC Toolchain & Runtime Adapter
 
-**Status:** IN PROGRESS (started 17 Dec on `feature/b1-plc-toolchain`) · **Gating ADRs:** 0003 (validated here), 0004 (**Proposed**, decided here) · **Frontend pair:** F1 · **Target window:** 22 Dec – 2 Jan
+**Status:** COMPLETE (17 Dec on `feature/b1-plc-toolchain`) · **Gating ADRs:** 0003 (validated here), 0004 (accepted here) · **Frontend pair:** F1 · **Target window:** 22 Dec – 2 Jan
 
 ## Objective
 
@@ -294,14 +294,14 @@ Docker available locally and in CI; registry access to pull the pinned images (c
 
 ## Definition of Done
 
-1. [ ] STruC++ and Runtime v4 pinned by version and image digest; `docker compose --profile plc up` runs the runtime.
-2. [ ] Valid and invalid ST compile through `CompilerService` with structured diagnostics (line, column, message).
-3. [ ] From Python code alone (no OpenPLC Editor), a start-stop program is compiled, packaged, uploaded, started and observed driving outputs.
-4. [ ] The Modbus slave-polling question is answered with evidence; ADR-0004 is accepted or superseded.
-5. [ ] ADR-0003's validation is recorded: confirmed, or superseded by the v3 fallback ADR.
-6. [ ] Licence review recorded in `docs/architecture/third-party.md`.
-7. [ ] `toolchain.v1` published, sandboxed, size-limited and rate-limited.
-8. [ ] Integration suite runs in a CI job with Docker and passes.
+1. [x] STruC++ and Runtime v4 pinned by version and image digest; `docker compose --profile plc up` runs the runtime.
+2. [x] Valid and invalid ST compile through `CompilerService` with structured diagnostics (line, column, message).
+3. [x] From Python code alone (no OpenPLC Editor), a start-stop program is compiled, packaged, uploaded, started and observed driving outputs.
+4. [x] The Modbus slave-polling question is answered with evidence; ADR-0004 is accepted or superseded.
+5. [x] ADR-0003's validation is recorded: confirmed, or superseded by the v3 fallback ADR.
+6. [x] Licence review recorded in `docs/architecture/third-party.md`.
+7. [x] `toolchain.v1` published, sandboxed, size-limited and rate-limited.
+8. [x] Integration suite runs in a CI job with Docker and passes.
 
 ## Exit criteria
 
@@ -312,6 +312,77 @@ Docker available locally and in CI; registry access to pull the pinned images (c
 
 - Raspberry Pi runtime target (ADR-0009, later).
 - Faster-than-real-time execution (stretch, revisit after B4 measurements).
+
+## Implementation notes (2026-12-17)
+
+- **Order deviation.** B1 started while B0 was still IN PROGRESS. B0's only open item was the
+  laptop `docker compose up` check. The developer chose to go ahead and record it here. As
+  supporting evidence, `docker compose up -d --wait` brought Postgres and Redis up healthy in
+  this cloud session. The laptop check itself is still open under B0.
+- **Spike first.** [`docs/spikes/b1-openplc-v4.md`](../spikes/b1-openplc-v4.md) holds the
+  evidence: pins, the upload ZIP contract (taken from OpenPLC Editor's
+  `compose-runtime-v4-bundle.ts`), the REST calls, the Modbus mapping and timings. Results:
+  build in 2.0 s, `START_PB` → `MOTOR` in 0.06 s, E-stop drop in 0.12 s. ADR-0003 is validated,
+  so the v3 fallback was not built. ADR-0004 is accepted with the address table.
+- **Compiler driver uses STruC++'s library API, not CLI text.** The editor drives STruC++
+  through `compile()`, which returns structured diagnostics and the full artefact set.
+  `infra/images/strucpp/driver.mjs` wraps it (`check`, `bundle`, `test` and `version` modes,
+  JSON on stdin and stdout). `DiagnosticsParser` still parses gcc-style text for the test
+  runner and as a fallback. Fixtures are real outputs captured from the pinned image.
+  End-of-file errors have no location (`line: null`), as the spec says.
+- **Sandbox.** One `docker run` per compile: `--network none`, read-only root, a 16 MB `noexec`
+  tmpfs, 1 CPU, 256 MB with no swap, 64 pids, `--cap-drop ALL`, `no-new-privileges` and uid
+  10001. The container is killed by name on timeout. The source goes in on **stdin** rather
+  than as a file: same effect, no bind mount. ST unit tests get 768 MB and an executable 96 MB
+  tmpfs because g++ builds a binary. Integration tests prove there is no DNS, no outbound
+  socket, a read-only root, the 504 timeout, and that no container is left behind.
+- **Runtime adapter.** `OpenPlcV4Adapter` (httpx2, async) bootstraps the admin account from
+  `AIPLC_PLC_RUNTIME_USERNAME`/`_PASSWORD` on a fresh runtime, logs in, logs in again once on
+  401, renews every 12 min, uploads, polls the build, starts, stops, reads status and logs.
+  Replies are parsed with Pydantic models. Every `BuildResult` records the runtime version and
+  image for B4's provenance. TLS is verified against a local dev certificate
+  (`scripts/plc-dev-certs.sh`). Verification can only be turned off explicitly, and never in
+  production.
+- **Deviation: runtime REST on loopback, not an internal network.** In B1 the test plant runs
+  in the test process on the host, so the runtime must reach the host
+  (`host.docker.internal`) and the tests must reach the runtime. Its REST port is published
+  on `127.0.0.1` only. A per-run internal network, with runtime and plant side by side, is
+  B4's run sandbox (ADR-0016).
+- **Deviation: own Modbus TCP slave instead of pymodbus.** pymodbus 3.16 deprecates its
+  server datastore ahead of v4, and its addressing changed under us. `aiplc_simulator.modbus_slave`
+  is a small async slave (FC 1–6, 15, 16) that B2 builds on. pymodbus is now a dev-only
+  dependency that checks our slave as an independent client.
+- **`toolchain.v1`.** Spec in [`docs/specs/toolchain.md`](../specs/toolchain.md). Compile
+  errors are a 200 result. The envelope covers 413, 422, 429 with `Retry-After`, 503 and the new
+  `timeout` code (504, retryable). The rate limit is an in-process sliding window per client IP
+  (30 per 60 s). It is per process and resets on restart, which is acceptable while B1 is
+  local-only (see Candidate / Deferred). OpenAPI and `@aiplc/ts-contracts` were regenerated.
+- **B0 bug fixed on the way.** `.env.example` set `AIPLC_API_CORS_ORIGINS` to a bare URL, which
+  pydantic-settings cannot parse as a list, so a fresh `.env` broke the API. It is now a JSON
+  list, and a test loads `.env.example` through `Settings`. Blank secrets in `.env` now mean
+  "unset".
+- **Environment findings.** `SYS_RESOURCE` (from upstream's example) is refused by some
+  kernels, so the runtime runs with `SYS_NICE` only. Under cgroup v1 `SCHED_FIFO` is still
+  denied: one scan overrun in 659. Verification must judge timing in scans and margins. B4
+  measures this.
+- **Tests.** Unit: 143 Python tests (core 13, plc 69, simulator 19, apps 42). Integration
+  (`make integration`): 7 tests. They cover the real compiler image (valid and invalid ST,
+  bundle, ST unit tests, sandbox denial, timeout) and the end-to-end motor run on Runtime
+  v4.4.1: start latches, E-stop drops it and it stays off, and missing run feedback trips
+  `FAULT` after the 2 s timer. The CI `integration` job runs those steps
+  (`make compiler-image`, `make plc-up`, `make integration`). They passed here from an empty
+  runtime volume. The job's first GitHub run is on this phase's pull request.
+  `make check` is green.
+
+### Candidate / Deferred
+
+- Redis-backed compile rate limiter shared across API processes (B3 with auth, or B12).
+- A warm compiler pool or long-lived compile worker if the ~1.8 s per compile is too slow for
+  editor feedback (measure in F1/B4).
+- Register mappings (FC 4/16 → `%IW`/`%QW`) are supported by the runtime but first exercised
+  in B2.
+- Runtime licence choice for B9 deployments (GPLv3 source offer or commercial licence); see
+  `docs/architecture/third-party.md`.
 
 ---
 
