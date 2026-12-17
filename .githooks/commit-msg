@@ -1,0 +1,26 @@
+#!/bin/sh
+# Rejects commit messages that carry co-author trailers or tool attribution.
+# See AGENTS.md, Part 1.
+
+msg_file="$1"
+# Ignore comment lines that git strips anyway.
+body=$(grep -v '^#' "$msg_file")
+
+if printf '%s\n' "$body" | grep -Eiq 'co-authored-by|claude|anthropic|generated (with|by) (ai|an ai)|session_[a-z0-9]{8,}'; then
+  echo "commit-msg: rejected. Remove co-author trailers and tool/assistant" >&2
+  echo "attribution from the message (AGENTS.md, Part 1.2)." >&2
+  exit 1
+fi
+
+first=$(printf '%s\n' "$body" | sed -n '/./{p;q;}')
+if ! printf '%s\n' "$first" | grep -Eq '^(feat|fix|docs|refactor|test|chore|ci|build|perf|spike|revert)(\([a-z0-9._/-]+\))?!?: .+'; then
+  case "$first" in
+    Merge\ *|Revert\ *) ;;
+    *)
+      echo "commit-msg: rejected. Use Conventional Commits, e.g." >&2
+      echo "  feat(simulator): add tank level component" >&2
+      exit 1
+      ;;
+  esac
+fi
+exit 0
