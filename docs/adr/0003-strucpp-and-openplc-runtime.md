@@ -1,6 +1,7 @@
 # ADR-0003: Compile with STruC++ and execute on OpenPLC Runtime v4, behind adapters
 
-- **Status:** Accepted, subject to the B1 validation spike
+- **Status:** Accepted; validated in B1 on 2026-12-17 ([spike](../spikes/b1-openplc-v4.md), which also
+  corrects the STruC++ licence to GPL-3.0-only; see [third-party.md](../architecture/third-party.md))
 - **Date:** 2026-12-17
 - **Deciders:** Ojutalayo Haneef Abiola
 
