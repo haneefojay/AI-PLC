@@ -17,3 +17,6 @@ packages/agent/
 packages/ladder/
 packages/simulator/
 packages/plc/
+
+# Generated from the OpenAPI document; checked for drift instead.
+packages/ts-contracts/src/openapi.d.ts

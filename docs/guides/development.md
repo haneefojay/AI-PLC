@@ -53,7 +53,8 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
 | Web lint, types, tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` |
 | Web production build | `pnpm build` |
 | Format everything | `make format` |
-| Export the OpenAPI document after API changes | `make openapi` (CI fails if it is stale) |
+| Web end-to-end tests (Playwright, production build) | `make e2e` (first run: `pnpm --filter @aiplc/web exec playwright install chromium`) |
+| Export the OpenAPI document and regenerate TypeScript contracts after API changes | `make openapi` (CI fails if either is stale) |
 
 ## Working on the code
 

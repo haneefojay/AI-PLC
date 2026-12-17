@@ -12,6 +12,9 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
+    "contracts:generate": "pnpm --filter @aiplc/ts-contracts generate",
+    "contracts:check": "pnpm --filter @aiplc/ts-contracts check",
+    "test:e2e": "pnpm --filter @aiplc/web test:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

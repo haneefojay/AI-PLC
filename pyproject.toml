@@ -20,6 +20,8 @@ package = false
 
 [tool.uv.workspace]
 members = ["apps/api", "apps/worker", "packages/*"]
+# TypeScript packages share packages/ with the Python ones (ADR-0002); they follow the ts-* prefix.
+exclude = ["packages/ts-*"]
 
 [tool.uv.sources]
 aiplc-core = { workspace = true }

@@ -1,3 +1,277 @@
 @import "tailwindcss";
 
-/* Design tokens are defined by the design system (frontend roadmap, F0). */
+/*
+ * Zoralogic design tokens. Source of truth: design-system/MASTER.md (approved 2026-12-17).
+ *
+ * - Surfaces are neutral (ISA-101); colour is reserved for meaning (IEC 60073):
+ *   danger = red, warning = amber, success = green (sparingly), action = blue (user must act),
+ *   energised = magenta (live power flow, active outputs).
+ * - One brand accent, industrial teal-cyan (`primary`), for primary actions and the focus ring.
+ * - Components use only these tokens; raw colours are a lint error (eslint.config.mjs).
+ * - Every text and UI pair is checked for WCAG 2.2 AA in src/app/tokens.test.ts.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+.light {
+  color-scheme: light;
+
+  /* Neutral ramp */
+  --canvas: #eceef0;
+  --panel: #f7f8f9;
+  --sunken: #e1e4e8;
+  --border: #c5cbd3;
+  --border-strong: #737b85;
+  --fg: #181b1f;
+  --fg-muted: #525860;
+
+  /* Brand accent: industrial teal-cyan */
+  --primary: #0b6e80;
+  --primary-hover: #085a69;
+  --primary-pressed: #064754;
+  --primary-fg: #ffffff;
+
+  /* Reserved semantics: fill, text on fill, text, tinted surface, border */
+  --danger: #c81e1e;
+  --danger-fg: #ffffff;
+  --danger-text: #b91c1c;
+  --danger-surface: #fce8e8;
+  --danger-border: #d94848;
+
+  --warning: #ca6a04;
+  --warning-fg: #181b1f;
+  --warning-text: #92400e;
+  --warning-surface: #fef3c7;
+  --warning-border: #b45309;
+
+  --success: #15803d;
+  --success-fg: #ffffff;
+  --success-text: #166534;
+  --success-surface: #e6f4ea;
+  --success-border: #2e8540;
+
+  --action: #1d4ed8;
+  --action-fg: #ffffff;
+  --action-text: #1e40af;
+  --action-surface: #e8f0fe;
+  --action-border: #2563eb;
+
+  --energised: #a21caf;
+  --energised-fg: #ffffff;
+  --energised-text: #86198f;
+  --energised-surface: #fae8ff;
+  --energised-border: #c026d3;
+
+  /* Dialog backdrop: dims the workspace without blur */
+  --scrim: rgb(24 27 31 / 0.45);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas: #141619;
+  --panel: #1c1f24;
+  --sunken: #0e1012;
+  --border: #2e333b;
+  --border-strong: #6b7380;
+  --fg: #e6e9ed;
+  --fg-muted: #9aa2ae;
+
+  --primary: #22b8cf;
+  --primary-hover: #3bc9db;
+  --primary-pressed: #159cb0;
+  --primary-fg: #0b1215;
+
+  --danger: #ef4444;
+  --danger-fg: #0e1012;
+  --danger-text: #f87171;
+  --danger-surface: #33171a;
+  --danger-border: #dc2626;
+
+  --warning: #f59e0b;
+  --warning-fg: #0e1012;
+  --warning-text: #fbbf24;
+  --warning-surface: #2e220d;
+  --warning-border: #d97706;
+
+  --success: #22c55e;
+  --success-fg: #0e1012;
+  --success-text: #4ade80;
+  --success-surface: #122b1c;
+  --success-border: #16a34a;
+
+  --action: #3b82f6;
+  --action-fg: #0e1012;
+  --action-text: #60a5fa;
+  --action-surface: #122036;
+  --action-border: #3b82f6;
+
+  --energised: #d946ef;
+  --energised-fg: #0e1012;
+  --energised-text: #e879f9;
+  --energised-surface: #2e1536;
+  --energised-border: #c026d3;
+
+  --scrim: rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  /* Zoralogic names (use these in new code) */
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-fg: var(--primary-fg);
+
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-text: var(--danger-text);
+  --color-danger-surface: var(--danger-surface);
+  --color-danger-border: var(--danger-border);
+  --color-warning: var(--warning);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-text: var(--warning-text);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-border: var(--warning-border);
+  --color-success: var(--success);
+  --color-success-fg: var(--success-fg);
+  --color-success-text: var(--success-text);
+  --color-success-surface: var(--success-surface);
+  --color-success-border: var(--success-border);
+  --color-action: var(--action);
+  --color-action-fg: var(--action-fg);
+  --color-action-text: var(--action-text);
+  --color-action-surface: var(--action-surface);
+  --color-action-border: var(--action-border);
+  --color-energised: var(--energised);
+  --color-energised-fg: var(--energised-fg);
+  --color-energised-text: var(--energised-text);
+  --color-energised-surface: var(--energised-surface);
+  --color-energised-border: var(--energised-border);
+  --color-scrim: var(--scrim);
+
+  /* shadcn/ui names, mapped onto the palette so vendored primitives stay on-token */
+  --color-background: var(--canvas);
+  --color-foreground: var(--fg);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--fg);
+  --color-primary-foreground: var(--primary-fg);
+  --color-secondary: var(--sunken);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--sunken);
+  --color-muted-foreground: var(--fg-muted);
+  --color-accent: var(--sunken);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--danger);
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+
+  /* Typography: Atkinson Hyperlegible Next + Mono (self-hosted, src/app/fonts.ts) */
+  --font-sans: var(--font-atkinson-sans), system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, monospace;
+
+  /* Type scale (rem at a 16 px root, so browser text-size settings still apply) */
+  --text-headline-lg: 1.25rem; /* 20 px */
+  --text-headline-lg--line-height: 1.75rem;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-lg--letter-spacing: -0.0125rem;
+  --text-headline-md: 0.9375rem; /* 15 px */
+  --text-headline-md--line-height: 1.25rem;
+  --text-headline-md--font-weight: 600;
+  --text-headline-md--letter-spacing: -0.00625rem;
+  --text-title-sm: 0.8125rem; /* 13 px */
+  --text-title-sm--line-height: 1.125rem;
+  --text-title-sm--font-weight: 600;
+  --text-body-md: 0.8125rem; /* 13 px */
+  --text-body-md--line-height: 1.1875rem;
+  --text-body-sm: 0.75rem; /* 12 px */
+  --text-body-sm--line-height: 1.0625rem;
+  --text-label-md: 0.75rem; /* 12 px */
+  --text-label-md--line-height: 1rem;
+  --text-label-md--font-weight: 600;
+  --text-label-sm: 0.6875rem; /* 11 px */
+  --text-label-sm--line-height: 0.875rem;
+  --text-label-sm--font-weight: 600;
+  --text-code-md: 0.75rem; /* 12 px */
+  --text-code-md--line-height: 1.125rem;
+  --text-code-sm: 0.6875rem; /* 11 px */
+  --text-code-sm--line-height: 0.9375rem;
+  --text-code-sm--font-weight: 500;
+
+  /* Shape: restrained industrial corners */
+  --radius-sm: 4px; /* controls, badges */
+  --radius: 6px; /* panes, dialogs */
+  --radius-md: 8px;
+
+  /* Elevation is tonal; no drop shadows anywhere */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+
+  /* Motion: state changes 120 ms, panes 150 ms (ai-plc-ui §7: 120–240 ms) */
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  --ease-pane: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html {
+    background-color: var(--canvas);
+    color: var(--fg);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body-md);
+    line-height: var(--text-body-md--line-height);
+    font-variant-numeric: tabular-nums;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* One focus treatment for everything interactive: 2 px brand ring, offset from the control. */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-fg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
