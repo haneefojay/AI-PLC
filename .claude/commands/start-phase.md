@@ -1,5 +1,4 @@
 ---
-name: start-phase
 description: Start (or resume) a roadmap phase such as B1 or F0 in this repository - syncs main, picks the next phase if none is given, checks gates and dependencies, creates the phase branch, loads the right docs and skills, and proposes a plan before any code is written.
 argument-hint: "[phase-id, e.g. B1 or F0; empty = next phase]"
 disable-model-invocation: true

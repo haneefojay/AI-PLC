@@ -38,7 +38,7 @@ Never skip a phase silently.
 ### Starting a phase (agents and humans)
 
 In Claude Code, run **`/start-phase`** (next phase in the order) or **`/start-phase B1`** (a
-specific phase). It performs the steps below and proposes a plan before writing code. Other
+specific phase); the command is defined in `.claude/commands/start-phase.md`. It performs the steps below and proposes a plan before writing code. Other
 tools follow the same steps by hand.
 
 
