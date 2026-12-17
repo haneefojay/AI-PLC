@@ -68,7 +68,7 @@ One Next.js 16 application (`apps/web`, App Router):
 
 | ID  | Phase                                         | Backend pair | Can start before backend?          | Status      |
 | --- | --------------------------------------------- | ------------ | ---------------------------------- | ----------- |
-| F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | NOT STARTED |
+| F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | IN PROGRESS |
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | NOT STARTED |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | NOT STARTED |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
@@ -86,7 +86,7 @@ One Next.js 16 application (`apps/web`, App Router):
 
 # F0 — Frontend Foundation & Design System
 
-**Status:** NOT STARTED · **Backend pair:** B0 · **Can start before backend:** design system yes; API client after B0 · **Target window:** 18–23 Dec
+**Status:** IN PROGRESS · **Backend pair:** B0 · **Can start before backend:** design system yes; API client after B0 · **Target window:** 18–23 Dec
 
 ## Objective
 
