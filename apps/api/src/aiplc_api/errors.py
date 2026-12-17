@@ -70,9 +70,23 @@ def error_response(
     )
 
 
+_DENIED_STATUSES = frozenset({401, 403, 404, 429})
+
+
 async def _app_error(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, AppError):  # handlers are registered per type
         raise exc
+    status = ERROR_CATALOGUE[exc.code][0]
+    if status in _DENIED_STATUSES:
+        # Failed authentication and authorization attempts (ASVS 5.0 V16.3.1, V16.3.2): codes
+        # and the route only; the user id, when signed in, comes from the bound log context.
+        log.info(
+            "request.denied",
+            code=exc.code.value,
+            status=status,
+            method=request.method,
+            path=request.url.path,
+        )
     headers = None
     if isinstance(exc, RateLimitedError) and exc.retry_after_seconds is not None:
         headers = {"Retry-After": str(exc.retry_after_seconds)}

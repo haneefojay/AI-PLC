@@ -14,6 +14,10 @@ import uuid
 from typing import Any
 
 import pytest
+import structlog
+from structlog.testing import capture_logs
+
+from aiplc_api import errors
 
 from .conftest import PASSWORD, Harness
 
@@ -113,6 +117,24 @@ def test_a_trusted_referer_is_accepted_when_origin_is_absent(harness: Harness) -
 
 def test_safe_methods_need_no_origin(harness: Harness) -> None:
     assert harness.browser(origin=None).get("/health").status_code == 200
+
+
+def test_denied_requests_are_logged_with_the_user(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = harness.user("ada@example.com")
+    user_id = harness.me(client)["user"]["id"]
+    missing = "/v1/projects/00000000-0000-7000-8000-000000000000"
+    with capture_logs(processors=[structlog.contextvars.merge_contextvars]) as logs:
+        # Loggers are cached on first use; a fresh one is bound to the capturing configuration.
+        monkeypatch.setattr(errors, "log", structlog.get_logger("test"))
+        client.get(missing)
+        harness.browser().get("/v1/me")
+    denied = [entry for entry in logs if entry["event"] == "request.denied"]
+    assert [(e["status"], e["path"], e.get("user_id")) for e in denied] == [
+        (404, missing, user_id),
+        (401, "/v1/me", None),
+    ]
 
 
 def test_no_response_may_be_cached(harness: Harness) -> None:

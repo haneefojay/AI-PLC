@@ -11,6 +11,7 @@ from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Annotated
 
+import structlog
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -88,6 +89,8 @@ async def get_auth(request: Request, services: ServicesDep, db: DbDep) -> AuthCo
     if resolved is None:
         raise UnauthorizedError(SESSION_ENDED)
     session, user = resolved
+    # Every later log line of this request names the user (cleared by RequestIdMiddleware).
+    structlog.contextvars.bind_contextvars(user_id=str(user.id))
     return AuthContext(session=session, user=user)
 
 
