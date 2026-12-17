@@ -10,7 +10,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class _Model(BaseModel):
@@ -68,12 +68,14 @@ class IoPoint(_Model):
     unit: str | None = None
     scale: Scale | None = None
 
+    @computed_field(description="The Modbus table, derived from type and direction (output only).")
     @property
     def table(self) -> Table:
         if self.type == "BOOL":
             return Table.DISCRETE_INPUTS if self.direction == "input" else Table.COILS
         return Table.INPUT_REGISTERS if self.direction == "input" else Table.HOLDING_REGISTERS
 
+    @computed_field(description="The derived IEC located-variable address (output only).")
     @property
     def iec_location(self) -> str:
         area = "I" if self.direction == "input" else "Q"
