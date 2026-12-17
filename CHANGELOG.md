@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Monorepo foundation: Python workspace (API, worker, core and domain packages) managed with
+  uv, Next.js web app managed with pnpm.
+- `/health` endpoint, typed settings and structured logging.
+- Local services (Postgres, Redis) via Docker Compose.
+- CI for linting, type checking, tests, build and repository rules; Dependabot.
+- Documentation: product overview, architecture overview, architecture decision records,
+  roadmap and development guide.
