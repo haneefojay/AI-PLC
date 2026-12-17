@@ -1,0 +1,12 @@
+{
+  "compiler": {
+    "name": "strucpp",
+    "version": "1.0.0",
+    "image": "aiplc/strucpp:1.0.0"
+  },
+  "runtime": {
+    "name": "openplc-runtime",
+    "version": "v4.4.1",
+    "image": "ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:01190a7eb7409c4ac874d9cc91b469c85c7de94f2fa53aadf3ba403111849095"
+  }
+}

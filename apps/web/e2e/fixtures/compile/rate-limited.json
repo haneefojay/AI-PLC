@@ -1,0 +1,18 @@
+{
+  "_note": "Recorded from the real API on 2026-12-17. Do not edit by hand.",
+  "status": 429,
+  "headers": {
+    "retry-after": "59",
+    "x-request-id": "c410b4e11d3041cd92e1f75ec833583c",
+    "content-type": "application/json"
+  },
+  "body": {
+    "error": {
+      "code": "rate_limited",
+      "message": "Too many compile requests. Try again shortly.",
+      "retryable": true,
+      "request_id": "c410b4e11d3041cd92e1f75ec833583c",
+      "details": null
+    }
+  }
+}

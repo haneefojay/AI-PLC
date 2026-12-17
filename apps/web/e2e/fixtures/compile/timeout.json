@@ -1,0 +1,17 @@
+{
+  "_note": "Recorded from the real API on 2026-12-17. Do not edit by hand.",
+  "status": 504,
+  "headers": {
+    "x-request-id": "087841e48b134a3f95815a998bdbcd10",
+    "content-type": "application/json"
+  },
+  "body": {
+    "error": {
+      "code": "timeout",
+      "message": "Compilation did not finish within 0.2 seconds.",
+      "retryable": true,
+      "request_id": "087841e48b134a3f95815a998bdbcd10",
+      "details": null
+    }
+  }
+}

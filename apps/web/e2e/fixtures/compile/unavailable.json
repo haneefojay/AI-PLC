@@ -1,0 +1,17 @@
+{
+  "_note": "Recorded from the real API on 2026-12-17. Do not edit by hand.",
+  "status": 503,
+  "headers": {
+    "x-request-id": "329828e7bb7c424baf2047e3dba3f1f5",
+    "content-type": "application/json"
+  },
+  "body": {
+    "error": {
+      "code": "service_unavailable",
+      "message": "The compiler is unavailable.",
+      "retryable": true,
+      "request_id": "329828e7bb7c424baf2047e3dba3f1f5",
+      "details": null
+    }
+  }
+}

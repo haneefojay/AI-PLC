@@ -1,0 +1,17 @@
+{
+  "_note": "Recorded from the real API on 2026-12-17. Do not edit by hand.",
+  "status": 413,
+  "headers": {
+    "x-request-id": "4815285d53c447a58e12cbf140d2a410",
+    "content-type": "application/json"
+  },
+  "body": {
+    "error": {
+      "code": "payload_too_large",
+      "message": "The source is larger than 64 KiB.",
+      "retryable": false,
+      "request_id": "4815285d53c447a58e12cbf140d2a410",
+      "details": null
+    }
+  }
+}

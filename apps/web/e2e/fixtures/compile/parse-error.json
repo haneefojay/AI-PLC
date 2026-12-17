@@ -1,0 +1,23 @@
+{
+  "_note": "Recorded from the real API (POST /v1/toolchain/compile, strucpp 1.0.0) on 2026-12-17. Do not edit by hand.",
+  "source": "PROGRAM tank_fill\n(* Fill T2 from T1 with P1. Stop at the high switch; stop if T1 runs dry for 5 s. *)\n  VAR\n    START_PB AT %IX0.0 : BOOL;\n    STOP_PB AT %IX0.1 : BOOL;   (* NC: TRUE while not pressed *)\n    ESTOP AT %IX0.2 : BOOL;     (* NC: TRUE while healthy *)\n    T1_LOW AT %IX0.4 : BOOL;\n    T2_HIGH AT %IX0.6 : BOOL;\n    P1_FEED AT %QX0.0 : BOOL;\n    running : BOOL;\n    t_dry_run : TON;\n  END_VAR\n\n  running := (START_PB OR running) AND STOP_PB AND ESTOP AND NOT t_dry_run.Q;\n  t_dry_run(IN := running AND T1_LOW, PT := T#5s)\n  P1_FEED := running AND NOT T2_HIHG AND NOT T1_LOW;\nEND_PROGRAM\n",
+  "response": {
+    "ok": false,
+    "diagnostics": [
+      {
+        "line": 16,
+        "column": 3,
+        "end_line": null,
+        "end_column": null,
+        "severity": "error",
+        "code": null,
+        "message": "Expected `Semicolon`, found identifier `P1_FEED`."
+      }
+    ],
+    "compiler": {
+      "name": "strucpp",
+      "version": "1.0.0"
+    },
+    "duration_ms": 1684
+  }
+}
