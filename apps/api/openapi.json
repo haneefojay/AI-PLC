@@ -46,10 +46,308 @@
           }
         }
       }
+    },
+    "/v1/toolchain/compile": {
+      "post": {
+        "tags": [
+          "toolchain"
+        ],
+        "summary": "Compile Source",
+        "description": "Compile one Structured Text source and return its diagnostics.\n\nReturns 200 whether or not the program compiled: compile errors are the result.",
+        "operationId": "compile_source_v1_toolchain_compile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompileResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Source over 64 KiB, or body over the API limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many compiles from this client; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The compiler sandbox could not be started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The compile did not finish within its time limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/toolchain/info": {
+      "get": {
+        "tags": [
+          "toolchain"
+        ],
+        "summary": "Toolchain Info",
+        "description": "The pinned compiler and runtime. Read from configuration; needs no running service.",
+        "operationId": "toolchain_info_v1_toolchain_info_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolchainInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CompileRequest": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "The whole Structured Text program as one file, at most 64 KiB in UTF-8.",
+            "examples": [
+              "PROGRAM main\n  VAR a : INT; END_VAR\n  a := a + 1;\nEND_PROGRAM\n"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "CompileRequest"
+      },
+      "CompileResult": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "True when the program compiled; it may still carry warnings."
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            },
+            "type": "array",
+            "title": "Diagnostics",
+            "description": "Errors and warnings in the compiler's order, messages unchanged."
+          },
+          "compiler": {
+            "$ref": "#/components/schemas/CompilerName"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Duration Ms",
+            "description": "Wall-clock time, sandbox start included."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "diagnostics",
+          "compiler",
+          "duration_ms"
+        ],
+        "title": "CompileResult"
+      },
+      "CompilerName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "strucpp"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "examples": [
+              "1.0.0"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "CompilerName"
+      },
+      "Diagnostic": {
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "1-based line, null if unlocated"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column",
+            "description": "1-based column"
+          },
+          "end_line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Line",
+            "description": "End line of the span"
+          },
+          "end_column": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Column",
+            "description": "End column (exclusive)"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "title": "Severity"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "The compiler's diagnostic code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "The compiler's own message, unchanged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "severity",
+          "message"
+        ],
+        "title": "Diagnostic",
+        "description": "One compiler message, located in the submitted source when the compiler says where."
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -105,7 +403,8 @@
           "validation_error",
           "rate_limited",
           "internal_error",
-          "service_unavailable"
+          "service_unavailable",
+          "timeout"
         ],
         "title": "ErrorCode"
       },
@@ -140,6 +439,46 @@
           "version"
         ],
         "title": "HealthResponse"
+      },
+      "ToolchainComponent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "description": "The pinned container image."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "image"
+        ],
+        "title": "ToolchainComponent"
+      },
+      "ToolchainInfo": {
+        "properties": {
+          "compiler": {
+            "$ref": "#/components/schemas/ToolchainComponent"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/ToolchainComponent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compiler",
+          "runtime"
+        ],
+        "title": "ToolchainInfo"
       }
     }
   }

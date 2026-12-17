@@ -10,11 +10,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from aiplc_api import __version__
 from aiplc_api.errors import ERROR_RESPONSES, ErrorNormalizationMiddleware, install_error_handlers
+from aiplc_api.rate_limit import SlidingWindowRateLimiter
 from aiplc_api.request_id import HEADER as REQUEST_ID_HEADER
 from aiplc_api.request_id import RequestIdMiddleware
-from aiplc_api.routes import health
+from aiplc_api.routes import health, toolchain
 from aiplc_core.config import Settings, get_settings
 from aiplc_core.logging import configure_logging
+from aiplc_plc.compiler import CompilerService
+from aiplc_plc.sandbox import DockerContainerRunner
 
 # Requests carry prompts and programs, never large uploads. The limit is set on the top-level
 # router rather than the app: FastAPI's app-level limiter runs outside user middleware, so its
@@ -25,6 +28,7 @@ MAX_BODY_BYTES = 1_000_000
 def build_api_router() -> APIRouter:
     router = APIRouter(max_body_size=MAX_BODY_BYTES)
     router.include_router(health.router)
+    router.include_router(toolchain.router)
     return router
 
 
@@ -41,6 +45,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses=ERROR_RESPONSES,
     )
     install_error_handlers(app)
+    app.state.settings = settings
+    app.state.compiler_service = CompilerService(
+        DockerContainerRunner(settings.docker_binary),
+        image=settings.compiler_image,
+        timeout_seconds=settings.compile_timeout_seconds,
+        test_timeout_seconds=settings.compile_test_timeout_seconds,
+    )
+    app.state.compile_rate_limiter = SlidingWindowRateLimiter(
+        settings.compile_rate_limit, settings.compile_rate_window_seconds
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.api_cors_origins,
