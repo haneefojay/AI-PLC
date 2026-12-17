@@ -69,7 +69,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | ID  | Phase                                         | Backend pair | Can start before backend?          | Status      |
 | --- | --------------------------------------------- | ------------ | ---------------------------------- | ----------- |
 | F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | COMPLETE    |
-| F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | IN PROGRESS |
+| F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | NOT STARTED |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
@@ -210,7 +210,7 @@ B0 DoD item 6 (OpenAPI export and envelope).
 
 # F1 — Structured Text Editor & Compile Feedback
 
-**Status:** IN PROGRESS (`feature/f1-st-editor`) · **Backend pair:** B1 · **Can start before backend:** editor and grammar yes · **Target window:** 2–6 Jan
+**Status:** COMPLETE (`feature/f1-st-editor`, 17 Dec) · **Backend pair:** B1 · **Can start before backend:** editor and grammar yes · **Target window:** 2–6 Jan
 
 ## Objective
 
@@ -277,11 +277,11 @@ B1 published; B1 sandboxed compile reachable from the dev API.
 
 ## Definition of Done
 
-1. [ ] ST grammar highlights the reference programs correctly.
-2. [ ] Real diagnostics appear inline and in the problems list.
-3. [ ] Loading, error, empty and offline states implemented.
-4. [ ] `<StEditor>` reusable, including read-only and diff modes.
-5. [ ] `ai-plc-ui` checklist passes.
+1. [x] ST grammar highlights the reference programs correctly.
+2. [x] Real diagnostics appear inline and in the problems list.
+3. [x] Loading, error, empty and offline states implemented.
+4. [x] `<StEditor>` reusable, including read-only and diff modes.
+5. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -290,6 +290,81 @@ B1 published; B1 sandboxed compile reachable from the dev API.
 ## Deferred items
 
 - Language server features (go to definition, autocomplete of tags) — candidate after F5.
+- "Show in trace" banner for `<StEditor highlight>` (F4; the highlight decorations exist).
+- Status bar details popover with the image digest (design spec §5.8): F1's compiler item opens
+  the Compiler tab instead. Build the popover with F4's status bar, when a popover primitive is
+  added.
+- "Changes between rounds" version select in the diff view (F4/F5).
+
+## Implementation notes (2026-12-17, phase closed)
+
+- **Branch:** `feature/f1-st-editor`. B0 was closed first (laptop check confirmed by Haneef), so
+  F1 follows B1 with no order deviation. No gating ADRs; F1 consumes `toolchain.v1` unchanged.
+- **Gap closed in B1:** the API did not expose `Retry-After` to browsers (CORS), so the 429
+  countdown could not work. Fixed in the API with a test; recorded under B1.
+- **Monaco:** `monaco-editor` 0.58 with `@monaco-editor/react` 4.7, self-hosted through
+  `loader.config({ monaco })` (never the CDN, so the demo works offline). Loaded on first use with
+  a static skeleton; only the editor features the playground uses are imported; the editor worker
+  is bundled with `new URL(…, import.meta.url)` and works under Turbopack.
+- **Grammar** (`st-language.ts`): Monarch, case-insensitive; keywords, elementary types and
+  standard FBs, numbers, time literals, strings, booleans, `%I/%Q/%M` addresses (drawn as plates),
+  both comment forms; folding on block pairs; snippets `ton`, `tof`, `ctu`, `case`, `if`, `var`.
+  The tests run Monaco's real tokenizer in jsdom over every example. `(*` is not auto-closed:
+  Monaco cannot type over a two-character `*)`, which left a stray closer (found in the browser).
+- **Theme:** built at runtime from the CSS tokens (quiet syntax palette, diff tints), so no raw
+  colour appears in components; it rebuilds when the app theme changes.
+- **Diagnostics:** only from the compiler. Markers use the compiler's span (end column
+  exclusive); each line gets a tint, a gutter icon by worst severity and the messages, unchanged,
+  at the line end. `line: null` is drawn as an "End of file" row after the last line. The real
+  compiler stops at the first parse error, so the mockup's mix of a parse error and semantic
+  errors cannot occur; the recorded "mixed" fixture is an undeclared variable plus a narrowing
+  warning.
+- **`<StEditor>`:** `edit`, `readonly` and `diff` modes (Monaco diff editor, inline by default,
+  side by side from 900 px, hunk navigation, "+n −m lines"); `diagnostics`, `stale` (45 % dim),
+  `highlight` and `selection` decorations; one Monaco model per `path`, so undo history and
+  markers never cross documents. Ctrl/⌘ B and F7 compile, Ctrl Shift M focuses the problems list.
+- **Compile state** (`useCompile`): a TanStack mutation; one request at a time (a second request
+  waits and compiles the latest text); a result for changed text is ignored; compile 1.5 s after
+  an edit (not on load), persisted switch, paused while offline, rate-limited or over 64 KiB;
+  the 429 countdown uses `Retry-After` (30 s if missing); a new document starts from "not
+  compiled".
+- **`<ProblemsList>`:** every state in design spec §5.4 and §6: nothing compiled, not compiled,
+  clean (with the compiler that produced it), errors, warnings note, end-of-file note, stale
+  (60 %), compiling with elapsed time, 429 banner, 503/504 error state with Retry and request id,
+  413 without Retry, offline with the result's time, read-only. A listbox (arrows, Home, End,
+  Enter); results are announced politely.
+- **`/playground`:** files pane (scratch file, five read-only examples, all compiling clean on
+  strucpp 1.0.0), toolbar, editor, Problems and Compiler dock tabs, status bar, empty state
+  (start blank, paste, open or drop a `.st` file, examples), shortcuts sheet (`?`). The scratch
+  file lives in `localStorage` (in memory if storage is blocked) with a new id on every
+  replacement; replacing one with work in it asks first ("Keep my file" focused). Composed from
+  the resizable primitives, not `WorkspaceLayout`, because the playground has no right pane; the
+  files pane starts collapsed below 1280 px and its content is not rendered while collapsed.
+- **`StatusBar`** (`components/shell/status-bar.tsx`) is shared; `AppShell` gained a `statusBar`
+  slot so the bar spans the window below the nav rail and is the page's contentinfo landmark.
+  Deviation from §5.8: the compiler item opens the Compiler tab (same details from
+  `GET /v1/toolchain/info`) instead of a popover; the runtime version is shown in that tab, not
+  the bar, as nothing runs in the playground. Deferred above.
+- **Not built:** the `?state=` query in the design's state table is a mockup device. A result
+  announced while the Compiler tab is open is not read out (the live region is in the hidden
+  Problems panel); the toolbar badge and status bar still show it.
+- **Tests:** Vitest 439 passing (22 files), including the grammar on the real tokenizer,
+  diagnostic mapping, decorations, the compile hook with fake timers, every problems-list state,
+  the playground (Monaco stubbed at the component boundary) and the summary labels. Playwright:
+  `e2e/playground.spec.ts` drives every compile state with responses recorded from the real API
+  (`e2e/fixtures/compile/`); 15 tests in the CI `e2e` job, stable over three repeats.
+  `e2e/playground.live.spec.ts` runs against the real compiler when `AIPLC_API_URL` is set: an
+  undeclared variable and a syntax error are each marked on the right line with the compiler's
+  message and clear when fixed, and every example compiles clean; 7 tests passed in this session
+  against strucpp 1.0.0, and the CI Docker integration job now runs them. `make check` passes.
+- **Browser check:** Chromium at 1440 and 1024 px in both themes: empty, read-only, edited,
+  compiling, errors, end of file, diff, shortcuts and replace dialogs; keyboard order (skip link,
+  header, nav, files, toolbar, editor), visible focus, Ctrl Shift M and Esc between editor and
+  list, reduced motion (spinners stop). Monaco keeps Tab for indenting; Ctrl M (⌃⇧M on macOS)
+  lets Tab leave the editor, and the sheet lists it.
+- **`ai-plc-ui` §8 checklist and `ui-ux-pro-max` quick reference §1–3:** passed. "Generated code
+  shows its verification status" does not apply (no generated code in F1); phone view is not
+  relevant to an editing tool.
 
 ---
 

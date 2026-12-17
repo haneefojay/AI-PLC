@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The API exposes `Retry-After` to browser clients (CORS), so the editor can count down a compile
+  limit.
 - Phase B0 closed: the development-laptop `docker compose up` check is confirmed.
 - Order of authority recorded in `AGENTS.md`: ADRs, specs and roadmaps come before the interface
   design; mockups are illustrations, and nothing is built from a mockup alone.
@@ -19,6 +21,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Structured Text playground at `/playground` (phase F1): read-only examples, a scratch file kept
+  in the browser, compile on demand (Ctrl/⌘ B, F7) or when typing pauses, with the real
+  compiler's diagnostics shown on their lines and in a problems list; "Changes vs example" diff,
+  Compiler tab, status bar and keyboard shortcuts sheet.
+- Reusable `StEditor` (Monaco, self-hosted; Structured Text grammar, token-based themes, edit,
+  read-only and diff modes), `ProblemsList` and `StatusBar` components for the project workspace.
+- Playwright tests for every compile state from recorded API responses, and a live suite against
+  the real compiler that CI runs in the Docker integration job.
 - Interface design for the project workspace (F4–F5) and the F1 Structured Text editor and
   playground, approved 17 Dec: specification, self-contained HTML mockups in both themes and
   screenshots (`docs/design/`).

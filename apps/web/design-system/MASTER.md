@@ -205,6 +205,10 @@ bottom. Pane sizes, states and shortcuts: `docs/design/spec.md` §3–§8.
 | `AgentLog`     | The agent's run as structured blocks (questions, spec, rounds, explanations, open points), no bubbles |
 | `StatusBar`    | Connection, run or compile state, selection, cursor, compiler and runtime versions              |
 
+`StEditor` and `ProblemsList` (`src/components/editor/`) and `StatusBar`
+(`src/components/shell/status-bar.tsx`, placed through `AppShell`'s `statusBar` slot) were built in
+F1 and are used by `/playground`; the others arrive with F4–F5.
+
 The trace's failure window is a flat `danger-surface` tint with a `danger` edge (no hatching or
 gradients).
 
