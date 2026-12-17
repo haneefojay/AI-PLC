@@ -1,6 +1,6 @@
 # Backend Implementation Roadmap — AI PLC
 
-**Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Awaiting approval
+**Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Approved (2026-12-17)
 **Companion documents:** [`roadmap-index.md`](./roadmap-index.md) · [`frontend-roadmap.md`](./frontend-roadmap.md) · [`../architecture/overview.md`](../architecture/overview.md) · [`../adr/`](../adr/README.md)
 
 ---
@@ -154,7 +154,7 @@ None inbound.
 3. [x] Git hooks and the repository-rules job enforce `AGENTS.md` Part 1.
 4. [x] `/health` returns status and version; oversized bodies get 413.
 5. [x] Documentation set published (product, architecture, ADRs, roadmaps, guide, glossary).
-6. [ ] `docs/specs/api-conventions.md` written; error envelope and request-id middleware
+6. [x] `docs/specs/api-conventions.md` written; error envelope and request-id middleware
        implemented and tested; OpenAPI document exported to `apps/api/openapi.json` with a CI drift
        check.
 7. [ ] `docker compose up -d --wait` verified on the development laptop (Docker Hub is blocked in
@@ -169,6 +169,27 @@ None inbound.
 ## Deferred items
 
 - Observability beyond structured logs (B12).
+
+## Implementation notes (2026-12-17)
+
+- **Error envelope everywhere.** `aiplc_core.errors` defines framework-free `AppError` subclasses
+  and the code catalogue; `aiplc_api.errors` installs handlers for domain errors, validation errors
+  (never echoing submitted values), framework HTTP errors and unhandled exceptions (logged with the
+  request id, body hides internals). The OpenAPI document declares `ErrorResponse` as every
+  operation's default and 422 response, so generated clients know the shape.
+- **The 413 needed two fixes.** FastAPI's app-level `max_body_size` runs *outside* user
+  middleware and Starlette's limiter writes a hard-coded plain-text 413 that no exception handler
+  sees. The limit therefore sits on one top-level `APIRouter` (`main.build_api_router`, which every
+  router must be included through), and `ErrorNormalizationMiddleware` rewrites any non-JSON error
+  response into the envelope. A test sends an oversized body to a real route to guard the router
+  rule.
+- **Request id on unhandled errors.** Starlette sends 500 responses from its outermost layer, after
+  our middleware has reset its context variable, so the id is also stored on the request scope and
+  error responses set `X-Request-ID` themselves. A test checks the 500 body carries the client's id.
+- **OpenAPI export.** `uv run python -m aiplc_api.export_openapi` (or `make openapi`) writes
+  `apps/api/openapi.json`; CI and `make check` run it with `--check` and fail on drift.
+- Tests: 30 Python tests (error paths, request ids, catalogue, exporter); Ruff, strict Pyright and
+  Prettier clean.
 
 ---
 

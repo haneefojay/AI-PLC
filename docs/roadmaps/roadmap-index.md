@@ -1,6 +1,6 @@
 # Roadmap Index — AI PLC
 
-**Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Awaiting approval
+**Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Approved (2026-12-17)
 
 | Document                                       | Purpose                                                          |
 | ---------------------------------------------- | ---------------------------------------------------------------- |
@@ -65,7 +65,7 @@ Never skip a phase silently.
 | Product docs      | Product overview, architecture overview, 12 ADRs, glossary                                                    |
 | Backend roadmap   | Written, awaiting approval                                                                                    |
 | Frontend roadmap  | Written, awaiting approval                                                                                    |
-| `B0`              | **IN REVIEW** (PR #1): monorepo, Python workspace, CI, repository rules, docs. Two items remain (see B0 DoD)  |
+| `B0`              | **IN REVIEW** (PR #1): monorepo, CI, repository rules, docs, API conventions. One item remains: `docker compose up` verified on the laptop |
 | `F0`              | NOT STARTED. The Next.js scaffold shipped with B0; the design system and API client are F0                    |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -333,8 +333,8 @@ reference plant, hardware deployment, and the §5 matrix.
 ## 13. Immediate Next Actions
 
 1. **Close B0 and merge PR #1**: remove the footer the environment appended to the PR description,
-   mark the GitGuardian finding as a test credential, finish B0's two open DoD items, then squash
-   and merge.
+   mark the GitGuardian finding as a test credential, verify `docker compose up` on the laptop (B0's last DoD item), then
+   squash and merge.
 2. **F0**: propose the design system through the `ai-plc-ui` workflow; Haneef approves it before
    any screen is built.
 3. **Prepare B1**: allow Docker Hub (`registry-1.docker.io`) in the cloud session's network
