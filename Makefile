@@ -1,7 +1,14 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down api worker web lint format typecheck test e2e openapi contracts check
+.PHONY: help setup services services-down api worker web lint format typecheck test e2e openapi contracts check \
+	compiler-image plc-certs plc-up plc-down integration
+
+# Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
+COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
+# Behind a TLS-intercepting proxy: make compiler-image EXTRA_CA=/path/to/ca.pem
+EXTRA_CA ?=
+comma := ,
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -55,6 +62,21 @@ openapi:         ## Export the OpenAPI document and regenerate TS contracts (com
 
 contracts:       ## Regenerate TypeScript contracts from the OpenAPI document
 	pnpm contracts:generate
+
+compiler-image:  ## Build the pinned STruC++ compile sandbox image
+	docker build -t $(COMPILER_IMAGE) $(if $(EXTRA_CA),--secret id=extra_ca$(comma)src=$(EXTRA_CA)) infra/images/strucpp
+
+plc-certs:       ## Create the OpenPLC runtime's self-signed dev certificate (once)
+	./scripts/plc-dev-certs.sh
+
+plc-up: plc-certs  ## Start OpenPLC Runtime v4 (compose profile plc)
+	docker compose --profile plc up -d --wait openplc-runtime
+
+plc-down:        ## Stop OpenPLC Runtime v4
+	docker compose --profile plc stop openplc-runtime
+
+integration:     ## Run the Docker integration tests (needs compiler-image and plc-up)
+	uv run pytest -m integration
 
 check: lint typecheck test  ## Everything CI runs
 	uv run python -m aiplc_api.export_openapi --check

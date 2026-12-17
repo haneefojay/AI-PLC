@@ -29,6 +29,30 @@ jobs:
       - name: OpenAPI document is up to date
         run: uv run python -m aiplc_api.export_openapi --check
 
+  integration:
+    name: PLC toolchain integration (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - name: Throwaway secrets for this run
+        run: |
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^AIPLC_PLC_RUNTIME_PASSWORD=.*/AIPLC_PLC_RUNTIME_PASSWORD=$(openssl rand -hex 16)/" .env
+      - name: Build the compiler image
+        run: make compiler-image
+      - name: Start OpenPLC Runtime v4
+        run: make plc-up
+      - run: make integration
+      - name: Runtime logs
+        if: failure()
+        run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300
+
   web:
     name: Web (lint, types, tests, build)
     runs-on: ubuntu-latest
