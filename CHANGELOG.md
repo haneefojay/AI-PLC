@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Phase F2 closed: plant catalogue, plant view and trace viewer. The trace axis shows seconds of
+  trace time; plant time is a backend Candidate (faster-than-real-time simulation), and the
+  conveyor symbol waits for a schema symbol.
+- `trace.v1` signals may name an `actual_signal`: the true state behind a stuck sensor, written
+  by the simulator (0.3.0) so the viewer can draw what the input should have read. Additive;
+  the seven reference traces were regenerated on the real compiler and runtime.
+- CI's Docker integration job also runs the plants live test against the real API.
 - Working rule: a phase is the unit of focus, not a fence. When a phase needs backend or frontend
   work on the other side to get the right result, it does that work in its own branch and records
   it in both roadmaps (`AGENTS.md` Part 4, `/start-phase`, roadmap index §1).
@@ -28,6 +35,18 @@ All notable changes to this project are documented here. The format follows
   `AGENTS.md` and the roadmap index say so.
 
 ### Added
+
+- Plants screens (phase F2): `/plants` catalogue and `/plants/[id]` with the plant drawing, the
+  golden trace playing in step with it, an I/O map with values at the cursor, scenarios and
+  faults, and assertions with the fixed safety rules marked; loading, empty, error, not-found
+  and offline states. **Plants** in the nav rail.
+- Reusable `PlantView` (a symbol for every diagram symbol, state in words, FAULT INJECTED
+  frames), `TraceViewer` (digital and analog rows, fault and operator lanes, failure windows,
+  "should have read" lines, zoom, pan, keyboard, virtualised rows), `PlaybackControls` and a
+  slider primitive, all fed by a `TraceStore` that also takes streamed chunks for live runs.
+- Plant tests: units and components in Vitest, Playwright end-to-end from recorded API
+  responses, a live suite against the real API, and a 90 s × 20 signal performance test.
+- Interface design for the plants screens (design spec §11, `docs/design/mockups/plants.html`).
 
 - Plant simulator (phase B2, `aiplc-simulator` 0.2.0): `plant.v1` definitions in YAML checked
   by JSON Schema and semantic rules, a content hash as each plant's version, a component library

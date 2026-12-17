@@ -70,7 +70,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | --- | --------------------------------------------- | ------------ | ---------------------------------- | ----------- |
 | F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | COMPLETE    |
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
-| F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | IN PROGRESS |
+| F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
@@ -370,7 +370,7 @@ B1 published; B1 sandboxed compile reachable from the dev API.
 
 # F2 — Plant Catalogue, Plant View & Trace Viewer
 
-**Status:** IN PROGRESS (`feature/f2-plant-trace-viewer`, 17 Dec) · **Backend pair:** B2 · **Can start before backend:** symbols and viewer with schema-conforming fixtures · **Target window:** 14–20 Jan
+**Status:** COMPLETE (`feature/f2-plant-trace-viewer`, 17 Dec) · **Backend pair:** B2 · **Can start before backend:** symbols and viewer with schema-conforming fixtures · **Target window:** 14–20 Jan
 
 ## Objective
 
@@ -443,11 +443,11 @@ B2's seed plants and reference traces.
 
 ## Definition of Done
 
-1. [ ] Symbol library and `<PlantView>` render both reference plants from their definitions.
-2. [ ] `<TraceViewer>` plays golden traces in sync with the plant.
-3. [ ] Catalogue and detail screens with all states.
-4. [ ] Components accept streamed data for F4.
-5. [ ] `ai-plc-ui` checklist passes.
+1. [x] Symbol library and `<PlantView>` render both reference plants from their definitions.
+2. [x] `<TraceViewer>` plays golden traces in sync with the plant.
+3. [x] Catalogue and detail screens with all states.
+4. [x] Components accept streamed data for F4.
+5. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -461,6 +461,98 @@ B2's seed plants and reference traces.
 - Plant time on the axis ("minutes of plant time"): not a display scale, which would relabel the
   seconds and contradict the shortened timer presets. Backend Candidate (B2 notes): run real
   presets faster than real time; then the axis shows plant time.
+
+## Implementation notes (2026-12-17, phase closed)
+
+- **Branch:** `feature/f2-plant-trace-viewer`. B2 was merged to `main` (PR #8) first, so F2
+  follows its pair with no order deviation. No gating ADRs; F2 consumes `plants.v1` and
+  `trace.v1`.
+- **Decisions (Haneef, 17 Dec):** the time axis is seconds of trace time, as `trace.v1` stores it
+  (design spec §5.5 corrected; plant time is a backend Candidate under B2, not a display scale);
+  the conveyor symbol is deferred until the schema has one; the screens were built only after the
+  design spec §11 and `docs/design/mockups/plants.html` were approved. The approval came with
+  five fixes, all built: "Not triggered" is a neutral outline badge counted apart from "passed"
+  ("6 passed · 3 not triggered"); the playback bar fits at 1024 px (the "Scenario" word and the
+  duration move out of the bar at ≤ 1360 px, the tally into the badge's name and tooltip); I/O
+  values never wrap and the description truncates with its full text in a tooltip; the E-stop's
+  fault frame surrounds the symbol only, with the fault text below; plant time is the B2
+  Candidate above. Polish from the same review is also built: the cursor chip hides the tick
+  beneath it, the Checks column is wider, the catalogue has no selected row, and T1's label is
+  clear of the inlet pipe.
+- **Cross-side work (backend, in this branch):** the dashed "should have read" line comes from
+  a new optional `signals[].actual_signal` that the simulator writes, so the viewer never
+  re-derives the plant's bindings. Spec first (`trace-format.md` §7, schema), then the engine
+  (simulator 0.3.0), the comparator, a mapping proof over the committed traces, all seven
+  reference traces regenerated on the real compiler and runtime, and the regenerated OpenAPI and
+  TS contracts. Recorded in B2's "Post-completion gap closure (2026-12-17, from F2)". The ghost
+  is drawn only where the field is set (today `LS_HIGH` → `LSH.active`), is named in the legend
+  and in the row's accessible description, and is never drawn for E-stop, jammed actuators,
+  feedback or analog sensors.
+- **Data:** `plantsQuery`, `plantQuery(id)` and `referenceTraceQuery(id, version, scenario)` in
+  `lib/api/plants.ts`; the trace's key carries the plant's version hash and never goes stale.
+  `plantQuery` casts its result to the contract's `PlantDetail` because openapi-fetch widens the
+  interlock pair to an array.
+- **Streaming (DoD 4):** `TraceStore` holds the trace in columns and takes either a whole trace
+  (`fromTrace`) or a live header plus `append(chunk)` in the shape `trace-format.md` §6 promises
+  F4, then `complete(...)`. A chunk is checked before it is applied (times increase, one value per
+  sample per signal). Views read it with `useSyncExternalStore`; a test appends to a live store
+  under `<PlantView>` and the viewer, and playback follows the newest sample until the user
+  scrubs ("Follow live" returns).
+- **`<TraceViewer>`:** tag chips and the value at the cursor (raw and engineering, e.g.
+  "2010 · 20.1 %"); BOOL steps with outputs on in `energised` (fill and top edge), analog lines
+  scaled from the I/O `scale`, percent, valve position or tank capacity; fault bands and
+  operator ticks; failure windows as a flat `danger-surface` tint with a `danger` edge; zoom
+  (buttons, + and −, Ctrl+wheel attached natively so it can prevent scrolling), pan by drag, fit;
+  one tab stop for the plot with playback keys (Space, ← →, Shift ← → for one second, Home,
+  End). Lines are decimated to first, min, max and last per pixel column; BOOL edges are all
+  kept. Rows are virtualised (`@tanstack/react-virtual`, new dependency) above 40 rows; today's
+  plants have 20, so they render plainly.
+- **Playback:** `usePlayback` is the one clock for the plant, the trace, the I/O table and the
+  status bar, on animation frames with an injectable clock for tests; state changes only when the
+  cursor reaches a new sample. Speeds 0.25–4×, as in the approved design spec §11.3. `PlaybackControls` adds the restyled Radix slider (`ui/slider.tsx`) with
+  fault marks and "X seconds of Y"; its key handler runs before Radix's, so the slider moves one
+  sample (Shift one second) like the plot.
+- **`<PlantView>`:** drawn from `definition.diagram` with orthogonal pipes and dashed signal
+  links; every device's state in words beside its symbol; faults from the trace's events at the
+  cursor. Static, so reduced motion changes nothing. Its `role="img"` name lists every device
+  state.
+- **Screens:** `/plants` (table, row click opens, skeleton, error with retry, empty) and
+  `/plants/[id]?scenario=` (header with provenance, playback bar with scenario picker and the
+  golden result, plant and trace, tabs for the I/O map with values at the cursor, scenarios and
+  faults, assertions with the fixed safety rules locked and interlocks; 404 plant, unknown
+  scenario with the plant's scenarios to pick, trace error with retry, offline banner; status
+  bar). Next 16 `cacheComponents` needs `params` read inside `<Suspense>`, so the page passes the
+  promise to a client component that calls `use(params)`. **Plants** joined the nav rail.
+- **Tests:** Vitest 534 passing (31 files): trace maths, the store (including rejected chunks),
+  playback with a fake clock, the viewer (digital, analog, fault, ghost, failure window, zoom,
+  keys, virtualisation), each symbol in each state, the plant model and view, the format helpers
+  and every screen state. Playwright `e2e/plants.spec.ts` (7 tests, responses recorded from the
+  real API in `e2e/fixtures/plants/`): catalogue, playback at 4× with the plant, trace, I/O table
+  and status bar agreeing at the cursor, scrubbing, the stuck-switch fault and ghost, the motor
+  plant, 404, and the performance test. `e2e/plants.live.spec.ts` checks every plant and scenario
+  from the real API (all signals and diagram items drawn, I/O table equal to the definition,
+  "Golden passed", End reaches the last sample); it passed in this session and CI's Docker job
+  now runs it beside `playground.live`.
+- **Performance:** a synthetic 90 s × 20 signals trace at 10 ms steps (9,000 samples) through
+  route interception, with a long-task observer over first render and 100 Shift+→ scrubs and an
+  80 ms canary task to prove the observer works. Measured in this session on a production build:
+  no long task in first render or scrubbing. The test fails on any scrub task over 100 ms or more
+  than five over 50 ms.
+- **Browser check:** Chromium at 1440 and 1024 px, light and dark, against the real API:
+  catalogue, normal play, stuck-high-switch, E-stop mid-fill with the assertions tab, the motor
+  plant's feedback-lost case; scenario switching updates the URL and restarts at 0; no console
+  errors; reduced motion (nothing animates). The 404, unknown-scenario, error and offline states
+  are covered by the component and end-to-end tests. The keyboard pass
+  found the plot's focus ring hidden by `outline-none`, and the speed options (22 px), the
+  narrow golden badge (23 px) and the slider thumb under the 24 px target size; all fixed (the
+  thumb keeps its 14 px look with a 28 px hit area).
+- **Workbench:** every symbol in every state, and a recorded fault trace with the ghost line and a
+  sample failure window, playing with the plant. MASTER.md §8 lists the plant and trace
+  components and the slider.
+- **`ai-plc-ui` §8 checklist and `ui-ux-pro-max` quick reference §1–3:** passed. "Generated code
+  shows its verification status" does not apply (the golden programs are reference programs, and
+  their recorded result is shown); phone view does not apply (phones get run status, reports and
+  approval history only).
 
 ---
 
@@ -535,7 +627,7 @@ Provider development keys; B3 seed data.
 2. [ ] Projects list, create, rename, archive and restore work with all states.
 3. [ ] Cross-tenant access shows a not-found screen.
 4. [ ] E2E auth fixture available for later phases.
-5. [ ] `ai-plc-ui` checklist passes.
+5. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -802,7 +894,7 @@ B6 generated ladder models in seed data.
 2. [ ] Cross-highlighting and power flow work.
 3. [ ] Light editing creates a new version and requires re-verification.
 4. [ ] Printable at A4 landscape (used by F8).
-5. [ ] `ai-plc-ui` checklist passes.
+5. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 

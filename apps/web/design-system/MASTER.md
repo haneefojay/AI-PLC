@@ -169,7 +169,8 @@ engineer approves it.
 
 shadcn/ui (new-york, Radix) restyled to the tokens: button, badge, input, textarea, select, label,
 dialog, alert-dialog, dropdown-menu, tabs, table, tooltip, toast (sonner), skeleton, scroll-area,
-resizable. Keep Radix's focus and ARIA behaviour when restyling. Button variants: `default`
+resizable, slider (F2: optional `marks` on the track and an `aria-valuetext`; a 14 px thumb with a
+28 px hit area). Keep Radix's focus and ARIA behaviour when restyling. Button variants: `default`
 (primary), `action`, `destructive`, `outline`, `secondary`, `ghost`, `link`. Badge tones match the
 semantic colours plus `neutral` and `outline`.
 
@@ -208,6 +209,22 @@ bottom. Pane sizes, states and shortcuts: `docs/design/spec.md` §3–§8.
 `StEditor` and `ProblemsList` (`src/components/editor/`) and `StatusBar`
 (`src/components/shell/status-bar.tsx`, placed through `AppShell`'s `statusBar` slot) were built in
 F1 and are used by `/playground`; the others arrive with F4–F5.
+
+### Plant and trace components (added 17 Dec 2026, built in F2)
+
+| Component          | Purpose                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| `PlantView`        | The plant drawn from its definition's diagram, every device's state at the cursor in words; `role="img"` named with all states |
+| Plant symbols      | Tank, valve, pump, motor, level switch, level sensor, pushbutton, selector, E-stop, lamp: shape or fill plus words; energised in magenta; a fault is a dashed `warning` frame with FAULT INJECTED, what the fault does and what the input should read |
+| `TraceViewer`      | Rows of tag chips and values at the cursor; BOOL steps (outputs on in `energised`), analog lines with units, fault and operator lanes, failure windows, the dashed "should have read" line; zoom, pan, keyboard; rows virtualised above 40 |
+| `PlaybackControls` | To start, play or pause, step, speed (0.25–4×), time slider with fault marks, time; "Follow live" for a streamed trace |
+| `TraceStore`       | Columnar trace for the viewers: whole trace or appended chunks (F4's live stream), read with `useSyncExternalStore` |
+| `usePlayback`      | The one clock shared by the plant, the trace and the I/O table                                |
+
+They live in `src/components/plant/` and `src/components/trace/`, are used by `/plants/[id]` and
+are reused by the evidence dock's "Trace and plant" tab (F4). The workbench shows every symbol in
+every state and a recorded trace with a fault, the ghost line and a failure window. Behaviour,
+sizes and keys: `docs/design/spec.md` §11.
 
 The trace's failure window is a flat `danger-surface` tint with a `danger` edge (no hatching or
 gradients).
