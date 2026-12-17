@@ -68,7 +68,7 @@ One Next.js 16 application (`apps/web`, App Router):
 
 | ID  | Phase                                         | Backend pair | Can start before backend?          | Status      |
 | --- | --------------------------------------------- | ------------ | ---------------------------------- | ----------- |
-| F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | IN PROGRESS |
+| F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | COMPLETE    |
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | NOT STARTED |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | NOT STARTED |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
@@ -86,7 +86,7 @@ One Next.js 16 application (`apps/web`, App Router):
 
 # F0 — Frontend Foundation & Design System
 
-**Status:** IN PROGRESS · **Backend pair:** B0 · **Can start before backend:** design system yes; API client after B0 · **Target window:** 18–23 Dec
+**Status:** COMPLETE · **Backend pair:** B0 · **Can start before backend:** design system yes; API client after B0 · **Target window:** 18–23 Dec
 
 ## Objective
 
@@ -158,13 +158,13 @@ B0 DoD item 6 (OpenAPI export and envelope).
 
 ## Definition of Done
 
-1. [ ] Design system proposed, approved by Haneef and persisted.
-2. [ ] Tokens, themes and fonts in place; no raw hex in components.
-3. [ ] Primitives and domain primitives built and shown in the workbench in all states.
-4. [ ] Typed client generated with a CI drift check; `ApiError` handling shared.
-5. [ ] Application shell layout in place.
-6. [ ] Playwright smoke test runs in CI.
-7. [ ] `ai-plc-ui` pre-delivery checklist passes.
+1. [x] Design system proposed, approved by Haneef and persisted.
+2. [x] Tokens, themes and fonts in place; no raw hex in components.
+3. [x] Primitives and domain primitives built and shown in the workbench in all states.
+4. [x] Typed client generated with a CI drift check; `ApiError` handling shared.
+5. [x] Application shell layout in place.
+6. [x] Playwright smoke test runs in CI.
+7. [x] `ai-plc-ui` pre-delivery checklist passes.
 
 ## Exit criteria
 
@@ -174,19 +174,37 @@ B0 DoD item 6 (OpenAPI export and envelope).
 
 - Marketing site beyond a simple landing.
 
-## Progress notes (2026-12-17, phase open)
+## Implementation notes (2026-12-17, phase closed)
 
-- **Started before B0 closed.** B0's only open item is the laptop `docker compose` check, which F0
-  does not use; F0 consumes only the OpenAPI document and error envelope (B0 DoD 6, done).
-- **Decided:** one hued brand accent for primary actions and focus; Atkinson Hyperlegible Next and
-  Mono (self-hosted); magenta for "energised"; ISA-101 neutral surfaces and IEC 60073 semantic
-  colours per the `ai-plc-ui` skill.
-- **Pending (blocks tokens, primitives, shell and workbench):** the full colour palette, which
-  Haneef is preparing with an external design tool. It is checked against `ai-plc-ui` §3 and the
-  AA contrast test before use.
-- **Done on the branch:** `@aiplc/ts-contracts` with a drift check (CI and `make check`); typed
-  client, `ApiError`, TanStack Query defaults; Playwright smoke test in CI; `/workbench` 404 in
-  production; raw-colour lint rule; component test setup; self-hosted fonts.
+- **Branch:** `feature/f0-design-system`. Started before B0 closed: B0's only open item is the
+  laptop `docker compose` check, which F0 does not use; F0 consumes only the OpenAPI document and
+  error envelope (B0 DoD 6, done). Recorded as a deviation from the B0 → F0 order.
+- **Design system** in `apps/web/design-system/MASTER.md`, direction "Control cabinet". Decided by
+  Haneef: one hued brand accent (teal-cyan) for primary actions and focus; Atkinson Hyperlegible
+  Next and Mono, self-hosted; magenta for "energised". The palette came from an external design
+  agent and was checked against `ai-plc-ui` §3 and WCAG AA (60 pairs per theme pass). The agent's
+  fonts (Mona Sans, Commissioner, Red Hat Mono) were not adopted; its size scale was. Its 80 ms
+  motion was raised to 120 ms (`ai-plc-ui` §7) and its Title Case labels replaced by sentence case.
+- **Tokens:** `globals.css` holds both themes; shadcn variable names map onto the Zoralogic tokens.
+  `src/app/tokens.test.ts` asserts AA for every listed pair in both themes and the accent's hue
+  separation from the semantic colours. An ESLint rule rejects raw colour literals in `src/`.
+- **Typed client:** new `packages/ts-contracts` (`@aiplc/ts-contracts`) generated with
+  `openapi-typescript`; drift check in CI and `make check`. The root `pyproject.toml` excludes
+  `packages/ts-*` from the uv workspace (uv expects a `pyproject.toml` in every member).
+  `src/lib/api/` adds `openapi-fetch` with an `X-Request-ID` middleware, `ApiError`, `unwrap()`
+  and TanStack Query defaults (retry only retryable errors, at most three, with backoff).
+- **Primitives:** the shadcn CLI imported `cn` from an unrelated npm package and added
+  `next-themes`; both were removed. Imports use `@/lib/utils`, and the toaster uses the project's
+  own theme hook. Animations were stripped; skeletons are static.
+- **Shell:** header with live API status (`GET /health` every 30 s), nav rail (workbench link only
+  outside production), resizable workspace panes and a skip link. `/` shows the empty workspace;
+  `/workbench` shows every primitive in every state in both themes and returns 404 in production.
+- **Tests:** Vitest unit and component projects (jsdom, Testing Library), 223 tests; live client
+  tests run when `AIPLC_API_URL` is set and passed against a local API. Playwright smoke test
+  (production build: landing and API status render, `/workbench` is 404) runs in a new CI `e2e`
+  job. `make check` passes. Checked in Chromium at 1440 and 1024 px in both themes, including
+  focus, menus, the alert dialog and the API-offline state.
+- **`ai-plc-ui` §8 checklist:** passed. Phone view is not relevant to F0's screens.
 
 ---
 

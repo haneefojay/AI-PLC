@@ -26,3 +26,12 @@ All notable changes to this project are documented here. The format follows
 - Documentation: product overview, architecture overview, architecture decision records,
   development guide, and paired roadmaps (index, backend phases `B0`–`B12`, frontend phases
   `F0`–`F12`).
+- Zoralogic design system (`apps/web/design-system/MASTER.md`): light and dark tokens with an AA
+  contrast test, self-hosted Atkinson Hyperlegible fonts and a lint rule against raw colours.
+- Web UI foundation: restyled shadcn/ui primitives, domain primitives (tag chip, status and
+  verification badges, draft label, empty, error and connection states), application shell with
+  live API status and theme switching, and a development-only component workbench.
+- Typed API client: `@aiplc/ts-contracts` generated from the OpenAPI document with a CI drift
+  check, `ApiError` parsed from the error envelope, `X-Request-ID` on every request and TanStack
+  Query retry defaults.
+- Playwright smoke test and an end-to-end CI job.
