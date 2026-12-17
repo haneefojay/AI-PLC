@@ -65,11 +65,19 @@ class MotorTestPlant:
     async def run(self, server: ModbusSlaveServer, period_s: float = 0.01) -> None:
         """Serve the plant and step it every ``period_s`` until cancelled."""
         async with server:
-            loop = asyncio.get_running_loop()
-            last = loop.time()
-            with contextlib.suppress(asyncio.CancelledError):
-                while True:
-                    await asyncio.sleep(period_s)
-                    now = loop.time()
-                    self.step(now - last)
-                    last = now
+            await self.simulate(period_s)
+
+    async def simulate(self, period_s: float = 0.01) -> None:
+        """Step the plant every ``period_s`` in real time until cancelled.
+
+        Use it when the caller serves :attr:`image` itself (for example, to learn the port
+        before the plant starts).
+        """
+        loop = asyncio.get_running_loop()
+        last = loop.time()
+        with contextlib.suppress(asyncio.CancelledError):
+            while True:
+                await asyncio.sleep(period_s)
+                now = loop.time()
+                self.step(now - last)
+                last = now
