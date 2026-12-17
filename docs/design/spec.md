@@ -4,6 +4,12 @@
 workspace (F4 + F5, with room for F2, F6, F7, F9) and the F1 Structured Text editor and
 playground in full detail.
 
+**Authority.** This design is guidance, not a contract. The specifications, ADRs and roadmaps come
+first (order of authority in [`AGENTS.md`](../../AGENTS.md), Part 2). Where this document or a
+mockup disagrees with them, or with the real system's behaviour, they win and this document is
+corrected in the same change. The mockups' sample programs, compiler messages and numbers are
+illustrations.
+
 This document goes with the mockups in [`mockups/`](./mockups/). Both are built on the approved
 design system ([`apps/web/design-system/MASTER.md`](../../apps/web/design-system/MASTER.md)) and the
 [`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md) rules. The mockups use the exact tokens from

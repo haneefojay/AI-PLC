@@ -1,6 +1,8 @@
 # Zoralogic design system
 
-The single source of truth for how the web app looks and behaves. Approved by Haneef on
+The reference for how the web app looks and how its controls behave. What the app does comes from
+the specifications, ADRs and roadmaps, which take precedence (order of authority in `AGENTS.md`,
+Part 2). Approved by Haneef on
 17 Dec 2026 (phase F0). Tokens live in `src/app/globals.css`; this document explains them and the
 rules for using them. Change a token here and in `globals.css` together, and re-run the contrast
 test (`src/app/tokens.test.ts`). The interface design built on it (workspace layout, editor,
