@@ -34,7 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings.log_level, json=settings.is_production)
 
     app = FastAPI(
-        title="AI PLC API",
+        title="Zoralogic API",
         version=__version__,
         docs_url=None if settings.is_production else "/docs",
         redoc_url=None,

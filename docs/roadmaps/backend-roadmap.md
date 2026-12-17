@@ -1,4 +1,4 @@
-# Backend Implementation Roadmap — AI PLC
+# Backend Implementation Roadmap — Zoralogic
 
 **Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Approved (2026-12-17)
 **Companion documents:** [`roadmap-index.md`](./roadmap-index.md) · [`frontend-roadmap.md`](./frontend-roadmap.md) · [`../architecture/overview.md`](../architecture/overview.md) · [`../adr/`](../adr/README.md)
@@ -49,7 +49,7 @@ notes** are added when the phase closes.
 
 | ID  | Phase                                     | Gating ADRs                    | Frontend pair | Status      |
 | --- | ----------------------------------------- | ------------------------------ | ------------- | ----------- |
-| B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | IN REVIEW   |
+| B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | IN PROGRESS |
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | NOT STARTED |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | NOT STARTED |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
@@ -67,7 +67,7 @@ notes** are added when the phase closes.
 
 # B0 — Engineering Foundation & API Conventions
 
-**Status:** IN REVIEW (PR #1) · **Gating ADRs:** 0001, 0002 · **Frontend pair:** F0 · **Target window:** 17–23 Dec
+**Status:** IN PROGRESS (PR #1 merged; laptop check outstanding) · **Gating ADRs:** 0001, 0002 · **Frontend pair:** F0 · **Target window:** 17–23 Dec
 
 ## Objective
 

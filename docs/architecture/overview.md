@@ -9,7 +9,7 @@ and the deployment views. Decisions behind each choice are linked to their ADRs.
 ```mermaid
 flowchart TB
     user([Engineer or student])
-    app[AI PLC<br/>web application and services]
+    app[Zoralogic<br/>web application and services]
     llm[(AI model provider<br/>Anthropic or OpenAI)]
     vendor[Vendor PLC tools<br/>CODESYS, TIA Portal, Studio 5000]
     site[On-site controller<br/>OpenPLC runtime + I/O board + plant]

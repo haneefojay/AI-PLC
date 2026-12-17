@@ -88,3 +88,17 @@ is one reference plant used to demonstrate deployment to real hardware.
   outputs; fail-safe defaults) are fixed checks the agent cannot edit.
 - Nothing reaches hardware without explicit approval by a person on site, and every
   deployment is logged.
+
+## Name
+
+The product is called **Zoralogic** (chosen 17 December 2026). It is a coined word: an
+invented prefix joined to "logic", as in Programmable Logic Controller. The planning documents
+used the working title "AI PLC Programming Assistant"; internal code identifiers keep the
+`aiplc` prefix so that the rename does not touch package names or settings.
+
+A web search found no company or product using the name. Before it is announced publicly:
+
+- [ ] register a domain (zoralogic.com, .io or .ai);
+- [ ] run a business-name search with the Corporate Affairs Commission (Nigeria);
+- [ ] run a trademark search before selling outside Nigeria ("Zora" alone is used by an
+      unrelated NFT platform).

@@ -1,7 +1,7 @@
 {
   "name": "aiplc",
   "private": true,
-  "description": "AI PLC Programming Assistant monorepo (JavaScript workspace root).",
+  "description": "Zoralogic monorepo (JavaScript workspace root).",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"

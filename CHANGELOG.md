@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Product named Zoralogic: README, docs, web app title and API title updated; internal `aiplc`
+  identifiers unchanged.
+- Project state (decisions, open questions, next actions) is kept in the repository only;
+  `AGENTS.md` and the roadmap index say so.
+
 ### Added
 
 - Monorepo foundation: Python workspace (API, worker, core and domain packages) managed with

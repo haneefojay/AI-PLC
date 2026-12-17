@@ -101,12 +101,20 @@ work in the repository's history and on GitHub is presented as his.
 
 ## Part 2. Project context
 
-AI PLC Programming Assistant: a web app where an engineer describes an
-industrial process in plain English and an AI agent writes IEC 61131-3 PLC
-logic (Structured Text, with a ladder view), verifies it against a simulated
-plant with injected faults, fixes its own mistakes, and deploys it to a real
-controller after human approval. It is general-purpose: the wastewater
-treatment rig is one reference plant, not the scope of the product.
+**Zoralogic** (working title during planning: "AI PLC Programming Assistant"):
+a web app where an engineer describes an industrial process in plain English and
+an AI agent writes IEC 61131-3 PLC logic (Structured Text, with a ladder view),
+verifies it against a simulated plant with injected faults, fixes its own
+mistakes, and deploys it to a real controller after human approval. It is
+general-purpose: the wastewater treatment rig is one reference plant, not the
+scope of the product. Internal code identifiers keep the `aiplc` prefix
+(packages, the `AIPLC_` settings prefix); user-facing text says Zoralogic.
+
+**This repository is the single source of truth for project state.** Decisions,
+phase status, open questions and next actions live here (ADRs, the roadmaps,
+`CHANGELOG.md`), not in chat history or notes kept elsewhere. When a session
+makes a decision or changes what comes next, record it in the repository before
+the session ends, so the next session, in any tool, starts from the same place.
 
 It is both a final-year Mechatronics Engineering project and a product that will
 be offered to users, so code is written to production standards from the start.

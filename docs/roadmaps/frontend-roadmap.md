@@ -1,4 +1,4 @@
-# Frontend Implementation Roadmap — AI PLC
+# Frontend Implementation Roadmap — Zoralogic
 
 **Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Approved (2026-12-17)
 **Companion documents:** [`roadmap-index.md`](./roadmap-index.md) · [`backend-roadmap.md`](./backend-roadmap.md) · [`ai-plc-ui` skill](../../.claude/skills/ai-plc-ui/SKILL.md)

@@ -1,9 +1,9 @@
-# AI PLC
+# Zoralogic
 
 **Describe an industrial process in plain English. Get PLC logic that has been verified in
 simulation before it touches hardware.**
 
-AI PLC turns a process description into IEC 61131-3 Structured Text with a matching ladder
+Zoralogic turns a process description into IEC 61131-3 Structured Text with a matching ladder
 diagram. Before anything is returned, the program is compiled and run against a simulated
 plant, including injected faults such as a stuck sensor or an emergency stop pressed
 mid-cycle. When a check fails, the agent reads the trace, fixes the program and tries again.

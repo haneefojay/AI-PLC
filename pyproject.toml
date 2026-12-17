@@ -1,7 +1,7 @@
 [project]
 name = "aiplc-workspace"
 version = "0.0.0"
-description = "Workspace root for the AI PLC Programming Assistant (not published)."
+description = "Workspace root for Zoralogic (not published)."
 requires-python = ">=3.12"
 readme = "README.md"
 

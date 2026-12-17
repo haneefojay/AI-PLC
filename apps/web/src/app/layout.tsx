@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI PLC",
+  title: "Zoralogic",
   description: "Describe a process. Get verified PLC logic.",
 };
 

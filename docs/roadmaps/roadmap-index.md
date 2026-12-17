@@ -1,4 +1,4 @@
-# Roadmap Index — AI PLC
+# Roadmap Index — Zoralogic
 
 **Version:** 1.0 · **Created:** 2026-12-17 · **Status:** Approved (2026-12-17)
 
@@ -68,12 +68,13 @@ tools follow the same steps by hand.
 | Item              | State                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
 | Product docs      | Product overview, architecture overview, 12 ADRs, glossary                                                    |
-| Backend roadmap   | Written, awaiting approval                                                                                    |
-| Frontend roadmap  | Written, awaiting approval                                                                                    |
-| `B0`              | **IN REVIEW** (PR #1): monorepo, CI, repository rules, docs, API conventions. One item remains: `docker compose up` verified on the laptop |
+| Backend roadmap   | Approved 2026-12-17                                                                                           |
+| Frontend roadmap  | Approved 2026-12-17                                                                                           |
+| `B0`              | **IN PROGRESS**: merged to `main` (PR #1). One item remains: `docker compose up` verified on the laptop        |
 | `F0`              | NOT STARTED. The Next.js scaffold shipped with B0; the design system and API client are F0                    |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
+| Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
 
 ---
 
@@ -337,11 +338,14 @@ reference plant, hardware deployment, and the §5 matrix.
 
 ## 13. Immediate Next Actions
 
-1. **Close B0 and merge PR #1**: remove the footer the environment appended to the PR description,
-   mark the GitGuardian finding as a test credential, verify `docker compose up` on the laptop (B0's last DoD item), then
-   squash and merge.
+1. **Finish B0**: verify `docker compose up -d --wait` on the laptop (B0's last DoD item), then
+   mark B0 COMPLETE. Optional clean-up: mark the GitGuardian finding on PR #1 as a test
+   credential; delete the merged branches `feature/project-foundation` and
+   `chore/start-phase-command`.
 2. **F0**: propose the design system through the `ai-plc-ui` workflow; Haneef approves it before
-   any screen is built.
-3. **Prepare B1**: allow Docker Hub (`registry-1.docker.io`) in the cloud session's network
-   settings, or run the B1 spike on the laptop.
-4. **Answer the open questions**: laptop operating system (for B9 and the Mega link), product name.
+   any screen is built. F0 can run in a cloud session.
+3. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
+   USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
+4. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
+   dates once the department confirms them.
+5. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
