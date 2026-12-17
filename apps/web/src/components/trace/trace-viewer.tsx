@@ -486,7 +486,12 @@ function SignalRow({
       >
         <span className="sr-only">value </span>
         <span>{main}</span>
-        {eng ? <span className="text-fg-muted">{eng}</span> : null}
+        {eng ? (
+          <span className="text-fg-muted">
+            <span className="sr-only">, </span>
+            {eng}
+          </span>
+        ) : null}
       </div>
       <Wave
         signal={signal}
