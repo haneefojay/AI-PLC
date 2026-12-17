@@ -51,6 +51,11 @@ work in the repository's history and on GitHub is presented as his.
   assistant names, no AI attribution and no session links.
 - The same applies to issues, issue comments, review comments, release notes,
   tags and anything else written to GitHub.
+- **Cloud agent sessions never create or edit pull requests, issues or comments.**
+  The hosting environment appends an attribution footer to any such text written
+  through its API, and it cannot be removed from the session. Push the branch
+  (commits are clean) and give the developer the PR title and description to
+  paste when he opens the PR himself from GitHub's "Compare & pull request" button.
 - PR description format: **Summary**, **Changes**, **How it was tested**,
   **Notes** (optional). Written in the first person as the developer.
 
