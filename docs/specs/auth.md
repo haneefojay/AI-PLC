@@ -151,8 +151,11 @@ password, calls `reauthenticate` and repeats the action.
 | Method and path | Session | Success | Errors |
 | --- | --- | --- | --- |
 | `GET /v1/auth/sessions` | yes | `200 {"items": [Session]}`: active sessions, newest first, at most 100 | none |
-| `DELETE /v1/auth/sessions/{session_id}` | yes | `204`; revoking the current session also clears its cookie | `404 not_found` (not this user's) |
-| `POST /v1/auth/sessions/revoke-others` | yes | `204` | none |
+| `DELETE /v1/auth/sessions/{session_id}` | yes; step-up unless it is the current session | `204`; revoking the current session also clears its cookie | `404 not_found` (not this user's), `403 reauthentication_required` |
+| `POST /v1/auth/sessions/revoke-others` | step-up | `204` | `403 reauthentication_required` |
+
+Ending another session needs step-up (ASVS 5.0 V7.5.2), so a stolen session cannot sign its owner
+out everywhere; ending the current one is the same as signing out and does not.
 
 `Session`: `id`, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`,
 `ip_address`, `user_agent` (truncated to 256 characters), `current` (boolean).

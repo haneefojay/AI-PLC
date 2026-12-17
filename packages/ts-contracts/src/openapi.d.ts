@@ -256,7 +256,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Revoke Session */
+        /**
+         * Revoke Session
+         * @description Revoke one session. Ending another session needs step-up (ASVS 5.0 V7.5.2).
+         */
         delete: operations["revoke_session_v1_auth_sessions__session_id__delete"];
         options?: never;
         head?: never;
@@ -2730,6 +2733,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Not found (also: another organisation's resource) */
             404: {
                 headers: {
@@ -2777,6 +2789,15 @@ export interface operations {
             };
             /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

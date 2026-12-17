@@ -349,6 +349,28 @@ def test_revoke_other_sessions(harness: Harness) -> None:
     assert client.get("/v1/me").status_code == 200
 
 
+def test_ending_other_sessions_needs_recent_authentication(harness: Harness) -> None:
+    client = harness.user("ada@example.com")
+    other = harness.browser()
+    harness.sign_in(other, "ada@example.com")
+    items = client.get("/v1/auth/sessions").json()["items"]
+    other_id = next(item["id"] for item in items if not item["current"])
+    current_id = next(item["id"] for item in items if item["current"])
+
+    make_stale(harness)
+    for response in (
+        client.delete(f"/v1/auth/sessions/{other_id}"),
+        client.post("/v1/auth/sessions/revoke-others"),
+    ):
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "reauthentication_required"
+    assert other.get("/v1/me").status_code == 200
+
+    # Ending the current session is signing out: no step-up.
+    assert client.delete(f"/v1/auth/sessions/{current_id}").status_code == 204
+    assert client.get("/v1/me").status_code == 401
+
+
 def test_a_user_cannot_revoke_someone_elses_session(harness: Harness) -> None:
     ada = harness.user("ada@example.com")
     bob = harness.user("bob@example.com", name="Bob")

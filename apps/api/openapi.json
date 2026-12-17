@@ -776,6 +776,7 @@
           "auth"
         ],
         "summary": "Revoke Session",
+        "description": "Revoke one session. Ending another session needs step-up (ASVS 5.0 V7.5.2).",
         "operationId": "revoke_session_v1_auth_sessions__session_id__delete",
         "parameters": [
           {
@@ -815,6 +816,16 @@
           },
           "401": {
             "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
             "content": {
               "application/json": {
                 "schema": {
@@ -869,6 +880,16 @@
           },
           "401": {
             "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
             "content": {
               "application/json": {
                 "schema": {

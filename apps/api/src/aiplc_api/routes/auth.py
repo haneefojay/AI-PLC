@@ -21,6 +21,7 @@ from aiplc_api.deps import (
     ServicesDep,
     SettingsDep,
     UowDep,
+    require_recent_auth,
 )
 from aiplc_api.errors import responses_for
 from aiplc_api.security import (
@@ -330,7 +331,7 @@ async def list_sessions(auth: AuthDep, services: ServicesDep, db: DbDep) -> Sess
 @router.delete(
     "/sessions/{session_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=responses_for(401, 404),
+    responses=responses_for(401, 403, 404),
 )
 async def revoke_session(
     session_id: uuid.UUID,
@@ -341,9 +342,12 @@ async def revoke_session(
     db: DbDep,
     meta: MetaDep,
 ) -> None:
+    """Revoke one session. Ending another session needs step-up (ASVS 5.0 V7.5.2)."""
     target = await services.sessions.get_active(db, auth.user.id, session_id)
     if target is None:
         raise NotFoundError("Session not found.")
+    if target.id != auth.session.id:
+        require_recent_auth(auth)
     await services.sessions.revoke(db, target)
     record(
         db,
@@ -358,10 +362,12 @@ async def revoke_session(
 
 
 @router.post(
-    "/sessions/revoke-others", status_code=status.HTTP_204_NO_CONTENT, responses=responses_for(401)
+    "/sessions/revoke-others",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=responses_for(401, 403),
 )
 async def revoke_other_sessions(
-    auth: AuthDep, services: ServicesDep, db: DbDep, meta: MetaDep
+    auth: RecentAuthDep, services: ServicesDep, db: DbDep, meta: MetaDep
 ) -> None:
     revoked = await services.sessions.revoke_all(db, auth.user.id, except_id=auth.session.id)
     record(
