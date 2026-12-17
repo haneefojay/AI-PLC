@@ -1,0 +1,196 @@
+# Zoralogic design system
+
+The single source of truth for how the web app looks and behaves. Approved by Haneef on
+17 Dec 2026 (phase F0). Tokens live in `src/app/globals.css`; this document explains them and the
+rules for using them. Change a token here and in `globals.css` together, and re-run the contrast
+test (`src/app/tokens.test.ts`).
+
+## 1. Direction: "Control cabinet"
+
+Zoralogic is a tool for controls engineers who write PLC logic, verify it against a simulated
+plant and deploy it to real equipment. The interface borrows from the panel shop, not from
+consumer SaaS:
+
+- **Neutral surfaces** (ISA-101 high-performance HMI). Grey panels, like an enclosure's paint, so
+  that colour stands out when it means something.
+- **Colour only for meaning** (IEC 60073). Red is danger, amber is warning, green is success, blue
+  is "you must act", magenta is energised. Normal and connected states stay neutral, not green.
+- **One brand accent**, teal-cyan, used only for primary actions and the focus ring. It sits
+  between green and blue in hue and is tested to stay clear of both (≥25° hue separation).
+- **The one bold element is the tag chip**, drawn as an engraved legend plate
+  (`START_PB │ %IX0.0`), because tags appear on every screen.
+- Dense, quiet, precise. Borders instead of shadows. No gradients, glass, glows or decoration.
+
+## 2. Colour
+
+The palette came from an external design agent working from the project brief, then was checked
+against the `ai-plc-ui` skill (§3) and WCAG 2.2 AA. All 60 text/UI pairs per theme pass; the
+contrast test enforces this in CI.
+
+### Surfaces and text
+
+| Token           | Light     | Dark      | Use                                          |
+| --------------- | --------- | --------- | -------------------------------------------- |
+| `canvas`        | `#eceef0` | `#141619` | App background                               |
+| `panel`         | `#f7f8f9` | `#1c1f24` | Panes, tables, dialogs, inputs               |
+| `sunken`        | `#e1e4e8` | `#0e1012` | Wells, code, tag plates, hover rows          |
+| `border`        | `#c5cbd3` | `#2e333b` | Dividers                                     |
+| `border-strong` | `#737b85` | `#6b7380` | Input and control edges, overlay edges (≥3:1) |
+| `fg`            | `#181b1f` | `#e6e9ed` | Body text (16.2:1 / 13.6:1 on panel)         |
+| `fg-muted`      | `#525860` | `#9aa2ae` | Secondary text (6.8:1 / 6.4:1 on panel)      |
+| `scrim`         | 45 % ink  | 60 % black | Modal overlay                               |
+
+### Brand accent
+
+| Token             | Light     | Dark      | Use                                        |
+| ----------------- | --------- | --------- | ------------------------------------------ |
+| `primary`         | `#0b6e80` | `#22b8cf` | Primary button, focus ring, selected item  |
+| `primary-hover`   | `#085a69` | `#3bc9db` | Hover                                      |
+| `primary-pressed` | `#064754` | `#159cb0` | Active                                     |
+| `primary-fg`      | `#ffffff` | `#0b1215` | Text on primary (5.9:1 / 7.9:1)            |
+
+At most one primary button per view. The accent is never used for status.
+
+### Semantic colours
+
+Each has a fill, `-fg` (text on the fill), `-text` (coloured text on surfaces), `-surface` (tint)
+and `-border`.
+
+| Meaning   | Token       | Light fill | Dark fill | Use                                                   |
+| --------- | ----------- | ---------- | --------- | ----------------------------------------------------- |
+| Danger    | `danger`    | `#c81e1e`  | `#ef4444` | Failed verification, alarm, E-stop, destructive action |
+| Warning   | `warning`   | `#ca6a04`  | `#f59e0b` | Abnormal, stale, retrying, not verified               |
+| Success   | `success`   | `#15803d`  | `#22c55e` | Verification passed (sparingly)                       |
+| Action    | `action`    | `#1d4ed8`  | `#3b82f6` | Mandatory human step: confirm spec, approve deploy    |
+| Energised | `energised` | `#a21caf`  | `#d946ef` | Ladder power flow, active outputs                     |
+
+`-text` contrast on panel, light / dark: danger 6.1 / 6.0, warning 6.7 / 9.9, success 6.7 / 9.5,
+action 8.2 / 6.5, energised 7.7 / 6.7.
+
+### Colour-vision notes
+
+- Protan and deutan separation of the accent from the semantic hues is good.
+- Tritan separation of accent and action is weak; tritanopia is rare, and every state also has an
+  icon and text.
+- Dark theme `action` vs `energised` under protanopia is ΔE 8.3 (close). They never appear as the
+  same kind of mark: action is a button or badge with text, energised is a rung or tag highlight.
+
+### Rules
+
+- No raw colour values in components. ESLint rejects hex, `rgb()`, `hsl()` and `oklch()` literals
+  in `src/**/*.{ts,tsx}`; use the Tailwind utilities generated from the tokens (`bg-panel`,
+  `text-danger-text`, `border-border-strong`).
+- Colour never carries meaning alone: pair it with an icon, a shape or text.
+- shadcn variable names (`background`, `card`, `muted`, `destructive`, `ring` …) are mapped onto
+  these tokens in `@theme inline`, so third-party components pick up the palette.
+
+## 3. Typography
+
+**Atkinson Hyperlegible Next** (UI) and **Atkinson Hyperlegible Mono** (tags, addresses, code,
+values), self-hosted through `@fontsource-variable` and `next/font/local`, so there is no CDN and
+the app works offline at a demo. Chosen because the family separates `I l 1` and `O 0`, which
+matters for tags like `T2_HIGH` and addresses like `%IX0.0`. The design agent's proposal (Mona
+Sans, Commissioner, Red Hat Mono) was not adopted; its size scale was.
+
+| Utility            | Size / line | Weight | Use                          |
+| ------------------ | ----------- | ------ | ---------------------------- |
+| `text-headline-lg` | 20 / 28     | 600    | Page title                   |
+| `text-headline-md` | 15 / 20     | 600    | Section, dialog title        |
+| `text-title-sm`    | 13 / 18     | 600    | Pane title, table group      |
+| `text-body-md`     | 13 / 19     | 400    | Body (default)               |
+| `text-body-sm`     | 12 / 17     | 400    | Secondary text, help         |
+| `text-label-md`    | 12 / 16     | 600    | Buttons, table headers       |
+| `text-label-sm`    | 11 / 14     | 600    | Badges                       |
+| `text-code-md`     | 12 / 18     | 400    | Code, values (mono)          |
+| `text-code-sm`     | 11 / 15     | 500    | Tag chips (mono)             |
+
+Mono text uses tabular figures and a slashed zero. Sentence case everywhere; no all-caps eyebrows,
+no Title Case buttons.
+
+## 4. Space, shape and density
+
+- 4 px spacing grid (Tailwind defaults).
+- Radius: `rounded-sm` 4 px for controls and badges, `rounded` 6 px for panes and dialogs,
+  `rounded-md` 8 px only where something needs to read as a separate object.
+- No shadows (all shadow tokens are `none`). Overlays are separated by `border-border-strong` and
+  the scrim.
+- Control heights: 32 px default, 28 px small, 24 px extra small (also the minimum target size).
+- Header 40 px; pane headers 32 px.
+
+## 5. Motion
+
+- State changes 120 ms, ease-out (`--default-transition-duration`). Panes use `--ease-pane`.
+- The design agent proposed 80 ms; it was raised to 120 ms to meet the `ai-plc-ui` §7 range of
+  120–240 ms.
+- No entrance animations on primitives; skeletons are static (no pulse).
+- `prefers-reduced-motion: reduce` turns all animation and transition off.
+
+## 6. Focus and keyboard
+
+- Every interactive element shows a 2 px `primary` outline with a 2 px offset on
+  `:focus-visible`.
+- A skip link ("Skip to main content") is the first focusable element.
+- Destructive confirmations focus the safe choice first (for example "Keep running").
+- Menus and selects highlight the active item with the accent (`bg-primary text-primary-fg`).
+
+## 7. Voice
+
+Plain, specific, calm. Say what happened and what to do next. Sentence case
+("Approve and deploy", not "Approve & Deploy to PLC"). Errors show the code and the request id so
+a user can quote them. Generated logic always carries "Draft — requires engineer review" until an
+engineer approves it.
+
+## 8. Components
+
+### Primitives (`src/components/ui/`)
+
+shadcn/ui (new-york, Radix) restyled to the tokens: button, badge, input, textarea, select, label,
+dialog, alert-dialog, dropdown-menu, tabs, table, tooltip, toast (sonner), skeleton, scroll-area,
+resizable. Keep Radix's focus and ARIA behaviour when restyling. Button variants: `default`
+(primary), `action`, `destructive`, `outline`, `secondary`, `ghost`, `link`. Badge tones match the
+semantic colours plus `neutral` and `outline`.
+
+### Domain primitives (`src/components/domain/`)
+
+| Component             | Purpose                                                                       |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `TagChip`             | Legend plate: tag, address, optional value; `energised` adds magenta and an sr-only label |
+| `StatusBadge`         | Tone + icon + text; optional busy spinner                                      |
+| `VerificationBadge`   | Outcome and level 1–3 (ADR-0008, Proposed; labels may change in B5)            |
+| `DraftLabel`          | "Draft — requires engineer review"                                            |
+| `EmptyState`          | What is missing and the next step                                              |
+| `ErrorState`          | Message, code with HTTP status, copyable request id, Retry only if retryable  |
+| `ConnectionIndicator` | Connected (neutral), connecting, reconnecting (warning), offline (danger)     |
+
+### Shell (`src/components/shell/`)
+
+Header (product mark, breadcrumb slot, API status, theme toggle), nav rail, and
+`WorkspaceLayout`: resizable left / centre / right panes over a collapsible bottom pane (run log).
+
+### States
+
+Every data view designs four states: loading (static skeleton), empty (`EmptyState`), error
+(`ErrorState`) and disconnected (`ConnectionIndicator`). The workbench at `/workbench`
+(development only) shows each primitive in each state, in both themes, with wastewater I/O as
+sample data.
+
+## 9. Data fetching
+
+- Server state through TanStack Query (`src/lib/api/query.ts`): retry only `ApiError`s marked
+  `retryable`, at most three times with backoff; no retry on 4xx; mutations never retry.
+- Every request sends an `X-Request-ID`; errors arrive as a typed `ApiError`.
+- **Live run data goes through the run-events hook (F4), never ad-hoc polling.**
+
+## 10. Theme
+
+Light, dark and system, stored in `localStorage` under `zoralogic-theme`. An inline script in
+`<head>` sets the class on `<html>` before paint, so there is no flash.
+
+## 11. What was considered and rejected
+
+- `ui-ux-pro-max` generator output: navy with an emerald accent (green collides with "passed"),
+  Outfit / Work Sans (generic), card-dashboard layout.
+- Neutral ink as the accent (replaced by one hued brand accent at Haneef's request).
+- Mona Sans, Commissioner and Red Hat Mono from the design agent (kept Atkinson for legibility of
+  tags and addresses).
+- 80 ms motion and Title Case labels from the design agent (see §5 and §7).
