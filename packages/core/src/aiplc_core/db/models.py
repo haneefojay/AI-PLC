@@ -199,7 +199,8 @@ class RecoveryCode(IdMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
-    code_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
+    # Argon2id (salted): the codes carry about 60 bits, too few for a plain hash (ASVS 6.5.2).
+    code_hash: Mapped[str] = mapped_column(String(255))
     used_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
 

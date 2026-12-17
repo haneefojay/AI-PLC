@@ -64,7 +64,8 @@ def build_services(settings: Settings, *, queue: TaskiqJobQueue | None = None) -
         queue = create_redis_queue(settings)
         register_jobs(queue)
     sessions = SessionService(settings)
-    mfa = MfaService(box)
+    hasher = PasswordHasher()
+    mfa = MfaService(box, hasher=hasher)
     return Services(
         settings=settings,
         engine=engine,
@@ -77,7 +78,7 @@ def build_services(settings: Settings, *, queue: TaskiqJobQueue | None = None) -
         mfa=mfa,
         accounts=AccountService(
             settings,
-            hasher=PasswordHasher(),
+            hasher=hasher,
             sessions=sessions,
             mfa=mfa,
             limiter=limiter,

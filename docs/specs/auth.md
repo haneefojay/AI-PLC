@@ -169,8 +169,8 @@ password, calls `reauthenticate` and repeats the action.
 
 TOTP: RFC 6238, SHA-1, 6 digits, 30-second step, one step of clock drift accepted either way. A
 code is accepted at most once (the last used step is stored). The secret is encrypted at rest
-with AES-GCM under `AIPLC_SECRETS_KEY`. Recovery codes are 12 random base32 characters, shown once,
-stored hashed, single-use. MFA is optional in B3; the data model allows making it mandatory for a
+with AES-GCM under `AIPLC_SECRETS_KEY`. Recovery codes are 12 random base32 characters (about 60 bits),
+shown once, stored as salted Argon2id hashes like passwords (ASVS 6.5.2), single-use. MFA is optional in B3; the data model allows making it mandatory for a
 role later.
 
 ### 7.7 Current user (`me`)

@@ -7,6 +7,7 @@ rest with AES-GCM. Recovery codes are random, shown once, stored as SHA-256 hash
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import secrets
 import time
@@ -19,9 +20,10 @@ from pyotp.totp import TOTP
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.crypto import SecretBox, hash_token
+from aiplc_core.crypto import SecretBox
 from aiplc_core.db.base import utcnow
 from aiplc_core.db.models import MfaTotp, RecoveryCode, User
+from aiplc_core.identity.passwords import PasswordHasher
 
 ISSUER = "Zoralogic"
 RECOVERY_CODE_COUNT = 10
@@ -51,8 +53,15 @@ def _new_recovery_code() -> str:
 
 
 class MfaService:
-    def __init__(self, box: SecretBox, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        box: SecretBox,
+        *,
+        hasher: PasswordHasher | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self._box = box
+        self._hasher = hasher or PasswordHasher()
         self._clock = clock
 
     def _now(self) -> float:
@@ -133,7 +142,8 @@ class MfaService:
         await db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user_id))
         codes = [_new_recovery_code() for _ in range(RECOVERY_CODE_COUNT)]
         for code in codes:
-            db.add(RecoveryCode(user_id=user_id, code_hash=hash_token(_normalize_recovery(code))))
+            digest = await asyncio.to_thread(self._hasher.hash, _normalize_recovery(code))
+            db.add(RecoveryCode(user_id=user_id, code_hash=digest))
         await db.flush()
         return codes
 
@@ -155,15 +165,16 @@ class MfaService:
         normalized = _normalize_recovery(code)
         if len(normalized) != 12:
             return CodeCheck(ok=False)
-        recovery = await db.scalar(
+        unused = await db.scalars(
             select(RecoveryCode)
             .where(RecoveryCode.user_id == user_id)
-            .where(RecoveryCode.code_hash == hash_token(normalized))
             .where(RecoveryCode.used_at.is_(None))
             .with_for_update()
         )
-        if recovery is None:
-            return CodeCheck(ok=False)
-        recovery.used_at = utcnow()
-        await db.flush()
-        return CodeCheck(ok=True, used_recovery_code=True)
+        for recovery in unused:  # at most RECOVERY_CODE_COUNT salted hashes to try
+            ok, _ = await asyncio.to_thread(self._hasher.verify, normalized, recovery.code_hash)
+            if ok:
+                recovery.used_at = utcnow()
+                await db.flush()
+                return CodeCheck(ok=True, used_recovery_code=True)
+        return CodeCheck(ok=False)

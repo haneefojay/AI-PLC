@@ -429,6 +429,9 @@ def test_totp_sign_in_flow(harness: Harness) -> None:
 def test_recovery_code_works_once(harness: Harness) -> None:
     client = harness.user("ada@example.com")
     _, codes = enable_totp(harness, client)
+    stored = [row[0] for row in harness.sql("SELECT code_hash FROM recovery_codes")]
+    assert len(stored) == 10
+    assert all(value.startswith("$argon2id$") for value in stored)
     for expected in (200, 401):
         browser = harness.browser()
         browser.post("/v1/auth/sign-in", json={"email": "ada@example.com", "password": PASSWORD})
