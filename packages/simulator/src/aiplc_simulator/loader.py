@@ -1,0 +1,320 @@
+"""Load and check plant definitions (``docs/specs/plant-format.md`` §10-11).
+
+Order: YAML → JSON Schema (the source of truth) → Pydantic models → semantic rules. A plant that
+fails any step is rejected with every problem found, each naming the field.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jsonschema import Draft202012Validator, ValidationError
+
+from aiplc_simulator.assertions import AssertionSyntaxError, Temporal, parse_assertion, signals_in
+from aiplc_simulator.model import (
+    EstopFault,
+    JammedActuatorFault,
+    LevelSensorSpec,
+    LevelSwitchSpec,
+    MotorSpec,
+    PlantSpec,
+    PressAction,
+    PumpSpec,
+    SensorFailureFault,
+    SetAction,
+    StuckSensorFault,
+    Table,
+    TankSpec,
+    ValveSpec,
+)
+from aiplc_simulator.safety import RESERVED_PREFIX, rule_ids
+
+SCHEMA_PATH = Path(__file__).parents[4] / "schemas" / "plant.schema.json"
+
+
+class PlantDefinitionError(ValueError):
+    """A plant definition that cannot be used. ``problems`` lists each one."""
+
+    def __init__(self, source: str, problems: list[str]) -> None:
+        super().__init__(f"{source}: " + "; ".join(problems))
+        self.source = source
+        self.problems = problems
+
+
+@dataclass(frozen=True)
+class Plant:
+    """A checked plant: its definition, parsed assertions, version hash and directory."""
+
+    spec: PlantSpec
+    assertions: dict[str, Temporal]
+    version: str
+    directory: Path | None = None
+
+    @property
+    def id(self) -> str:
+        return self.spec.id
+
+
+@cache
+def _validator() -> Draft202012Validator:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    return Draft202012Validator(schema)
+
+
+def _schema_errors(document: Any) -> list[ValidationError]:
+    validator = _validator()
+    return list(validator.iter_errors(document))  # pyright: ignore[reportUnknownMemberType]
+
+
+def version_hash(document: Any) -> str:
+    """``sha256:`` + SHA-256 of the canonical JSON of a parsed definition (§11)."""
+    canonical = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _path(parts: Any) -> str:
+    return "/".join(str(part) for part in parts) or "(root)"
+
+
+def load_plant_document(
+    document: Any, *, source: str = "plant", directory: Path | None = None
+) -> Plant:
+    errors = sorted(_schema_errors(document), key=lambda error: [str(p) for p in error.path])
+    if errors:
+        raise PlantDefinitionError(
+            source, [f"{_path(error.path)}: {error.message}" for error in errors[:20]]
+        )
+    spec = PlantSpec.model_validate(document)
+    problems: list[str] = []
+    assertions = _check(spec, problems)
+    if directory is not None:
+        _check_reference_files(spec, directory, problems)
+    if problems:
+        raise PlantDefinitionError(source, problems)
+    return Plant(
+        spec=spec, assertions=assertions, version=version_hash(document), directory=directory
+    )
+
+
+def load_plant(path: Path) -> Plant:
+    """Load ``plants/<id>/plant.yaml`` (or any definition file) and check it."""
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        raise PlantDefinitionError(str(path), [f"not valid YAML: {error}"]) from None
+    plant = load_plant_document(document, source=str(path), directory=path.parent)
+    if plant.spec.id != path.parent.name and path.name == "plant.yaml":
+        raise PlantDefinitionError(
+            str(path), [f"id: {plant.spec.id!r} must equal the directory name {path.parent.name!r}"]
+        )
+    return plant
+
+
+def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
+    tags = {point.tag: point for point in spec.io}
+    components = {component.id: component for component in spec.components}
+
+    # 1. Uniqueness.
+    if len(tags) != len(spec.io):
+        problems.append("io: tags must be unique")
+    if len(components) != len(spec.components):
+        problems.append("components: ids must be unique")
+    for clash in sorted(set(tags) & set(components)):
+        problems.append(f"components: id {clash!r} is also an I/O tag")
+    seen: dict[tuple[Table, int], str] = {}
+    for point in spec.io:
+        key = (point.table, point.address)
+        if key in seen:
+            problems.append(
+                f"io/{point.tag}: address {point.address} in {point.table} is taken by {seen[key]}"
+            )
+        seen[key] = point.tag
+
+    # 2. Roles and classes.
+    if not spec.estop_inputs:
+        problems.append("io: at least one BOOL input needs role: estop")
+    for point in spec.io:
+        if point.role is not None and not (point.type == "BOOL" and point.direction == "input"):
+            problems.append(f"io/{point.tag}: role belongs to a BOOL input")
+        if point.active is not None and point.role is None:
+            problems.append(f"io/{point.tag}: active needs role: estop")
+        if point.output_class is not None and point.direction != "output":
+            problems.append(f"io/{point.tag}: class belongs to an output")
+        if (point.unit is not None or point.scale is not None) and point.type != "INT":
+            problems.append(f"io/{point.tag}: unit and scale belong to an INT tag")
+
+    # 3-4. Bindings and component references.
+    driven: dict[str, str] = {}
+    commanded: dict[str, str] = {}
+
+    def bind(component_id: str, port: str, tag: str, type_: str, direction: str) -> None:
+        point = tags.get(tag)
+        where = f"components/{component_id}/bind/{port}"
+        if point is None:
+            problems.append(f"{where}: unknown tag {tag!r}")
+            return
+        if point.type != type_ or point.direction != direction:
+            problems.append(f"{where}: {tag} must be a {type_} {direction}")
+            return
+        owners = driven if direction == "input" else commanded
+        if tag in owners:
+            problems.append(f"{where}: {tag} is already bound by {owners[tag]}")
+        owners[tag] = component_id
+        if direction == "input" and point.is_estop:
+            problems.append(f"{where}: {tag} is an E-stop, which only the operator drives")
+
+    def tank_ref(component_id: str, tank: str) -> None:
+        if not isinstance(components.get(tank), TankSpec):
+            problems.append(f"components/{component_id}/params/tank: {tank!r} is not a tank")
+
+    for component in spec.components:
+        match component:
+            case MotorSpec() | PumpSpec():
+                bind(component.id, "command", component.bind.command, "BOOL", "output")
+                if component.bind.feedback is not None:
+                    bind(component.id, "feedback", component.bind.feedback, "BOOL", "input")
+                if isinstance(component, PumpSpec):
+                    tank_ref(component.id, component.params.tank)
+            case ValveSpec():
+                bind(component.id, "command", component.bind.command, "BOOL", "output")
+                tank_ref(component.id, component.params.tank)
+            case LevelSwitchSpec():
+                bind(component.id, "output", component.bind.output, "BOOL", "input")
+                tank_ref(component.id, component.params.tank)
+            case LevelSensorSpec():
+                bind(component.id, "output", component.bind.output, "INT", "input")
+                tank_ref(component.id, component.params.tank)
+                point = tags.get(component.bind.output)
+                if point is not None and point.scale is None:
+                    problems.append(f"io/{point.tag}: a level sensor's register needs a scale")
+            case TankSpec():
+                if component.params.initial_l > component.params.capacity_l:
+                    problems.append(f"components/{component.id}: initial_l exceeds capacity_l")
+
+    # 5. Interlocks.
+    for number, interlock in enumerate(spec.interlocks, start=1):
+        for tag in interlock.outputs:
+            point = tags.get(tag)
+            if point is None or point.direction != "output":
+                problems.append(f"interlocks/{number}: {tag!r} is not an output")
+
+    # 6. Faults.
+    fault_ids = [fault.id for fault in spec.faults]
+    if len(set(fault_ids)) != len(fault_ids):
+        problems.append("faults: ids must be unique")
+    for fault in spec.faults:
+        where = f"faults/{fault.id}"
+        match fault:
+            case StuckSensorFault() | SensorFailureFault():
+                point = tags.get(fault.target)
+                if point is None or fault.target not in driven:
+                    problems.append(f"{where}: target {fault.target!r} is not a plant input")
+                elif isinstance(fault, SensorFailureFault) and point.type != "INT":
+                    problems.append(f"{where}: sensor_failure needs an INT input")
+                elif isinstance(fault, StuckSensorFault) and (
+                    isinstance(fault.value, bool) != (point.type == "BOOL")
+                ):
+                    problems.append(f"{where}: value does not match {point.tag}'s type")
+            case JammedActuatorFault():
+                if not isinstance(components.get(fault.target), MotorSpec | PumpSpec | ValveSpec):
+                    problems.append(f"{where}: target must be a motor, pump or valve")
+            case EstopFault():
+                if fault.at_s < spec.timing.startup_s:
+                    problems.append(f"{where}: at_s is inside the start-up window")
+
+    # 7. Scenarios.
+    scenario_ids = [scenario.id for scenario in spec.scenarios]
+    if len(set(scenario_ids)) != len(scenario_ids):
+        problems.append("scenarios: ids must be unique")
+    operator_tags = {point.tag for point in spec.operator_inputs()}
+    known_faults = set(fault_ids)
+    for scenario in spec.scenarios:
+        where = f"scenarios/{scenario.id}"
+        for fault_id in scenario.faults:
+            if fault_id not in known_faults:
+                problems.append(f"{where}/faults: unknown fault {fault_id!r}")
+                continue
+            fault = spec.fault(fault_id)
+            end = fault.at_s + (fault.duration_s if isinstance(fault, EstopFault) else 0)
+            if end > scenario.duration_s or fault.at_s >= scenario.duration_s:
+                problems.append(f"{where}/faults: {fault_id} does not fit in the scenario")
+        last = 0.0
+        for index, action in enumerate(scenario.actions):
+            target = action.press if isinstance(action, PressAction) else action.set
+            point = tags.get(target)
+            if target not in operator_tags or point is None:
+                problems.append(f"{where}/actions/{index}: {target!r} is not an operator input")
+            elif isinstance(action, PressAction) and point.type != "BOOL":
+                problems.append(f"{where}/actions/{index}: press needs a BOOL input")
+            elif isinstance(action, SetAction) and (
+                isinstance(action.value, bool) != (point.type == "BOOL")
+            ):
+                problems.append(f"{where}/actions/{index}: value does not match {target}'s type")
+            if action.at_s < last:
+                problems.append(f"{where}/actions/{index}: actions must be in time order")
+            last = action.at_s
+            if not spec.timing.startup_s <= action.at_s < scenario.duration_s:
+                problems.append(f"{where}/actions/{index}: at_s must be in [startup_s, duration_s)")
+
+    # 8. Assertions.
+    signals = set(tags) | {name for name, _, _ in spec.state_signals()}
+    parsed: dict[str, Temporal] = {}
+    for assertion in spec.assertions:
+        where = f"assertions/{assertion.id}"
+        if assertion.id in parsed or assertion.id.startswith(RESERVED_PREFIX):
+            problems.append(f"{where}: duplicate or reserved id")
+            continue
+        try:
+            tree = parse_assertion(assertion.expression)
+        except AssertionSyntaxError as error:
+            problems.append(f"{where}: {error}")
+            continue
+        for name in sorted(signals_in(tree) - signals):
+            problems.append(f"{where}: unknown signal {name!r}")
+        for scenario_id in assertion.scenarios or ():
+            if scenario_id not in scenario_ids:
+                problems.append(f"{where}/scenarios: unknown scenario {scenario_id!r}")
+        parsed[assertion.id] = tree
+
+    # 9. Diagram.
+    if spec.diagram is not None:
+        refs = [item.ref for item in spec.diagram.items]
+        if len(set(refs)) != len(refs):
+            problems.append("diagram/items: each ref appears once")
+        for ref in refs:
+            if ref not in tags and ref not in components:
+                problems.append(f"diagram/items: unknown ref {ref!r}")
+        for link in spec.diagram.links:
+            if link.from_ not in refs or link.to not in refs:
+                problems.append(f"diagram/links: {link.from_} → {link.to} joins unknown items")
+
+    # 10. Reference programs (scenarios and named failures; files are checked separately).
+    if spec.reference is not None:
+        for entry in spec.reference.known_bad:
+            where = f"reference/known_bad/{entry.file}"
+            if entry.scenario not in scenario_ids:
+                problems.append(f"{where}: unknown scenario {entry.scenario!r}")
+                continue
+            scenario = spec.scenario(entry.scenario)
+            applicable = {a.id for a in spec.assertions if a.applies_to(scenario.id)}
+            applicable |= rule_ids(spec, scenario)
+            if entry.fails not in applicable:
+                problems.append(f"{where}: {entry.fails} does not apply to {entry.scenario}")
+    return parsed
+
+
+def _check_reference_files(spec: PlantSpec, directory: Path, problems: list[str]) -> None:
+    if spec.reference is None:
+        return
+    files = [spec.reference.golden, *(entry.file for entry in spec.reference.known_bad)]
+    root = directory.resolve()
+    for name in files:
+        path = (directory / name).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            problems.append(f"reference: {name} is missing")

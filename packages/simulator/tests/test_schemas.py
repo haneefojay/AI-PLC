@@ -26,6 +26,11 @@ def _validator(name: str) -> Draft202012Validator:
     return Draft202012Validator(schema)
 
 
+def _errors(kind: str, document: Any) -> list[str]:
+    errors = _validator(kind).iter_errors(document)  # pyright: ignore[reportUnknownMemberType]
+    return [error.message for error in errors]
+
+
 def _examples(kind: str, prefix: str) -> list[Path]:
     found = sorted((EXAMPLES / kind).glob(f"{prefix}-*"))
     assert found, f"no {prefix} examples for {kind}"
@@ -41,20 +46,19 @@ def test_schema_is_valid_draft_2020_12(kind: str) -> None:
     "path", _examples("plant", "valid") + _examples("trace", "valid"), ids=lambda p: p.name
 )
 def test_valid_examples_validate(path: Path) -> None:
-    errors = list(_validator(path.parent.name).iter_errors(_load(path)))
-    assert not errors, [error.message for error in errors]
+    errors = _errors(path.parent.name, _load(path))
+    assert not errors, errors
 
 
 @pytest.mark.parametrize(
     "path", _examples("plant", "invalid") + _examples("trace", "invalid"), ids=lambda p: p.name
 )
 def test_invalid_examples_fail(path: Path) -> None:
-    assert list(_validator(path.parent.name).iter_errors(_load(path)))
+    assert _errors(path.parent.name, _load(path))
 
 
 def test_reference_plants_validate() -> None:
     plants = sorted((ROOT / "plants").glob("*/plant.yaml"))
-    validator = _validator("plant")
     for path in plants:
-        errors = list(validator.iter_errors(_load(path)))
-        assert not errors, (path, [error.message for error in errors])
+        errors = _errors("plant", _load(path))
+        assert not errors, (path, errors)

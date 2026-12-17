@@ -1,0 +1,401 @@
+"""Pydantic models of a plant definition (``plant.v1``).
+
+They mirror ``schemas/plant.schema.json``, which stays the source of truth: the loader validates
+a document against the schema first and only then builds these models. Meaning of every field:
+``docs/specs/plant-format.md``.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+
+class Table(StrEnum):
+    """The four Modbus tables (ADR-0004)."""
+
+    DISCRETE_INPUTS = "discrete_inputs"
+    COILS = "coils"
+    INPUT_REGISTERS = "input_registers"
+    HOLDING_REGISTERS = "holding_registers"
+
+
+# Modbus function code the runtime polls each table with, and the IEC area letter and size.
+TABLE_FUNCTION_CODE: dict[Table, Literal[2, 4, 15, 16]] = {
+    Table.DISCRETE_INPUTS: 2,
+    Table.INPUT_REGISTERS: 4,
+    Table.COILS: 15,
+    Table.HOLDING_REGISTERS: 16,
+}
+
+
+class Timing(_Model):
+    step_ms: int = 50
+    scan_ms: int = 20
+    poll_ms: int = 20
+    startup_s: float = 2.0
+
+
+class Scale(_Model):
+    raw_min: int
+    raw_max: int
+    eng_min: float
+    eng_max: float
+
+    def to_raw(self, value: float) -> int:
+        """Scale an engineering value to a register value, clamped and rounded."""
+        span = self.eng_max - self.eng_min
+        fraction = 0.0 if span == 0 else (value - self.eng_min) / span
+        fraction = min(1.0, max(0.0, fraction))
+        return round(self.raw_min + fraction * (self.raw_max - self.raw_min))
+
+
+class IoPoint(_Model):
+    tag: str
+    type: Literal["BOOL", "INT"]
+    direction: Literal["input", "output"]
+    address: int
+    description: str
+    role: Literal["estop"] | None = None
+    active: Literal["high", "low"] | None = None
+    output_class: Literal["actuator", "indicator"] | None = Field(default=None, alias="class")
+    unit: str | None = None
+    scale: Scale | None = None
+
+    @property
+    def table(self) -> Table:
+        if self.type == "BOOL":
+            return Table.DISCRETE_INPUTS if self.direction == "input" else Table.COILS
+        return Table.INPUT_REGISTERS if self.direction == "input" else Table.HOLDING_REGISTERS
+
+    @property
+    def iec_location(self) -> str:
+        area = "I" if self.direction == "input" else "Q"
+        if self.type == "BOOL":
+            return f"%{area}X{self.address // 8}.{self.address % 8}"
+        return f"%{area}W{self.address}"
+
+    @property
+    def is_actuator(self) -> bool:
+        return self.direction == "output" and self.output_class != "indicator"
+
+    @property
+    def is_estop(self) -> bool:
+        return self.role == "estop"
+
+    @property
+    def estop_pressed_value(self) -> bool:
+        """The value an E-stop input reads while pressed."""
+        return self.active != "low"
+
+
+# --- Components ----------------------------------------------------------------------------
+
+
+class MotorParams(_Model):
+    feedback_delay_s: float = 0.2
+
+
+class DriveBind(_Model):
+    command: str
+    feedback: str | None = None
+
+
+class MotorSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["motor"]
+    params: MotorParams = MotorParams()
+    bind: DriveBind
+
+
+class PumpParams(_Model):
+    flow_lps: float
+    tank: str
+    feedback_delay_s: float = 0.2
+
+
+class PumpSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["pump"]
+    params: PumpParams
+    bind: DriveBind
+
+
+class ValveParams(_Model):
+    flow_lps: float
+    tank: str
+    travel_s: float = 0.0
+
+
+class CommandBind(_Model):
+    command: str
+
+
+class ValveSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["valve"]
+    params: ValveParams
+    bind: CommandBind
+
+
+class TankParams(_Model):
+    capacity_l: float
+    initial_l: float = 0.0
+
+
+class TankSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["tank"]
+    params: TankParams
+
+
+class OutputBind(_Model):
+    output: str
+
+
+class LevelSwitchParams(_Model):
+    tank: str
+    at_pct: float
+    true_when: Literal["above", "below"]
+
+
+class LevelSwitchSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["level_switch"]
+    params: LevelSwitchParams
+    bind: OutputBind
+
+
+class LevelSensorParams(_Model):
+    tank: str
+    noise_pct: float = 0.0
+
+
+class LevelSensorSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["level_sensor"]
+    params: LevelSensorParams
+    bind: OutputBind
+
+
+ComponentSpec = Annotated[
+    MotorSpec | PumpSpec | ValveSpec | TankSpec | LevelSwitchSpec | LevelSensorSpec,
+    Field(discriminator="type"),
+]
+
+# State signals each component type exposes, in recording order, with their trace type.
+COMPONENT_STATES: dict[str, tuple[tuple[str, Literal["BOOL", "REAL"], str | None], ...]] = {
+    "motor": (("running", "BOOL", None),),
+    "pump": (("running", "BOOL", None), ("flow_lps", "REAL", "L/s")),
+    "valve": (("position", "REAL", None), ("flow_lps", "REAL", "L/s")),
+    "tank": (("level_l", "REAL", "L"), ("level_pct", "REAL", "%"), ("overflow", "BOOL", None)),
+    "level_switch": (("active", "BOOL", None),),
+    "level_sensor": (("reading_pct", "REAL", "%"),),
+}
+
+
+# --- Interlocks, faults, scenarios, assertions ------------------------------------------------
+
+
+class Interlock(_Model):
+    outputs: tuple[str, str]
+    reason: str
+
+
+class StuckSensorFault(_Model):
+    id: str
+    type: Literal["stuck_sensor"]
+    description: str
+    at_s: float = 0.0
+    target: str
+    value: bool | int
+
+
+class SensorFailureFault(_Model):
+    id: str
+    type: Literal["sensor_failure"]
+    description: str
+    at_s: float = 0.0
+    target: str
+    reads: Literal["low", "high"]
+
+
+class JammedActuatorFault(_Model):
+    id: str
+    type: Literal["jammed_actuator"]
+    description: str
+    at_s: float = 0.0
+    target: str
+
+
+class EstopFault(_Model):
+    id: str
+    type: Literal["estop"]
+    description: str
+    at_s: float
+    duration_s: float
+
+
+FaultSpec = Annotated[
+    StuckSensorFault | SensorFailureFault | JammedActuatorFault | EstopFault,
+    Field(discriminator="type"),
+]
+
+
+class PressAction(_Model):
+    at_s: float
+    press: str
+    hold_s: float = 0.5
+
+
+class SetAction(_Model):
+    at_s: float
+    set: str
+    value: bool | int
+
+
+Action = PressAction | SetAction
+
+
+class Scenario(_Model):
+    id: str
+    description: str
+    duration_s: float
+    faults: tuple[str, ...] = ()
+    actions: tuple[Action, ...] = ()
+
+
+class AssertionSpec(_Model):
+    id: str
+    text: str
+    expression: str
+    scenarios: tuple[str, ...] | None = None
+
+    def applies_to(self, scenario_id: str) -> bool:
+        return self.scenarios is None or scenario_id in self.scenarios
+
+
+class DiagramItem(_Model):
+    ref: str
+    symbol: Literal[
+        "tank",
+        "pump",
+        "valve",
+        "motor",
+        "level_switch",
+        "level_sensor",
+        "pushbutton",
+        "selector",
+        "estop",
+        "lamp",
+    ]
+    x: float
+    y: float
+    label: str | None = None
+
+
+class DiagramLink(_Model):
+    from_: str = Field(alias="from")
+    to: str
+    kind: Literal["pipe", "signal"]
+
+
+class Diagram(_Model):
+    width: int
+    height: int
+    items: tuple[DiagramItem, ...]
+    links: tuple[DiagramLink, ...] = ()
+
+
+class KnownBad(_Model):
+    file: str
+    description: str
+    scenario: str
+    fails: str
+
+
+class Reference(_Model):
+    golden: str
+    known_bad: tuple[KnownBad, ...] = ()
+
+
+class PlantSpec(_Model):
+    """A plant definition as written (after schema validation)."""
+
+    version: Literal[1]
+    id: str
+    name: str
+    description: str
+    timing: Timing = Timing()
+    io: tuple[IoPoint, ...]
+    components: tuple[ComponentSpec, ...]
+    interlocks: tuple[Interlock, ...] = ()
+    faults: tuple[FaultSpec, ...] = ()
+    scenarios: tuple[Scenario, ...]
+    assertions: tuple[AssertionSpec, ...]
+    diagram: Diagram | None = None
+    reference: Reference | None = None
+
+    def io_point(self, tag: str) -> IoPoint:
+        for point in self.io:
+            if point.tag == tag:
+                return point
+        raise KeyError(tag)
+
+    def scenario(self, scenario_id: str) -> Scenario:
+        for scenario in self.scenarios:
+            if scenario.id == scenario_id:
+                return scenario
+        raise KeyError(scenario_id)
+
+    def fault(self, fault_id: str) -> FaultSpec:
+        for fault in self.faults:
+            if fault.id == fault_id:
+                return fault
+        raise KeyError(fault_id)
+
+    @property
+    def estop_inputs(self) -> tuple[IoPoint, ...]:
+        return tuple(point for point in self.io if point.is_estop)
+
+    @property
+    def actuators(self) -> tuple[IoPoint, ...]:
+        return tuple(point for point in self.io if point.is_actuator)
+
+    def driven_inputs(self) -> dict[str, str]:
+        """Plant inputs and the component that drives each one."""
+        driven: dict[str, str] = {}
+        for component in self.components:
+            match component:
+                case MotorSpec() | PumpSpec():
+                    if component.bind.feedback is not None:
+                        driven[component.bind.feedback] = component.id
+                case LevelSwitchSpec() | LevelSensorSpec():
+                    driven[component.bind.output] = component.id
+                case _:
+                    pass
+        return driven
+
+    def operator_inputs(self) -> tuple[IoPoint, ...]:
+        driven = self.driven_inputs()
+        return tuple(p for p in self.io if p.direction == "input" and p.tag not in driven)
+
+    def state_signals(self) -> list[tuple[str, Literal["BOOL", "REAL"], str | None]]:
+        """Every component state signal as ``(name, type, unit)``, in component order."""
+        return [
+            (f"{component.id}.{state}", kind, unit)
+            for component in self.components
+            for state, kind, unit in COMPONENT_STATES[component.type]
+        ]
