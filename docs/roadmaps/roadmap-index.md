@@ -74,6 +74,7 @@ tools follow the same steps by hand.
 | `F0`              | **COMPLETE** on `feature/f0-design-system` (17 Dec; started before B0's laptop check, deviation recorded) |
 | `B1`              | **COMPLETE** on `feature/b1-plc-toolchain` (17 Dec; `toolchain.v1` published, ADR-0004 accepted, ADR-0003 validated; started before B0's laptop check, deviation recorded) |
 | `F1`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P1 passes against the real compiler, live test in CI) |
+| `B2`              | **IN PROGRESS** on `feature/b2-simulation-engine` (started 17 Dec)                                            |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -344,7 +345,7 @@ reference plant, hardware deployment, and the §5 matrix.
 1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **B2 next**, in a new session: `/start-phase B2` (simulation engine and reference plants).
+2. **B2 in progress** on `feature/b2-simulation-engine` (simulation engine and reference plants).
 3. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
 4. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar

@@ -51,7 +51,7 @@ notes** are added when the phase closes.
 | --- | ----------------------------------------- | ------------------------------ | ------------- | ----------- |
 | B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | COMPLETE    |
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
-| B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | NOT STARTED |
+| B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | IN PROGRESS |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016         | F4            | NOT STARTED |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
@@ -398,7 +398,7 @@ Docker available locally and in CI; registry access to pull the pinned images (c
 
 # B2 — Simulation Engine & Reference Plants
 
-**Status:** NOT STARTED · **Gating ADRs:** 0004 · **Frontend pair:** F2 · **Target window:** 5–15 Jan
+**Status:** IN PROGRESS (started 17 Dec on `feature/b2-simulation-engine`) · **Gating ADRs:** 0004 · **Frontend pair:** F2 · **Target window:** 5–15 Jan
 
 ## Objective
 
