@@ -15,9 +15,15 @@
 ## 1. How to Use the Roadmaps
 
 The work is split into **backend phases** (`B0`–`B12`) and **frontend phases** (`F0`–`F12`) that
-are worked **alternately in pairs**. Separation of concerns is deliberate: one work session (one
-developer, or one agent session) takes **one phase**, never a backend and a frontend phase at
-once. A focused phase produces better code, cleaner pull requests and testable boundaries.
+are worked **alternately in pairs**. One work session (one developer, or one agent session)
+takes **one phase**: a focused phase produces better code, cleaner pull requests and testable
+boundaries.
+
+**The right result comes first.** A phase is the unit of focus, not a fence between backend and
+frontend. When a phase needs work on the other side to deliver its result correctly (a contract
+field, an endpoint, a simulator change, a UI fix), it does that work in its own branch: spec or
+contract first, tests on both sides, recorded in the Implementation notes of both roadmaps. "That
+belongs to the other roadmap" is never a reason to choose a worse option or leave something wrong.
 
 ### Working order
 

@@ -16,6 +16,12 @@ and GitHub) apply throughout and override any default behaviour.
 If this session has already worked on a *different* roadmap phase, stop. Tell the developer to
 open a new session and run `/start-phase` there. Resuming the *same* phase is fine.
 
+A phase is the unit of focus, not a fence: **the right result comes first.** If this phase needs
+work on the other side of the stack to deliver its result correctly (a contract field, an
+endpoint, a simulator or runtime change, a UI fix), include it in this phase's plan and branch.
+Never choose a worse option, or leave something wrong, because the work "belongs to" a backend or
+frontend phase. See `AGENTS.md` Part 4.
+
 ## 2. Sync and prepare the repository
 
 1. `git fetch origin` and check `git status`. If there are uncommitted changes, stop and show them.
@@ -81,7 +87,9 @@ Show the developer, in one screen:
 - The phase objective in one sentence.
 - Specs or ADRs to write first.
 - The work broken into steps, each mapped to the Definition of Done items it satisfies.
-- Risks, open questions, and anything outside scope you noticed (recorded as
+- Any work on the other side of the stack the result needs (spec or contract change first),
+  and why.
+- Risks, open questions, and unrelated improvements you noticed (recorded as
   Candidate / Deferred, not built).
 - For **F0** (and any phase that changes the design system): the design direction and tokens
   for approval before any screen is built.
@@ -91,7 +99,10 @@ Ask the developer to approve or adjust. Do not write implementation code before 
 ## 8. Do the work
 
 - Track every Definition of Done item in the task list.
-- Specs before code; tests with every change; stay inside the phase's scope.
+- Specs before code; tests with every change; stay inside the phase's scope (what the phase
+  delivers, on whichever side of the stack that takes).
+- Record cross-side work in the Implementation notes of both roadmaps (the backend phase it
+  touches and this one) and update the affected spec or contract in the same branch.
 - Small Conventional Commits (`feat(api): …`, `test(simulator): …`); the hooks must pass, never
   use `--no-verify`.
 - Run `make check` before every push. After API changes run `make openapi` and commit the result.

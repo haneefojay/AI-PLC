@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Working rule: a phase is the unit of focus, not a fence. When a phase needs backend or frontend
+  work on the other side to get the right result, it does that work in its own branch and records
+  it in both roadmaps (`AGENTS.md` Part 4, `/start-phase`, roadmap index §1).
 - Phase B2 closed: simulation engine and reference plants. The E-stop rule is checked against a
   computed budget (150 ms with today's timings) instead of the literal "within one scan", and
   the safety rules cover actuators only; both recorded in `docs/specs/safety-rules.md`.

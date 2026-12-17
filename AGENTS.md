@@ -158,11 +158,17 @@ The roadmaps in `docs/roadmaps/` drive all implementation work.
 
 - Read `docs/roadmaps/roadmap-index.md` first, then the phase's own section in
   `backend-roadmap.md` or `frontend-roadmap.md`.
-- **One phase per session.** Never work a backend phase and a frontend phase in the same
-  session or pull request. Order: `Bn`, then `Fn`, then `Bn+1`.
+- **One phase per session**, in the order `Bn`, then `Fn`, then `Bn+1`. A phase is the unit of
+  focus, not a fence: **the right result comes first.** If a phase needs work on the other side
+  to deliver its result correctly (a contract field, an endpoint, a simulator or runtime change,
+  a UI fix), do that work in the same branch. Update the spec or contract first, test both sides,
+  and record the change in the Implementation notes of both roadmaps. Never leave something wrong
+  or half-done because it "belongs to the backend" or "belongs to the frontend". If the needed
+  work is large, tell the developer what it is and recommend how to do it; do not drop it.
 - Check the phase's gating ADRs; if one is Proposed or unwritten, stop and ask for the decision.
-- Branch per phase (`feature/b4-run-orchestration`); stay inside the phase's scope; record
-  anything else as Candidate / Deferred.
+- Branch per phase (`feature/b4-run-orchestration`); stay inside the phase's scope. Scope is
+  about *what the phase delivers*, not which side of the stack the code is on: work the result
+  needs is in scope; unrelated improvements you notice are recorded as Candidate / Deferred.
 - Close a phase only when its Definition of Done is met; tick the boxes, add Implementation
   notes, update the status tables and `CHANGELOG.md`.
 
