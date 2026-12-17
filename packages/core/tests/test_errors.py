@@ -20,6 +20,7 @@ def test_only_transient_errors_are_retryable() -> None:
         ErrorCode.RATE_LIMITED,
         ErrorCode.INTERNAL_ERROR,
         ErrorCode.SERVICE_UNAVAILABLE,
+        ErrorCode.TIMEOUT,
     }
 
 

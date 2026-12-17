@@ -56,7 +56,7 @@ select = [
 ignore = []
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101"]   # assert is fine in tests
+"**/tests/**" = ["S101", "S105", "S106"]   # asserts and fake credentials are fine in tests
 
 [tool.ruff.format]
 quote-style = "double"

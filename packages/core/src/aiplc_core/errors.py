@@ -22,6 +22,7 @@ class ErrorCode(StrEnum):
     RATE_LIMITED = "rate_limited"
     INTERNAL_ERROR = "internal_error"
     SERVICE_UNAVAILABLE = "service_unavailable"
+    TIMEOUT = "timeout"
 
 
 # HTTP status, default message and retryability for every code.
@@ -37,6 +38,7 @@ ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
     ErrorCode.RATE_LIMITED: (429, "Too many requests. Try again later.", True),
     ErrorCode.INTERNAL_ERROR: (500, "Something went wrong on our side.", True),
     ErrorCode.SERVICE_UNAVAILABLE: (503, "A required service is unavailable.", True),
+    ErrorCode.TIMEOUT: (504, "The operation did not finish in time.", True),
 }
 
 _STATUS_TO_CODE: dict[int, ErrorCode] = {
@@ -87,6 +89,10 @@ class ConflictError(AppError):
     code = ErrorCode.CONFLICT
 
 
+class PayloadTooLargeError(AppError):
+    code = ErrorCode.PAYLOAD_TOO_LARGE
+
+
 class RateLimitedError(AppError):
     code = ErrorCode.RATE_LIMITED
 
@@ -99,3 +105,9 @@ class RateLimitedError(AppError):
 
 class ServiceUnavailableError(AppError):
     code = ErrorCode.SERVICE_UNAVAILABLE
+
+
+class OperationTimeoutError(AppError):
+    """Work that was stopped because it exceeded its time limit (named to avoid the built-in)."""
+
+    code = ErrorCode.TIMEOUT
