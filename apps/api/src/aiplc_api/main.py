@@ -61,7 +61,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=[REQUEST_ID_HEADER],
+        # Retry-After is not CORS-safelisted; the editor needs it for the compile-limit countdown.
+        expose_headers=[REQUEST_ID_HEADER, "Retry-After"],
     )
     app.add_middleware(ErrorNormalizationMiddleware)
     # Added last so it is the outermost middleware and every response carries the id.

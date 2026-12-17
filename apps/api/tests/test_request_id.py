@@ -41,3 +41,9 @@ def test_id_is_exposed_to_browsers(client: TestClient) -> None:
         "/health", headers={"Origin": "http://localhost:3000", "X-Request-ID": "browser-req-1"}
     )
     assert "x-request-id" in response.headers["access-control-expose-headers"].lower()
+
+
+def test_retry_after_is_exposed_to_browsers(client: TestClient) -> None:
+    response = client.get("/health", headers={"Origin": "http://localhost:3000"})
+    exposed = response.headers["access-control-expose-headers"].lower()
+    assert "retry-after" in exposed

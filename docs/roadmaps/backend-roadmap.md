@@ -387,6 +387,13 @@ Docker available locally and in CI; registry access to pull the pinned images (c
 - Runtime licence choice for B9 deployments (GPLv3 source offer or commercial licence); see
   `docs/architecture/third-party.md`.
 
+### Post-completion gap closure (2026-12-17, found in F1)
+
+- `Retry-After` on the compile 429 was not readable from the browser: it is not a CORS-safelisted
+  header and the API exposed only `X-Request-ID`. The CORS middleware now exposes `Retry-After`
+  too (`aiplc_api.main`), with a test in `test_request_id.py`. No contract change: the spec
+  already promised the header.
+
 ---
 
 # B2 — Simulation Engine & Reference Plants
