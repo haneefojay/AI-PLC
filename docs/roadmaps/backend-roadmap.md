@@ -52,7 +52,7 @@ notes** are added when the phase closes.
 | B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | COMPLETE    |
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
-| B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
+| B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | IN PROGRESS |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016         | F4            | NOT STARTED |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
@@ -607,7 +607,7 @@ B1's adapter and test plant.
 
 # B3 — Accounts, Organisations & Projects
 
-**Status:** NOT STARTED · **Gating ADRs:** 0010, 0013 (to write), 0014 (to write) · **Frontend pair:** F3 · **Target window:** 19–24 Jan
+**Status:** IN PROGRESS · **Gating ADRs:** 0010, 0013 (to write), 0014 (to write) · **Frontend pair:** F3 · **Target window:** 19–24 Jan
 
 ## Objective
 
