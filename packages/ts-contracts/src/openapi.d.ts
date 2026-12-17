@@ -989,6 +989,11 @@ export interface components {
              */
             faulted: boolean;
             /**
+             * Actual Signal
+             * @description On a faulted signal, the state signal that carries what it should have read (trace-format.md §7); null otherwise.
+             */
+            actual_signal?: string | null;
+            /**
              * Values
              * @description One value per entry of `t_ms`.
              */

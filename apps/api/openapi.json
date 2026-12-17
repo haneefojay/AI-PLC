@@ -2448,6 +2448,18 @@
             "title": "Faulted",
             "description": "True when an active fault overrides or freezes it."
           },
+          "actual_signal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Signal",
+            "description": "On a faulted signal, the state signal that carries what it should have read (trace-format.md §7); null otherwise."
+          },
           "values": {
             "items": {
               "anyOf": [
