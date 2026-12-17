@@ -69,7 +69,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | ID  | Phase                                         | Backend pair | Can start before backend?          | Status      |
 | --- | --------------------------------------------- | ------------ | ---------------------------------- | ----------- |
 | F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | COMPLETE    |
-| F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | NOT STARTED |
+| F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | IN PROGRESS |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | NOT STARTED |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
@@ -210,7 +210,7 @@ B0 DoD item 6 (OpenAPI export and envelope).
 
 # F1 — Structured Text Editor & Compile Feedback
 
-**Status:** NOT STARTED · **Backend pair:** B1 · **Can start before backend:** editor and grammar yes · **Target window:** 2–6 Jan
+**Status:** IN PROGRESS (`feature/f1-st-editor`) · **Backend pair:** B1 · **Can start before backend:** editor and grammar yes · **Target window:** 2–6 Jan
 
 ## Objective
 
