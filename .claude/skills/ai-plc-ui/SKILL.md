@@ -14,6 +14,10 @@ the skills below.
 
 ## 1. Workflow (every UI task)
 
+0. **Read the documents first**: the phase in `docs/roadmaps/frontend-roadmap.md`, the specs and
+   ADRs it references, then the interface design (`docs/design/spec.md`). The documents decide
+   what a screen does; the design and mockups guide how it looks (order of authority in
+   `AGENTS.md`, Part 2). If a mockup shows something no document supports, ask before building it.
 1. **Read the approved design system** in `apps/web/design-system/` (`MASTER.md`, then any
    page override in `pages/`). If it does not exist yet, do not build screens: propose one
    (step 2) and get the developer's approval first.

@@ -116,6 +116,22 @@ phase status, open questions and next actions live here (ADRs, the roadmaps,
 makes a decision or changes what comes next, record it in the repository before
 the session ends, so the next session, in any tool, starts from the same place.
 
+**Order of authority.** Documentation comes first, design second. When sources disagree, follow
+the higher one and correct the lower one in the same change (or record the gap as an open item):
+
+1. Accepted ADRs (`docs/adr/`).
+2. Specifications and contracts (`docs/specs/`, schemas, the OpenAPI document), and the verified
+   behaviour of the real system they describe (for example the pinned compiler's actual output).
+3. The roadmaps: each phase's scope and Definition of Done.
+4. Product and architecture documents, the design system (`apps/web/design-system/MASTER.md`)
+   and the `ai-plc-ui` rules.
+5. The interface design (`docs/design/spec.md`): guidance for layout, look and interaction.
+6. Mockups and screenshots (`docs/design/mockups/`, `docs/design/screenshots/`): illustrations.
+   Their sample data, messages, numbers and states are examples, not requirements.
+
+Nothing is built from a mockup alone. Every behaviour a screen shows must trace to a spec, an ADR
+or the roadmap; a behaviour that appears only in a design is raised as a question, not built.
+
 It is both a final-year Mechatronics Engineering project and a product that will
 be offered to users, so code is written to production standards from the start.
 
