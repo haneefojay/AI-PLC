@@ -51,7 +51,7 @@ notes** are added when the phase closes.
 | --- | ----------------------------------------- | ------------------------------ | ------------- | ----------- |
 | B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | COMPLETE    |
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
-| B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | IN PROGRESS |
+| B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016         | F4            | NOT STARTED |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
@@ -398,7 +398,7 @@ Docker available locally and in CI; registry access to pull the pinned images (c
 
 # B2 — Simulation Engine & Reference Plants
 
-**Status:** IN PROGRESS (started 17 Dec on `feature/b2-simulation-engine`) · **Gating ADRs:** 0004 · **Frontend pair:** F2 · **Target window:** 5–15 Jan
+**Status:** COMPLETE (17 Dec on `feature/b2-simulation-engine`) · **Gating ADRs:** 0004 · **Frontend pair:** F2 · **Target window:** 5–15 Jan
 
 ## Objective
 
@@ -422,8 +422,9 @@ golden programs pass and known-bad programs fail.
   `never(P1_FEED and T2_HIGH)`, `after(ESTOP, within: 1 scan) all_outputs_off`,
   `eventually(MOTOR, within: 2 s) after START_PB`; results carry the failing time window.
 - **Fixed safety rules** (from `safety-rules.md`), applied to every plant automatically and not
-  editable through any API: E-stop drops all outputs within one scan; declared interlocked output
-  pairs never on together; all outputs off at start-up.
+  editable through any API: E-stop drops all actuators within one scan of the PLC seeing it
+  (checked against the E-stop budget, `safety-rules.md` §3); declared interlocked output
+  pairs never on together; all actuators off at start-up (indicators exempt).
 - **Scenario runner:** orchestrates runtime (B1 adapter) + plant + script, returns a trace.
 - **Reference plants:** `plants/motor-start-stop/`, `plants/tank-fill-drain/`, each with
   `plant.yaml`, golden program, known-bad programs (each naming the assertion it must fail), and
@@ -497,13 +498,13 @@ B1's adapter and test plant.
 
 ## Definition of Done
 
-1. [ ] `plant-format.md`, `trace-format.md`, `safety-rules.md` and both schemas written and reviewed.
-2. [ ] Engine, component library v1, scenarios, fault injection and trace recorder implemented.
-3. [ ] Assertion language implemented with failing-window reporting.
-4. [ ] Safety rules applied to every plant and impossible to disable through any API.
-5. [ ] Motor and tank reference plants: golden passes everything; every known-bad fails with its named assertion.
-6. [ ] Determinism test passes; reference traces regenerate identically in CI.
-7. [ ] `plants.v1` and `trace.v1` endpoints published with seed data (the two plants).
+1. [x] `plant-format.md`, `trace-format.md`, `safety-rules.md` and both schemas written and reviewed.
+2. [x] Engine, component library v1, scenarios, fault injection and trace recorder implemented.
+3. [x] Assertion language implemented with failing-window reporting.
+4. [x] Safety rules applied to every plant and impossible to disable through any API.
+5. [x] Motor and tank reference plants: golden passes everything; every known-bad fails with its named assertion.
+6. [x] Determinism test passes; reference traces regenerate identically in CI.
+7. [x] `plants.v1` and `trace.v1` endpoints published with seed data (the two plants).
 
 ## Exit criteria
 
@@ -513,6 +514,71 @@ B1's adapter and test plant.
 ## Deferred items
 
 - Wastewater plant (B7). Composed plants (B10). Faster-than-real-time mode.
+
+## Implementation notes (2026-12-17)
+
+- **Decisions taken with the developer (17 Dec), recorded in the specs.**
+  - *E-stop bound is a computed budget.* "Within one scan of the PLC seeing the input" cannot be
+    observed from the plant side, so `SR-ESTOP` checks the plant-side trace against
+    B = ceil((scan + 2 × poll) / step) × step + step: 150 ms with today's 20 ms scan, 20 ms poll
+    and 50 ms step (`safety-rules.md` §3). This deviates from the literal wording of the
+    roadmap index §5 and of this phase's scope ("within one scan", corrected in both to point at
+    the budget) and from the scope example `within: 1 scan`: durations in the language are in
+    milliseconds and seconds only.
+  - *Safety rules cover actuators only.* Each output declares `class: actuator` (default) or
+    `indicator`; the E-stop and start-up rules apply to actuators, so a fault or E-stop lamp may
+    light. Interlocks apply to the declared pairs. The rules are built in code
+    (`aiplc_simulator.safety`) from the plant's E-stop roles and interlocks and appended to every
+    evaluation; ids starting `SR-` are reserved, and no schema field, CLI flag or endpoint can
+    remove or edit them. The API reports them with `fixed: true`.
+  - *Tolerant trace equivalence* (`trace-format.md` §5): the same digital transitions in order,
+    each within ±2 steps; analog values within ±2 steps and a band of 1 % of the reference span
+    (minimum 1); identical assertion results. The determinism test and the reference check use
+    the same comparator (`compare.py`).
+- **Assertion language.** `always`, `never`, `eventually(P, within: D) after Q`,
+  `after(Q, within: D) P`, plus an `until R` clause on `after` (added during B2 so "nothing
+  restarts after an E-stop until START" is expressible). Rising-edge triggers, failing windows
+  `[start, end)`, parsed when the plant loads. `stable(P, for: D)` from the plan was not needed
+  by either plant and was not built.
+- **Results on the real compiler and OpenPLC Runtime v4.4.1.** Both golden programs pass every
+  assertion and safety rule in all 7 scenarios; all 10 known-bad programs fail with the
+  assertion they name (motor: A2, SR-ESTOP, A4, A5, SR-STARTUP; tank: A2, SR-INTERLOCK-1, A1,
+  A7, A4). PLC reactions show up one step (≤ 50 ms) after the input that caused them; every
+  committed run had 0 late steps; a 20 s motor scenario makes about 2,000 Modbus requests and a
+  33 s tank scenario about 6,600. The tank's analog transmitter (FC4) and HMI register (FC16) are
+  the first use of the register mappings; both work.
+- **Tuning found by the suites.** The first tank parameters (10 L/s inlet, high switch at 85 %)
+  let the overfill known-bad reach the 92 % backstop within A2's 1 s, so it passed. The inlet
+  is now 6 L/s and the high switch 80 %, about 2 s apart. Python ports of every reference program
+  (`tests/test_reference_logic.py`, run with the stand-in PLC `testing.run_soft`) now check each
+  assertion separates golden from known-bad in milliseconds before a real-time run.
+- **CI.** The integration job runs the suites through pytest
+  (`tests/integration/test_reference_plants.py`), which calls the same `run_golden` and
+  `run_known_bad` as `aiplc-sim check-reference` and `check-known-bad`, rather than a separate CLI
+  step. `make integration` took 8 min here (13 tests); the job timeout is raised from 30 to
+  45 min. The B1 tests are unchanged.
+- **Deviations from the plan and the roadmap text.**
+  - Scenarios last 12–33 s, not the 30–90 s in this phase's scope, to keep the real-time CI job
+    short; they still cover every fault and the restart cases.
+  - `motor_plant.py` (B1's hand-written test plant) is kept unchanged for B1's integration test
+    rather than folded into the motor component.
+  - The module names in "Modules and services" map to modules rather than classes: fault
+    injection lives in `engine.py`, recording in `engine.py` and `evaluation.py`, the Modbus link
+    in `link.py` plus B1's `modbus_slave.py`, and the loader in `loader.py`.
+  - `trace.v1` records `scan_count: null`: Runtime v4 exposes no scan counter, so traces carry
+    the declared scan and poll cycles and the Modbus request count instead (`trace-format.md`).
+  - The plant JSON Schema is read from the repository (`schemas/plant.schema.json`) and the
+    registry defaults to `plants/` in the repository (`AIPLC_PLANTS_DIR` overrides it). A
+    packaged deployment must ship both; to revisit when the API gets a container image.
+- **`plants.v1`** ([`docs/specs/plants.md`](../specs/plants.md)): catalogue, full definition
+  (with the derived Modbus table and IEC location for each point) and the safety rules applied
+  per scenario, ETag set to the version hash with `If-None-Match` support, and the committed
+  reference traces. Plants load at API start-up; a broken plant stops start-up.
+- **Candidate / Deferred.**
+  - Plant time scaling for display ("minutes of plant time" in the interface design): B2 traces
+    are in wall-clock time with scaled presets. Raised for F2.
+  - Faster-than-real-time mode (stays deferred; revisit after B4 measurements).
+  - Selector actions use `set` on an operator input; no dedicated selector component yet.
 
 ---
 

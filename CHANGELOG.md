@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Phase B2 closed: simulation engine and reference plants. The E-stop rule is checked against a
+  computed budget (150 ms with today's timings) instead of the literal "within one scan", and
+  the safety rules cover actuators only; both recorded in `docs/specs/safety-rules.md`.
+- The integration CI job's timeout is raised to 45 minutes for the real-time reference suites.
+
 - The API exposes `Retry-After` to browser clients (CORS), so the editor can count down a compile
   limit.
 - Phase B0 closed: the development-laptop `docker compose up` check is confirmed.
@@ -20,6 +25,26 @@ All notable changes to this project are documented here. The format follows
   `AGENTS.md` and the roadmap index say so.
 
 ### Added
+
+- Plant simulator (phase B2, `aiplc-simulator` 0.2.0): `plant.v1` definitions in YAML checked
+  by JSON Schema and semantic rules, a content hash as each plant's version, a component library
+  (motor with run feedback, pump, valve, tank, level switch, level sensor), a fixed-step engine
+  served to the PLC runtime over Modbus TCP, scripted operator actions, fault injection (stuck
+  sensor, failed sensor, jammed actuator, E-stop mid-cycle) and `trace.v1` traces with full
+  provenance.
+- A temporal assertion language (`always`, `never`, `eventually … within … after`,
+  `after … within … until`) with failing windows, and the fixed safety rules (E-stop, interlocks,
+  start-up) applied in code to every run.
+- `ScenarioRunner`, which compiles, uploads and runs a program on the real runtime against a
+  plant scenario and returns the judged trace, and the `aiplc-sim` command (`run`,
+  `check-reference`, `regen-reference`, `check-known-bad`).
+- Reference plants `motor-start-stop` and `tank-fill-drain`, each with a golden program,
+  known-bad programs that fail their named assertions, and committed reference traces checked
+  for equivalence in CI.
+- `plants.v1` API: `GET /v1/plants`, `GET /v1/plants/{plant_id}` (with the applied safety rules
+  and an ETag) and `GET /v1/plants/{plant_id}/reference-trace` (`docs/specs/plants.md`).
+- Specs and schemas: `plant-format.md`, `trace-format.md`, `safety-rules.md`, `plants.md`,
+  `schemas/plant.schema.json` and `schemas/trace.schema.json` with valid and invalid examples.
 
 - Structured Text playground at `/playground` (phase F1): read-only examples, a scratch file kept
   in the browser, compile on demand (Ctrl/⌘ B, F7) or when typing pauses, with the real
