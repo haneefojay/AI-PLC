@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "plant": {
+    "id": "minimal-motor",
+    "version": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "scenario": "normal",
+  "faults": [],
+  "step_ms": 50,
+  "duration_ms": 150,
+  "t_ms": [0, 50, 100, 150],
+  "signals": [
+    {
+      "name": "START_PB",
+      "kind": "input",
+      "type": "BOOL",
+      "source": "operator",
+      "iec_location": "%IX0.0",
+      "unit": null,
+      "faulted": false,
+      "values": [false, true, false, false]
+    },
+    {
+      "name": "LEVEL",
+      "kind": "input",
+      "type": "INT",
+      "source": "plant",
+      "iec_location": "%IW0",
+      "unit": "%",
+      "faulted": false,
+      "values": [0, 10, 20, 30]
+    },
+    {
+      "name": "MOTOR",
+      "kind": "output",
+      "type": "BOOL",
+      "source": "plc",
+      "iec_location": "%QX0.0",
+      "unit": null,
+      "faulted": false,
+      "values": [false, false, true, true]
+    },
+    {
+      "name": "M1.running",
+      "kind": "state",
+      "type": "BOOL",
+      "source": "plant",
+      "iec_location": null,
+      "unit": null,
+      "faulted": false,
+      "values": [false, false, true, true]
+    },
+    {
+      "name": "T1.level_pct",
+      "kind": "state",
+      "type": "REAL",
+      "source": "plant",
+      "iec_location": null,
+      "unit": "%",
+      "faulted": false,
+      "values": [0, 0.1, 0.2, 0.3]
+    }
+  ],
+  "events": [
+    {
+      "t_ms": 50,
+      "type": "action",
+      "signal": "START_PB",
+      "value": true
+    },
+    {
+      "t_ms": 100,
+      "type": "action",
+      "signal": "START_PB",
+      "value": false
+    }
+  ],
+  "assertions": [
+    {
+      "id": "A1",
+      "fixed": false,
+      "text": "The motor starts within one second of START.",
+      "expression": "eventually(MOTOR, within: 1s) after START_PB",
+      "status": "failed",
+      "checks": 1,
+      "failures": [
+        {
+          "start_ms": 50,
+          "end_ms": 200,
+          "message": "trace ended before the deadline"
+        }
+      ]
+    },
+    {
+      "id": "SR-STARTUP",
+      "fixed": true,
+      "text": "Every actuator is off from start-up until the first operator action.",
+      "expression": "always(not MOTOR)",
+      "status": "passed",
+      "checks": 1,
+      "failures": []
+    }
+  ],
+  "outcome": "failed",
+  "stats": {
+    "modbus_requests": 30,
+    "late_steps": 0,
+    "scan_count": null
+  }
+}

@@ -1,0 +1,111 @@
+# Exercises every component type, an interlock, every fault type and the diagram.
+version: 1
+id: example-tank
+name: Example tank
+description: A tank with an inlet valve, a drain pump, level switches and a level transmitter.
+timing: { step_ms: 50, scan_ms: 20, poll_ms: 20, startup_s: 2 }
+io:
+  - { tag: START_PB, type: BOOL, direction: input, address: 0, description: Start }
+  - {
+      tag: ESTOP,
+      type: BOOL,
+      direction: input,
+      address: 1,
+      description: E-stop (NC),
+      role: estop,
+      active: low,
+    }
+  - { tag: LS_HIGH, type: BOOL, direction: input, address: 2, description: High level switch }
+  - { tag: LS_LOW, type: BOOL, direction: input, address: 3, description: Low level switch }
+  - tag: LEVEL
+    type: INT
+    direction: input
+    address: 0
+    description: Level transmitter
+    unit: "%"
+    scale: { raw_min: 0, raw_max: 10000, eng_min: 0, eng_max: 100 }
+  - { tag: INLET, type: BOOL, direction: output, address: 0, description: Inlet valve }
+  - { tag: DRAIN, type: BOOL, direction: output, address: 1, description: Drain pump }
+  - {
+      tag: ALARM,
+      type: BOOL,
+      direction: output,
+      address: 2,
+      description: Alarm lamp,
+      class: indicator,
+    }
+components:
+  - { id: T1, type: tank, params: { capacity_l: 100, initial_l: 10 } }
+  - {
+      id: V1,
+      type: valve,
+      params: { flow_lps: 5, tank: T1, travel_s: 0.5 },
+      bind: { command: INLET },
+    }
+  - { id: P1, type: pump, params: { flow_lps: 4, tank: T1 }, bind: { command: DRAIN } }
+  - {
+      id: LSH,
+      type: level_switch,
+      params: { tank: T1, at_pct: 90, true_when: above },
+      bind: { output: LS_HIGH },
+    }
+  - {
+      id: LSL,
+      type: level_switch,
+      params: { tank: T1, at_pct: 10, true_when: below },
+      bind: { output: LS_LOW },
+    }
+  - { id: LT1, type: level_sensor, params: { tank: T1, noise_pct: 0.5 }, bind: { output: LEVEL } }
+interlocks:
+  - { outputs: [INLET, DRAIN], reason: Never fill and drain at once. }
+faults:
+  - {
+      id: stuck-high,
+      type: stuck_sensor,
+      description: High switch stuck at FALSE.,
+      target: LS_HIGH,
+      value: false,
+    }
+  - {
+      id: level-wire-break,
+      type: sensor_failure,
+      description: Transmitter wire break.,
+      target: LEVEL,
+      reads: low,
+      at_s: 5,
+    }
+  - { id: pump-jammed, type: jammed_actuator, description: Drain pump seized., target: P1 }
+  - { id: estop-press, type: estop, description: E-stop pressed mid-fill., at_s: 8, duration_s: 3 }
+scenarios:
+  - {
+      id: normal,
+      description: Fill and drain.,
+      duration_s: 40,
+      actions: [{ at_s: 2, press: START_PB }],
+    }
+  - {
+      id: stuck-high,
+      description: High switch stuck.,
+      duration_s: 40,
+      faults: [stuck-high],
+      actions: [{ at_s: 2, press: START_PB, hold_s: 1 }],
+    }
+assertions:
+  - { id: A1, text: The tank never overflows., expression: never(T1.overflow) }
+  - {
+      id: A2,
+      text: The level stays below 95 %.,
+      expression: always(T1.level_pct < 95),
+      scenarios: [normal],
+    }
+diagram:
+  width: 480
+  height: 280
+  items:
+    - { ref: T1, symbol: tank, x: 200, y: 60 }
+    - { ref: V1, symbol: valve, x: 120, y: 40 }
+    - { ref: P1, symbol: pump, x: 300, y: 220 }
+    - { ref: START_PB, symbol: pushbutton, x: 20, y: 220, label: Start }
+  links:
+    - { from: V1, to: T1, kind: pipe }
+    - { from: T1, to: P1, kind: pipe }

@@ -6,9 +6,9 @@ against or generated from them.
 
 | Schema | Describes | Phase |
 | --- | --- | --- |
-| `plant.schema.json` | Plant definitions | B2 |
+| [`plant.schema.json`](plant.schema.json) | Plant definitions ([spec](../docs/specs/plant-format.md)) | B2 (v1) |
 | `io-spec.schema.json` | User-confirmed I/O specification | B5 |
-| `trace.schema.json` | Simulation traces | B2 |
+| [`trace.schema.json`](trace.schema.json) | Simulation traces ([spec](../docs/specs/trace-format.md)) | B2 (v1) |
 | `ladder.schema.json` | Ladder model emitted by the agent | B6 |
 | `target-profile.schema.json` | Hardware target profiles (tag-to-I/O map) | B9 |
 

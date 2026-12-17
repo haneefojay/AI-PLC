@@ -1,0 +1,11 @@
+# Invalid: role estop belongs to a BOOL input, never an output.
+version: 1
+id: bad-role
+name: Bad role
+description: An output marked as an E-stop.
+io:
+  - { tag: MOTOR, type: BOOL, direction: output, address: 0, description: Motor, role: estop }
+components: []
+scenarios:
+  - { id: normal, description: Idle., duration_s: 5 }
+assertions: []

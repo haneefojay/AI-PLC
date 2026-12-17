@@ -1,0 +1,11 @@
+# Invalid: tags are upper-case IEC identifiers.
+version: 1
+id: bad-tag
+name: Bad tag
+description: A lower-case tag.
+io:
+  - { tag: start_pb, type: BOOL, direction: input, address: 0, description: Start }
+components: []
+scenarios:
+  - { id: normal, description: Idle., duration_s: 5 }
+assertions: []
