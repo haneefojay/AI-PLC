@@ -9,7 +9,8 @@
 - Product endpoints live under `/v1`. Breaking changes create `/v2` for the affected resources;
   additive changes (new optional fields, new endpoints) do not.
 - Operational endpoints are unversioned: `GET /health` (liveness) and `GET /ready` (readiness,
-  added in B3).
+  added in B3: `200 {"status": "ready", "checks": {"database": "ok", "redis": "ok"}}`, or
+  `503 service_unavailable` with the failing checks in `details`).
 - Resource paths are plural nouns in kebab-case (`/v1/plant-components`); identifiers are path
   segments (`/v1/runs/{run_id}`); actions that are not CRUD are sub-resources
   (`POST /v1/runs/{run_id}/cancel`).
@@ -54,8 +55,12 @@ exceptions), has this body:
 | HTTP | `code`                | `retryable` | When                                                   |
 | ---- | --------------------- | ----------- | ------------------------------------------------------ |
 | 400  | `bad_request`         | false       | Malformed request not covered by validation            |
-| 401  | `unauthorized`        | false       | Missing or invalid credentials (from B3)               |
-| 403  | `forbidden`           | false       | Authenticated but not allowed (rare: see §5)           |
+| 400  | `invalid_token`       | false       | An emailed token is unknown, expired or used (B3, `auth.v1`) |
+| 401  | `unauthorized`        | false       | No valid session (from B3)                             |
+| 401  | `invalid_credentials` | false       | Wrong email, password or code (B3, `auth.v1`)          |
+| 403  | `forbidden`           | false       | Untrusted origin, or a role that may not do this (see §5) |
+| 403  | `email_not_verified`  | false       | The action needs a verified email address (B3)         |
+| 403  | `reauthentication_required` | false | The action needs a recent password or TOTP entry (B3)  |
 | 404  | `not_found`           | false       | Resource or route does not exist, or is another tenant's |
 | 405  | `method_not_allowed`  | false       | Route exists, method does not                          |
 | 409  | `conflict`            | false       | State conflict (for example, cancelling a finished run) |
@@ -84,11 +89,18 @@ could contain secrets):
 - The same key from the same user within 24 hours returns the original response instead of
   creating new work. The same key with a different body returns `409 conflict`.
 
-## 5. Authorization and tenancy (from B3)
+## 5. Authentication, authorization and tenancy (from B3)
 
-- Requests are authenticated with a bearer token from the auth provider (ADR-0013).
+- Requests are authenticated with an opaque **session cookie** issued by the API's own
+  authentication service ([ADR-0013](../adr/0013-own-authentication-service.md),
+  [`auth.v1`](auth.md)). The browser reaches the API on the web app's origin (`/api/*` is
+  rewritten to the API), so the cookie is first-party.
+- Every `POST`, `PUT`, `PATCH` and `DELETE` must carry an `Origin` (or `Referer`) from
+  `AIPLC_TRUSTED_ORIGINS`; otherwise `403 forbidden` ([`auth.v1`](auth.md) §3).
 - A resource belonging to another organisation returns `404 not_found`, never `403`, so the API
-  does not confirm that it exists.
+  does not confirm that it exists. `403 forbidden` is used only inside an organisation the user
+  belongs to, when their role does not allow the action
+  ([`organizations.v1`](organizations.md) §2).
 
 ## 6. Pagination (from B3)
 
