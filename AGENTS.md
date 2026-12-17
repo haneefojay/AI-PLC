@@ -106,4 +106,26 @@ treatment rig is one reference plant, not the scope of the product.
 It is both a final-year Mechatronics Engineering project and a product that will
 be offered to users, so code is written to production standards from the start.
 
-Architecture, roadmap and decision records live in `docs/` (to be added).
+Start with `docs/README.md`: product overview, architecture, decision records
+(`docs/adr/`), roadmap and the development guide. Do not contradict an accepted
+ADR; propose a new one instead.
+
+## Part 3. Skills to use
+
+Project skills live in `.claude/skills/` (mirrored in `.agents/skills/`).
+
+| Work | Skill | Rule |
+| --- | --- | --- |
+| Any UI work in `apps/web` | `ai-plc-ui` | **Mandatory.** Read it first; it decides when to use `frontend-design` and `ui-ux-pro-max`. |
+| API code in `apps/api` | `fastapi` | Follow it for path operations, dependencies, responses and tooling. |
+| Visual direction | `frontend-design` | Only as directed by `ai-plc-ui`. |
+| Design tokens and UX lookups | `ui-ux-pro-max` | Only as directed by `ai-plc-ui`. |
+
+## Part 4. Commands
+
+```sh
+make setup   # dependencies, library skills, Git hooks
+make check   # everything CI runs: lint, types, tests
+```
+
+See `docs/guides/development.md` for the full guide.
