@@ -42,6 +42,29 @@ pnpm dev:web                              # web app on http://localhost:3000
 
 Stop services with `docker compose down` (data is kept in Docker volumes).
 
+### PLC toolchain (compiler and runtime)
+
+The compile endpoint (`POST /v1/toolchain/compile`) runs STruC++ in a throwaway container from
+a locally built image. OpenPLC Runtime v4 runs under the compose profile `plc`. Both need
+Docker; nothing else in the stack does.
+
+```sh
+make compiler-image                       # builds aiplc/strucpp:1.0.0 (once per version)
+make plc-up                               # dev TLS certificate, then the runtime on 127.0.0.1:8443
+make integration                          # compile sandbox and runtime end-to-end tests
+make plc-down
+```
+
+- Set `AIPLC_PLC_RUNTIME_PASSWORD` in `.env` first. On a fresh runtime the adapter creates
+  that account, so whoever reaches it first is its admin: keep the port on loopback.
+- `make plc-certs` (run by `make plc-up`) writes `var/plc-certs/runtime.crt` and `runtime.key`
+  (Git-ignored). The adapter verifies the runtime against that certificate.
+- Behind a TLS-intercepting proxy, pass its CA to the image build:
+  `make compiler-image EXTRA_CA=/path/to/ca.pem`. Verification stays on.
+- The end-to-end test serves a Modbus test plant from the test process. The runtime reaches it
+  through `host.docker.internal`; set `AIPLC_IT_PLANT_HOST` if your Docker host maps it
+  differently.
+
 ## Checks
 
 | What | Command |
@@ -49,7 +72,8 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
 | Everything CI runs | `make check` |
 | Python lint and format | `uv run ruff check .` and `uv run ruff format --check .` |
 | Python types | `uv run pyright` |
-| Python tests | `uv run pytest` (integration tests: `uv run pytest -m integration`) |
+| Python tests | `uv run pytest` (unit tests; integration tests are deselected) |
+| Docker integration tests | `make integration` (needs `make compiler-image` and `make plc-up`) |
 | Web lint, types, tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` |
 | Web production build | `pnpm build` |
 | Format everything | `make format` |
@@ -77,4 +101,7 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
 | `required variable POSTGRES_PASSWORD is missing` | Create `.env` from `.env.example` and set `POSTGRES_PASSWORD` |
 | Port 5432 or 6379 in use | Stop the other Postgres/Redis, or change the host port in `compose.yaml` and `.env` |
 | `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |
+| `compiler image aiplc/strucpp:1.0.0 is missing` | `make compiler-image` |
+| Compile endpoint returns 503 `service_unavailable` | Docker is not running, or the compiler image is missing |
+| `SELF_SIGNED_CERT_IN_CHAIN` while building the compiler image | Pass your proxy's CA: `make compiler-image EXTRA_CA=…` |
 | Windows: symlinks checked out as text files | Enable Developer Mode and `git config core.symlinks true`, then re-clone; or use WSL 2 |
