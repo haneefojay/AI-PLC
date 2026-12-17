@@ -1,5 +1,5 @@
 # Local development services.
-#   docker compose up -d                   start Postgres and Redis
+#   docker compose up -d                   start Postgres, Redis and Mailpit
 #   docker compose --profile plc up -d     also start the OpenPLC runtime (B1)
 #   docker compose down                    stop them (data is kept in named volumes)
 #
@@ -47,6 +47,28 @@ services:
       resources:
         limits:
           memory: 192m
+    restart: unless-stopped
+
+  # Local SMTP catcher (B3): the worker sends account emails here in development.
+  # Inbox UI and API: http://127.0.0.1:8025. Nothing leaves the machine.
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_MAX_MESSAGES: "500"
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 64m
     restart: unless-stopped
 
   # OpenPLC Runtime v4, pinned by tag and digest (ADR-0003). Run ./scripts/plc-dev-certs.sh

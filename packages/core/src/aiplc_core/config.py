@@ -22,12 +22,18 @@ class AIProvider(StrEnum):
     OPENAI = "openai"
 
 
+# The repository's .env, found from this file in a source checkout, so commands run from any
+# directory (``make api`` runs in apps/api) read the same file. A .env in the working directory
+# overrides it; in an installed package the first path simply does not exist.
+_REPO_ENV_FILE = Path(__file__).resolve().parents[4] / ".env"
+
+
 class Settings(BaseSettings):
     """Runtime configuration shared by the API and the worker."""
 
     model_config = SettingsConfigDict(
         env_prefix="AIPLC_",
-        env_file=".env",
+        env_file=(_REPO_ENV_FILE, ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -38,6 +44,8 @@ class Settings(BaseSettings):
     # Credentials come from the environment (.env); the default has none.
     database_url: str = "postgresql+psycopg://localhost:5432/aiplc"
     redis_url: str = "redis://localhost:6379/0"
+    # Taskiq worker processes started by `python -m aiplc_worker` (ADR-0015).
+    worker_processes: int = Field(default=1, ge=1, le=32)
 
     api_cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
 

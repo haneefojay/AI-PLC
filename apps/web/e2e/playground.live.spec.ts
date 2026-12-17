@@ -2,8 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The playground against the real compiler (roadmap P1: diagnostics come from STruC++, never a
 // client-side guess). Runs only when AIPLC_API_URL names a running API with the compiler image,
-// and the web build points at it (NEXT_PUBLIC_API_URL, default http://localhost:8000). The API
-// must allow the test origin, e.g. AIPLC_API_CORS_ORIGINS='["http://localhost:3100"]'.
+// and the web build proxies /api to it (AIPLC_API_ORIGIN at build time, default
+// http://localhost:8000). The API must trust the test origin and, until F3 adds sign-in, allow
+// anonymous compiles: AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]' and
+// AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true.
 //
 //   AIPLC_API_URL=http://localhost:8000 pnpm test:e2e playground.live
 

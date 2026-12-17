@@ -1,7 +1,7 @@
 [project]
 name = "aiplc-worker"
 version = "0.1.0"
-description = "Background worker that executes verification runs."
+description = "Background worker: account emails (B3) and verification runs (B4)."
 requires-python = ">=3.12"
 readme = "README.md"
 dependencies = [

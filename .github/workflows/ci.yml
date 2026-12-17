@@ -16,6 +16,28 @@ jobs:
   python:
     name: Python (lint, types, tests)
     runs-on: ubuntu-latest
+    # Database and queue tests run against real services (B3). The password is for this
+    # throwaway container only.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: aiplc
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: aiplc_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U aiplc -d aiplc_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      AIPLC_TEST_DATABASE_URL: postgresql+psycopg://aiplc:ci-only@localhost:5432/aiplc_test
+      AIPLC_TEST_REDIS_URL: redis://localhost:6379/15
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -26,6 +48,11 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pyright
       - run: uv run pytest --cov --cov-report=term-missing
+      - name: Migrations match the models
+        working-directory: packages/core
+        env:
+          AIPLC_DATABASE_URL: postgresql+psycopg://aiplc:ci-only@localhost:5432/aiplc_test
+        run: uv run alembic upgrade head && uv run alembic check
       - name: OpenAPI document is up to date
         run: uv run python -m aiplc_api.export_openapi --check
 
@@ -59,17 +86,25 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm --filter @aiplc/web exec playwright install --with-deps chromium
+      - name: Start Postgres and Redis
+        run: docker compose up -d --wait postgres redis
       - name: Start the API
         working-directory: apps/api
+        # The browser reaches the API through the web app's /api rewrite, so the test origin must
+        # be trusted. Anonymous compiles are allowed until F3 adds sign-in (docs/specs/toolchain.md).
         env:
-          AIPLC_API_CORS_ORIGINS: '["http://localhost:3100"]'
+          AIPLC_TRUSTED_ORIGINS: '["http://localhost:3100"]'
+          AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS: "true"
         # Run the venv's fastapi, not `uv run`: a `uv run` left in the background holds the uv
         # cache lock, and setup-uv's post-job `uv cache prune` (run when uv.lock changed) then
         # times out waiting for it and fails the job.
         run: |
+          POSTGRES_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$GITHUB_WORKSPACE/.env")"
+          export AIPLC_DATABASE_URL="postgresql+psycopg://aiplc:${POSTGRES_PASSWORD}@localhost:5432/aiplc"
+          (cd "$GITHUB_WORKSPACE/packages/core" && "$GITHUB_WORKSPACE/.venv/bin/alembic" upgrade head)
           nohup "$GITHUB_WORKSPACE/.venv/bin/fastapi" run --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
           for _ in $(seq 1 30); do
-            curl -fsS http://localhost:8000/health && exit 0
+            curl -fsS http://localhost:8000/ready && exit 0
             sleep 1
           done
           echo "The API did not start"; exit 1
