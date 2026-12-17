@@ -70,7 +70,7 @@ tools follow the same steps by hand.
 | Product docs      | Product overview, architecture overview, 12 ADRs, glossary                                                    |
 | Backend roadmap   | Approved 2026-12-17                                                                                           |
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
-| `B0`              | **IN PROGRESS**: merged to `main` (PR #1). One item remains: `docker compose up` verified on the laptop (already verified in a cloud session during B1) |
+| `B0`              | **COMPLETE**: merged to `main` (PR #1); laptop `docker compose up` check confirmed 17 Dec |
 | `F0`              | **COMPLETE** on `feature/f0-design-system` (17 Dec; started before B0's laptop check, deviation recorded) |
 | `B1`              | **COMPLETE** on `feature/b1-plc-toolchain` (17 Dec; `toolchain.v1` published, ADR-0004 accepted, ADR-0003 validated; started before B0's laptop check, deviation recorded) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
@@ -340,8 +340,7 @@ reference plant, hardware deployment, and the §5 matrix.
 
 ## 13. Immediate Next Actions
 
-1. **Finish B0**: verify `docker compose up -d --wait` on the laptop (B0's last DoD item), then
-   mark B0 COMPLETE. Optional clean-up: mark the GitGuardian finding on PR #1 as a test
+1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
 2. **F1**: build the Structured Text editor and `/playground` to the approved design

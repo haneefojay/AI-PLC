@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Phase B0 closed: the development-laptop `docker compose up` check is confirmed.
 - Order of authority recorded in `AGENTS.md`: ADRs, specs and roadmaps come before the interface
   design; mockups are illustrations, and nothing is built from a mockup alone.
 - ADR-0004 accepted (plants are Modbus slaves polled by the runtime); ADR-0003 validated.

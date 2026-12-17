@@ -49,7 +49,7 @@ notes** are added when the phase closes.
 
 | ID  | Phase                                     | Gating ADRs                    | Frontend pair | Status      |
 | --- | ----------------------------------------- | ------------------------------ | ------------- | ----------- |
-| B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | IN PROGRESS |
+| B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | COMPLETE    |
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | NOT STARTED |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
@@ -67,7 +67,7 @@ notes** are added when the phase closes.
 
 # B0 — Engineering Foundation & API Conventions
 
-**Status:** IN PROGRESS (PR #1 merged; laptop check outstanding) · **Gating ADRs:** 0001, 0002 · **Frontend pair:** F0 · **Target window:** 17–23 Dec
+**Status:** COMPLETE (PR #1 merged; laptop check confirmed 17 Dec) · **Gating ADRs:** 0001, 0002 · **Frontend pair:** F0 · **Target window:** 17–23 Dec
 
 ## Objective
 
@@ -157,7 +157,7 @@ None inbound.
 6. [x] `docs/specs/api-conventions.md` written; error envelope and request-id middleware
        implemented and tested; OpenAPI document exported to `apps/api/openapi.json` with a CI drift
        check.
-7. [ ] `docker compose up -d --wait` verified on the development laptop (Docker Hub is blocked in
+7. [x] `docker compose up -d --wait` verified on the development laptop (Docker Hub is blocked in
        cloud sessions).
 
 ## Exit criteria
@@ -190,6 +190,9 @@ None inbound.
   `apps/api/openapi.json`; CI and `make check` run it with `--check` and fail on drift.
 - Tests: 30 Python tests (error paths, request ids, catalogue, exporter); Ruff, strict Pyright and
   Prettier clean.
+- **Phase closed (2026-12-17).** Haneef confirmed `docker compose up -d --wait` on the development
+  laptop (DoD 7), the last open item; it had already passed in the B1 cloud session. B0 is
+  COMPLETE. F0 and B1, which started before this check, recorded that as a deviation; F1 needs none.
 
 ---
 
