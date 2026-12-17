@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
 - Monorepo foundation: Python workspace (API, worker, core and domain packages) managed with
   uv, Next.js web app managed with pnpm.
 - `/health` endpoint, typed settings and structured logging.
+- API conventions (`docs/specs/api-conventions.md`): canonical error envelope on every error path,
+  `X-Request-ID` on every response, 1 MB body limit, committed OpenAPI document with a CI drift
+  check (`make openapi`).
 - Local services (Postgres, Redis) via Docker Compose.
 - CI for linting, type checking, tests, build and repository rules; Dependabot.
 - Documentation: product overview, architecture overview, architecture decision records,

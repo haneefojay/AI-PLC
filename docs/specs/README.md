@@ -12,7 +12,7 @@ these documents.
 | `agent-tools.md` | Each agent tool's inputs, outputs and errors | Agent, worker | B5 | Planned |
 | `safety-rules.md` | Rules every generated program must obey, as fixed assertions | Agent, simulator | B2 | Planned |
 | `io-spec.md` + `schemas/io-spec.schema.json` | The structured I/O specification confirmed by the user | Agent, web, API | B5 | Planned |
-| `api-conventions.md` + generated OpenAPI | Error envelope, request ids, idempotency, pagination; REST and WebSocket contracts | Web, API | B0 | Planned |
+| [`api-conventions.md`](api-conventions.md) + `apps/api/openapi.json` | Error envelope, request ids, idempotency, pagination; REST and WebSocket contracts | Web, API | B0 | Accepted |
 | `ladder-model.md` + `schemas/ladder.schema.json` | Ladder elements, addressing, naming rules | Agent, compiler, renderer | B6 | Planned |
 | `benchmark.md` | Task format, scoring rules, reporting | Evaluation | B7 | Planned |
 | `deploy-protocol.md` + `schemas/target-profile.schema.json` | Target profiles, deploy request, approval, audit record | API, worker, web | B9 | Planned |

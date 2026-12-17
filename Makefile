@@ -1,7 +1,7 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down api worker web lint format typecheck test check
+.PHONY: help setup services services-down api worker web lint format typecheck test openapi check
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -46,4 +46,8 @@ test:            ## Run unit tests
 	uv run pytest
 	pnpm test
 
+openapi:         ## Export the API's OpenAPI document (commit the result)
+	uv run python -m aiplc_api.export_openapi
+
 check: lint typecheck test  ## Everything CI runs
+	uv run python -m aiplc_api.export_openapi --check

@@ -53,6 +53,7 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
 | Web lint, types, tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` |
 | Web production build | `pnpm build` |
 | Format everything | `make format` |
+| Export the OpenAPI document after API changes | `make openapi` (CI fails if it is stale) |
 
 ## Working on the code
 

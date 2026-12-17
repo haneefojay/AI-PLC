@@ -1,0 +1,101 @@
+"""Domain errors that map to the canonical API error envelope.
+
+See ``docs/specs/api-conventions.md`` section 3. Services raise these; the API layer turns them
+into HTTP responses. This module has no web-framework dependency.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Any, ClassVar
+
+
+class ErrorCode(StrEnum):
+    BAD_REQUEST = "bad_request"
+    UNAUTHORIZED = "unauthorized"
+    FORBIDDEN = "forbidden"
+    NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
+    CONFLICT = "conflict"
+    PAYLOAD_TOO_LARGE = "payload_too_large"
+    VALIDATION_ERROR = "validation_error"
+    RATE_LIMITED = "rate_limited"
+    INTERNAL_ERROR = "internal_error"
+    SERVICE_UNAVAILABLE = "service_unavailable"
+
+
+# HTTP status, default message and retryability for every code.
+ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
+    ErrorCode.BAD_REQUEST: (400, "The request is malformed.", False),
+    ErrorCode.UNAUTHORIZED: (401, "Authentication is required.", False),
+    ErrorCode.FORBIDDEN: (403, "You are not allowed to do this.", False),
+    ErrorCode.NOT_FOUND: (404, "Not found.", False),
+    ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed.", False),
+    ErrorCode.CONFLICT: (409, "The request conflicts with the current state.", False),
+    ErrorCode.PAYLOAD_TOO_LARGE: (413, "The request body is too large.", False),
+    ErrorCode.VALIDATION_ERROR: (422, "The request is invalid.", False),
+    ErrorCode.RATE_LIMITED: (429, "Too many requests. Try again later.", True),
+    ErrorCode.INTERNAL_ERROR: (500, "Something went wrong on our side.", True),
+    ErrorCode.SERVICE_UNAVAILABLE: (503, "A required service is unavailable.", True),
+}
+
+_STATUS_TO_CODE: dict[int, ErrorCode] = {
+    status: code for code, (status, _, _) in ERROR_CATALOGUE.items()
+}
+
+
+def code_for_status(status: int) -> ErrorCode:
+    """Return the error code for an HTTP status, falling back by status class."""
+    if status in _STATUS_TO_CODE:
+        return _STATUS_TO_CODE[status]
+    return ErrorCode.INTERNAL_ERROR if status >= 500 else ErrorCode.BAD_REQUEST
+
+
+class AppError(Exception):
+    """Base class for errors that are safe to show to API clients."""
+
+    code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
+
+    def __init__(
+        self, message: str | None = None, *, details: list[dict[str, Any]] | None = None
+    ) -> None:
+        status, default_message, retryable = ERROR_CATALOGUE[self.code]
+        self.status = status
+        self.message = message or default_message
+        self.retryable = retryable
+        self.details = details
+        super().__init__(self.message)
+
+
+class BadRequestError(AppError):
+    code = ErrorCode.BAD_REQUEST
+
+
+class UnauthorizedError(AppError):
+    code = ErrorCode.UNAUTHORIZED
+
+
+class ForbiddenError(AppError):
+    code = ErrorCode.FORBIDDEN
+
+
+class NotFoundError(AppError):
+    code = ErrorCode.NOT_FOUND
+
+
+class ConflictError(AppError):
+    code = ErrorCode.CONFLICT
+
+
+class RateLimitedError(AppError):
+    code = ErrorCode.RATE_LIMITED
+
+    def __init__(
+        self, message: str | None = None, *, retry_after_seconds: int | None = None
+    ) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
+
+
+class ServiceUnavailableError(AppError):
+    code = ErrorCode.SERVICE_UNAVAILABLE

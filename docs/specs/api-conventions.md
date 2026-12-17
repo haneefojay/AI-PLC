@@ -1,0 +1,109 @@
+# API conventions
+
+- **Version:** 1 · **Status:** Accepted (2026-12-17) · **Phase:** B0
+- **Applies to:** every HTTP and WebSocket endpoint of `apps/api`.
+- **Source of truth for shapes:** the OpenAPI document exported to `apps/api/openapi.json`.
+
+## 1. Versioning and paths
+
+- Product endpoints live under `/v1`. Breaking changes create `/v2` for the affected resources;
+  additive changes (new optional fields, new endpoints) do not.
+- Operational endpoints are unversioned: `GET /health` (liveness) and `GET /ready` (readiness,
+  added in B3).
+- Resource paths are plural nouns in kebab-case (`/v1/plant-components`); identifiers are path
+  segments (`/v1/runs/{run_id}`); actions that are not CRUD are sub-resources
+  (`POST /v1/runs/{run_id}/cancel`).
+- JSON field names are `snake_case`. Timestamps are ISO 8601 in UTC with a `Z` suffix.
+  Identifiers are opaque strings (UUIDv7 from B3).
+
+## 2. Request IDs
+
+- Every response carries an `X-Request-ID` header.
+- A client may send its own `X-Request-ID` (8 to 128 characters from `A-Z a-z 0-9 . _ -`); the
+  API reuses it. Anything else is ignored and the API generates a new id.
+- The id is bound to every log line written while handling the request and appears in error
+  bodies as `request_id`, so a user-reported error can be traced in the logs.
+
+## 3. Errors
+
+Every error response, from every layer (validation, routing, body limit, domain logic, unhandled
+exceptions), has this body:
+
+```json
+{
+  "error": {
+    "code": "not_found",
+    "message": "Project not found.",
+    "retryable": false,
+    "request_id": "0b9c2e5f8a3d4e7f9a1b2c3d4e5f6a7b",
+    "details": null
+  }
+}
+```
+
+| Field        | Type            | Meaning                                                                 |
+| ------------ | --------------- | ----------------------------------------------------------------------- |
+| `code`       | string          | Stable, machine-readable code from the table below. Clients branch on it |
+| `message`    | string          | Human-readable, safe to show to users; never contains internals          |
+| `retryable`  | boolean         | Whether repeating the same request later may succeed                    |
+| `request_id` | string          | The request's `X-Request-ID`                                            |
+| `details`    | array or null   | Optional structured detail, e.g. validation problems                    |
+
+### Codes
+
+| HTTP | `code`                | `retryable` | When                                                   |
+| ---- | --------------------- | ----------- | ------------------------------------------------------ |
+| 400  | `bad_request`         | false       | Malformed request not covered by validation            |
+| 401  | `unauthorized`        | false       | Missing or invalid credentials (from B3)               |
+| 403  | `forbidden`           | false       | Authenticated but not allowed (rare: see §5)           |
+| 404  | `not_found`           | false       | Resource or route does not exist, or is another tenant's |
+| 405  | `method_not_allowed`  | false       | Route exists, method does not                          |
+| 409  | `conflict`            | false       | State conflict (for example, cancelling a finished run) |
+| 413  | `payload_too_large`   | false       | Body exceeds the limit (1 MB default)                  |
+| 422  | `validation_error`    | false       | Body, query or path failed validation                  |
+| 429  | `rate_limited`        | true        | Rate limit or quota exceeded; `Retry-After` header set |
+| 500  | `internal_error`      | true        | Unhandled error; details only in logs                  |
+| 503  | `service_unavailable` | true        | A dependency (database, queue, runtime) is unavailable |
+
+New codes may be added; existing codes never change meaning.
+
+### Validation details
+
+For `validation_error`, `details` lists each problem without echoing the submitted value (which
+could contain secrets):
+
+```json
+[{ "location": ["body", "name"], "message": "Field required", "type": "missing" }]
+```
+
+## 4. Idempotency (implemented in B4)
+
+- `POST` endpoints that create long-running work (`POST /v1/runs`) accept an `Idempotency-Key`
+  header (8 to 128 characters).
+- The same key from the same user within 24 hours returns the original response instead of
+  creating new work. The same key with a different body returns `409 conflict`.
+
+## 5. Authorization and tenancy (from B3)
+
+- Requests are authenticated with a bearer token from the auth provider (ADR-0013).
+- A resource belonging to another organisation returns `404 not_found`, never `403`, so the API
+  does not confirm that it exists.
+
+## 6. Pagination (from B3)
+
+List endpoints use cursor pagination:
+
+- Request: `?limit=` (1–100, default 20) and `?cursor=` (opaque, from the previous page).
+- Response: `{"items": [...], "next_cursor": "..." | null}`.
+
+## 7. Limits
+
+- Request bodies are limited to 1 MB unless an endpoint documents otherwise.
+- Interactive API docs (`/docs`) are disabled in production.
+
+## 8. WebSocket conventions (from B4)
+
+- Authenticated on connect; each message is a JSON event with `type`, `seq` (monotonic per
+  stream) and `ts`.
+- Clients reconnect with the last `seq` they processed to receive missed events.
+- Errors are sent as `{"type": "error", "error": {…same envelope fields…}}` before closing.
