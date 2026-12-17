@@ -288,3 +288,11 @@ describe("isTypingTarget", () => {
     expect(isTypingTarget(null)).toBe(false);
   });
 });
+
+describe("shortcut labels", () => {
+  it("names the modifier for the platform", async () => {
+    const { shortcutText, PLAYGROUND_SHORTCUTS } = await import("./shortcuts-dialog");
+    expect(shortcutText(PLAYGROUND_SHORTCUTS[0]!.keys, false)).toBe("Ctrl B or F7");
+    expect(shortcutText(PLAYGROUND_SHORTCUTS[0]!.keys, true)).toBe("⌘ B or F7");
+  });
+});

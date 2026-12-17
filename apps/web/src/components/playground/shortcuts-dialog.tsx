@@ -11,6 +11,8 @@ import { useIsApple } from "@/lib/use-platform";
 
 interface Shortcut {
   keys: string[][];
+  /** Where Apple platforms use different keys (Monaco's own bindings). */
+  appleKeys?: string[][];
   action: string;
 }
 
@@ -19,8 +21,13 @@ export const PLAYGROUND_SHORTCUTS: Shortcut[] = [
   { keys: [["Mod", "B"], ["F7"]], action: "Compile now" },
   { keys: [["F8"], ["Shift", "F8"]], action: "Next / previous problem" },
   { keys: [["Mod", "Shift", "M"]], action: "Focus the problems list" },
-  { keys: [["Mod", "G"]], action: "Go to line" },
-  { keys: [["Mod", "Space"]], action: "Snippets: ton, tof, ctu, case, if, var" },
+  { keys: [["Ctrl", "G"]], action: "Go to line" },
+  {
+    keys: [["Ctrl", "M"]],
+    appleKeys: [["Ctrl", "Shift", "M"]],
+    action: "Let Tab leave the editor instead of indenting (toggle)",
+  },
+  { keys: [["Ctrl", "Space"]], action: "Snippets: ton, tof, ctu, case, if, var" },
   { keys: [["↑"], ["↓"], ["Enter"]], action: "Problems list: move, open the line" },
   { keys: [["Esc"]], action: "From the dock, return to the editor" },
   { keys: [["?"]], action: "This sheet (when not typing)" },
@@ -65,7 +72,7 @@ export function ShortcutsDialog({
             {PLAYGROUND_SHORTCUTS.map((shortcut) => (
               <tr key={shortcut.action} className="border-b border-border last:border-0">
                 <td className="py-1.5 pr-4 align-top whitespace-nowrap">
-                  {shortcut.keys.map((combo, index) => (
+                  {((apple && shortcut.appleKeys) || shortcut.keys).map((combo, index) => (
                     <span key={combo.join("+")}>
                       {index > 0 ? <span className="px-1 text-fg-muted">or</span> : null}
                       {combo.map((key) => (
