@@ -100,5 +100,5 @@ All errors use the envelope of `api-conventions.md`.
 ## 6. Out of scope
 
 User-defined plants (B10) and live run traces (B4) arrive with their own endpoints. Plant time
-scaling for display ("minutes of plant time", design spec) is not part of `plants.v1`; see the
-B2 implementation notes.
+("minutes of plant time", design spec) is not part of `plants.v1`: traces are in wall-clock
+seconds. See the faster-than-real-time Candidate in the B2 implementation notes.

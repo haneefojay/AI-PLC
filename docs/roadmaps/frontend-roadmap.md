@@ -458,7 +458,9 @@ B2's seed plants and reference traces.
 - Plant layout editing (B10/F10 only shows composed plants, no free drawing).
 - Conveyor symbol: until a conveyor component and diagram symbol are added to
   `plant.schema.json` (a bottling-line stretch plant, or B10).
-- Plant-time display scaling ("minutes of plant time"): until `plants.v1` carries a time scale.
+- Plant time on the axis ("minutes of plant time"): not a display scale, which would relabel the
+  seconds and contradict the shortened timer presets. Backend Candidate (B2 notes): run real
+  presets faster than real time; then the axis shows plant time.
 
 ---
 

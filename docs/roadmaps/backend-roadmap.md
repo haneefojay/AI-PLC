@@ -575,9 +575,11 @@ B1's adapter and test plant.
   per scenario, ETag set to the version hash with `If-None-Match` support, and the committed
   reference traces. Plants load at API start-up; a broken plant stops start-up.
 - **Candidate / Deferred.**
-  - Plant time scaling for display ("minutes of plant time" in the interface design): B2 traces
-    are in wall-clock time with scaled presets. Raised for F2.
-  - Faster-than-real-time mode (stays deferred; revisit after B4 measurements).
+  - **Candidate: faster-than-real-time simulation with real timer presets** (decided in F2, 17
+    Dec). B2 traces are in wall-clock time with presets shortened so scenarios last 12–33 s. A
+    display scale ("minutes of plant time") was rejected: it would only relabel the seconds and
+    contradict the presets in the code. Once the simulator runs real presets faster than real
+    time, the trace axis can honestly show plant time. Revisit after B4's measurements.
   - Selector actions use `set` on an operator input; no dedicated selector component yet.
 
 ## Post-completion gap closure (2026-12-17, from F2)

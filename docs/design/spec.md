@@ -208,7 +208,8 @@ A8's failure window.
   icon on its chip and a dashed "what it should have read" ghost. The failure window is tinted
   `danger-surface` from the deadline, with a `danger` edge and a label ("T#8m limit"). Cursor with a
   time readout; zoom buttons; time axis in seconds of trace time (`trace.v1` records wall-clock
-  time; plant-time display scaling is deferred, §11.9). The mockup's minutes are illustrative.
+  time; plant time waits for faster-than-real-time simulation, §11.9). The mockup's minutes are
+  illustrative.
 - **Plant** (F2 component): P&ID-style symbols at the trace cursor. Tank level by fill plus a
   percentage; pumps filled `energised-surface` with a magenta outline and the word "running" when
   on; an overflowing tank gets a `danger` outline and "100 % · overflow"; an injected fault gets a
@@ -400,7 +401,7 @@ The mockups and screenshots here show these decisions; earlier drafts are not ke
 
 ## 11. F2 in detail: `/plants`
 
-**Status:** Proposed, 2026-12-17, for Haneef's approval. Mockup: `mockups/plants.html`
+**Status:** Approved by Haneef, 2026-12-17, with the fixes in §11.9 applied. Mockup: `mockups/plants.html`
 (screenshots `screenshots/plants-*.webp`). It is drawn from the real `plants.v1` responses and
 reference traces of `tank-fill-drain`. Everything here traces to the F2 roadmap scope,
 [`plants.md`](../specs/plants.md), [`plant-format.md`](../specs/plant-format.md) and
@@ -424,7 +425,7 @@ are built once, and the dock's "Trace & plant" tab composes them.
 
 A page title and one sentence, then a table (not cards): plant name and id, description, I/O
 count, scenarios with their lengths (mono ids), version hash (short, full on hover). A row opens the
-plant. The catalogue response carries no fault list, so fault cases are marked on the detail page,
+plant. Rows have hover and focus styles only: the catalogue has no selected state. The catalogue response carries no fault list, so fault cases are marked on the detail page,
 not here.
 
 | State | Shown |
@@ -444,8 +445,11 @@ Top to bottom, at 1440 × 900:
 2. **Playback bar** (40): scenario select (fault cases carry the warning triangle), to start,
    play/pause (the one primary button on the page), previous and next step, speed (0.25×, 0.5×,
    1×, 2×, 4×), the time slider with fault edges marked on its track, "t / duration s", and the
-   recorded result of the golden program ("Golden passed · 9 of 9", success; a failed result would
-   be `danger`). The scenario is in the URL, so a link opens the same run.
+   recorded result of the golden program: a "Golden passed" badge (success; `danger` "Golden
+   failed" otherwise) followed by the tally in words, "7 passed · 2 not triggered" (failed first
+   when there are any). Rules with no checks are never counted as passed. At ≤ 1360 the tally
+   moves into the badge's tooltip and accessible name, and the time slider shrinks to 96 px
+   before anything else. The scenario is in the URL, so a link opens the same run.
 3. **Plant and trace** (400): `PlantView` (520 wide; 440 at ≤ 1360) beside `TraceViewer`.
 4. **Tabs** (rest): **I/O map**, **Scenarios and faults**, **Assertions**, each with a count.
 5. **Status bar**: connection, playing or paused with scenario and cursor time, `plants.v1`, plant
@@ -476,12 +480,14 @@ solid orthogonal lines, `signal` links dashed. One symbol per diagram symbol in
 | `pump`, `motor` | Running: `energised`, "running · 8.0 L/s"; otherwise "off" |
 | `level_switch` | Its tag in the plate; "LS high · reads FALSE" (what the PLC reads) |
 | `level_sensor` | "LT"; the reading in % |
-| `pushbutton`, `selector` | Pressed: heavier outline and `sunken` fill, "pressed"; "released" |
-| `estop` | Pressed: `danger` ring and "PRESSED"; "released". Active-low wiring is read from the I/O map |
+| `pushbutton`, `selector` | Pressed: heavier outline and `sunken` fill, "pressed"; "released". Label and state to the right of the symbol |
+| `estop` | Pressed: `danger` ring and "PRESSED"; "released". Active-low wiring is read from the I/O map. Label and state to the right |
 | `lamp` | On: `energised`, "on"; "off" |
 
 **Faults.** A device whose input, component or E-stop is the target of a fault active at the cursor
-gets a dashed `warning` frame, "FAULT INJECTED" and what the fault does ("stuck at FALSE", "wire
+gets a dashed `warning` frame around the symbol (switches and sensors: around the symbol and its
+label), with "FAULT INJECTED" and what the fault does written below its labels, never across
+another device's text ("stuck at FALSE", "wire
 break, reads 0 %", "jammed", "pressed by the scenario"). When the faulted signal names an
 `actual_signal` (`trace-format.md` §7) and it differs, the frame adds "should read TRUE". The panel
 header counts faults active at the cursor.
@@ -506,6 +512,7 @@ the flow figure, so reduced motion changes nothing here.
   read", and the row's accessible description says so. Nothing is drawn for faults without one.
 - Assertion failure windows (`assertions[].failures`) as a flat `danger-surface` tint with a
   `danger` edge (§9.4). Golden traces all pass, so F2 shows none; F4 reuses this.
+- The cursor's time chip sits on the axis and hides the tick label under it.
 - Cursor: a vertical line through every row and its time in a chip on the axis. Time axis in
   seconds. Zoom in, out and fit; view range shown in the header. Long traces are decimated to the
   pixel width (minimum and maximum per pixel, every BOOL edge kept), and rows are virtualised.
@@ -518,16 +525,25 @@ the flow figure, so reduced motion changes nothing here.
 
 - **I/O map**: tag chip, type, direction, Modbus table, address and function code, role (operator,
   plant, E-stop active low, actuator, indicator), scale, description, and the value at the cursor;
-  a faulted row has a `warning` edge and a "FAULT INJECTED" badge.
+  a faulted row has a `warning` edge and a "FAULT INJECTED" badge. Cells never wrap; the
+  description truncates first, with its full text on hover.
 - **Scenarios and faults**: scenarios (id, what happens, length, fault badges, operator actions
   with times, Play) and faults (id, type, target, effect, when, scenarios using it).
 - **Assertions**: plant assertions (id, rule, expression, scenarios, result in the selected
   scenario, checks), then **Fixed safety rules** with a lock and "Applied to every run · cannot be
   edited or removed", each with the expression evaluated for the selected scenario
-  (`safety_rules[].expressions`). Results come from the trace. A rule with 0 checks says
-  "0 · not triggered" next to its result so a vacuous pass is not mistaken for a tested one. Rules
-  that do not apply to the scenario say "Not in this scenario". Interlocks are listed under the
-  table with their reasons.
+  (`safety_rules[].expressions`). Results come from the trace:
+
+  | Result in the trace | Badge |
+  | --- | --- |
+  | `failed` | `danger` "Failed" with octagon |
+  | `passed` with `checks` ≥ 1 | `success` "Passed" with check |
+  | `passed` with `checks` = 0 | Neutral outline "Not triggered" with a dashed circle; tooltip: the rule's trigger never happened in this scenario, so it was not exercised |
+  | No result (rule limited to other scenarios) | Neutral "Not in this scenario" |
+
+  A rule that was never exercised proves nothing, so it is never shown in green or counted as
+  passed. Expressions stay on one line and truncate, with the full text on hover. Interlocks are
+  listed under the table with their reasons.
 
 ### 11.7 Layout at 1024
 
@@ -543,7 +559,7 @@ generated code is shown; golden programs are reference programs).
 
 | Question | Decision |
 | --- | --- |
-| Time axis | Seconds of trace time; plant-time display scaling deferred until `plants.v1` carries a scale |
+| Time axis | Seconds of trace time. Plant time is not faked with a display scale: relabelling the seconds would contradict the shortened timer presets in the code. Backend Candidate: the simulator runs real presets faster than real time, and then the axis shows plant time honestly |
 | Conveyor symbol | Deferred until a conveyor component and diagram symbol are in `plant.schema.json` |
 | Fault ghost | Built, from `actual_signal` only (`trace-format.md` §7), labelled "should have read" |
-| Screen design | This section and the mockup, approved before screens are built |
+| Screen design | This section and the mockup, approved 17 Dec with five fixes (applied): "Not triggered" instead of a green pass for 0 checks, the playback bar at 1024, no wrapping in the I/O table, E-stop fault frame, plant time recorded as a backend Candidate |
