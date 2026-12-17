@@ -1,3 +1,42 @@
 @import "tailwindcss";
 
-/* Design tokens are defined by the design system (frontend roadmap, F0). */
+/*
+ * Design tokens. Colour tokens arrive with the approved palette (design-system/MASTER.md).
+ * Typography, density and motion below do not depend on the palette.
+ */
+
+@theme inline {
+  --font-sans: var(--font-atkinson-sans), system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    /* Dense instrument scale: 14 px base (MASTER.md, typography). */
+    font-size: 87.5%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.45;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
