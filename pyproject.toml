@@ -13,6 +13,7 @@ dev = [
   "pytest-asyncio>=1.2",
   "pytest-cov>=7.0",
   "httpx2>=2.18",
+  "pymodbus>=3.16,<4",
 ]
 
 [tool.uv]
