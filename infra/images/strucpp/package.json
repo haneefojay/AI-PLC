@@ -1,0 +1,9 @@
+{
+  "name": "aiplc-strucpp-driver",
+  "private": true,
+  "description": "Compiler driver for the STruC++ sandbox image (not part of the pnpm workspace).",
+  "type": "module",
+  "dependencies": {
+    "strucpp": "file:strucpp-1.0.0.tgz"
+  }
+}
