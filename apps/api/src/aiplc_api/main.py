@@ -1,6 +1,6 @@
 """FastAPI application factory and ASGI entry point.
 
-Run locally with: ``uv run uvicorn aiplc_api.main:app --reload``
+Run locally from ``apps/api`` with: ``uv run fastapi dev``
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         docs_url=None if settings.is_production else "/docs",
         redoc_url=None,
+        # Requests carry prompts and programs, never large uploads.
+        max_body_size=1_000_000,
     )
     app.add_middleware(
         CORSMiddleware,

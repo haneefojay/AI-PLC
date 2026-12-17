@@ -19,7 +19,7 @@ services-down:   ## Stop local services
 	docker compose down
 
 api:             ## Run the API with reload
-	uv run uvicorn aiplc_api.main:app --reload
+	cd apps/api && uv run fastapi dev
 
 worker:          ## Run the worker
 	uv run python -m aiplc_worker
