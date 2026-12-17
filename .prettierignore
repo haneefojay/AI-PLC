@@ -1,0 +1,19 @@
+# Prettier formats the web workspace and config files only.
+# Python is formatted by Ruff; Markdown is hand-formatted.
+*.md
+*.py
+*.st
+pnpm-lock.yaml
+uv.lock
+.venv/
+node_modules/
+.next/
+.claude/
+docs/
+apps/api/
+apps/worker/
+packages/core/
+packages/agent/
+packages/ladder/
+packages/simulator/
+packages/plc/

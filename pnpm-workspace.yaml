@@ -1,0 +1,7 @@
+packages:
+  - apps/web
+  - packages/ts-*
+
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
