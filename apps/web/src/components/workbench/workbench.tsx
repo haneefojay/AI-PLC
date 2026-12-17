@@ -81,6 +81,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
+import { SymbolGallery, TracePlaybackSample } from "./plant-trace-samples";
+
 /* Wastewater reference plant I/O (ai-plc-ui §6). */
 const IO = [
   {
@@ -583,6 +585,20 @@ export function Workbench() {
             Toast: error
           </Button>
         </Row>
+      </Section>
+
+      <Section
+        title="Plant symbols"
+        description="Every diagram symbol in each state: shape or fill plus the state in words."
+      >
+        <SymbolGallery />
+      </Section>
+
+      <Section
+        title="Trace and playback"
+        description="Recorded stuck-switch trace: digital and analog rows, energised outputs, fault band, the dashed should-have-read line and a sample failure window, on one clock with the plant."
+      >
+        <TracePlaybackSample />
       </Section>
 
       <Section title="Run log" description="Scroll area with monospace timestamps.">
