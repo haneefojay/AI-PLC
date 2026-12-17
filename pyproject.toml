@@ -35,6 +35,7 @@ aiplc-worker = { workspace = true }
 line-length = 100
 target-version = "py312"
 src = ["apps/*/src", "packages/*/src"]
+extend-exclude = [".claude", "apps/web"]
 
 [tool.ruff.lint]
 select = [
@@ -60,7 +61,7 @@ quote-style = "double"
 # --- Pyright ------------------------------------------------------------
 [tool.pyright]
 include = ["apps", "packages"]
-exclude = ["apps/web", "**/node_modules", "**/.venv"]
+exclude = ["apps/web", ".claude", "**/node_modules", "**/.venv"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 venvPath = "."
@@ -69,7 +70,7 @@ venv = ".venv"
 # --- Pytest -------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["apps", "packages"]
-norecursedirs = ["apps/web", "node_modules", ".venv"]
+norecursedirs = ["apps/web", ".claude", "node_modules", ".venv"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --import-mode=importlib"
