@@ -61,15 +61,35 @@ def _ensure_database(url: str) -> None:
         admin.dispose()
 
 
+@pytest.fixture
+def empty_database_url() -> Iterator[str]:
+    """A freshly created, empty database next to the test database (for migration tests)."""
+    url = make_url(_test_database_url())
+    scratch = url.set(database=f"{url.database}_scratch")
+    _ensure_database(_test_database_url())
+    admin = sa.create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(sa.text(f'DROP DATABASE IF EXISTS "{scratch.database}" WITH (FORCE)'))
+        connection.execute(sa.text(f'CREATE DATABASE "{scratch.database}"'))
+    yield scratch.render_as_string(hide_password=False)
+    with admin.connect() as connection:
+        connection.execute(sa.text(f'DROP DATABASE IF EXISTS "{scratch.database}" WITH (FORCE)'))
+    admin.dispose()
+
+
+def alembic_config(url: str) -> Config:
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    config.attributes["configure_logger"] = False
+    return config
+
+
 @pytest.fixture(scope="session")
 def database_url() -> str:
     """The migrated test database (created and upgraded to head once per run)."""
     url = _test_database_url()
     _ensure_database(url)
-    config = Config(str(ALEMBIC_INI))
-    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
-    config.attributes["configure_logger"] = False
-    command.upgrade(config, "head")
+    command.upgrade(alembic_config(url), "head")
     return url
 
 

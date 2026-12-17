@@ -210,6 +210,8 @@ class TaskiqJobQueue:
         if isinstance(broker, InMemoryBroker):
             while broker._running_tasks:  # pyright: ignore[reportPrivateUsage]
                 await broker.wait_all()
+                # Finished tasks leave the set through done-callbacks, which need a loop turn.
+                await asyncio.sleep(0)
 
 
 def create_redis_queue(settings: Settings, *, stream: str = STREAM) -> TaskiqJobQueue:

@@ -60,6 +60,9 @@ class Window:
 
 @dataclass(frozen=True)
 class Backoff:
+    """After ``free_failures`` failures in ``window_seconds``, a block of ``base_seconds`` that
+    doubles with each further failure, capped at ``cap_seconds`` (auth.md §8)."""
+
     free_failures: int = 5
     base_seconds: int = 30
     cap_seconds: int = 15 * 60

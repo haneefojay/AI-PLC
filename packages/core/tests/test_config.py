@@ -48,3 +48,73 @@ def test_runtime_tls_cannot_be_disabled_in_production(monkeypatch: pytest.Monkey
     monkeypatch.setenv("AIPLC_PLC_RUNTIME_TLS_VERIFY", "false")
     with pytest.raises(ValueError, match="TLS_VERIFY"):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+# --- accounts and sessions (B3) ----------------------------------------------------------
+
+
+def production(**values: object) -> Settings:
+    from aiplc_core.crypto import new_secrets_key
+
+    base: dict[str, object] = {"env": "production", "secrets_key": new_secrets_key()}
+    base.update(values)
+    return Settings(_env_file=None, **base)  # type: ignore[call-arg]
+
+
+def test_a_complete_production_configuration_loads() -> None:
+    settings = production()
+    assert settings.session_cookie_name == "__Host-zl_session"
+    assert settings.mfa_cookie_name.startswith("__Host-")
+    assert settings.session_cookie_secure is True
+
+
+@pytest.mark.parametrize(
+    ("values", "match"),
+    [
+        ({"toolchain_allow_anonymous": True}, "TOOLCHAIN_ALLOW_ANONYMOUS"),
+        ({"session_cookie_secure": False}, "SESSION_COOKIE_SECURE"),
+        ({"secrets_key": None}, "SECRETS_KEY"),
+        ({"mail_suppress_send": True}, "MAIL_SUPPRESS_SEND"),
+    ],
+)
+def test_unsafe_account_settings_are_refused_in_production(
+    values: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        production(**values)
+
+
+def test_development_allows_the_temporary_flags() -> None:
+    flags: dict[str, object] = {"toolchain_allow_anonymous": True, "session_cookie_secure": False}
+    settings = Settings(_env_file=None, **flags)  # type: ignore[call-arg]
+    assert settings.session_cookie_name == "zl_session"
+    assert settings.mfa_cookie_name == "zl_mfa"
+
+
+def test_session_lifetimes_default_to_the_session_policy() -> None:
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.session_idle_timeout_seconds == 24 * 3600
+    assert settings.session_absolute_lifetime_seconds == 14 * 24 * 3600
+
+
+def test_absolute_lifetime_cannot_be_shorter_than_idle() -> None:
+    with pytest.raises(ValueError, match="ABSOLUTE_LIFETIME"):
+        lifetimes = {
+            "session_idle_timeout_seconds": 7200,
+            "session_absolute_lifetime_seconds": 3600,
+        }
+        Settings(_env_file=None, **lifetimes)  # type: ignore[call-arg]
+
+
+def test_blank_secrets_key_and_smtp_credentials_are_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AIPLC_SECRETS_KEY", "")
+    monkeypatch.setenv("AIPLC_SMTP_PASSWORD", "")
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.secrets_key is None
+    assert settings.smtp_password is None
+
+
+def test_the_repository_env_file_is_found_from_any_directory() -> None:
+    from aiplc_core.config import _REPO_ENV_FILE  # pyright: ignore[reportPrivateUsage]
+
+    assert Path(__file__).resolve().parents[3] / ".env" == _REPO_ENV_FILE
