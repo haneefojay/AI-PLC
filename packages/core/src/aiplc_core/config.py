@@ -33,7 +33,8 @@ class Settings(BaseSettings):
     env: Environment = Environment.DEVELOPMENT
     log_level: str = "INFO"
 
-    database_url: str = "postgresql+psycopg://aiplc:aiplc@localhost:5432/aiplc"
+    # Credentials come from the environment (.env); the default has none.
+    database_url: str = "postgresql+psycopg://localhost:5432/aiplc"
     redis_url: str = "redis://localhost:6379/0"
 
     api_cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])

@@ -26,7 +26,7 @@ uv sync --all-packages                                      # Python workspace
 uvx library-skills install --skill fastapi --yes --claude   # link the FastAPI skill
 pnpm install                                                # web workspace
 ./scripts/setup-git-hooks.sh                                # commit and push checks
-cp .env.example .env                                        # then fill in values
+cp .env.example .env                                        # set POSTGRES_PASSWORD and the URL
 ```
 
 `make setup` runs the same steps except the `git config` and `.env` lines.
@@ -72,6 +72,7 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
 | --- | --- |
 | `commit-msg: rejected` | Use Conventional Commits; remove co-author trailers |
 | `pre-push: commits are not authored…` | Set `user.name` and `user.email` as above, then amend the unpushed commits |
+| `required variable POSTGRES_PASSWORD is missing` | Create `.env` from `.env.example` and set `POSTGRES_PASSWORD` |
 | Port 5432 or 6379 in use | Stop the other Postgres/Redis, or change the host port in `compose.yaml` and `.env` |
 | `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |
 | Windows: symlinks checked out as text files | Enable Developer Mode and `git config core.symlinks true`, then re-clone; or use WSL 2 |

@@ -12,7 +12,8 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: aiplc
-      POSTGRES_PASSWORD: aiplc
+      # Local-only password, read from .env (copy .env.example). Never commit .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
       POSTGRES_DB: aiplc
     ports:
       - "127.0.0.1:5432:5432"
