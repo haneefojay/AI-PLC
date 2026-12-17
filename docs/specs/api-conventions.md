@@ -102,6 +102,8 @@ could contain secrets):
   does not confirm that it exists. `403 forbidden` is used only inside an organisation the user
   belongs to, when their role does not allow the action
   ([`organizations.v1`](organizations.md) §2).
+- Every response carries `Cache-Control: no-store` unless an endpoint sets its own caching
+  header (none does yet), so no browser or proxy keeps personal data, secrets or session state.
 
 ## 6. Pagination (from B3)
 

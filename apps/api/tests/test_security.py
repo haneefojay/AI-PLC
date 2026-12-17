@@ -115,6 +115,18 @@ def test_safe_methods_need_no_origin(harness: Harness) -> None:
     assert harness.browser(origin=None).get("/health").status_code == 200
 
 
+def test_no_response_may_be_cached(harness: Harness) -> None:
+    client = harness.user("ada@example.com")
+    responses = [
+        client.get("/v1/me"),
+        client.post("/v1/auth/mfa/totp/setup"),
+        client.get("/v1/projects/00000000-0000-7000-8000-000000000000"),
+        harness.browser(origin=None).post("/v1/auth/sign-out"),
+        harness.browser().get("/health"),
+    ]
+    assert [r.headers.get("cache-control") for r in responses] == ["no-store"] * len(responses)
+
+
 # --- rate limits and backoff ----------------------------------------------------------------
 
 

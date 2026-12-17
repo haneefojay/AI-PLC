@@ -1,6 +1,7 @@
-"""Request-level security: the Origin check, client IP resolution and session cookies.
+"""Request-level security: the Origin check, caching, client IP resolution and session cookies.
 
-Spec: docs/specs/auth.md §2 (cookies), §3 (cross-site request forgery), §9 (client IP).
+Spec: docs/specs/auth.md §2 (cookies), §3 (cross-site request forgery), §9 (client IP);
+docs/specs/api-conventions.md §5 (caching).
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from fastapi import Request, Response
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from aiplc_api.request_id import current_request_id
 from aiplc_core.config import Settings
@@ -81,6 +82,32 @@ class OriginCheckMiddleware:
             }
         )
         await send({"type": "http.response.body", "body": body})
+
+
+class NoStoreMiddleware:
+    """Adds ``Cache-Control: no-store`` to every HTTP response that does not set its own.
+
+    API responses carry personal data, session state, TOTP secrets and recovery codes, so no
+    browser or intermediary may keep a copy (ASVS 5.0 V14.3.2).
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_no_store(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers: list[tuple[bytes, bytes]] = list(message.get("headers", []))
+                if not any(name.lower() == b"cache-control" for name, _ in headers):
+                    headers.append((b"cache-control", b"no-store"))
+                    message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_no_store)
 
 
 def _in(address: str, networks: list[str]) -> bool:

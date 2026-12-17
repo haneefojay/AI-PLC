@@ -16,7 +16,7 @@ from aiplc_api.errors import ERROR_RESPONSES, ErrorNormalizationMiddleware, inst
 from aiplc_api.request_id import HEADER as REQUEST_ID_HEADER
 from aiplc_api.request_id import RequestIdMiddleware
 from aiplc_api.routes import auth, health, me, organizations, plants, projects, toolchain
-from aiplc_api.security import OriginCheckMiddleware
+from aiplc_api.security import NoStoreMiddleware, OriginCheckMiddleware
 from aiplc_api.services import build_services
 from aiplc_core.config import Settings, get_settings
 from aiplc_core.jobs import TaskiqJobQueue
@@ -91,6 +91,7 @@ def create_app(settings: Settings | None = None, *, queue: TaskiqJobQueue | None
     # Cookie sessions: every state-changing request must come from a trusted origin (CSRF).
     app.add_middleware(OriginCheckMiddleware, trusted_origins=settings.trusted_origins)
     app.add_middleware(ErrorNormalizationMiddleware)
+    app.add_middleware(NoStoreMiddleware)
     # Added last so it is the outermost middleware and every response carries the id.
     app.add_middleware(RequestIdMiddleware)
     app.include_router(build_api_router())
