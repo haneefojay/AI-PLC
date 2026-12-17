@@ -8,6 +8,7 @@ import { ApiPanel } from "@/components/workspace/api-panel";
 
 import { ApiStatus } from "./api-status";
 import { AppShell } from "./app-shell";
+import { StatusBar, StatusBarButton, StatusBarItem } from "./status-bar";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
@@ -87,5 +88,22 @@ describe("AppShell", () => {
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Workspace" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Playground" })).toHaveAttribute("href", "/playground");
+  });
+});
+
+describe("StatusBar", () => {
+  it("is a labelled footer whose items carry a tone and whose details open on click", () => {
+    const onClick = vi.fn();
+    render(
+      <StatusBar
+        start={<StatusBarItem tone="danger">Offline</StatusBarItem>}
+        end={<StatusBarButton onClick={onClick}>strucpp 1.0.0</StatusBarButton>}
+      />,
+    );
+    expect(screen.getByRole("contentinfo", { name: "Status" })).toBeInTheDocument();
+    expect(screen.getByText("Offline")).toHaveAttribute("data-tone", "danger");
+    screen.getByRole("button", { name: "strucpp 1.0.0" }).click();
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });

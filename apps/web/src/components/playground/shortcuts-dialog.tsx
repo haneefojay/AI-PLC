@@ -1,0 +1,90 @@
+"use client";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useIsApple } from "@/lib/use-platform";
+
+interface Shortcut {
+  keys: string[][];
+  action: string;
+}
+
+/** The playground's shortcuts (design spec §7). `Mod` is Ctrl, or ⌘ on Apple platforms. */
+export const PLAYGROUND_SHORTCUTS: Shortcut[] = [
+  { keys: [["Mod", "B"], ["F7"]], action: "Compile now" },
+  { keys: [["F8"], ["Shift", "F8"]], action: "Next / previous problem" },
+  { keys: [["Mod", "Shift", "M"]], action: "Focus the problems list" },
+  { keys: [["Mod", "G"]], action: "Go to line" },
+  { keys: [["Mod", "Space"]], action: "Snippets: ton, tof, ctu, case, if, var" },
+  { keys: [["↑"], ["↓"], ["Enter"]], action: "Problems list: move, open the line" },
+  { keys: [["Esc"]], action: "From the dock, return to the editor" },
+  { keys: [["?"]], action: "This sheet (when not typing)" },
+];
+
+export function modifierLabel(apple: boolean): string {
+  return apple ? "⌘" : "Ctrl";
+}
+
+/** "Ctrl B or F7" / "⌘ B or F7", for tooltips. */
+export function shortcutText(keys: string[][], apple: boolean): string {
+  return keys
+    .map((combo) => combo.map((key) => (key === "Mod" ? modifierLabel(apple) : key)).join(" "))
+    .join(" or ");
+}
+
+export function ShortcutsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const apple = useIsApple();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogDescription>
+            Shortcuts in the playground. None of them deploys or touches hardware.
+          </DialogDescription>
+        </DialogHeader>
+        <table className="w-full text-body-md">
+          <thead className="sr-only">
+            <tr>
+              <th scope="col">Keys</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PLAYGROUND_SHORTCUTS.map((shortcut) => (
+              <tr key={shortcut.action} className="border-b border-border last:border-0">
+                <td className="py-1.5 pr-4 align-top whitespace-nowrap">
+                  {shortcut.keys.map((combo, index) => (
+                    <span key={combo.join("+")}>
+                      {index > 0 ? <span className="px-1 text-fg-muted">or</span> : null}
+                      {combo.map((key) => (
+                        <kbd
+                          key={key}
+                          className="mr-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-border bg-sunken px-1 font-mono text-code-sm text-fg"
+                        >
+                          {key === "Mod" ? modifierLabel(apple) : key}
+                        </kbd>
+                      ))}
+                    </span>
+                  ))}
+                </td>
+                <td className="py-1.5 text-fg">{shortcut.action}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </DialogContent>
+    </Dialog>
+  );
+}

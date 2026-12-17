@@ -1,6 +1,6 @@
 "use client";
 
-import { FlaskConicalIcon, LayoutPanelLeftIcon, type LucideIcon } from "lucide-react";
+import { CodeXmlIcon, FlaskConicalIcon, LayoutPanelLeftIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,10 +15,11 @@ interface NavItem {
 
 /**
  * Primary navigation. Only routes that exist are listed (frontend-complete rule 4: unavailable
- * actions are not offered); later phases add Projects, Plants, Playground and Benchmark here.
+ * actions are not offered); later phases add Projects, Plants and Benchmark here.
  */
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Workspace", icon: LayoutPanelLeftIcon },
+  { href: "/playground", label: "Playground", icon: CodeXmlIcon },
   ...(process.env.NODE_ENV !== "production"
     ? [{ href: "/workbench", label: "Component workbench", icon: FlaskConicalIcon }]
     : []),
