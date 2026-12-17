@@ -6,6 +6,8 @@
  * - Surfaces are neutral (ISA-101); colour is reserved for meaning (IEC 60073):
  *   danger = red, warning = amber, success = green (sparingly), action = blue (user must act),
  *   energised = magenta (live power flow, active outputs).
+ * - Syntax highlighting uses only fg, fg-muted, syn-type and syn-literal, so code never borrows a
+ *   meaning colour. Diff lines reuse the success and danger surfaces, always with a +/− glyph.
  * - One brand accent, industrial teal-cyan (`primary`), for primary actions and the focus ring.
  * - Components use only these tokens; raw colours are a lint error (eslint.config.mjs).
  * - Every text and UI pair is checked for WCAG 2.2 AA in src/app/tokens.test.ts.
@@ -63,6 +65,12 @@
   --energised-surface: #fae8ff;
   --energised-border: #c026d3;
 
+  /* Code: quiet syntax palette (steel types, bronze literals) and diff line tints */
+  --syn-type: #3f5d78;
+  --syn-literal: #7d5a1e;
+  --diff-add: var(--success-surface);
+  --diff-del: var(--danger-surface);
+
   /* Dialog backdrop: dims the workspace without blur */
   --scrim: rgb(24 27 31 / 0.45);
 }
@@ -113,6 +121,9 @@
   --energised-surface: #2e1536;
   --energised-border: #c026d3;
 
+  --syn-type: #9db4c9;
+  --syn-literal: #d0ad78;
+
   --scrim: rgb(0 0 0 / 0.6);
 }
 
@@ -157,6 +168,10 @@
   --color-energised-surface: var(--energised-surface);
   --color-energised-border: var(--energised-border);
   --color-scrim: var(--scrim);
+  --color-syn-type: var(--syn-type);
+  --color-syn-literal: var(--syn-literal);
+  --color-diff-add: var(--diff-add);
+  --color-diff-del: var(--diff-del);
 
   /* shadcn/ui names, mapped onto the palette so vendored primitives stay on-token */
   --color-background: var(--canvas);

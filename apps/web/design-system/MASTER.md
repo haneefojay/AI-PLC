@@ -3,7 +3,9 @@
 The single source of truth for how the web app looks and behaves. Approved by Haneef on
 17 Dec 2026 (phase F0). Tokens live in `src/app/globals.css`; this document explains them and the
 rules for using them. Change a token here and in `globals.css` together, and re-run the contrast
-test (`src/app/tokens.test.ts`).
+test (`src/app/tokens.test.ts`). The interface design built on it (workspace layout, editor,
+playground) is in [`docs/design/spec.md`](../../../docs/design/spec.md), approved 17 Dec 2026;
+its additions are recorded in §2 "Code" and §8 below.
 
 ## 1. Direction: "Control cabinet"
 
@@ -84,6 +86,24 @@ action 8.2 / 6.5, energised 7.7 / 6.7.
 - shadcn variable names (`background`, `card`, `muted`, `destructive`, `ring` …) are mapped onto
   these tokens in `@theme inline`, so third-party components pick up the palette.
 
+### Code: syntax and diffs (added 17 Dec 2026)
+
+| Token         | Light                     | Dark      | Use                                                       |
+| ------------- | ------------------------- | --------- | --------------------------------------------------------- |
+| `syn-type`    | `#3f5d78`                 | `#9db4c9` | Types and standard function blocks (`BOOL`, `TIME`, `TON`) |
+| `syn-literal` | `#7d5a1e`                 | `#d0ad78` | Numbers, `TRUE`/`FALSE`, time literals (`T#5s`), strings   |
+| `diff-add`    | = `success-surface`       | same      | Added line in a "Changes" view, with a `+` glyph          |
+| `diff-del`    | = `danger-surface`        | same      | Removed line in a "Changes" view, with a `−` glyph        |
+
+- Syntax highlighting uses only `fg` (keywords, bold), `fg-muted` (comments in italic, operators),
+  `syn-type` and `syn-literal`. Red, amber, green, blue, magenta and the accent are never used for
+  syntax, so a compiler marker cannot be mistaken for a keyword. Contrast: 4.9:1 or better on
+  every surface and diff tint, in both themes (checked in the contrast test).
+- Direct addresses in code (`%IX0.0`, `%QX0.1`, `%IW0`) are drawn as small engraved plates
+  (`sunken` with a `border`), the inline form of the tag chip.
+- Diff tints appear only inside a view labelled "Changes", always with the `+`/`−` gutter glyph and
+  a text summary ("+10 −2 lines"); the meaning never rests on the colour.
+
 ## 3. Typography
 
 **Atkinson Hyperlegible Next** (UI) and **Atkinson Hyperlegible Mono** (tags, addresses, code,
@@ -105,7 +125,8 @@ Sans, Commissioner, Red Hat Mono) was not adopted; its size scale was.
 | `text-code-sm`     | 11 / 15     | 500    | Tag chips (mono)             |
 
 Mono text uses tabular figures and a slashed zero. Sentence case everywhere; no all-caps eyebrows,
-no Title Case buttons.
+no Title Case buttons. The Structured Text editor uses 12.5 / 19 px mono, which suits Monaco's
+integer line height.
 
 ## 4. Space, shape and density
 
@@ -166,6 +187,24 @@ semantic colours plus `neutral` and `outline`.
 
 Header (product mark, breadcrumb slot, API status, theme toggle), nav rail, and
 `WorkspaceLayout`: resizable left / centre / right panes over a collapsible bottom pane (run log).
+
+**The workspace has one fixed shape; stages change focus, not layout.** Spec on the left, program in
+the centre with the evidence dock below it, agent on the right, stage bar on top, status bar at the
+bottom. Pane sizes, states and shortcuts: `docs/design/spec.md` §3–§8.
+
+### Workspace components (added 17 Dec 2026, built from F1)
+
+| Component      | Purpose                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `StageBar`     | Gated workflow stages: done, current, needs you (action), failed (danger), locked (with reason) |
+| `StEditor`     | Monaco Structured Text editor: edit, read-only and diff modes, compiler markers, stale results  |
+| `ProblemsList` | Compiler diagnostics: severity icon and word, unchanged message, location or "End of file"      |
+| `EvidenceDock` | Assertions, trace and plant, problems and run log, following the shared selection               |
+| `AgentLog`     | The agent's run as structured blocks (questions, spec, rounds, explanations, open points), no bubbles |
+| `StatusBar`    | Connection, run or compile state, selection, cursor, compiler and runtime versions              |
+
+The trace's failure window is a flat `danger-surface` tint with a `danger` edge (no hatching or
+gradients).
 
 ### States
 

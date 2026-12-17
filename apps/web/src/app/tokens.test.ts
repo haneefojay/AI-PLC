@@ -59,6 +59,12 @@ const pairs: Pair[] = [
     [`${k}-border`, `${k}-surface`, UI],
     ["fg", `${k}-surface`, TEXT],
   ]),
+  // Code: syntax colours on every surface and on both diff line tints (docs/design/spec.md §9)
+  ...["syn-type", "syn-literal"].flatMap((t): Pair[] => [
+    ...SURFACES.map((s): Pair => [t, s, TEXT]),
+    [t, "success-surface", TEXT],
+    [t, "danger-surface", TEXT],
+  ]),
 ];
 
 describe.each(Object.entries(themes))("%s theme", (_name, tokens) => {
