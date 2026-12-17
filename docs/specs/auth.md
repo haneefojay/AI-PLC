@@ -176,6 +176,15 @@ with AES-GCM under `AIPLC_SECRETS_KEY`. Recovery codes are 12 random base32 char
 shown once, stored as salted Argon2id hashes like passwords (ASVS 6.5.2), single-use. MFA is optional in B3; the data model allows making it mandatory for a
 role later.
 
+**Why MFA is optional (ASVS 5.0 V6.3.3).** Level 2 asks for MFA on every account, or a documented
+rationale with mitigating controls. B3 keeps it optional by the developer's decision (17 Dec): the
+first users are students and engineers trying the product, and nothing in B3 touches hardware.
+The mitigations are the breached and common password list (§4), per-account and per-IP backoff
+(§9), no account enumeration (§6), short sessions with rotation ([session policy](session-policy.md)),
+step-up before security changes now and before approving or deploying (B9), and a person on site
+for any deployment (ADR-0009). Making MFA mandatory for approvers is recorded as a Candidate and
+should be decided before B9 ships hardware deployment.
+
 ### 7.7 Current user (`me`)
 
 | Method and path | Session | Body | Success | Errors |

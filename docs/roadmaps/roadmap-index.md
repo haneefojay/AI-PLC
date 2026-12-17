@@ -82,7 +82,7 @@ tools follow the same steps by hand.
 | `F1`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P1 passes against the real compiler, live test in CI) |
 | `B2`              | **COMPLETE**: merged to `main` (PR #8) (17 Dec; `plants.v1` and `trace.v1` published; goldens pass and known-bads fail on the real runtime; E-stop budget deviation recorded) |
 | `F2`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
-| `B3`              | **IN PROGRESS** on `feature/b3-accounts-auth` (17 Dec)                                                         |
+| `B3`              | **COMPLETE** on `feature/b3-accounts-auth` (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -354,9 +354,12 @@ reference plant, hardware deployment, and the §5 matrix.
 1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **F2 merged to `main`** by fast-forward at Haneef's request (17 Dec); CI runs on the push.
-3. **Next phase: B3** (Accounts, Organisations & Projects), in a new session. Write and accept
-   its gating ADRs first: ADR-0013 and ADR-0014 (ADR-0010 is accepted).
+2. **Review and merge B3** (`feature/b3-accounts-auth`). Local development now needs
+   `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`;
+   see `docs/guides/development.md`.
+3. **Next phase: F3** (Authentication & Projects Workspace), in a new session. Read B3's
+   handover in the F3 section first; F3 removes `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS`.
+   Decide whether MFA becomes mandatory for approvers before B9 (B3 Candidate, ASVS V6.3.3).
 4. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
 5. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar

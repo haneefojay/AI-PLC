@@ -40,6 +40,11 @@ matters. The high-impact actions are protected separately and do not rely on the
 - **Revocation.** A password change revokes every other session; a password reset revokes all
   of them. Users can list their sessions (device, IP, last activity) and revoke any one, or all
   others, at any time. Sign-out revokes on the server, not only in the browser.
+- **Concurrent sessions** (ASVS 5.0 V7.1.2). An account may hold any number of sessions at once
+  (laptop, lab PC, phone); there is no maximum, so nothing happens at one. Each sign-in is
+  rate-limited and audited, every session appears in the session list with its IP, user agent
+  and last activity, and the owner can end any of them (step-up needed for sessions other than
+  the current one). A cap that ends the oldest session is a Candidate if abuse is seen.
 - **Hardware deployment** also needs a person on site (ADR-0009), independent of the session.
 
 The 24-hour idle timeout ends a session left on a machine overnight or over a weekend; the

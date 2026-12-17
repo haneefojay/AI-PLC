@@ -658,6 +658,24 @@ B3 API, worker and Mailpit running; B3 seed data.
 
 - Google sign-in and passkeys (B3 Candidate / Deferred).
 
+## Handover from B3 (2026-12-17)
+
+- **Done in B3 (cross-side, AGENTS.md Part 4).** `next.config.ts` rewrites `/api/:path*` to
+  `AIPLC_API_ORIGIN` (read at build time; replaces `NEXT_PUBLIC_API_URL`), and the API client's
+  base URL is `${location.origin}/api`. The playground and plants live tests and the CI
+  integration job already go through the rewrite. No auth screens were built.
+- **ASVS 5.0 items left to F3** (from B3's checklist; each needs a screen, not an API change):
+  `type=password` fields with paste and password managers allowed (V6.2.6, V6.2.7); a visible
+  sign-out on every authenticated page (V7.4.4); after a password or MFA change, offer to end
+  other sessions (V7.4.3); clear client state on sign-out, and decide on `Clear-Site-Data`
+  (V14.3.1); security headers on the web origin, which also covers `/api`: CSP with
+  `frame-ancestors`, `X-Content-Type-Options: nosniff` and `Referrer-Policy` (V3.4.3 to V3.4.6).
+  HSTS belongs to the TLS edge (B12).
+- **Behaviour to handle.** Ending another session (and revoke-others) answers
+  `403 reauthentication_required` when the last password or TOTP entry is over 10 minutes old,
+  like MFA changes; the step-up dialog covers it. Re-authentication, MFA on and MFA off rotate
+  the session cookie; the browser picks the new one up with no client work.
+
 ---
 
 # F4 — Run Workspace (manual verification)

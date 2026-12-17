@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Phase B3 closed: accounts, organisations and projects. The API runs its own authentication
+  service (ADR-0013): registration with email verification, Argon2id passwords against a
+  common-password list, opaque cookie sessions (idle 24 h, absolute 14 days), password reset and
+  change, optional TOTP with recovery codes, step-up within 10 minutes, Origin checks, progressive
+  rate limits in Redis and an append-only audit log. Organisations with roles and invitations,
+  and projects with archive and restore. The ASVS 5.0 checklist is in the B3 implementation
+  notes; MFA stays optional as a documented deviation.
+- The web app reaches the API through a same-origin `/api` rewrite; `AIPLC_API_ORIGIN` replaces
+  `NEXT_PUBLIC_API_URL`.
+- `toolchain.v1` needs a session and limits compiles per user. The temporary
+  `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` flag (refused in production) keeps the playground working
+  until F3.
+- Every API response carries `Cache-Control: no-store`.
+
 - Phase F2 closed: plant catalogue, plant view and trace viewer. The trace axis shows seconds of
   trace time; plant time is a backend Candidate (faster-than-real-time simulation), and the
   conveyor symbol waits for a schema symbol.
@@ -35,6 +49,13 @@ All notable changes to this project are documented here. The format follows
   `AGENTS.md` and the roadmap index say so.
 
 ### Added
+
+- Postgres schema with SQLAlchemy 2 and Alembic (ADR-0014), and `make migrate` and `make seed`.
+- The worker runs Taskiq on Redis Streams behind `JobQueue` (ADR-0015) and sends account email
+  idempotently, with retries and a dead-letter stream.
+- `auth.v1`, `organizations.v1`, `projects.v1` and the session policy in `docs/specs`.
+- `GET /ready` checks Postgres and Redis.
+- Mailpit in Compose for local email.
 
 - Plants screens (phase F2): `/plants` catalogue and `/plants/[id]` with the plant drawing, the
   golden trace playing in step with it, an I/O map with values at the cursor, scenarios and

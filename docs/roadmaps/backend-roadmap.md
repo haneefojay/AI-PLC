@@ -52,7 +52,7 @@ notes** are added when the phase closes.
 | B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | COMPLETE    |
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
-| B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | IN PROGRESS |
+| B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015 (B3), 0016    | F4            | NOT STARTED |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
@@ -607,7 +607,7 @@ B1's adapter and test plant.
 
 # B3 — Accounts, Organisations & Projects
 
-**Status:** IN PROGRESS · **Gating ADRs:** 0010, 0013, 0014, 0015 (all Accepted) · **Frontend pair:** F3 · **Target window:** 19–24 Jan
+**Status:** COMPLETE (17 Dec on `feature/b3-accounts-auth`) · **Gating ADRs:** 0010, 0013, 0014, 0015 (all Accepted) · **Frontend pair:** F3 · **Target window:** 19–24 Jan
 
 ## Objective
 
@@ -738,22 +738,22 @@ Postgres and Redis from Compose; Mailpit from Compose (local SMTP). No third-par
 
 ## Definition of Done
 
-1. [ ] ADR-0013, ADR-0014 and ADR-0015 accepted; specs `auth.v1`, `organizations.v1`, `projects.v1`
+1. [x] ADR-0013, ADR-0014 and ADR-0015 accepted; specs `auth.v1`, `organizations.v1`, `projects.v1`
    and the session policy written.
-2. [ ] Migrations create every table; up and down tested.
-3. [ ] Register, verify, sign in (with optional TOTP) and sign out work; the session cookie meets
+2. [x] Migrations create every table; up and down tested.
+3. [x] Register, verify, sign in (with optional TOTP) and sign out work; the session cookie meets
    the policy; registration creates a personal organisation.
-4. [ ] Password reset, password change and session list and revoke work; reset and change revoke
+4. [x] Password reset, password change and session list and revoke work; reset and change revoke
    other sessions.
-5. [ ] Invitations and roles work; cross-tenant access returns 404 on every route, proven by tests.
-6. [ ] Rate limits, Origin checks and anti-enumeration proven by tests; the audit log records every
+5. [x] Invitations and roles work; cross-tenant access returns 404 on every route, proven by tests.
+6. [x] Rate limits, Origin checks and anti-enumeration proven by tests; the audit log records every
    listed event.
-7. [ ] Email goes through the worker queue, idempotently; Mailpit locally.
-8. [ ] Project endpoints work with pagination and archive semantics; `toolchain.v1` requires a
+7. [x] Email goes through the worker queue, idempotently; Mailpit locally.
+8. [x] Project endpoints work with pagination and archive semantics; `toolchain.v1` requires a
    session (temporary development flag documented).
-9. [ ] Seed script creates a demo user, organisations and projects; `GET /ready` checks Postgres
+9. [x] Seed script creates a demo user, organisations and projects; `GET /ready` checks Postgres
    and Redis.
-10. [ ] ASVS 5.0 checklist in the implementation notes, each requirement met or deferred with a
+10. [x] ASVS 5.0 checklist in the implementation notes, each requirement met or deferred with a
     reason.
 
 ## Exit criteria
@@ -772,6 +772,171 @@ Postgres and Redis from Compose; Mailpit from Compose (local SMTP). No third-par
 - **B12:** email deliverability (domain mailbox, SPF, DKIM, DMARC); audit-log retention;
   account deletion and data export.
 - SSO and billing (product overview: Later).
+- **Candidate (from the ASVS review):** mandatory MFA for approvers, decided before B9 (V6.3.3);
+  emails on MFA changes and suspicious sign-ins (V6.3.5, V6.3.7); a concurrent-session cap if
+  abuse is seen.
+
+## Implementation notes (2026-12-17)
+
+- **Decisions taken with the developer (17 Dec).** Own authentication service, no managed
+  provider (ADR-0013); SQLAlchemy 2 + Alembic (ADR-0014); Taskiq with `RedisStreamBroker` behind
+  `JobQueue`, under the eight conditions in ADR-0015; the full membership API (teams move to
+  Version 1); idle 24 h and absolute 14 days, with the reasoning corrected to ASVS 5.0 V7.1.1,
+  V7.3.1 and V7.3.2 in the [session policy](../specs/session-policy.md); a temporary
+  `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` flag for the F1 playground, refused in production and removed
+  in F3.
+- **Libraries.** Exact pins for the pre-1.0 and security-critical ones: `taskiq==0.13.0`,
+  `taskiq-redis==1.2.4`, `pwdlib[argon2]==0.4.2`, `fastapi-mail==1.6.9` (released 17 Dec, MIT,
+  maintained). Bounded ranges for SQLAlchemy 2.1, Alembic, psycopg 3 (LGPL-3.0, used unmodified),
+  redis-py, pyotp, cryptography and Jinja2. All are in the third-party register. The common
+  password list is the NCSC top 100 000 (46 483 entries once those too short for the policy are
+  removed), vendored gzipped.
+- **Queue.** Stream `aiplc:jobs`, consumer group `aiplc-workers`; a message is acknowledged only
+  after its task finishes; retries with backoff up to a maximum attempt count, then the message
+  goes to `aiplc:jobs:dead` and is logged. Enqueueing happens in `UnitOfWork` after commit. The
+  email task takes a `pg_advisory_xact_lock` on its send key and checks `email_deliveries`
+  first, so a redelivered message never sends twice (tested). Only `aiplc_core.jobs` imports
+  Taskiq. The end-to-end check below finished with nothing pending and an empty dead-letter
+  stream.
+- **Cross-side work (AGENTS.md Part 4), also recorded under F3.** `next.config.ts` rewrites
+  `/api/:path*` to `AIPLC_API_ORIGIN` (fixed at build time), and the web client's base URL is
+  `${location.origin}/api`, so the session cookie is first-party and auth needs no CORS.
+  `AIPLC_API_ORIGIN` replaces `NEXT_PUBLIC_API_URL`. The playground and plants live tests and
+  the CI integration job go through the rewrite. No auth screens were built.
+- **Test infrastructure.** Database and Redis tests run by default against real services
+  (`make services`; Postgres 17 and Redis 8 service containers in CI) and fail loudly, rather
+  than skip, when the services are down. `AIPLC_TEST_DATABASE_URL` and `AIPLC_TEST_REDIS_URL`
+  override the defaults; the session fixture creates and migrates `aiplc_test`, each test
+  truncates every table, and Redis uses database 15. CI also runs `alembic upgrade head` and
+  `alembic check`.
+- **Fixes found along the way.**
+  - Settings now read the repository's root `.env` whatever the working directory
+    (`apps/api` did not see it before).
+  - The in-memory queue's `wait_all` yielded to the event loop only when work was pending and
+    could spin; it now awaits `asyncio.sleep(0)` each pass.
+  - Mailpit is pinned by tag and digest (`v1.35.1`), bound to 127.0.0.1 and limited to 64 MB.
+- **Found by the ASVS review and fixed before closing.**
+  - Recovery codes (about 60 bits) were stored as unsalted SHA-256; V6.5.2 requires a salted
+    password hash below 112 bits. They are now Argon2id hashes.
+  - Responses had no caching header; every response now carries `Cache-Control: no-store`
+    unless an endpoint sets its own (V14.3.2). TOTP secrets and recovery codes are in response
+    bodies.
+  - Re-authentication and turning MFA off did not rotate the session token; both do now
+    (V7.2.4).
+  - Ending another session or all other sessions did not need step-up; it does now (V7.5.2).
+    Ending the current session is signing out and does not.
+  - Failed authorization was not logged. Every 401, 403, 404 and 429 now logs `request.denied`
+    with the code and route, and every log line of a signed-in request carries `user_id`
+    (V16.3.2).
+- **Deviations from the plan.**
+  - The in-process `SlidingWindowRateLimiter` was removed rather than kept as a unit-test
+    fallback: every limit, including the compile limit (now per user), is in Redis, and the
+    tests use a real Redis.
+  - Approving and deploying do not exist yet, so step-up is proven on the MFA and session
+    endpoints; B9 attaches `RecentAuthDep` to approve and deploy.
+- **Verification.** Full Python suite, web suite (534 tests), lint, pyright strict and the
+  OpenAPI and contract checks pass. An end-to-end script against the running API, worker,
+  Postgres, Redis and Mailpit passed every step: register, open the link from Mailpit, verify,
+  sign in, set up TOTP, sign out, sign in with TOTP, create, rename and archive a project,
+  invite a second user who accepts, the second user getting 404 on a project outside their
+  organisation and 403 on an owner-only action, a reset revoking the old session, an Origin-less
+  POST getting 403, and `GET /ready`. The playground (7) and plants (1) live Playwright tests
+  pass through the `/api` rewrite against the real compiler image.
+
+### ASVS 5.0 checklist (Level 2: V6 authentication, V7 sessions, V8 authorisation, and related)
+
+Met means implemented and covered by a test or a spec. Level 3 items are listed only where B3
+meets them anyway or where they shaped a decision.
+
+**V6 Authentication**
+
+| Req | Level | Status | How, or why deferred |
+| --- | --- | --- | --- |
+| 6.1.1 | L1 | Met | Rate limits, backoff and anti-automation documented in `auth.md` §9 |
+| 6.1.2 | L2 | Met | Context-specific words documented: the email address, its local part, "zoralogic" (`auth.md` §4) |
+| 6.1.3 | L2 | Met | One pathway in B3 (password, then optional TOTP or a recovery code), documented in `auth.md` §7 |
+| 6.2.1 | L1 | Met | Minimum 8 characters after NFKC normalisation |
+| 6.2.2, 6.2.3 | L1 | Met | `POST /v1/auth/password` needs the current and the new password |
+| 6.2.4 | L1 | Met | NCSC top 100 000 list, filtered to the policy's minimum length |
+| 6.2.5 | L1 | Met | No composition rules |
+| 6.2.6, 6.2.7 | L1 | Deferred to F3 | Client-side: `type=password` fields, paste and password managers allowed. The API puts no limit on either |
+| 6.2.8 | L1 | Met | No truncation or case change; NFKC normalisation only, as NIST SP 800-63B recommends |
+| 6.2.9 | L2 | Met | Up to 128 characters |
+| 6.2.10 | L2 | Met | No forced rotation |
+| 6.2.11 | L2 | Met | Context words rejected (`check_password`) |
+| 6.2.12 | L2 | Partly met | The local list comes from breach corpora (NCSC/Pwned Passwords top 100k); a full breached-password check would need an external call, ruled out for now (Candidate) |
+| 6.3.1 | L1 | Met | Per-account and per-IP sliding windows with progressive backoff in Redis, never a permanent lock (tested) |
+| 6.3.2 | L1 | Met | No default accounts; the seed script refuses to run in production |
+| 6.3.3 | L2 | **Not met, documented deviation** | MFA is optional in B3 by the developer's decision. The rationale and mitigating controls are in `auth.md` §7.6, as 6.3.3 allows. Mandatory MFA for approvers is a Candidate to decide before B9 |
+| 6.3.4 | L2 | Met | No undocumented pathways; the route sweep test classifies every route as public or protected |
+| 6.3.5, 6.3.7 | L3 | Partly | A password change emails the owner; notice of suspicious sign-ins and of MFA changes is a Candidate |
+| 6.3.8 | L3 | Met | Same responses and comparable timing for unknown accounts (dummy hash; tested) |
+| 6.4.1 | L1 | Met | No system-generated passwords; email tokens are random, single-use and expire |
+| 6.4.2 | L1 | Met | No hints or secret questions |
+| 6.4.3 | L2 | Met | A reset starts no session and leaves MFA on; the next sign-in still asks for the code |
+| 6.4.4 | L2 | Partly met | Recovery codes cover a lost authenticator; a support-led recovery when the codes are also lost needs an operator process (B12) |
+| 6.5.1 | L2 | Met | TOTP steps and recovery codes are usable once (last used step stored; codes marked used) |
+| 6.5.2 | L2 | Met | Recovery codes are Argon2id hashes (fixed in this phase) |
+| 6.5.3, 6.5.4 | L2 | Met | `secrets` for codes and TOTP seeds; codes carry about 60 bits |
+| 6.5.5 | L2 | Met | TOTP 30-second step, one step of drift either way |
+| 6.5.6, 6.5.8 | L3 | Met | TOTP can be turned off and codes regenerated (step-up); server clock only |
+| 6.6.x | L2 | Not applicable | No out-of-band authenticators. Email links verify the address and reset the password; they never sign anyone in |
+| 6.8.x | L2 | Not applicable | No identity provider in B3 (Google sign-in is Deferred; `external_identities` is ready) |
+
+**V7 Session management**
+
+| Req | Level | Status | How, or why deferred |
+| --- | --- | --- | --- |
+| 7.1.1 | L2 | Met | [Session policy](../specs/session-policy.md): idle 24 h, absolute 14 days, the reasons |
+| 7.1.2 | L2 | Met | Session policy: no maximum number of concurrent sessions, and why that is acceptable |
+| 7.1.3 | L2 | Not applicable | No federation |
+| 7.2.1 | L1 | Met | Every request resolves the token hash in Postgres |
+| 7.2.2, 7.2.3 | L1 | Met | Opaque reference tokens, `secrets.token_urlsafe(32)` (256 bits); only the SHA-256 hash is stored |
+| 7.2.4 | L1 | Met | New token on sign-in, MFA completion, re-authentication, password change, MFA on and off, and organisation switch; the old token stops working (tested) |
+| 7.3.1, 7.3.2 | L2 | Met | Idle and absolute expiry enforced on every request (tested) |
+| 7.4.1 | L1 | Met | Sign-out and expiry revoke the server record |
+| 7.4.2 | L1 | Deferred to B12 | Accounts cannot be disabled or deleted yet; account deletion (B12) must revoke every session |
+| 7.4.3 | L2 | Met in the API | A password change ends every other session and a reset ends all of them; after an MFA change, revoke-others is available and F3 must offer it |
+| 7.4.4 | L2 | Deferred to F3 | A visible sign-out on every authenticated page |
+| 7.4.5 | L2 | Deferred to B12 | No operator console in B3; the B12 operator tooling must be able to end a user's or everyone's sessions |
+| 7.5.1 | L2 | Met | MFA changes need step-up; a password change needs the current password; email change does not exist yet (Candidate) |
+| 7.5.2 | L2 | Met | List sessions; ending another session needs step-up (fixed in this phase) |
+| 7.5.3 | L3 | Met in design | Step-up before approve and deploy is specified; B9 attaches it |
+| 7.6.x | L2 | Not applicable | No identity provider |
+
+**V8 Authorisation**
+
+| Req | Level | Status | How |
+| --- | --- | --- | --- |
+| 8.1.1 | L1 | Met | Roles and rules in `organizations.v1` §2; tenancy rule in `api-conventions.md` §5 |
+| 8.1.2 | L2 | Met | Field rules documented (for example, only owners change roles to or from owner; a member edits their own display name only) |
+| 8.2.1 | L1 | Met | Role checks in `AuthorizationService`, deny by default |
+| 8.2.2 | L1 | Met | Every org and project query is scoped by `organization_id` and membership |
+| 8.2.3 | L2 | Met | Request models list writable fields only; ids, roles and owners are not writable through generic updates |
+| 8.3.1 | L1 | Met | Enforced in the service layer behind the API |
+| 8.3.2 | L3 | Met | Roles are read from Postgres on every request, so a change applies at once |
+| 8.4.1 | L2 | Met | Another tenant's resources answer 404; a parametrised test covers every tenant route |
+
+**Related requirements**
+
+| Req | Level | Status | How, or why deferred |
+| --- | --- | --- | --- |
+| 2.4.1 | L2 | Met | Rate limits on every unauthenticated flow, compile and resends |
+| 3.3.1–3.3.4 | L1–L2 | Met | `__Host-zl_session` in production: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (tested) |
+| 3.4.1, 3.4.3–3.4.6 | L1–L2 | Deferred | HSTS, CSP, `nosniff`, Referrer-Policy and `frame-ancestors` belong on the web origin, which also serves `/api`: Next.js headers in F3, HSTS at the TLS edge in B12 |
+| 3.4.2 | L1 | Met | CORS allows only the configured origins (none needed for the same-origin web app) |
+| 3.5.1 | L1 | Met | Origin (or Referer) allowlist on every state-changing request, plus `SameSite=Lax` (tested) |
+| 3.5.3 | L1 | Met | No state change on `GET` |
+| 11.4.2 | L2 | Met | Argon2id, m=19 MiB, t=2, p=1, rehash on sign-in when parameters change |
+| 11.5.1 | L2 | Met | `secrets` for every token, code and salt; AES-GCM (random 96-bit nonce) for TOTP secrets |
+| 14.3.1 | L1 | Deferred to F3 | The client clears its state on sign-out; whether to send `Clear-Site-Data` is decided with the screens |
+| 14.3.2 | L2 | Met | `Cache-Control: no-store` on every response (fixed in this phase) |
+| 16.2.1 | L2 | Met | Structured logs with time, request id, route and user id; audit events record who, when, IP and user agent |
+| 16.2.5 | L2 | Met | No passwords, tokens or codes in logs or audit details; validation errors never echo values |
+| 16.3.1 | L2 | Met | Audit events for every sign-in success and failure, sign-out, verification, reset, password change, MFA change, step-up and session revocation |
+| 16.3.2 | L2 | Met | `request.denied` for every 401, 403, 404 and 429 (fixed in this phase) |
+| 16.3.3 | L2 | Met | Untrusted origins and rate-limit hits are logged |
+| 16.4.2 | L2 | Partly met | `audit_events` is append-only (database trigger). Shipping logs to a separate system and audit retention are B12 |
 
 ---
 
