@@ -14,6 +14,9 @@ for a new record and add it to the table.
 | [0007](0007-redis-job-queue-and-separate-worker.md) | Use a Redis job queue and a separate worker from the start | Accepted |
 | [0008](0008-verification-levels-for-general-processes.md) | Verify arbitrary processes at three levels | Proposed |
 | [0009](0009-deploy-through-runtime-adapter.md) | Deploy through the runtime adapter with on-site approval; defer the remote bridge | Accepted |
-| [0010](0010-product-grade-baseline.md) | Build a product-grade baseline from the start | Accepted |
+| [0010](0010-product-grade-baseline.md) | Build a product-grade baseline from the start | Accepted (authentication bullet superseded by 0013) |
 | [0011](0011-hardwired-emergency-stop-on-reference-rig.md) | Hardwire the emergency stop on the reference rig | Accepted |
 | [0012](0012-ai-provider-chosen-by-benchmark.md) | Choose the AI model by benchmark behind a swappable provider interface | Accepted |
+| [0013](0013-own-authentication-service.md) | Run our own authentication service inside the API | Accepted |
+| [0014](0014-sqlalchemy-and-alembic.md) | Access Postgres with SQLAlchemy 2 and migrate with Alembic | Accepted |
+| [0015](0015-taskiq-redis-streams-queue.md) | Use Taskiq with a Redis Streams broker behind our JobQueue interface | Accepted |
