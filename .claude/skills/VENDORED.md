@@ -12,5 +12,17 @@ commit and updating this table.
 Reviewed on import: `ui-ux-pro-max` scripts use the Python standard library only
 and make no network calls; both `SKILL.md` files contain design guidance only.
 
+## Library skills (linked, not vendored)
+
+`fastapi` in `.claude/skills/` and `.agents/skills/` is a relative symlink to the official
+skill shipped inside the installed FastAPI package, so it always matches the FastAPI version
+in `uv.lock`. It resolves after `uv sync`. Re-link with:
+
+```sh
+uvx library-skills install --skill fastapi --yes --claude
+```
+
+## Project skills
+
 Project-specific skills (Structured Text style, ladder model, plant authoring)
 are added next to these as their specs are written (see `docs/roadmap.md`).

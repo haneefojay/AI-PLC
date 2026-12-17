@@ -8,6 +8,7 @@ help:            ## List targets
 
 setup:           ## Install dependencies and Git hooks
 	uv sync --all-packages
+	uvx library-skills install --skill fastapi --yes --claude
 	pnpm install
 	./scripts/setup-git-hooks.sh
 
