@@ -75,6 +75,36 @@ test("a typed error is marked on its line with the compiler's message, and clear
   await expect(page.getByTestId("problems-clean")).toContainText("No problems.");
 });
 
+test("a syntax error is marked on the right line and clears on undo (P1)", async ({ page }) => {
+  await editCopy(page, "Tank fill with interlocks");
+  const editor = page.locator(".monaco-editor").first();
+
+  // Delete the semicolon that ends line 15 ("t_dry_run(…);"): the parser stops at line 16.
+  await editor.locator(".view-lines").click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  for (let i = 0; i < 14; i += 1) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("F7");
+
+  await expect(toolbar(page).getByText("1 error")).toBeVisible({ timeout: 30_000 });
+  const option = page.getByRole("listbox", { name: /Problems/ }).getByRole("option");
+  await expect(option).toHaveCount(1);
+  await expect(option).toContainText("Ln 16, Col 3");
+  const message = (await option.locator(".font-mono").first().innerText()).trim();
+  expect(message).toMatch(/Semicolon/);
+  await expect(editor.getByText(message, { exact: true })).toBeVisible();
+  const glyph = await editor.locator(".st-glyph-error").first().boundingBox();
+  const line16 = await editor.locator(".line-numbers", { hasText: /^16$/ }).first().boundingBox();
+  expect(Math.abs(glyph!.y - line16!.y)).toBeLessThan(2);
+
+  await editor.locator(".view-lines").click();
+  await page.keyboard.press("ControlOrMeta+Z");
+  await page.keyboard.press("F7");
+  await expect(toolbar(page).getByText("Compiled · 0 problems")).toBeVisible({ timeout: 30_000 });
+  await expect(editor.locator(".st-glyph-error")).toHaveCount(0);
+});
+
 for (const [id, title] of EXAMPLES) {
   test(`the ${id} example compiles clean`, async ({ page }) => {
     await editCopy(page, title);
