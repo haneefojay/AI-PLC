@@ -73,7 +73,7 @@ tools follow the same steps by hand.
 
 | Item              | State                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| Product docs      | Product overview, architecture overview, 12 ADRs, glossary                                                    |
+| Product docs      | Product overview, architecture overview, 15 ADRs, glossary                                                    |
 | Backend roadmap   | Approved 2026-12-17                                                                                           |
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
 | `B0`              | **COMPLETE**: merged to `main` (PR #1); laptop `docker compose up` check confirmed 17 Dec |
@@ -122,7 +122,7 @@ A frontend phase names the **capability** it consumes, never "connect to the bac
 | **P0**  | OpenAPI document, generated TS types, error envelope (`api-conventions`) | Generated client compiles and calls `GET /health`; an error response renders through the shared error state      | Both build from a clean clone; the design system is approved and in the workbench |
 | **P1**  | `toolchain.v1` (`POST /v1/toolchain/compile`)                          | Valid ST compiles clean; a syntax error shows a marker on the right line with the compiler's message             | Diagnostics in the editor come from the real compiler, never a client-side guess  |
 | **P2**  | `plants.v1`, `trace.v1`                                                | Open motor and tank plants; play the golden trace; plant symbols and trace cursor stay in sync                   | Every signal in the trace is rendered; the I/O map matches the plant definition   |
-| **P3**  | `auth.v1`, `projects.v1`                                               | Sign up → personal organisation → create, rename, archive a project; a second user cannot see it (404)           | Tenant isolation proven from the UI and the API                                    |
+| **P3**  | `auth.v1`, `organizations.v1`, `projects.v1`                           | Sign up → verify → personal organisation → create, rename, archive a project; a second user cannot see it (404)           | Tenant isolation proven from the UI and the API                                    |
 | **P4**  | `runs.v1`, `run-events.v1`                                             | **The verification-integrity matrix in §5**                                                                      | Every row of §5 marked P4 passes                                                   |
 | **P5**  | `io-spec.v1`, `agent.v1`, `runs.v1` (agent mode)                       | Describe the tank process → answer questions → confirm spec → agent run passes; a budget-exhausted run ends cleanly | Every row of §5 marked P5 passes; both providers pass the same scripted suite      |
 | **P6**  | `ladder.v1`                                                            | Generated program shows as ladder; selecting a rung highlights its ST; live power flow follows the trace         | Ladder and ST are generated from one model and never disagree                     |
@@ -206,17 +206,17 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Toolchain | [ADR-0003](../adr/0003-strucpp-and-openplc-runtime.md) | STruC++ + OpenPLC Runtime v4 behind adapters | Accepted, validated in B1 | B1 onward |
 | Toolchain | [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) | Plants as Modbus slaves polled by the PLC | Accepted (B1) | B2 |
 | Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Proposed** | B5 (level 1), B10 (level 2) |
-| Accounts | ADR-0013 (to write) | Auth provider: Clerk or Supabase Auth | Not written | B3 |
-| Accounts | ADR-0014 (to write) | Data access: SQLAlchemy 2 + Alembic or SQLModel | Not written | B3 |
+| Accounts | [ADR-0013](../adr/0013-own-authentication-service.md) | Own authentication service in the API (no managed provider) | Accepted (B3) | B3 |
+| Accounts | [ADR-0014](../adr/0014-sqlalchemy-and-alembic.md) | SQLAlchemy 2 + Alembic | Accepted (B3) | B3 |
 | Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |
-| Runs | ADR-0015 (to write) | Queue library (arq, Taskiq or other) | Not written | B4 |
+| Runs | [ADR-0015](../adr/0015-taskiq-redis-streams-queue.md) | Taskiq + Redis Streams behind `JobQueue` (decided early: account email) | Accepted (B3) | B3, B4 |
 | Runs | ADR-0016 (to write) | Sandbox orchestration and trace storage | Not written | B4 |
 | Agent | [ADR-0006](../adr/0006-own-agent-loop-over-provider-sdks.md), [ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) | Own loop; provider by benchmark | Accepted | B5, B7, B11 |
 | Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target | **Proposed** | B6 |
 | Deploy | [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md), [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) | Deploy via adapter with on-site approval; hardwired E-stop | Accepted | B9 |
 | Baseline | [ADR-0010](../adr/0010-product-grade-baseline.md) | Product-grade baseline | Accepted | B3, B4, B12 |
 
-ADR numbers 0013–0016 are reserved; each is written and decided at the start of the phase it gates.
+ADR-0016 is reserved and is written and decided at the start of B4. ADR-0013 to ADR-0015 were decided in B3.
 
 ---
 
@@ -264,6 +264,7 @@ A backend phase is ready for its frontend pair when:
 | P1 | Runtime v4 may not poll external Modbus slaves | **Resolved in B1:** it does, via `modbus_master`; ADR-0004 accepted with the address table |
 | P1 | STruC++ and runtime licence obligations for a hosted product | **Reviewed in B1** ([third-party.md](../architecture/third-party.md)); hosting is not distribution, B9 deployment is; confirm before B12 |
 | P1 | Cloud sessions cannot pull Docker Hub images | **Did not block B1:** Docker Hub and GHCR pulls worked in the cloud session once `dockerd` ran; image builds need the session proxy's CA (`make compiler-image EXTRA_CA=…`) |
+| P3 | Owning authentication (ADR-0013) means owning its security | Proven libraries for every primitive; ASVS 5.0 L2 checklist in B3; security tests per flow; review before beta (B12) |
 | P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally; measured in B4 |
 | P5 | Model quality on step-bit ladder sequences | Measured in B6/B7 benchmark; hybrid fallback noted in ADR-0005 |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
@@ -317,7 +318,7 @@ department; the proposal seminar is expected in late February 2027.
 
 The roadmaps implement the product scope in [`../product/overview.md`](../product/overview.md).
 Items listed there as **Later** (direct vendor PLC download, FBD/SFC editors, the remote deploy
-bridge, teams/SSO/billing, SIL certification) are deferred and must not be built opportunistically.
+bridge, SSO/billing, SIL certification) are deferred (teams moved to Version 1 in B3, ADR-0013) and must not be built opportunistically.
 
 If time runs short before a seminar, cut in this order:
 

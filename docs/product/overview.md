@@ -54,7 +54,9 @@ is one reference plant used to demonstrate deployment to real hardware.
   treatment (sequencing batch reactor).
 - Export: `.st` file and PLCopen XML, with import verified in CODESYS.
 - Deployment to an OpenPLC runtime driving the wastewater treatment rig, with on-site approval.
-- Accounts, per-user usage limits and isolated execution, ready for public testers.
+- Accounts (our own authentication service, optional MFA), organisations with owners, admins
+  and members, invitations, per-user usage limits and isolated execution, ready for public
+  testers.
 - A published benchmark comparing the agent with and without the verification loop.
 
 ### Later
@@ -63,7 +65,8 @@ is one reference plant used to demonstrate deployment to real hardware.
   files into their own tools instead.
 - Function Block Diagram and Sequential Function Chart editors.
 - Local bridge for deploying to users' own controllers over the internet.
-- Teams, single sign-on and billing (the data model is organisation-scoped from the start).
+- Single sign-on, social sign-in and billing (the data model is organisation-scoped from the
+  start; teams moved to Version 1 with ADR-0013).
 - Safety certification (SIL).
 
 ## Success criteria
