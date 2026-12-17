@@ -1,0 +1,12 @@
+# Invalid: SR- ids are reserved for the fixed safety rules.
+version: 1
+id: reserved-id
+name: Reserved id
+description: A plant assertion that pretends to be a safety rule.
+io:
+  - { tag: ESTOP, type: BOOL, direction: input, address: 0, description: E-stop, role: estop }
+components: []
+scenarios:
+  - { id: normal, description: Idle., duration_s: 5 }
+assertions:
+  - { id: SR-ESTOP, text: Replaced rule., expression: always(TRUE) }

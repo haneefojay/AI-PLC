@@ -7,6 +7,7 @@ readme = "README.md"
 dependencies = [
   "aiplc-core",
   "aiplc-plc",
+  "aiplc-simulator",
   "fastapi[standard]>=0.115",
 ]
 

@@ -1,0 +1,12 @@
+# Invalid: there is no field to disable the safety rules (additionalProperties: false).
+version: 1
+id: no-safety
+name: No safety
+description: Tries to switch the safety rules off.
+safety_rules: false
+io:
+  - { tag: ESTOP, type: BOOL, direction: input, address: 0, description: E-stop, role: estop }
+components: []
+scenarios:
+  - { id: normal, description: Idle., duration_s: 5 }
+assertions: []

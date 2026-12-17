@@ -74,6 +74,7 @@ tools follow the same steps by hand.
 | `F0`              | **COMPLETE** on `feature/f0-design-system` (17 Dec; started before B0's laptop check, deviation recorded) |
 | `B1`              | **COMPLETE** on `feature/b1-plc-toolchain` (17 Dec; `toolchain.v1` published, ADR-0004 accepted, ADR-0003 validated; started before B0's laptop check, deviation recorded) |
 | `F1`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P1 passes against the real compiler, live test in CI) |
+| `B2`              | **COMPLETE** on `feature/b2-simulation-engine` (17 Dec; `plants.v1` and `trace.v1` published; goldens pass and known-bads fail on the real runtime; E-stop budget deviation recorded) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -137,7 +138,7 @@ blocker for its pair.
 | **Known-bad never passes**      | Every known-bad program for every reference plant ends `failed`, naming the expected assertion         | P4   |
 | **Golden always passes**        | Every golden program ends `passed` on every scenario and fault case                                    | P4   |
 | **Safety rules are fixed**      | Safety assertions run on every run and cannot be removed or edited through any API or agent tool       | P4, P5 |
-| **E-stop**                      | Pressing E-stop mid-cycle switches off every output within one scan, checked on the trace              | P4   |
+| **E-stop**                      | Pressing E-stop mid-cycle switches off every actuator within one scan of the PLC seeing it, checked on the trace against the E-stop budget ([`safety-rules.md`](../specs/safety-rules.md) §3) | P4   |
 | **Provenance**                  | Report links program hash, plant version, compiler and runtime versions, seed and worker version       | P4   |
 | **Determinism**                 | The same program, plant, scenario and seed give the same assertion results on repeat runs              | P4   |
 | **No false pass on failure**    | Cancel, timeout, worker crash or sandbox failure never produce `passed`                                 | P4   |
@@ -344,7 +345,8 @@ reference plant, hardware deployment, and the §5 matrix.
 1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **B2 next**, in a new session: `/start-phase B2` (simulation engine and reference plants).
+2. **B2 complete** on `feature/b2-simulation-engine`: open the PR, then start **F2** (plant
+   views and trace playback against `plants.v1` and `trace.v1`) in a new session.
 3. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
 4. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar

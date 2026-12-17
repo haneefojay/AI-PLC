@@ -14,6 +14,8 @@ dev = [
   "pytest-cov>=7.0",
   "httpx2>=2.18",
   "pymodbus>=3.16,<4",
+  "types-pyyaml>=6.0.12.20261217",
+  "types-jsonschema>=4.26.0.20261006",
 ]
 
 [tool.uv]
@@ -57,7 +59,7 @@ select = [
 ignore = []
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "S105", "S106"]   # asserts and fake credentials are fine in tests
+"**/tests/**" = ["S101", "S105", "S106", "S311"]   # asserts, fake credentials, seeded RNGs
 
 [tool.ruff.format]
 quote-style = "double"

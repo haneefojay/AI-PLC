@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import struct
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import IntEnum
 from types import TracebackType
@@ -189,6 +190,8 @@ class ModbusSlaveServer:
         self._port = port
         self._server: asyncio.Server | None = None
         self.requests_served = 0
+        # Requests answered, by function code: proves the PLC both reads and writes the plant.
+        self.served_by_function: Counter[int] = Counter()
 
     @property
     def port(self) -> int:
@@ -234,6 +237,8 @@ class ModbusSlaveServer:
                 except ModbusRequestError as error:
                     response = exception_pdu(pdu[0] if pdu else 0, error.code)
                 self.requests_served += 1
+                if pdu:
+                    self.served_by_function[pdu[0]] += 1
                 writer.write(MBAP_HEADER.pack(transaction, 0, len(response) + 1, unit) + response)
                 await writer.drain()
         except (asyncio.IncompleteReadError, ConnectionError):

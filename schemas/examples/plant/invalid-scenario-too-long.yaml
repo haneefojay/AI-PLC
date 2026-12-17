@@ -1,0 +1,11 @@
+# Invalid: scenarios last at most 120 s.
+version: 1
+id: too-long
+name: Too long
+description: A scenario longer than the bound.
+io:
+  - { tag: ESTOP, type: BOOL, direction: input, address: 0, description: E-stop, role: estop }
+components: []
+scenarios:
+  - { id: normal, description: Idle., duration_s: 600 }
+assertions: []

@@ -1,0 +1,29 @@
+# Smallest useful plant: one motor with an E-stop. Valid against plant.schema.json.
+version: 1
+id: minimal-motor
+name: Minimal motor
+description: A motor started and stopped by pushbuttons, with an E-stop.
+io:
+  - { tag: START_PB, type: BOOL, direction: input, address: 0, description: Start pushbutton }
+  - { tag: STOP_PB, type: BOOL, direction: input, address: 1, description: Stop pushbutton }
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 2
+    description: Emergency stop, true while pressed
+    role: estop
+    active: high
+  - { tag: MOTOR, type: BOOL, direction: output, address: 0, description: Motor contactor }
+components:
+  - { id: M1, type: motor, bind: { command: MOTOR } }
+scenarios:
+  - id: normal
+    description: Start, then stop.
+    duration_s: 10
+    actions:
+      - { at_s: 2, press: START_PB }
+      - { at_s: 6, press: STOP_PB }
+assertions:
+  - id: A1
+    text: The motor starts within one second of START.
+    expression: "eventually(MOTOR, within: 1s) after START_PB"

@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zoralogic.dev/schemas/trace.schema.json",
+  "title": "Simulation trace (trace.v1)",
+  "description": "One scenario run: samples of every signal, events, assertion results and provenance. Meaning: docs/specs/trace-format.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "plant",
+    "scenario",
+    "faults",
+    "step_ms",
+    "duration_ms",
+    "t_ms",
+    "signals",
+    "events",
+    "assertions",
+    "outcome",
+    "provenance",
+    "stats"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "plant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/kebabId" },
+        "version": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "scenario": { "$ref": "#/$defs/kebabId" },
+    "faults": { "type": "array", "items": { "$ref": "#/$defs/kebabId" }, "uniqueItems": true },
+    "step_ms": { "type": "integer", "minimum": 10, "maximum": 1000 },
+    "duration_ms": { "type": "integer", "minimum": 0, "maximum": 120000 },
+    "t_ms": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 0 },
+      "maxItems": 12001
+    },
+    "signals": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "type", "source", "iec_location", "unit", "faulted", "values"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31})?$"
+          },
+          "kind": { "enum": ["input", "output", "state"] },
+          "type": { "enum": ["BOOL", "INT", "REAL"] },
+          "source": { "enum": ["operator", "plant", "plc"] },
+          "iec_location": { "type": ["string", "null"], "pattern": "^%[IQ][XW]\\d+(\\.\\d)?$" },
+          "unit": { "type": ["string", "null"], "maxLength": 16 },
+          "faulted": { "type": "boolean" },
+          "values": {
+            "type": "array",
+            "maxItems": 12001,
+            "items": { "type": ["boolean", "number"] }
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "BOOL" } } },
+            "then": { "properties": { "values": { "items": { "type": "boolean" } } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "INT" } } },
+            "then": { "properties": { "values": { "items": { "type": "integer" } } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "REAL" } } },
+            "then": { "properties": { "values": { "items": { "type": "number" } } } }
+          }
+        ]
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t_ms", "type", "signal", "value"],
+            "properties": {
+              "t_ms": { "type": "integer", "minimum": 0 },
+              "type": { "const": "action" },
+              "signal": { "type": "string" },
+              "value": { "type": ["boolean", "integer"] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t_ms", "type", "fault"],
+            "properties": {
+              "t_ms": { "type": "integer", "minimum": 0 },
+              "type": { "enum": ["fault_on", "fault_off"] },
+              "fault": { "$ref": "#/$defs/kebabId" }
+            }
+          }
+        ]
+      }
+    },
+    "assertions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "fixed", "text", "expression", "status", "checks", "failures"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^(A[0-9]{1,3}|SR-[A-Z0-9-]+)$" },
+          "fixed": { "type": "boolean" },
+          "text": { "type": "string" },
+          "expression": { "type": "string" },
+          "status": { "enum": ["passed", "failed"] },
+          "checks": { "type": "integer", "minimum": 0 },
+          "failures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["start_ms", "end_ms", "message"],
+              "properties": {
+                "start_ms": { "type": "integer", "minimum": 0 },
+                "end_ms": { "type": "integer", "minimum": 0 },
+                "message": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "outcome": { "enum": ["passed", "failed"] },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plant_version",
+        "program_sha256",
+        "compiler",
+        "runtime",
+        "simulator_version",
+        "seed",
+        "timing"
+      ],
+      "properties": {
+        "plant_version": { "$ref": "#/$defs/hash" },
+        "program_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "compiler": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+        },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "image"],
+          "properties": { "version": { "type": "string" }, "image": { "type": "string" } }
+        },
+        "simulator_version": { "type": "string" },
+        "seed": { "type": "integer", "minimum": 0 },
+        "timing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["step_ms", "scan_ms", "poll_ms", "estop_budget_ms"],
+          "properties": {
+            "step_ms": { "type": "integer" },
+            "scan_ms": { "type": "integer" },
+            "poll_ms": { "type": "integer" },
+            "estop_budget_ms": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modbus_requests", "late_steps", "scan_count"],
+      "properties": {
+        "modbus_requests": { "type": "integer", "minimum": 0 },
+        "late_steps": { "type": "integer", "minimum": 0 },
+        "scan_count": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "kebabId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "maxLength": 48 },
+    "hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}
