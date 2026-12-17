@@ -1,0 +1,48 @@
+# Developer shortcuts. Every target maps to a plain command documented in
+# docs/guides/development.md, so the Makefile is optional.
+
+.PHONY: help setup services services-down api worker web lint format typecheck test check
+
+help:            ## List targets
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+setup:           ## Install dependencies and Git hooks
+	uv sync --all-packages
+	pnpm install
+	./scripts/setup-git-hooks.sh
+
+services:        ## Start Postgres and Redis
+	docker compose up -d --wait
+
+services-down:   ## Stop local services
+	docker compose down
+
+api:             ## Run the API with reload
+	uv run uvicorn aiplc_api.main:app --reload
+
+worker:          ## Run the worker
+	uv run python -m aiplc_worker
+
+web:             ## Run the web app
+	pnpm dev:web
+
+lint:            ## Lint Python and TypeScript
+	uv run ruff check .
+	uv run ruff format --check .
+	pnpm lint
+	pnpm format:check
+
+format:          ## Format all code
+	uv run ruff format .
+	uv run ruff check --fix .
+	pnpm format
+
+typecheck:       ## Type-check Python and TypeScript
+	uv run pyright
+	pnpm typecheck
+
+test:            ## Run unit tests
+	uv run pytest
+	pnpm test
+
+check: lint typecheck test  ## Everything CI runs

@@ -1,0 +1,27 @@
+name: Feature or task
+description: New capability, improvement or planned roadmap task
+labels: [enhancement]
+body:
+  - type: input
+    id: milestone
+    attributes:
+      label: Roadmap milestone
+      description: For example M2 (see docs/roadmap.md). Leave blank if unplanned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      placeholder: |
+        - [ ] ...
+        - [ ] Tests added
+        - [ ] Docs updated
