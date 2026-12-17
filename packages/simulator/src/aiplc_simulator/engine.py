@@ -20,6 +20,7 @@ from aiplc_simulator.model import (
     EstopFault,
     IoPoint,
     JammedActuatorFault,
+    PlantSpec,
     PressAction,
     Scenario,
     SensorFailureFault,
@@ -32,6 +33,28 @@ IoValue = bool | int
 MAX_BITS = 64
 MAX_REGISTERS = 32
 REGISTER_MAX = 32767
+
+
+# Component ports whose input tag equals one of the component's state signals at every sample
+# while no fault is active (trace-format.md §7). Only these give a faulted tag an
+# ``actual_signal``. A motor or pump ``feedback`` lags ``running``, and a level sensor's register
+# is raw while its state is in engineering units, so neither qualifies. A new pair is added here,
+# to the spec table and to the mapping test together.
+EXACT_PORT_STATES: dict[tuple[str, str], str] = {("level_switch", "output"): "active"}
+
+
+def exact_state_bindings(spec: PlantSpec) -> dict[str, str]:
+    """Input tag -> state signal (``<id>.<state>``) that equals it whenever no fault is active."""
+    bindings: dict[str, str] = {}
+    for component in spec.components:
+        bind = getattr(component, "bind", None)
+        if bind is None:
+            continue
+        for port, tag in bind.model_dump().items():
+            state = EXACT_PORT_STATES.get((component.type, port))
+            if state is not None and tag is not None:
+                bindings[tag] = f"{component.id}.{state}"
+    return bindings
 
 
 def _steps(seconds: float, step_ms: int) -> int:
@@ -79,6 +102,7 @@ class SimulationEngine:
         self._overrides: dict[str, IoValue] = {}
         self._schedule: defaultdict[int, list[_SetInput | _FaultEdge]] = defaultdict(list)
         self._faulted: set[str] = set()
+        self._actual: dict[str, str] = {}
         self.events: list[ActionEvent | FaultEvent] = []
         self._build_schedule()
         self._names = [point.tag for point in spec.io] + [n for n, _, _ in spec.state_signals()]
@@ -105,6 +129,10 @@ class SimulationEngine:
                 if end < self.sample_count:
                     self._schedule[end].append(_FaultEdge(fault_id, on=False))
             self._faulted |= self._signals_touched(fault_id)
+            if isinstance(fault, StuckSensorFault):
+                actual = exact_state_bindings(self.plant.spec).get(fault.target)
+                if actual is not None:
+                    self._actual[fault.target] = actual
 
     def _signals_touched(self, fault_id: str) -> set[str]:
         fault = self.plant.spec.fault(fault_id)
@@ -237,6 +265,7 @@ class SimulationEngine:
                     iec_location=point.iec_location,
                     unit=point.unit,
                     faulted=point.tag in self._faulted,
+                    actual_signal=self._actual.get(point.tag),
                     values=list(self._values[point.tag]),
                 )
             )

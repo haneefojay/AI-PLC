@@ -102,3 +102,15 @@ def test_different_assertion_results_are_reported() -> None:
 def test_a_different_scenario_is_reported() -> None:
     problems = compare_traces(_base(), _base().model_copy(update={"scenario": "other"}))
     assert problems == ["scenario: 'normal' vs 'other'"]
+
+
+def test_a_different_actual_signal_is_reported() -> None:
+    """``actual_signal`` is part of the signal list (trace-format.md §5 rule 1, §7)."""
+    signals = [
+        signal.model_copy(update={"actual_signal": "M1.running"})
+        if signal.name == "RUN_FB"
+        else signal
+        for signal in _base().signals
+    ]
+    problems = compare_traces(_base(), _base().model_copy(update={"signals": signals}))
+    assert problems == ["signal lists differ"]

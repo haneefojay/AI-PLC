@@ -31,6 +31,13 @@ class TraceSignal(_Model):
     iec_location: str | None
     unit: str | None
     faulted: bool = Field(description="True when an active fault overrides or freezes it.")
+    actual_signal: str | None = Field(
+        default=None,
+        description=(
+            "On a faulted signal, the state signal that carries what it should have read "
+            "(trace-format.md §7); null otherwise."
+        ),
+    )
     values: list[bool | int | float] = Field(description="One value per entry of `t_ms`.")
 
 

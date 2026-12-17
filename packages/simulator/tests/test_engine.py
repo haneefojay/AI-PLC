@@ -103,6 +103,10 @@ def test_stuck_sensor_overrides_the_plant() -> None:
     assert set(trace.signal("LS_HIGH").values) == {False}
     assert trace.signal("LS_HIGH").faulted
     assert not trace.signal("LS_LOW").faulted
+    # The switch's own state still shows what the tag should have read (trace-format.md §7).
+    assert trace.signal("LS_HIGH").actual_signal == "LSH.active"
+    assert True in trace.signal("LSH.active").values
+    assert [s.name for s in trace.signals if s.actual_signal] == ["LS_HIGH"]
     assert trace.events[0].model_dump() == {"t_ms": 0, "type": "fault_on", "fault": "stuck-high"}
 
 
@@ -117,6 +121,8 @@ def test_sensor_failure_reads_the_raw_limit_from_its_start() -> None:
     assert 950 <= level[99] <= 1050  # 10 L in 100 L (0..10000), with ±0.5 % noise
     assert set(level[100:]) == {0}  # wire break from 5 s
     assert trace.signal("LEVEL").faulted
+    # Raw register vs engineering units: no exact state to show (trace-format.md §7).
+    assert all(signal.actual_signal is None for signal in trace.signals)
 
 
 def test_jammed_actuator_freezes_the_component() -> None:
@@ -133,6 +139,7 @@ def test_jammed_actuator_freezes_the_component() -> None:
     assert set(trace.signal("P1.running").values) == {False}
     assert trace.signal("T1.level_l").values[-1] == 10
     assert trace.signal("P1.running").faulted
+    assert all(signal.actual_signal is None for signal in trace.signals)
 
 
 def test_estop_fault_presses_and_releases() -> None:
@@ -145,6 +152,29 @@ def test_estop_fault_presses_and_releases() -> None:
     # Active-low E-stop: pressed reads FALSE from 8 s for 3 s.
     assert edges(trace.signal("ESTOP").values) == [(160, False), (220, True)]
     assert [(e.t_ms, e.type) for e in trace.events] == [(8000, "fault_on"), (11000, "fault_off")]
+    assert all(signal.actual_signal is None for signal in trace.signals)
+
+
+def test_a_stuck_feedback_contact_names_no_actual_signal() -> None:
+    """Run feedback lags ``running`` by its delay, so it has no exact state (trace-format.md §7)."""
+    document = yaml.safe_load((ROOT / "plants/motor-start-stop/plant.yaml").read_text())
+    document["faults"].append(
+        {
+            "id": "stuck-feedback",
+            "type": "stuck_sensor",
+            "description": "Run feedback stuck at FALSE.",
+            "target": "RUN_FB",
+            "value": False,
+        }
+    )
+    document["scenarios"] = [
+        {"id": "normal", "description": "x", "duration_s": 10, "faults": ["stuck-feedback"]}
+    ]
+    document["assertions"] = []
+    document.pop("reference", None)
+    trace = run_soft(load_plant_document(document), "normal", idle)
+    assert trace.signal("RUN_FB").faulted
+    assert all(signal.actual_signal is None for signal in trace.signals)
 
 
 def test_the_seed_makes_noise_reproducible() -> None:

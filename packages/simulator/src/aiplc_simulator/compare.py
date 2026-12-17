@@ -71,8 +71,8 @@ def compare_traces(reference: Trace, other: Trace) -> list[str]:
         changed = sorted(set(results_a) ^ set(results_b))
         problems.append(f"assertion results differ: {changed}")
 
-    names_a = [(s.name, s.type) for s in reference.signals]
-    names_b = [(s.name, s.type) for s in other.signals]
+    names_a = [(s.name, s.type, s.actual_signal) for s in reference.signals]
+    names_b = [(s.name, s.type, s.actual_signal) for s in other.signals]
     if names_a != names_b:
         problems.append("signal lists differ")
         return problems
