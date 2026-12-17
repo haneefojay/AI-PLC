@@ -379,8 +379,10 @@ in sync. These views become the live panes of every run.
 
 ## Scope
 
-- Plant symbol library (SVG, simplified P&ID style): tank with level fill, pump, valve, motor,
-  sensor, float switch, conveyor placeholder; state by fill and label, never colour alone.
+- Plant symbol library (SVG, simplified P&ID style): one symbol per `plant.schema.json` diagram
+  symbol (tank with level fill, pump, valve, motor, level switch, level sensor, pushbutton,
+  selector, E-stop, lamp); state by fill and label, never colour alone. (The conveyor
+  placeholder was dropped on 17 Dec: no schema symbol exists yet; see Deferred items.)
 - `<PlantView>` rendered from a `plants.v1` definition (layout hints in the definition).
 - `<TraceViewer>`: logic-analyser style, digital signals as steps, analog as lines, shared time
   axis, cursor showing every value, zoom and pan, virtualised for long traces.
@@ -390,7 +392,8 @@ in sync. These views become the live panes of every run.
 
 ## References
 
-[`ai-plc-ui` §5.4–5.5](../../.claude/skills/ai-plc-ui/SKILL.md) · `plants.v1`, `trace.v1` (B2)
+[`ai-plc-ui` §5.4–5.5](../../.claude/skills/ai-plc-ui/SKILL.md) · `plants.v1`, `trace.v1` (B2) ·
+[Interface design §11](../design/spec.md) (mockup `docs/design/mockups/plants.html`)
 
 ## Backend dependencies
 
@@ -453,6 +456,9 @@ B2's seed plants and reference traces.
 ## Deferred items
 
 - Plant layout editing (B10/F10 only shows composed plants, no free drawing).
+- Conveyor symbol: until a conveyor component and diagram symbol are added to
+  `plant.schema.json` (a bottling-line stretch plant, or B10).
+- Plant-time display scaling ("minutes of plant time"): until `plants.v1` carries a time scale.
 
 ---
 

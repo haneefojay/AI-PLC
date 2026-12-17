@@ -580,6 +580,27 @@ B1's adapter and test plant.
   - Faster-than-real-time mode (stays deferred; revisit after B4 measurements).
   - Selector actions use `set` on an operator input; no dedicated selector component yet.
 
+## Post-completion gap closure (2026-12-17, from F2)
+
+- **What a faulted signal should have read.** F2's trace viewer draws a dashed "should have read"
+  line on a faulted signal, and that must come from the simulator, not from the viewer guessing
+  the plant's bindings. Added in F2's branch (`feature/f2-plant-trace-viewer`) at the
+  developer's request, under the "right result comes first" rule (AGENTS.md Part 4):
+  - `trace-format.md` §7 and `schemas/trace.schema.json`: optional `signals[].actual_signal`,
+    set only for a `stuck_sensor` fault on an input bound to a component port whose state equals
+    the tag sample for sample (today only `level_switch` `output` → `<id>.active`). Absent for
+    E-stop, jammed actuators, motor and pump feedback (it lags `running`) and analog sensors (raw
+    register vs engineering units). Additive: older traces stay valid `trace.v1`.
+  - Engine table `EXACT_PORT_STATES`; the comparator treats `actual_signal` as part of the signal
+    list. Tests: engine cases for every fault type, the comparator, schema examples, and a mapping
+    proof over the committed traces (in every scenario without faults, each tag equals its state
+    at every sample).
+  - Simulator 0.3.0. All seven reference traces regenerated with `aiplc-sim regen-reference` on
+    strucpp 1.0.0 and OpenPLC Runtime v4.4.1 in a cloud session (Docker started there; compiler
+    image built with `EXTRA_CA`); `make integration` passed (13 tests, 8 min). Only
+    `tank-fill-drain/stuck-high-switch` names an `actual_signal` (`LS_HIGH` → `LSH.active`).
+  - `make openapi`: the `Trace` schema gains the field; TS contracts regenerated.
+
 ---
 
 # B3 — Accounts, Organisations & Projects

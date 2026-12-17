@@ -24,7 +24,8 @@ browser and choose the screen with query parameters:
 | --- | --- | --- |
 | `mockups/workspace.html` | `screen` | `spec`, `verify` (default), `review`, `deploy` |
 | `mockups/playground.html` | `state` | `empty`, `idle`, `typing`, `compiling`, `clean`, `errors` (default), `warnings`, `eof`, `ratelimited`, `unavailable`, `timeout`, `offline`, `readonly`, `diff` |
-| both | `theme` | `light` (default), `dark` |
+| `mockups/plants.html` | `screen`, `scenario`, `t`, `tab`, and `zoom`, `playing`, `offline`, `trace` | See §11.1 |
+| all | `theme` | `light` (default), `dark` |
 
 Example: `workspace.html?screen=review&theme=dark`. Screenshots of every screen at 1440×900 in both
 themes, and the key screens at 1280×900, are in `screenshots/` (WebP).
@@ -206,7 +207,8 @@ A8's failure window.
   outputs drawn in `energised` with a light fill; a signal with an injected fault shows the warning
   icon on its chip and a dashed "what it should have read" ghost. The failure window is tinted
   `danger-surface` from the deadline, with a `danger` edge and a label ("T#8m limit"). Cursor with a
-  time readout; zoom buttons; time axis in minutes of plant time.
+  time readout; zoom buttons; time axis in seconds of trace time (`trace.v1` records wall-clock
+  time; plant-time display scaling is deferred, §11.9). The mockup's minutes are illustrative.
 - **Plant** (F2 component): P&ID-style symbols at the trace cursor. Tank level by fill plus a
   percentage; pumps filled `energised-surface` with a magenta outline and the word "running" when
   on; an overflowing tank gets a `danger` outline and "100 % · overflow"; an injected fault gets a
@@ -306,6 +308,10 @@ nothing. Examples are fixtures shipped with the web app; they open read-only.
 | `Ctrl Enter` | Composer | Send to the agent |
 | Arrow keys, `Enter` | Trees, problems, assertions | Move, open |
 | `Esc` | Dialogs, popovers; dock | Close; from the dock, return to the editor |
+| `Space` | Playback controls, trace | Play / pause (§11) |
+| `←` / `→`, `Shift ←` / `Shift →` | Trace, time slider | Cursor one step / one second |
+| `Home` / `End` | Trace, time slider | Cursor to start / end |
+| `+` / `−` / `0` | Trace | Zoom in / out around the cursor / fit the whole trace |
 | `?` (when not typing) | Anywhere | Keyboard shortcuts sheet |
 
 No shortcuts for confirm spec, approve, deploy or anything that touches hardware. Every shortcut is
@@ -391,3 +397,153 @@ Haneef approved every recommendation in the review of draft 1:
 | Ladder tab | Hidden until F6 builds the ladder view (unavailable actions are not offered) |
 
 The mockups and screenshots here show these decisions; earlier drafts are not kept.
+
+## 11. F2 in detail: `/plants`
+
+**Status:** Proposed, 2026-12-17, for Haneef's approval. Mockup: `mockups/plants.html`
+(screenshots `screenshots/plants-*.webp`). It is drawn from the real `plants.v1` responses and
+reference traces of `tank-fill-drain`. Everything here traces to the F2 roadmap scope,
+[`plants.md`](../specs/plants.md), [`plant-format.md`](../specs/plant-format.md) and
+[`trace-format.md`](../specs/trace-format.md); where it adds behaviour, the spec is named.
+
+The plant screens are where engineers learn a plant before they verify against it, and the parts
+are the same ones F4 reuses in the evidence dock: `PlantView`, `TraceViewer` and `PlaybackControls`
+are built once, and the dock's "Trace & plant" tab composes them.
+
+### 11.1 Mockup parameters
+
+| Parameter | Values |
+| --- | --- |
+| `screen` | `catalogue`, `catalogue-loading`, `catalogue-error`, `catalogue-empty`, `detail` (default), `detail-loading`, `notfound` |
+| `scenario` | `normal` (default), `stuck-high-switch`, `estop-mid-fill`, `sensor-failure` |
+| `t` | Cursor time in seconds (each scenario has a telling default) |
+| `tab` | `io` (default), `scenarios`, `assertions` |
+| `zoom=1`, `playing=1`, `offline=1`, `trace=error` | Zoomed view around the cursor; playing; offline with cached data; trace failed to load |
+
+### 11.2 Catalogue: `/plants`
+
+A page title and one sentence, then a table (not cards): plant name and id, description, I/O
+count, scenarios with their lengths (mono ids), version hash (short, full on hover). A row opens the
+plant. The catalogue response carries no fault list, so fault cases are marked on the detail page,
+not here.
+
+| State | Shown |
+| --- | --- |
+| Loading | Three skeleton rows in the table's shape |
+| Error | `ErrorState`: what happened, code, copyable request id, Retry (network and 5xx are retryable) |
+| Empty | "No plants loaded", that the API loads them from `plants/` at start-up, and how to add one |
+| Offline | The cached list with the offline indicator in the header and status bar; `ErrorState` if nothing is cached |
+
+### 11.3 Plant detail: `/plants/[id]?scenario=<id>`
+
+Top to bottom, at 1440 × 900:
+
+1. **Plant header** (56): name, id, version hash chip; description clamped to two lines; on the
+   right the provenance of the trace being played (golden program hash, compiler, runtime and
+   simulator versions, from `trace.provenance`).
+2. **Playback bar** (40): scenario select (fault cases carry the warning triangle), to start,
+   play/pause (the one primary button on the page), previous and next step, speed (0.25×, 0.5×,
+   1×, 2×, 4×), the time slider with fault edges marked on its track, "t / duration s", and the
+   recorded result of the golden program ("Golden passed · 9 of 9", success; a failed result would
+   be `danger`). The scenario is in the URL, so a link opens the same run.
+3. **Plant and trace** (400): `PlantView` (520 wide; 440 at ≤ 1360) beside `TraceViewer`.
+4. **Tabs** (rest): **I/O map**, **Scenarios and faults**, **Assertions**, each with a count.
+5. **Status bar**: connection, playing or paused with scenario and cursor time, `plants.v1`, plant
+   id and version, compiler, runtime.
+
+The cursor is the one shared state: plant, trace rows, I/O table values and the status bar all
+show the sample at the cursor. Playback moves the cursor at the chosen speed; scrubbing or arrow
+keys move it by hand and pause playback.
+
+| State | Shown |
+| --- | --- |
+| Loading | Skeletons in the header, bar, plant and ten trace rows |
+| Plant not found (404) | `ErrorState` "No plant called `x`", code and request id, "All plants" (not retryable) |
+| Scenario not found (404) | The plant loads; the trace area shows `ErrorState` with the scenario list to pick from |
+| Trace failed | The definition and tabs stay; the trace area shows `ErrorState` with Retry |
+| Offline | Banner: the plant and this scenario's trace are kept in the browser and still play; other scenarios need the API |
+
+### 11.4 `PlantView`
+
+Drawn from `definition.diagram`: items at their `x`, `y` in the declared canvas, `pipe` links as
+solid orthogonal lines, `signal` links dashed. One symbol per diagram symbol in
+`plant.schema.json`; each shows its state as shape or fill **and** words:
+
+| Symbol | State shown |
+| --- | --- |
+| `tank` | Liquid fill (`sunken`) to the level, "57.6 %" and litres inside the top; level-switch set points as ticks with their %; overflow: `danger` outline and "100 % · overflow" |
+| `valve` | Open: `energised` outline and fill, "open · 6.0 L/s"; travelling: "opening 40 %"; closed: neutral, "closed" |
+| `pump`, `motor` | Running: `energised`, "running · 8.0 L/s"; otherwise "off" |
+| `level_switch` | Its tag in the plate; "LS high · reads FALSE" (what the PLC reads) |
+| `level_sensor` | "LT"; the reading in % |
+| `pushbutton`, `selector` | Pressed: heavier outline and `sunken` fill, "pressed"; "released" |
+| `estop` | Pressed: `danger` ring and "PRESSED"; "released". Active-low wiring is read from the I/O map |
+| `lamp` | On: `energised`, "on"; "off" |
+
+**Faults.** A device whose input, component or E-stop is the target of a fault active at the cursor
+gets a dashed `warning` frame, "FAULT INJECTED" and what the fault does ("stuck at FALSE", "wire
+break, reads 0 %", "jammed", "pressed by the scenario"). When the faulted signal names an
+`actual_signal` (`trace-format.md` §7) and it differs, the frame adds "should read TRUE". The panel
+header counts faults active at the cursor.
+
+**Text equivalent.** The SVG has `role="img"` and an accessible name listing every device and its
+state at the cursor, faults included. No animation: flow is shown by the `energised` device and
+the flow figure, so reduced motion changes nothing here.
+
+### 11.5 `TraceViewer`
+
+- Two event lanes on top: **Faults** (a dashed `warning` band from `fault_on` to `fault_off`, or
+  to the end, labelled with the fault id) and **Operator** (a tick and the tag at each press or set).
+- Then signals in trace order, grouped **Inputs and outputs** and **Plant state**, with sticky
+  group headers. Each row: tag chip with IEC address (tag only at ≤ 1360; plant state names in
+  mono `fg-muted`), the **value at the cursor** (mono, tabular; INT with scale shows raw and
+  engineering value), and the waveform.
+- BOOL as steps. Outputs draw their TRUE runs with an `energised` top edge and a light
+  `energised-surface` fill; FALSE stays neutral. INT and REAL as lines over their range (scale from
+  the I/O map, 0–100 for %, capacity for litres, otherwise the trace's own range).
+- A faulted signal shows the warning icon on its chip. If it names an `actual_signal`, that signal
+  is drawn in the same row as a dashed `fg-muted` line, the header legend shows "– – should have
+  read", and the row's accessible description says so. Nothing is drawn for faults without one.
+- Assertion failure windows (`assertions[].failures`) as a flat `danger-surface` tint with a
+  `danger` edge (§9.4). Golden traces all pass, so F2 shows none; F4 reuses this.
+- Cursor: a vertical line through every row and its time in a chip on the axis. Time axis in
+  seconds. Zoom in, out and fit; view range shown in the header. Long traces are decimated to the
+  pixel width (minimum and maximum per pixel, every BOOL edge kept), and rows are virtualised.
+- Keyboard: the plot is one tab stop; arrows move the cursor (§7), `+` `−` `0` zoom.
+- One data interface for playback and live runs: the viewer reads from a trace store that is
+  filled once from a `trace.v1` document or appended in chunks of the same signal entries (F4).
+  Live mode keeps the cursor on the newest sample until the user moves it.
+
+### 11.6 Tabs
+
+- **I/O map**: tag chip, type, direction, Modbus table, address and function code, role (operator,
+  plant, E-stop active low, actuator, indicator), scale, description, and the value at the cursor;
+  a faulted row has a `warning` edge and a "FAULT INJECTED" badge.
+- **Scenarios and faults**: scenarios (id, what happens, length, fault badges, operator actions
+  with times, Play) and faults (id, type, target, effect, when, scenarios using it).
+- **Assertions**: plant assertions (id, rule, expression, scenarios, result in the selected
+  scenario, checks), then **Fixed safety rules** with a lock and "Applied to every run · cannot be
+  edited or removed", each with the expression evaluated for the selected scenario
+  (`safety_rules[].expressions`). Results come from the trace. A rule with 0 checks says
+  "0 · not triggered" next to its result so a vacuous pass is not mistaken for a tested one. Rules
+  that do not apply to the scenario say "Not in this scenario". Interlocks are listed under the
+  table with their reasons.
+
+### 11.7 Layout at 1024
+
+The same order. Plant panel 440, trace name column 104 (tag only), value column 64; the header's
+sample count is hidden. The time slider shrinks first.
+
+### 11.8 What F2 does not show
+
+No editing of plants or layouts (B10/F10), no running of programs (F4), no draft label (no
+generated code is shown; golden programs are reference programs).
+
+### 11.9 Decisions (2026-12-17)
+
+| Question | Decision |
+| --- | --- |
+| Time axis | Seconds of trace time; plant-time display scaling deferred until `plants.v1` carries a scale |
+| Conveyor symbol | Deferred until a conveyor component and diagram symbol are in `plant.schema.json` |
+| Fault ghost | Built, from `actual_signal` only (`trace-format.md` §7), labelled "should have read" |
+| Screen design | This section and the mockup, approved before screens are built |
