@@ -81,7 +81,7 @@ tools follow the same steps by hand.
 | `B1`              | **COMPLETE** on `feature/b1-plc-toolchain` (17 Dec; `toolchain.v1` published, ADR-0004 accepted, ADR-0003 validated; started before B0's laptop check, deviation recorded) |
 | `F1`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P1 passes against the real compiler, live test in CI) |
 | `B2`              | **COMPLETE**: merged to `main` (PR #8) (17 Dec; `plants.v1` and `trace.v1` published; goldens pass and known-bads fail on the real runtime; E-stop budget deviation recorded) |
-| `F2`              | **COMPLETE** on `feature/f2-plant-trace-viewer` (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
+| `F2`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -352,7 +352,7 @@ reference plant, hardware deployment, and the §5 matrix.
 1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **Open the F2 pull request** from `feature/f2-plant-trace-viewer` and merge it once reviewed.
+2. **F2 merged to `main`** by fast-forward at Haneef's request (17 Dec); CI runs on the push.
 3. **Next phase: B3** (Accounts, Organisations & Projects), in a new session. Write and accept
    its gating ADRs first: ADR-0013 and ADR-0014 (ADR-0010 is accepted).
 4. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
