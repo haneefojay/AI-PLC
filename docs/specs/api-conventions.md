@@ -10,7 +10,8 @@
   additive changes (new optional fields, new endpoints) do not.
 - Operational endpoints are unversioned: `GET /health` (liveness) and `GET /ready` (readiness,
   added in B3: `200 {"status": "ready", "checks": {"database": "ok", "redis": "ok"}}`, or
-  `503 service_unavailable` with the failing checks in `details`).
+  `503 service_unavailable` with one `details` entry per failing check,
+  `{"check": "database", "status": "unavailable"}`).
 - Resource paths are plural nouns in kebab-case (`/v1/plant-components`); identifiers are path
   segments (`/v1/runs/{run_id}`); actions that are not CRUD are sub-resources
   (`POST /v1/runs/{run_id}/cancel`).

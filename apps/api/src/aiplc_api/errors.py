@@ -125,6 +125,25 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
+_RESPONSE_DESCRIPTIONS = {
+    400: "The link is invalid or has expired (`invalid_token`)",
+    401: "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+    403: "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+    404: "Not found (also: another organisation's resource)",
+    409: "Conflicts with the current state",
+    422: "Invalid input, including password rules",
+    429: "Too many attempts; see Retry-After",
+}
+
+
+def responses_for(*codes: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI ``responses`` entries for a route's error statuses, all with the envelope."""
+    return {
+        code: {"model": ErrorResponse, "description": _RESPONSE_DESCRIPTIONS[code]}
+        for code in codes
+    }
+
+
 class ErrorNormalizationMiddleware:
     """Rewrite non-JSON error responses produced below the exception handlers.
 

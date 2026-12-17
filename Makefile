@@ -1,7 +1,7 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down api worker web lint format typecheck test e2e openapi contracts check \
+.PHONY: help setup services services-down migrate seed api worker web lint format typecheck test e2e openapi contracts check \
 	compiler-image plc-certs plc-up plc-down integration
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
@@ -19,8 +19,14 @@ setup:           ## Install dependencies and Git hooks
 	pnpm install
 	./scripts/setup-git-hooks.sh
 
-services:        ## Start Postgres and Redis
+services:        ## Start Postgres, Redis and Mailpit
 	docker compose up -d --wait
+
+migrate:         ## Apply database migrations (Alembic)
+	cd packages/core && uv run alembic upgrade head
+
+seed:            ## Create demo data (idempotent; never in production)
+	uv run python -m aiplc_api.seed
 
 services-down:   ## Stop local services
 	docker compose down

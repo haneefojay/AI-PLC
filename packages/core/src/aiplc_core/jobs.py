@@ -227,8 +227,11 @@ def create_redis_queue(settings: Settings, *, stream: str = STREAM) -> TaskiqJob
     return TaskiqJobQueue(broker, RedisDeadLetterSink(settings.redis_url))
 
 
-def create_memory_queue(sink: DeadLetterSink | None = None) -> TaskiqJobQueue:
-    broker = InMemoryBroker(propagate_exceptions=False)
+def create_memory_queue(
+    sink: DeadLetterSink | None = None, *, await_inplace: bool = False
+) -> TaskiqJobQueue:
+    """Tests and local tools: jobs run in this process (inline with ``await_inplace``)."""
+    broker = InMemoryBroker(propagate_exceptions=False, await_inplace=await_inplace)
     return TaskiqJobQueue(broker, sink or MemoryDeadLetterSink())
 
 
