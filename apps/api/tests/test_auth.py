@@ -504,6 +504,27 @@ def test_mfa_enable_rotates_the_session(harness: Harness) -> None:
     assert client.get("/v1/me").status_code == 200
 
 
+def assert_rotated(harness: Harness, client: TestClient, before: str) -> None:
+    assert client.cookies["zl_session"] != before
+    assert client.get("/v1/me").status_code == 200
+    stale = harness.browser()
+    stale.cookies.set("zl_session", before)
+    assert stale.get("/v1/me").status_code == 401
+
+
+def test_reauthentication_and_mfa_disable_rotate_the_session(harness: Harness) -> None:
+    client = harness.user("ada@example.com")
+    enable_totp(harness, client)
+
+    before = client.cookies["zl_session"]
+    assert client.post("/v1/auth/reauthenticate", json={"password": PASSWORD}).status_code == 204
+    assert_rotated(harness, client, before)
+
+    before = client.cookies["zl_session"]
+    assert client.delete("/v1/auth/mfa/totp").status_code == 204
+    assert_rotated(harness, client, before)
+
+
 # --- me -----------------------------------------------------------------------------------
 
 

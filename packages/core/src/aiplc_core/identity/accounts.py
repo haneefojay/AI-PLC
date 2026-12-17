@@ -478,7 +478,8 @@ class AccountService:
         password: str | None,
         code: str | None,
         meta: RequestMeta,
-    ) -> None:
+    ) -> str:
+        """Returns the rotated session token (ASVS 5.0 V7.2.4: re-authentication rotates)."""
         key = str(user.id)
         await self._check_block("reauth_user", key)
         db = uow.session
@@ -495,8 +496,10 @@ class AccountService:
                 "The password is incorrect." if method == "password" else "The code is incorrect."
             )
         await self._limiter.clear_failures("reauth_user", key)
+        token = await self._sessions.rotate(db, session)
         self._sessions.mark_recent_auth(session)
         record(
             db, AuditType.REAUTHENTICATED, meta, actor_user_id=user.id, details={"method": method}
         )
         await uow.commit()
+        return token

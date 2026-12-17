@@ -289,12 +289,19 @@ async def change_password(
     responses=responses_for(401, 422, 429),
 )
 async def reauthenticate(
-    body: ReauthenticateRequest, auth: AuthDep, services: ServicesDep, uow: UowDep, meta: MetaDep
+    body: ReauthenticateRequest,
+    auth: AuthDep,
+    response: Response,
+    services: ServicesDep,
+    settings: SettingsDep,
+    uow: UowDep,
+    meta: MetaDep,
 ) -> None:
     """Confirm the password (or a TOTP code) to unlock step-up actions for 10 minutes."""
-    await services.accounts.reauthenticate(
+    token = await services.accounts.reauthenticate(
         uow, session=auth.session, user=auth.user, password=body.password, code=body.code, meta=meta
     )
+    set_session_cookie(response, settings, token, auth.session.absolute_expires_at)
 
 
 # --- sessions ------------------------------------------------------------------------------
@@ -417,12 +424,19 @@ async def mfa_totp_confirm(
     "/mfa/totp", status_code=status.HTTP_204_NO_CONTENT, responses=responses_for(401, 403, 409)
 )
 async def mfa_totp_disable(
-    auth: RecentAuthDep, services: ServicesDep, db: DbDep, meta: MetaDep
+    auth: RecentAuthDep,
+    response: Response,
+    services: ServicesDep,
+    settings: SettingsDep,
+    db: DbDep,
+    meta: MetaDep,
 ) -> None:
     if not await services.mfa.disable(db, auth.user.id):
         raise ConflictError("Two-step verification is not on.")
+    token = await services.sessions.rotate(db, auth.session)
     record(db, AuditType.MFA_DISABLED, meta, actor_user_id=auth.user.id)
     await db.commit()
+    set_session_cookie(response, settings, token, auth.session.absolute_expires_at)
 
 
 @router.post("/mfa/recovery-codes", responses=responses_for(401, 403, 409))

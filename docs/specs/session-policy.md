@@ -33,9 +33,10 @@ matters. The high-impact actions are protected separately and do not rely on the
 - **Cookie protections.** The token is opaque, random and stored only as a hash; the cookie is
   `HttpOnly` (unreadable by scripts), `Secure`, `SameSite=Lax` and `__Host-` prefixed in
   production (bound to the exact origin). State-changing requests also pass an `Origin` check.
-- **Rotation.** A new token is issued at sign-in, after MFA, when the active organisation
-  changes, on a password change and when MFA is turned on, so a token seen before a privilege
-  change is useless after it.
+- **Rotation.** A new token is issued at sign-in, after MFA, on re-authentication (step-up),
+  when the active organisation changes, on a password change and when MFA is turned on or off,
+  so a token seen before an authentication or privilege change is useless after it
+  (ASVS 5.0 V7.2.4).
 - **Revocation.** A password change revokes every other session; a password reset revokes all
   of them. Users can list their sessions (device, IP, last activity) and revoke any one, or all
   others, at any time. Sign-out revokes on the server, not only in the browser.

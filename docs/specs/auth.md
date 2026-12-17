@@ -139,7 +139,7 @@ recent authentication and sends the same notice.
 
 | Method and path | Session | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `POST /v1/auth/reauthenticate` | yes | exactly one of `password` or `code` (TOTP, only when MFA is on) | `204` | `401 invalid_credentials`, 422, 429 |
+| `POST /v1/auth/reauthenticate` | yes | exactly one of `password` or `code` (TOTP, only when MFA is on) | `204`, session rotated | `401 invalid_credentials`, 422, 429 |
 
 Actions marked **step-up** below, and later approving a program and deploying to hardware (B9),
 need a password or TOTP entry within the last 10 minutes on this session. Otherwise they answer
@@ -164,7 +164,7 @@ password, calls `reauthenticate` and repeats the action.
 | `GET /v1/auth/mfa` | yes | none | `200 {"totp_enabled": bool, "recovery_codes_remaining": int}` | none |
 | `POST /v1/auth/mfa/totp/setup` | step-up | none | `200 {"secret": "BASE32…", "otpauth_uri": "otpauth://totp/Zoralogic:…"}` | `409 conflict` (already enabled) |
 | `POST /v1/auth/mfa/totp/confirm` | step-up | `code` | `200 {"recovery_codes": ["xxxx-xxxx-xxxx", … 10]}`, session rotated | `401 invalid_credentials`, `409 conflict` (no setup pending) |
-| `DELETE /v1/auth/mfa/totp` | step-up | none | `204` | `409 conflict` (not enabled) |
+| `DELETE /v1/auth/mfa/totp` | step-up | none | `204`, session rotated | `409 conflict` (not enabled) |
 | `POST /v1/auth/mfa/recovery-codes` | step-up | none | `200 {"recovery_codes": [...]}`, older codes revoked | `409 conflict` (not enabled) |
 
 TOTP: RFC 6238, SHA-1, 6 digits, 30-second step, one step of clock drift accepted either way. A
