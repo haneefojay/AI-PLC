@@ -4,13 +4,15 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ApiPanel } from "@/components/workspace/api-panel";
 
 import { ApiStatus } from "./api-status";
 import { AppShell } from "./app-shell";
 import { StatusBar, StatusBarButton, StatusBarItem } from "./status-bar";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/plants",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 
 function wrap(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -23,6 +25,28 @@ function wrap(children: ReactNode) {
 
 function mockFetch(impl: () => Promise<Response>) {
   vi.stubGlobal("fetch", vi.fn(impl));
+}
+
+/** /health answers; /v1/me says nobody is signed in. */
+function mockSignedOutApi() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: Request) =>
+      new URL(input.url).pathname.endsWith("/v1/me")
+        ? Response.json(
+            {
+              error: {
+                code: "unauthorized",
+                message: "Sign in to continue.",
+                retryable: false,
+                request_id: "r",
+              },
+            },
+            { status: 401 },
+          )
+        : Response.json({ status: "ok", version: "0.1.0" }),
+    ),
+  );
 }
 
 afterEach(() => {
@@ -66,35 +90,28 @@ describe("ApiStatus", () => {
   });
 });
 
-describe("ApiPanel", () => {
-  it("renders an API failure through the shared error state", async () => {
-    mockFetch(async () => {
-      throw new TypeError("Failed to fetch");
-    });
-    render(wrap(<ApiPanel />));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("API check failed");
-    expect(alert).toHaveTextContent("network_error");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-  });
-});
-
 describe("AppShell", () => {
-  it("has a skip link to the main region and a labelled primary navigation", () => {
-    mockFetch(async () => Response.json({ status: "ok", version: "0.1.0" }));
+  it("has a skip link to the main region and a labelled primary navigation", async () => {
+    mockSignedOutApi();
     render(wrap(<AppShell>content</AppShell>));
     const skip = screen.getByRole("link", { name: "Skip to main content" });
     expect(skip).toHaveAttribute("href", "#main-content");
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Workspace" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Playground" })).toHaveAttribute("href", "/playground");
+    expect(screen.getByRole("link", { name: "Plants" })).toHaveAttribute("aria-current", "page");
+    // Signed out: only public sections are offered.
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in",
+    );
+    expect(screen.queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Playground" })).not.toBeInTheDocument();
   });
 });
 
 describe("AppShell status bar slot", () => {
   it("renders the status bar below the main region, as the contentinfo landmark", () => {
-    mockFetch(async () => Response.json({ status: "ok", version: "0.1.0" }));
+    mockSignedOutApi();
     render(
       wrap(
         <AppShell statusBar={<StatusBar start={<StatusBarItem>Online</StatusBarItem>} />}>

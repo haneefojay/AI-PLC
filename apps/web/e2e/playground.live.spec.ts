@@ -1,16 +1,19 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+
+import { SEED_PASSWORD, signInAsSeedUser, test } from "./fixtures/auth";
 
 // The playground against the real compiler (roadmap P1: diagnostics come from STruC++, never a
 // client-side guess). Runs only when AIPLC_API_URL names a running API with the compiler image,
 // and the web build proxies /api to it (AIPLC_API_ORIGIN at build time, default
-// http://localhost:8000). The API must trust the test origin and, until F3 adds sign-in, allow
-// anonymous compiles: AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]' and
-// AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true.
+// http://localhost:8000). The API must trust the test origin
+// (AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]'); compiles need a session, so the specs sign
+// in as the seed user (AIPLC_SEED_PASSWORD, fixtures/auth.ts).
 //
-//   AIPLC_API_URL=http://localhost:8000 pnpm test:e2e playground.live
+//   AIPLC_API_URL=http://localhost:8000 AIPLC_SEED_PASSWORD=... pnpm test:e2e playground.live
 
 const API_URL = process.env.AIPLC_API_URL;
 test.skip(!API_URL, "AIPLC_API_URL is not set: no real compiler to test against");
+test.skip(!SEED_PASSWORD, "AIPLC_SEED_PASSWORD is not set: no seed user");
 // Real compiles take about 2 s each and share one rate limit: run these one at a time.
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
@@ -37,9 +40,10 @@ async function editCopy(page: Page, title: string) {
   await expect(page.locator(".monaco-editor .view-lines").first()).toBeVisible();
 }
 
-test.beforeAll(async ({ request }) => {
-  const info = await request.get(`${API_URL}/v1/toolchain/info`);
-  expect(info.ok(), `GET ${API_URL}/v1/toolchain/info`).toBeTruthy();
+test.beforeEach(async ({ page }) => {
+  await signInAsSeedUser(page);
+  const info = await page.request.get("/api/v1/toolchain/info");
+  expect(info.ok(), "GET /api/v1/toolchain/info").toBeTruthy();
 });
 
 test("a typed error is marked on its line with the compiler's message, and clears when fixed", async ({

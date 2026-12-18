@@ -55,9 +55,8 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
   empty in development (a fixed development key is used, with a warning); production requires it.
 - **Seed.** `make seed` prints the demo user's password once (or uses `AIPLC_SEED_PASSWORD`)
   and the link of a pending invitation. Running it again changes nothing.
-- **Anonymous compiles (temporary).** Until F3 adds the sign-in screens,
-  `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true` (set in `.env.example`) lets the playground compile
-  without a session. Production refuses it.
+- **Compiles need a session.** Sign in (the seed user, or an account you register and verify
+  through Mailpit) before using the playground. The anonymous development flag was removed in F3.
 
 ### PLC toolchain (compiler and runtime)
 
@@ -97,7 +96,7 @@ make plc-down
 | Web production build | `pnpm build` |
 | Format everything | `make format` |
 | Web end-to-end tests (Playwright, production build) | `make e2e` (first run: `pnpm --filter @aiplc/web exec playwright install chromium`) |
-| Playground and plants against the real API (Playwright) | Build the compiler image, start the API with `AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]'` and `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true`, then `AIPLC_API_URL=http://localhost:8000 pnpm --filter @aiplc/web exec playwright test playground.live plants.live` (skipped when `AIPLC_API_URL` is unset; CI runs it in the Docker integration job) |
+| Live end-to-end tests against the real API (Playwright) | Build the compiler image; `make services migrate`; `AIPLC_SEED_PASSWORD=<any> make seed`; start the API with `AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]'` and `make worker`; then `AIPLC_API_URL=http://localhost:8000 AIPLC_SEED_PASSWORD=<same> pnpm --filter @aiplc/web exec playwright test live` (skipped when `AIPLC_API_URL` is unset; CI runs them in the Docker integration job). Sign-up and email checks read Mailpit at `AIPLC_MAILPIT_URL` (default http://localhost:8025) |
 | Playwright with an already-installed Chromium | Set `PLAYWRIGHT_CHROMIUM_PATH` to its executable |
 | Export the OpenAPI document and regenerate TypeScript contracts after API changes | `make openapi` (CI fails if either is stale) |
 
@@ -155,6 +154,7 @@ For a new module `<name>`:
 | `403 forbidden` "did not come from a trusted origin" | Use the web app's origin, or add yours to `AIPLC_TRUSTED_ORIGINS` |
 | Signed in, but the next request answers `401` over http | Set `AIPLC_SESSION_COOKIE_SECURE=false` locally (browsers drop Secure cookies on http) |
 | No email arrives in Mailpit | Run `make worker`; check `AIPLC_SMTP_HOST`/`AIPLC_SMTP_PORT` |
+| Live end-to-end tests answer `429 rate_limited` after several local runs | Registration (10 an hour) and sign-in (30 per 10 minutes) are limited per IP (auth spec §9). Wait, or clear the local counters: `docker compose exec redis sh -c "redis-cli --scan --pattern 'aiplc:rl:*' \| xargs -r redis-cli del"` |
 | `/ready` answers `503` | Its `details` name the failing check: start Postgres or Redis |
 | `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |
 | `compiler image aiplc/strucpp:1.0.0 is missing` | `make compiler-image` |

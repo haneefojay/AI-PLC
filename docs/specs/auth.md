@@ -224,7 +224,7 @@ Held in Redis, shared by every API process. A limited request answers `429 rate_
 | Password reset request | client IP · email address | 10 per hour · 3 per hour |
 | Verification email resend | user | 3 per hour |
 | Token submission (verify, reset confirm, invitation accept) | client IP | 30 per 10 minutes |
-| Compile (`toolchain.v1`) | user (IP while the anonymous development flag is on) | `AIPLC_COMPILE_RATE_LIMIT` per `AIPLC_COMPILE_RATE_WINDOW_SECONDS` |
+| Compile (`toolchain.v1`) | user | `AIPLC_COMPILE_RATE_LIMIT` per `AIPLC_COMPILE_RATE_WINDOW_SECONDS` |
 
 The client IP is the TCP peer, or the right-most address in `X-Forwarded-For` that is not one of
 `AIPLC_TRUSTED_PROXIES` when the peer is a trusted proxy (the Next.js server).
@@ -259,4 +259,59 @@ ids only, never email addresses or names.
 | `AIPLC_WEB_BASE_URL` | `http://localhost:3000` | Base of links in emails |
 | `AIPLC_SECRETS_KEY` | none (required in production) | 32 random bytes, base64url: encrypts TOTP secrets and queued email payloads |
 | `AIPLC_SMTP_*`, `AIPLC_MAIL_FROM` | Mailpit on localhost | Outgoing mail |
-| `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` | false | Temporary, development only, refused in production; removed in F3 |
+
+The temporary `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` development flag was removed in F3.
+
+## 12. The web app's side (F3)
+
+The web app holds no token and no auth logic beyond these rules
+([design spec §12](../design/spec.md#12-f3-in-detail-accounts-organisations-and-projects)).
+
+### 12.1 Protected routes
+
+Protected pages (`/projects`, `/settings`, `/playground` and everything below them) redirect to
+`/sign-in?next=<path>` before rendering when the browser has no session cookie (development
+`zl_session` or production `__Host-zl_session`). This is only a convenience: the API decides. Any
+API call that answers `401 unauthorized` clears the client state (§12.2) and sends the user to
+`/sign-in?next=<path>`. `next` is honoured only when it is a path on the same origin starting with a
+single `/`; anything else goes to `/projects`, so the parameter cannot be used as an open redirect.
+
+### 12.2 What sign-out clears
+
+Sign-out calls `POST /v1/auth/sign-out` and then, whatever the answer (also when the call fails or
+the network is down), clears the client state and goes to `/sign-in`. The same clearing runs when
+any call answers `401`, and in every other open tab of the app, told through a `BroadcastChannel`.
+
+| Cleared | Kept |
+| --- | --- |
+| The TanStack Query cache (every server response held in memory) | The theme choice (`zoralogic-theme`) |
+| The playground's documents and scratch drafts (`zoralogic-playground`, user content) | UI flags with no user content (`zoralogic-compile-when-paused`) |
+| A pending invitation token in `sessionStorage` | |
+
+If the playground has unsaved scratch work, the app asks before signing out. A test checks that,
+after sign-out, `localStorage` holds only the kept keys.
+
+**No `Clear-Site-Data`.** The header clears whole storage types (it would take the theme with the
+drafts), and every API response already carries `Cache-Control: no-store`, so the HTTP cache holds
+nothing authenticated (ASVS 5.0 V14.3.1 is met by the client clearing above).
+
+### 12.3 Security headers on the web origin
+
+The Next.js server sends these on every page and asset it serves (ASVS 5.0 V3.4.3 to V3.4.6):
+
+| Header | Value |
+| --- | --- |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` (`'unsafe-eval'` is added to `script-src` only in `next dev`) |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+
+This is a global allowlist policy, which ASVS 5.0 level 2 accepts. `'unsafe-inline'` scripts are
+needed by Next.js's inline bootstrap and the theme script while pages are statically rendered; a
+per-response nonce policy (level 3) is a B12 Candidate. HSTS belongs to the TLS edge (B12).
+
+Next.js `headers()` does not reach responses proxied by the `/api` rewrite: those keep the API's
+own headers. The API therefore sends its own on every response (`ResponseHeadersMiddleware`):
+`Cache-Control: no-store` (unless a route sets its own), `X-Content-Type-Options: nosniff`, and,
+on every response that is not HTML, `Content-Security-Policy: default-src 'none';
+frame-ancestors 'none'`. The development-only `/docs` page is HTML and keeps its scripts.
+

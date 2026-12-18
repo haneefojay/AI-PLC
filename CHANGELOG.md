@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Phase F3 closed: authentication and the projects workspace. The web app has its own sign-in
+  (with the two-step code or a recovery code), sign-up, email verification, password reset and
+  invitation pages; protected routes go to sign-in and come back; a step-up dialog confirms
+  sensitive actions; the header has an organisation switcher and an account menu with Sign out.
+  `/projects` lists, filters, creates, renames, archives and restores projects; another
+  organisation's project shows a not-found screen. `/settings` covers the display name, password,
+  two-step verification with recovery codes and active sessions; `/settings/organization` covers
+  members, roles and invitations.
+  - **Sign-out** clears cached data, playground drafts and a pending invitation in every tab, and
+    also runs when a session expires; preferences stay.
+  - **Security headers.** Pages send a content security policy, `nosniff` and a referrer policy;
+    the API sends `nosniff` and a policy that forbids running or framing its responses, because
+    the web app's headers do not reach proxied `/api` responses.
+  - **The playground needs a session.** The temporary `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` flag is
+    removed.
+  - **Tests.** A Playwright auth fixture, and live tests of sign-up through Mailpit, projects and
+    tenancy, invitations and two-step verification in the CI integration job.
 - The backend is restructured as a modular monolith (ADR-0017), with no change in behaviour: the
   OpenAPI document, the database schema, job names and settings are unchanged.
   - **Kernel and modules.** Shared infrastructure lives in `aiplc_core.kernel`. Each feature is

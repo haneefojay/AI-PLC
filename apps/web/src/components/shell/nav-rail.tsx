@@ -4,13 +4,16 @@ import {
   CodeXmlIcon,
   FactoryIcon,
   FlaskConicalIcon,
-  LayoutPanelLeftIcon,
+  FolderKanbanIcon,
+  SettingsIcon,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useMe } from "@/components/session/session";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { isProtectedPath } from "@/lib/session/routes";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -19,15 +22,22 @@ interface NavItem {
   icon: LucideIcon;
 }
 
+/** Items that need a session are offered only to signed-in users. */
+function visibleItems(signedIn: boolean): NavItem[] {
+  return NAV_ITEMS.filter((item) => signedIn || !isProtectedPath(item.href));
+}
+
 /**
  * Primary navigation. Only routes that exist are listed (frontend-complete rule 4: unavailable
- * actions are not offered); later phases add Projects and Benchmark here. An item is current on
- * its own route and the routes below it (`/plants/tank-fill-drain` is under Plants).
+ * actions are not offered); later phases add Benchmark here. An item is current on its own route
+ * and the routes below it (`/plants/tank-fill-drain` is under Plants). A project is the workspace
+ * (`/projects/[id]`, F4), so there is no separate Workspace item.
  */
 const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Workspace", icon: LayoutPanelLeftIcon },
+  { href: "/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/playground", label: "Playground", icon: CodeXmlIcon },
   { href: "/plants", label: "Plants", icon: FactoryIcon },
+  { href: "/settings", label: "Settings", icon: SettingsIcon },
   ...(process.env.NODE_ENV !== "production"
     ? [{ href: "/workbench", label: "Component workbench", icon: FlaskConicalIcon }]
     : []),
@@ -35,14 +45,14 @@ const NAV_ITEMS: NavItem[] = [
 
 export function NavRail() {
   const pathname = usePathname();
+  const signedIn = Boolean(useMe().data);
   return (
     <nav
       aria-label="Primary"
       className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border bg-panel py-2"
     >
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const current =
-          href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+      {visibleItems(signedIn).map(({ href, label, icon: Icon }) => {
+        const current = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Tooltip key={href}>
             <TooltipTrigger asChild>

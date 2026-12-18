@@ -12,7 +12,7 @@ from sqlalchemy.engine import Engine
 
 from aiplc_api.main import MAX_BODY_BYTES, create_app
 from aiplc_core.kernel.config import Settings
-from aiplc_core.modules.toolchain import get_compiler_service, image_version
+from aiplc_core.modules.toolchain import get_compiler_service, image_version, require_caller
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import SandboxLimits, SandboxResult, SandboxUnavailableError
 
@@ -55,15 +55,16 @@ class ClientFactory(Protocol):
 
 @pytest.fixture
 def client_for(redis_url: str) -> Iterator[ClientFactory]:
-    """An anonymous client under the development flag (signed-in use: see the tests below)."""
+    """A client whose session check is replaced by a fixed user (real sessions: see below)."""
     stack = ExitStack()
 
     def build(runner: ScriptedRunner, **settings: object) -> TestClient:
-        values: dict[str, object] = {"redis_url": redis_url, "toolchain_allow_anonymous": True}
+        values: dict[str, object] = {"redis_url": redis_url}
         values.update(settings)
         app = create_app(Settings(_env_file=None, **values))  # type: ignore[call-arg]
         service = CompilerService(runner, image="aiplc/strucpp:1.0.0")
         app.dependency_overrides[get_compiler_service] = lambda: service
+        app.dependency_overrides[require_caller] = lambda: "test-user"
         client = TestClient(app, headers={"Origin": "http://localhost:3000"})
         return stack.enter_context(client)  # one event loop for the client's lifetime
 
@@ -224,9 +225,7 @@ def signed_in_harness(
         yield harness, runner
 
 
-def test_compile_and_info_need_a_session_without_the_development_flag(
-    db: Engine, database_url: str, redis_url: str
-) -> None:
+def test_compile_and_info_need_a_session(db: Engine, database_url: str, redis_url: str) -> None:
     with signed_in_harness(db, database_url, redis_url) as (harness, runner):
         anonymous = harness.browser()
         compile_response = anonymous.post("/v1/toolchain/compile", json={"source": "x"})

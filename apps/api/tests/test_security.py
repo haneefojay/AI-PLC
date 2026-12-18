@@ -149,6 +149,26 @@ def test_no_response_may_be_cached(harness: Harness) -> None:
     assert [r.headers.get("cache-control") for r in responses] == ["no-store"] * len(responses)
 
 
+def test_every_response_is_unsniffable_and_cannot_run_as_a_page(harness: Harness) -> None:
+    responses = [
+        harness.browser().get("/health"),
+        harness.browser().get("/v1/me"),  # 401
+        harness.browser().get("/v1/nowhere"),  # 404
+        harness.browser().get("/openapi.json"),
+    ]
+    for response in responses:
+        assert response.headers["x-content-type-options"] == "nosniff"
+        csp = response.headers["content-security-policy"]
+        assert csp == "default-src 'none'; frame-ancestors 'none'"
+
+
+def test_the_development_docs_page_keeps_its_scripts(harness: Harness) -> None:
+    response = harness.browser().get("/docs")
+    assert response.headers["content-type"].startswith("text/html")
+    assert "content-security-policy" not in response.headers
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
 # --- rate limits and backoff ----------------------------------------------------------------
 
 

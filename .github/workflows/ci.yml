@@ -73,6 +73,11 @@ jobs:
           cp .env.example .env
           sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
           sed -i "s/^AIPLC_PLC_RUNTIME_PASSWORD=.*/AIPLC_PLC_RUNTIME_PASSWORD=$(openssl rand -hex 16)/" .env
+          POSTGRES_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)"
+          SEED_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$SEED_PASSWORD"
+          echo "AIPLC_SEED_PASSWORD=$SEED_PASSWORD" >> "$GITHUB_ENV"
+          echo "AIPLC_DATABASE_URL=postgresql+psycopg://aiplc:${POSTGRES_PASSWORD}@localhost:5432/aiplc" >> "$GITHUB_ENV"
       - name: Build the compiler image
         run: make compiler-image
       - name: Start OpenPLC Runtime v4
@@ -88,38 +93,44 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm --filter @aiplc/web exec playwright install --with-deps chromium
-      - name: Start Postgres and Redis
-        run: docker compose up -d --wait postgres redis
-      - name: Start the API
+      - name: Start Postgres, Redis and Mailpit
+        run: docker compose up -d --wait postgres redis mailpit
+      - name: Migrate, seed, and start the worker and the API
         working-directory: apps/api
         # The browser reaches the API through the web app's /api rewrite, so the test origin must
-        # be trusted. Anonymous compiles are allowed until F3 adds sign-in (docs/specs/toolchain.md).
+        # be trusted. Compiles need a session (F3): the specs sign in as the seed user and register
+        # a few accounts, verified through the worker's emails in Mailpit.
         env:
           AIPLC_TRUSTED_ORIGINS: '["http://localhost:3100"]'
-          AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS: "true"
-        # Run the venv's fastapi, not `uv run`: a `uv run` left in the background holds the uv
+        # Run the venv's tools, not `uv run`: a `uv run` left in the background holds the uv
         # cache lock, and setup-uv's post-job `uv cache prune` (run when uv.lock changed) then
         # times out waiting for it and fails the job.
         run: |
-          POSTGRES_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$GITHUB_WORKSPACE/.env")"
-          export AIPLC_DATABASE_URL="postgresql+psycopg://aiplc:${POSTGRES_PASSWORD}@localhost:5432/aiplc"
           (cd "$GITHUB_WORKSPACE/packages/core" && "$GITHUB_WORKSPACE/.venv/bin/alembic" upgrade head)
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m aiplc_api.seed > /dev/null
+          nohup "$GITHUB_WORKSPACE/.venv/bin/python" -m aiplc_worker > "$RUNNER_TEMP/worker.log" 2>&1 &
           nohup "$GITHUB_WORKSPACE/.venv/bin/fastapi" run --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
           for _ in $(seq 1 30); do
             curl -fsS http://localhost:8000/ready && exit 0
             sleep 1
           done
           echo "The API did not start"; exit 1
-      - name: Playground and plants against the real API
+      # Roadmap P1, P2 and P3 in the browser: the playground, the plants, sign-up and sign-in,
+      # projects and tenancy, invitations, and the /api security headers.
+      - name: Live end-to-end tests against the real API
         env:
           AIPLC_API_URL: http://localhost:8000
-        run: pnpm --filter @aiplc/web exec playwright test playground.live plants.live
+          AIPLC_MAILPIT_URL: http://localhost:8025
+        run: pnpm --filter @aiplc/web exec playwright test live security
       - name: Runtime logs
         if: failure()
         run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300
       - name: API logs
         if: failure()
         run: tail -n 300 "$RUNNER_TEMP/api.log" || true
+      - name: Worker logs
+        if: failure()
+        run: tail -n 300 "$RUNNER_TEMP/worker.log" || true
 
   web:
     name: Web (lint, types, tests, build)

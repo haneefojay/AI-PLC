@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Request
 
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.errors import RateLimitedError, UnauthorizedError
-from aiplc_core.kernel.http.deps import KernelDep, MetaDep
+from aiplc_core.kernel.http.deps import KernelDep
 from aiplc_core.kernel.http.errors import ErrorResponse
 from aiplc_core.kernel.logging import get_logger
 from aiplc_core.kernel.ratelimit import Window
@@ -48,30 +48,21 @@ def get_compiler_service(request: Request) -> CompilerService:
     return toolchain.compiler
 
 
-async def require_caller(
-    user: OptionalUserDep, kernel: KernelDep, meta: MetaDep
-) -> tuple[str, str]:
-    """A session is required; returns the rate-limit scope and key for the caller.
-
-    ``AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS`` (development only, refused in production, removed in F3)
-    lets anonymous callers in, limited per client IP.
-    """
-    if user is not None:
-        return "compile_user", str(user.id)
-    if kernel.settings.toolchain_allow_anonymous:
-        return "compile_ip", meta.ip_address or "unknown"
-    raise UnauthorizedError("Sign in to continue.")
+async def require_caller(user: OptionalUserDep) -> str:
+    """A session is required; returns the signed-in user's id (the rate-limit key)."""
+    if user is None:
+        raise UnauthorizedError("Sign in to continue.")
+    return str(user.id)
 
 
-CallerDep = Annotated[tuple[str, str], Depends(require_caller)]
+CallerDep = Annotated[str, Depends(require_caller)]
 
 
 async def enforce_compile_access(caller: CallerDep, kernel: KernelDep) -> None:
-    """Compiles are rate-limited per user (per IP under the anonymous development flag)."""
+    """Compiles are rate-limited per user."""
     settings = kernel.settings
-    scope, key = caller
     window = Window(settings.compile_rate_limit, settings.compile_rate_window_seconds)
-    retry_after = await kernel.limiter.hit(scope, key, window)
+    retry_after = await kernel.limiter.hit("compile_user", caller, window)
     if retry_after is not None:
         log.info("compile_rate_limited", retry_after=retry_after)
         raise RateLimitedError(
@@ -94,7 +85,7 @@ def image_version(image: str) -> str:
     "/compile",
     dependencies=[Depends(enforce_compile_access)],
     responses={
-        401: _error("No session (unless the development anonymous flag is set)"),
+        401: _error("No session"),
         413: _error("Source over 64 KiB, or body over the API limit"),
         429: _error("Too many compiles from this user; see Retry-After"),
         503: _error("The compiler sandbox could not be started"),
@@ -127,7 +118,7 @@ def compile_source(body: CompileRequest, compiler: CompilerDep) -> CompileResult
 @router.get(
     "/info",
     dependencies=[Depends(require_caller)],
-    responses={401: _error("No session (unless the development anonymous flag is set)")},
+    responses={401: _error("No session")},
 )
 async def toolchain_info(settings: SettingsDep) -> ToolchainInfo:
     """The pinned compiler and runtime. Read from configuration; needs no running service."""

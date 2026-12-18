@@ -60,8 +60,6 @@ class Settings(BaseSettings):
     web_base_url: str = "http://localhost:3000"
     # 32 random bytes, base64url: encrypts TOTP secrets and queued email payloads.
     secrets_key: SecretStr | None = None
-    # Temporary (B3 to F3): lets the playground compile without a session. Never in production.
-    toolchain_allow_anonymous: bool = False
 
     # --- Email (B3; sent by the worker) ---------------------------------------------------
     smtp_host: str = "localhost"
@@ -134,8 +132,6 @@ class Settings(BaseSettings):
             )
         if self.env is not Environment.PRODUCTION:
             return self
-        if self.toolchain_allow_anonymous:
-            raise ValueError("AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS cannot be true in production")
         if not self.session_cookie_secure:
             raise ValueError("AIPLC_SESSION_COOKIE_SECURE cannot be false in production")
         if self.secrets_key is None:
