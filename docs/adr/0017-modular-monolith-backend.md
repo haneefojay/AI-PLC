@@ -187,3 +187,15 @@ A module only creates the files it needs. Naming: `models.py` is always the data
   the wrong places: redraw them) or if import-linter exceptions pile up (record each one with a
   reason; more than a handful means the design needs revisiting).
 - **Follow-up:** each new backend phase from B4 states which module it creates or changes.
+
+## Correction (2026-12-18)
+
+When this ADR was accepted, rule 8 described the engines as already framework-free. They were not:
+`aiplc_plc` and `aiplc_simulator` imported `aiplc_core.logging`, `aiplc_core.errors` (their errors
+subclassed `AppError` to carry an error code and HTTP status) and `aiplc_core.config` (the
+reference-suite runner and the `aiplc-sim` command read `Settings`), and all four engine packages
+declared a dependency on `aiplc-core`. The decision is unchanged. The restructure makes the engines
+framework-free in a commit of its own before the `plants` and `toolchain` modules are created:
+engine errors get framework-free bases, the wrapping modules map them to the current error codes,
+engines log through `structlog` directly, and the code that reads `AIPLC_*` settings moves to the
+`plants` module. Contract 5 then applies as written, with no exceptions.

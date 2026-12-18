@@ -1078,7 +1078,9 @@ deliberate bad import on a scratch commit that is then dropped) so we know it bi
 2. **Docs first.** Read ADR-0017 and this section in full; add the "Backend structure" section to
    `docs/architecture/overview.md` (module dependency diagram in Mermaid, kernel, composition
    roots) and an "Adding a backend module" checklist to `docs/guides/development.md`.
-3. **Tooling.** Add import-linter with contracts 1 and 5 only (the ones that hold today).
+3. **Tooling.** Add import-linter with contract 1 only (the one that holds today). *Corrected
+   2026-12-18: contract 5 did not hold, because the engines imported `aiplc_core` (see the
+   ADR-0017 correction); it is added in step 8b.*
 4. **Kernel.** Move the kernel files and update every import. Add `kernel/app.py` (`Kernel`,
    `build_kernel`) and `kernel/http/`. No module exists yet; the apps keep working through updated
    imports.
@@ -1091,6 +1093,14 @@ deliberate bad import on a scratch commit that is then dropped) so we know it bi
    invitation template; implements identity's hooks. Registration must still create the personal
    organisation in the same transaction: the existing registration tests prove it.
 8. **`projects` module.**
+
+   **Step 8b: engines framework-free** (added 2026-12-18). Engine errors get framework-free bases
+   (`PlcError`, `SimulatorError`) with the same class names, messages and details; the `plants`
+   and `toolchain` modules own the tables that map them to their current error codes and statuses
+   and translate at the module boundary. Engines log through `structlog` directly; the code that
+   reads `Settings` (reference-suite wiring, the `aiplc-sim` entry point) moves to the `plants`
+   module. `aiplc-core` leaves the engines' dependencies, and contract 5 is added with no
+   `ignore_imports`.
 9. **`plants` and `toolchain` modules.**
 10. **Registry and composition roots.** `modules/__init__.py` with `Modules` and `build_modules`
     (wires hooks, builds in dependency order); `apps/api/main.py` mounts routers in today's order;

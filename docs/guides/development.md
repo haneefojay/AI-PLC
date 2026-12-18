@@ -112,6 +112,34 @@ make plc-down
   `pyproject.toml`.
 - UI work: read `.claude/skills/ai-plc-ui/SKILL.md` first.
 
+### Adding a backend module
+
+Backend features are modules of the modular monolith
+([ADR-0017](../adr/0017-modular-monolith-backend.md), [architecture overview](../architecture/overview.md#backend-structure)).
+For a new module `<name>`:
+
+1. Record where it sits in the dependency order (the ADR that introduces it, or the phase's
+   implementation notes). It may use only modules listed before it.
+2. Create `packages/core/src/aiplc_core/modules/<name>/` with only the files it needs:
+   `__init__.py` (the public interface, and it imports its own `models.py`), `module.py`
+   (`build(kernel, <upstream modules>) -> <Name>Module`), `api.py` (routers, no business logic),
+   `schemas.py` (Pydantic API models), `service.py` or `services/`, `models.py` (the tables it owns;
+   its docstring lists every foreign key to another module's table with its `ON DELETE`),
+   `deps.py`, `jobs.py` (`register(queue)`), `errors.py`, `hooks.py`, `templates/`, `data/`.
+3. Other code imports only `aiplc_core.modules.<name>`, never its submodules. Read or write another
+   module's tables only through that module's public services; pass the `UnitOfWork` to keep one
+   transaction.
+4. Wire it in `aiplc_core/modules/__init__.py` (`Modules`, `build_modules`, `register_jobs`), and
+   mount its routers in `apps/api/src/aiplc_api/main.py`.
+5. Add its layer and a `protected` contract to `[tool.importlinter]` in the root `pyproject.toml`
+   (and to the independence contract if it must not see its siblings). Every `ignore_imports`
+   entry needs a comment with its reason.
+6. Tables: add an Alembic revision (`cd packages/core && uv run alembic revision --autogenerate`)
+   and check it by hand. New tables are named so their owner is obvious.
+7. Tests: `packages/core/tests/modules/<name>/` for logic, `apps/api/tests/modules/<name>/` for
+   HTTP behaviour through the assembled app.
+8. `make check` (includes `make lint-imports`) and, for API changes, `make openapi`.
+
 ## Troubleshooting
 
 | Symptom | Fix |
