@@ -32,6 +32,10 @@ test("sign up, verify by email, and arrive in a personal organisation", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByText("No projects yet", { exact: true })).toBeVisible();
+  // The session lives only in the API's HttpOnly cookie: nothing a script can read.
+  expect(await page.evaluate(() => document.cookie)).not.toMatch(/zl_/);
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(stored).not.toMatch(/token|session/i);
   await expect(
     page.getByRole("button", { name: "Organisation: Chidi Nwosu. Switch organisation" }),
   ).toBeVisible();
