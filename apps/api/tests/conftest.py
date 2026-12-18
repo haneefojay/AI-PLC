@@ -26,7 +26,7 @@ from aiplc_core.kernel.jobs import TaskiqJobQueue, create_memory_queue
 from aiplc_core.kernel.mail.job import EmailJobContext
 from aiplc_core.kernel.mail.render import RenderedEmail
 from aiplc_core.kernel.mail.sender import MemoryMailSender
-from aiplc_core.registry import register_jobs
+from aiplc_core.modules import register_jobs
 
 ORIGIN = "http://localhost:3000"
 BASE_URL = "https://testserver"

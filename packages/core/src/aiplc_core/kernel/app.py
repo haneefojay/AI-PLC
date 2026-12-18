@@ -16,6 +16,7 @@ from aiplc_core.kernel.crypto import SecretBox
 from aiplc_core.kernel.db import create_engine, create_session_factory
 from aiplc_core.kernel.jobs import TaskiqJobQueue, create_redis_queue
 from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.mail.job import SEND_EMAIL, send_email
 from aiplc_core.kernel.ratelimit import RateLimiter
 
 log = get_logger("aiplc.api.services")
@@ -59,3 +60,8 @@ def build_kernel(settings: Settings, *, queue: TaskiqJobQueue | None = None) -> 
         queue=queue if queue is not None else create_redis_queue(settings),
         box=SecretBox.from_settings(settings),
     )
+
+
+def register_kernel_jobs(queue: TaskiqJobQueue) -> None:
+    """The kernel's own jobs: sending queued email (``email.send``)."""
+    queue.register(SEND_EMAIL, send_email)

@@ -28,9 +28,9 @@ from aiplc_core.modules import (
     organizations,
     plants,
     projects,
+    register_jobs,
     toolchain,
 )
-from aiplc_core.registry import register_jobs
 
 # Requests carry prompts and programs, never large uploads. The limit is set on the top-level
 # router rather than the app: FastAPI's app-level limiter runs outside user middleware, so its
