@@ -20,7 +20,7 @@ import socket
 import time
 import uuid
 import zipfile
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Awaitable, Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -239,10 +239,10 @@ def free_port() -> int:
 
 
 @dataclass
-class Runs:
+class RunsHarness[S]:
     harness: Harness
     executor: runs.RunExecutor
-    sandboxes: InProcessSandboxes
+    sandboxes: S
     recorder: Recorder
 
     @property
@@ -305,8 +305,40 @@ class Runs:
         return self.create(client, program["id"])
 
 
+@dataclass
+class Runs(RunsHarness[InProcessSandboxes]):
+    """The harness with the sandbox driver in-process."""
+
+
 @contextmanager
 def open_runs(db: Engine, settings: Settings) -> Generator[Runs]:
+    """The runs harness with the sandbox driver in-process and a fake compiler."""
+    sandboxes = InProcessSandboxes()
+    config = runs.ExecutorConfig(
+        worker_id="test-worker",
+        worker_version="0.1.0",
+        runtime_image="ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:" + "0" * 64,
+        sandbox_image="aiplc/sandbox:0.3.0",
+        heartbeat_seconds=0.5,
+        cancel_poll_seconds=0.2,
+        modbus_port=free_port(),
+    )
+    with build_runs(db, settings, sandboxes, config, lambda _: fake_compile) as opened:
+        yield Runs(**vars(opened))
+
+
+@contextmanager
+def build_runs[S: runs.SandboxStarter](
+    db: Engine,
+    settings: Settings,
+    sandboxes: S,
+    config: runs.ExecutorConfig,
+    compiler: Callable[[Any], runs.Compile],
+    *,
+    sandbox_image_ref: Callable[[], Awaitable[str]] | None = None,
+) -> Generator[RunsHarness[S]]:
+    """The real app and executor around ``sandboxes``; ``compiler`` picks the compile step
+    from the app's modules."""
     queue = create_memory_queue(await_inplace=True)
     run_queue = create_memory_queue(await_inplace=True)
     register_jobs(queue, run_queue, settings=settings)
@@ -317,7 +349,6 @@ def open_runs(db: Engine, settings: Settings) -> Generator[Runs]:
     queue.set_context(EmailJobContext(kernel.session_factory, kernel.box, mail))
     recorder = Recorder()
     run_queue.set_context(runs.RunJobContext(executor=recorder))
-    sandboxes = InProcessSandboxes()
     executor = runs.RunExecutor(
         session_factory=kernel.session_factory,
         redis=kernel.redis,
@@ -325,21 +356,14 @@ def open_runs(db: Engine, settings: Settings) -> Generator[Runs]:
         programs=modules.runs.programs,
         traces=modules.runs.traces,
         plants=modules.plants.registry,
-        compile_program=fake_compile,
+        compile_program=compiler(modules),
         sandboxes=sandboxes,
-        config=runs.ExecutorConfig(
-            worker_id="test-worker",
-            worker_version="0.1.0",
-            runtime_image="ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:" + "0" * 64,
-            sandbox_image="aiplc/sandbox:0.3.0",
-            heartbeat_seconds=0.5,
-            cancel_poll_seconds=0.2,
-            modbus_port=free_port(),
-        ),
+        config=config,
+        sandbox_image_ref=sandbox_image_ref,
     )
     with TestClient(app, base_url=BASE_URL, headers={"Origin": ORIGIN}) as main:
         harness = Harness(app=app, main=main, mail=mail, queue=queue, db=db, settings=settings)
-        yield Runs(harness=harness, executor=executor, sandboxes=sandboxes, recorder=recorder)
+        yield RunsHarness(harness, executor, sandboxes, recorder)
         for client in harness._browsers:  # pyright: ignore[reportPrivateUsage]
             client.close()
 
