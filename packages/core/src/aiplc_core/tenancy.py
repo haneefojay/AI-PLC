@@ -14,23 +14,24 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.authz import Action, membership_for, require
-from aiplc_core.config import Settings
-from aiplc_core.crypto import SecretBox, hash_token, new_token
-from aiplc_core.db.base import utcnow
 from aiplc_core.db.models import Invitation, Membership, Organization, Role, User, UserSession
-from aiplc_core.errors import (
+from aiplc_core.identity.accounts import normalize_email
+from aiplc_core.identity.audit import AuditType, record
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.crypto import SecretBox, hash_token, new_token
+from aiplc_core.kernel.db.base import utcnow
+from aiplc_core.kernel.errors import (
     ConflictError,
     EmailNotVerifiedError,
     InvalidTokenError,
     NotFoundError,
     RateLimitedError,
 )
-from aiplc_core.identity.accounts import normalize_email
-from aiplc_core.identity.audit import AuditType, RequestMeta, record
-from aiplc_core.mail.outbox import Template, queue_email
-from aiplc_core.pagination import Page, decode_cursor, encode_cursor
-from aiplc_core.ratelimit import RateLimiter, Window
-from aiplc_core.uow import UnitOfWork
+from aiplc_core.kernel.http.request import RequestMeta
+from aiplc_core.kernel.mail.outbox import Template, queue_email
+from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
+from aiplc_core.kernel.ratelimit import RateLimiter, Window
+from aiplc_core.kernel.uow import UnitOfWork
 
 INVITATION_LIFETIME = timedelta(days=7)
 INVITE_ACTOR = Window(limit=30, seconds=3600)

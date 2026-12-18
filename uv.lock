@@ -241,6 +241,7 @@ source = { editable = "packages/core" }
 dependencies = [
     { name = "alembic" },
     { name = "cryptography" },
+    { name = "fastapi" },
     { name = "fastapi-mail" },
     { name = "jinja2" },
     { name = "psycopg", extra = ["binary"] },
@@ -259,6 +260,7 @@ dependencies = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.1,<2" },
     { name = "cryptography", specifier = ">=50,<52" },
+    { name = "fastapi", specifier = ">=0.115" },
     { name = "fastapi-mail", specifier = "==1.6.9" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10,<4" },

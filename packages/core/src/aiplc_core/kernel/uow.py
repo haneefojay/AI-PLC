@@ -12,8 +12,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.jobs import JobQueue
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.jobs import JobQueue
+from aiplc_core.kernel.logging import get_logger
 
 log = get_logger("aiplc.uow")
 

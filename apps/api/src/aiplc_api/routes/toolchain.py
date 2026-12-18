@@ -11,12 +11,13 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from aiplc_api.deps import MetaDep, OptionalUserDep, ServicesDep
-from aiplc_api.errors import ErrorResponse
-from aiplc_core.config import Settings
-from aiplc_core.errors import RateLimitedError, UnauthorizedError
-from aiplc_core.logging import get_logger
-from aiplc_core.ratelimit import Window
+from aiplc_api.deps import OptionalUserDep
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.errors import RateLimitedError, UnauthorizedError
+from aiplc_core.kernel.http.deps import KernelDep, MetaDep
+from aiplc_core.kernel.http.errors import ErrorResponse
+from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.ratelimit import Window
 from aiplc_plc import pins
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.diagnostics import Diagnostic
@@ -73,7 +74,7 @@ def get_compiler_service(request: Request) -> CompilerService:
 
 
 async def require_caller(
-    user: OptionalUserDep, services: ServicesDep, meta: MetaDep
+    user: OptionalUserDep, kernel: KernelDep, meta: MetaDep
 ) -> tuple[str, str]:
     """A session is required; returns the rate-limit scope and key for the caller.
 
@@ -82,7 +83,7 @@ async def require_caller(
     """
     if user is not None:
         return "compile_user", str(user.id)
-    if services.settings.toolchain_allow_anonymous:
+    if kernel.settings.toolchain_allow_anonymous:
         return "compile_ip", meta.ip_address or "unknown"
     raise UnauthorizedError("Sign in to continue.")
 
@@ -90,12 +91,12 @@ async def require_caller(
 CallerDep = Annotated[tuple[str, str], Depends(require_caller)]
 
 
-async def enforce_compile_access(caller: CallerDep, services: ServicesDep) -> None:
+async def enforce_compile_access(caller: CallerDep, kernel: KernelDep) -> None:
     """Compiles are rate-limited per user (per IP under the anonymous development flag)."""
-    settings = services.settings
+    settings = kernel.settings
     scope, key = caller
     window = Window(settings.compile_rate_limit, settings.compile_rate_window_seconds)
-    retry_after = await services.limiter.hit(scope, key, window)
+    retry_after = await kernel.limiter.hit(scope, key, window)
     if retry_after is not None:
         log.info("compile_rate_limited", retry_after=retry_after)
         raise RateLimitedError(

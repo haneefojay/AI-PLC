@@ -20,8 +20,8 @@ import secrets
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from aiplc_core.config import Settings
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.logging import get_logger
 
 log = get_logger("aiplc.crypto")
 

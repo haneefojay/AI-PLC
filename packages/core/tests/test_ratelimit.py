@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 import pytest
 from redis.asyncio import Redis
 
-from aiplc_core.ratelimit import Backoff, RateLimiter, Window
+from aiplc_core.kernel.ratelimit import Backoff, RateLimiter, Window
 
 
 @pytest.fixture

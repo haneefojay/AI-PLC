@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from aiplc_core.config import AIProvider, Environment, Settings
+from aiplc_core.kernel.config import AIProvider, Environment, Settings
 
 
 def test_defaults_are_safe_for_local_development(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -54,7 +54,7 @@ def test_runtime_tls_cannot_be_disabled_in_production(monkeypatch: pytest.Monkey
 
 
 def production(**values: object) -> Settings:
-    from aiplc_core.crypto import new_secrets_key
+    from aiplc_core.kernel.crypto import new_secrets_key
 
     base: dict[str, object] = {"env": "production", "secrets_key": new_secrets_key()}
     base.update(values)
@@ -115,6 +115,6 @@ def test_blank_secrets_key_and_smtp_credentials_are_unset(monkeypatch: pytest.Mo
 
 
 def test_the_repository_env_file_is_found_from_any_directory() -> None:
-    from aiplc_core.config import _REPO_ENV_FILE  # pyright: ignore[reportPrivateUsage]
+    from aiplc_core.kernel.config import _REPO_ENV_FILE  # pyright: ignore[reportPrivateUsage]
 
     assert Path(__file__).resolve().parents[3] / ".env" == _REPO_ENV_FILE

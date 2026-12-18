@@ -21,11 +21,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
 from aiplc_api.main import create_app
-from aiplc_core.config import Settings
-from aiplc_core.jobs import TaskiqJobQueue, create_memory_queue
-from aiplc_core.mail.job import EmailJobContext
-from aiplc_core.mail.render import RenderedEmail
-from aiplc_core.mail.sender import MemoryMailSender
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.jobs import TaskiqJobQueue, create_memory_queue
+from aiplc_core.kernel.mail.job import EmailJobContext
+from aiplc_core.kernel.mail.render import RenderedEmail
+from aiplc_core.kernel.mail.sender import MemoryMailSender
 from aiplc_core.registry import register_jobs
 
 ORIGIN = "http://localhost:3000"
@@ -132,8 +132,8 @@ def open_harness(db: Engine, settings: Settings) -> Generator[Harness]:
     register_jobs(queue)
     app = create_app(settings, queue=queue)
     mail = MemoryMailSender()
-    services = app.state.services
-    queue.set_context(EmailJobContext(services.session_factory, services.box, mail))
+    kernel = app.state.kernel
+    queue.set_context(EmailJobContext(kernel.session_factory, kernel.box, mail))
     with TestClient(app, base_url=BASE_URL, headers={"Origin": ORIGIN}) as main:
         harness = Harness(app=app, main=main, mail=mail, queue=queue, db=db, settings=settings)
         yield harness

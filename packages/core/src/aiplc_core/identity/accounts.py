@@ -21,9 +21,6 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.config import Settings
-from aiplc_core.crypto import SecretBox
-from aiplc_core.db.base import utcnow
 from aiplc_core.db.models import (
     Membership,
     Organization,
@@ -32,21 +29,25 @@ from aiplc_core.db.models import (
     User,
     UserSession,
 )
-from aiplc_core.errors import (
+from aiplc_core.identity import tokens
+from aiplc_core.identity.audit import AuditType, record
+from aiplc_core.identity.mfa import MfaService
+from aiplc_core.identity.passwords import PasswordHasher, check_password
+from aiplc_core.identity.sessions import IssuedSession, SessionService
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.crypto import SecretBox
+from aiplc_core.kernel.db.base import utcnow
+from aiplc_core.kernel.errors import (
     InvalidCredentialsError,
     InvalidTokenError,
     RateLimitedError,
     ValidationFailedError,
 )
-from aiplc_core.identity import tokens
-from aiplc_core.identity.audit import AuditType, RequestMeta, record
-from aiplc_core.identity.mfa import MfaService
-from aiplc_core.identity.passwords import PasswordHasher, check_password
-from aiplc_core.identity.sessions import IssuedSession, SessionService
-from aiplc_core.logging import get_logger
-from aiplc_core.mail.outbox import Template, queue_email
-from aiplc_core.ratelimit import Backoff, RateLimiter, Window
-from aiplc_core.uow import UnitOfWork
+from aiplc_core.kernel.http.request import RequestMeta
+from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.mail.outbox import Template, queue_email
+from aiplc_core.kernel.ratelimit import Backoff, RateLimiter, Window
+from aiplc_core.kernel.uow import UnitOfWork
 
 log = get_logger("aiplc.identity.accounts")
 

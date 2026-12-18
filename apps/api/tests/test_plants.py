@@ -7,7 +7,7 @@ from functools import cache
 from fastapi.testclient import TestClient
 
 from aiplc_api.main import create_app
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 
 
 @cache

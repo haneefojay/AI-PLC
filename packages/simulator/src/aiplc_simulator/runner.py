@@ -16,7 +16,7 @@ import hashlib
 from dataclasses import dataclass
 from typing import Protocol
 
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.logging import get_logger
 from aiplc_plc.compiler import CompiledProgram, CompilerService
 from aiplc_plc.packaging import ProgramPackager
 from aiplc_plc.runtime import BuildResult, RuntimeState, RuntimeStatus

@@ -8,7 +8,7 @@ from typing import Any
 
 from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescape
 
-from aiplc_core.mail.outbox import Template
+from aiplc_core.kernel.mail.outbox import Template
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class RenderedEmail:
 @lru_cache(maxsize=1)
 def _environment() -> Environment:
     return Environment(
-        loader=PackageLoader("aiplc_core.mail", "templates"),
+        loader=PackageLoader("aiplc_core.kernel.mail", "templates"),
         autoescape=select_autoescape(["html"]),
         undefined=StrictUndefined,
         keep_trailing_newline=True,

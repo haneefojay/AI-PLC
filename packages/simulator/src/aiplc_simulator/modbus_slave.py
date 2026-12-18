@@ -22,7 +22,7 @@ from enum import IntEnum
 from types import TracebackType
 from typing import Self
 
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.logging import get_logger
 
 log = get_logger("aiplc.simulator.modbus")
 

@@ -1,13 +1,13 @@
 """Errors raised by the PLC toolchain adapters.
 
-All extend :class:`aiplc_core.errors.AppError`, so the API turns them into the canonical error
-envelope without knowing about the toolchain. Messages are safe to show to users; details that
+All extend :class:`aiplc_core.kernel.errors.AppError`, so the API turns them into the canonical
+error envelope without knowing about the toolchain. Messages are safe to show to users; details that
 could help an attacker (paths, container ids, raw runtime responses) go to the logs instead.
 """
 
 from __future__ import annotations
 
-from aiplc_core.errors import (
+from aiplc_core.kernel.errors import (
     AppError,
     BadRequestError,
     ErrorCode,

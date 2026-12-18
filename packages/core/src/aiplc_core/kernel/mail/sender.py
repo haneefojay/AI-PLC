@@ -14,8 +14,8 @@ from fastapi_mail import (
 )
 from pydantic import NameEmail, SecretStr
 
-from aiplc_core.config import Settings
-from aiplc_core.mail.render import RenderedEmail
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.mail.render import RenderedEmail
 
 
 class MailSender(Protocol):

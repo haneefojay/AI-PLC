@@ -15,7 +15,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Protocol
 
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.logging import get_logger
 
 log = get_logger("aiplc.plc.sandbox")
 

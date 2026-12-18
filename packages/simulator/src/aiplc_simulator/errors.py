@@ -1,8 +1,8 @@
-"""Errors raised by the simulator. They extend :class:`aiplc_core.errors.AppError`."""
+"""Errors raised by the simulator. They extend :class:`aiplc_core.kernel.errors.AppError`."""
 
 from __future__ import annotations
 
-from aiplc_core.errors import AppError, BadRequestError, ErrorCode, NotFoundError
+from aiplc_core.kernel.errors import AppError, BadRequestError, ErrorCode, NotFoundError
 from aiplc_plc.diagnostics import Diagnostic
 
 

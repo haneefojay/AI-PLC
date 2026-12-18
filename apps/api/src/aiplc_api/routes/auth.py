@@ -12,26 +12,17 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, model_validator
 
-from aiplc_api.deps import (
-    AuthDep,
-    CurrentUserDep,
-    DbDep,
-    MetaDep,
-    RecentAuthDep,
-    ServicesDep,
-    SettingsDep,
-    UowDep,
-    require_recent_auth,
-)
-from aiplc_api.errors import responses_for
+from aiplc_api.deps import AuthDep, CurrentUserDep, RecentAuthDep, ServicesDep, require_recent_auth
 from aiplc_api.security import (
     clear_mfa_cookie,
     clear_session_cookie,
     set_mfa_cookie,
     set_session_cookie,
 )
-from aiplc_core.errors import ConflictError, InvalidCredentialsError, NotFoundError
 from aiplc_core.identity.audit import AuditType, record
+from aiplc_core.kernel.errors import ConflictError, InvalidCredentialsError, NotFoundError
+from aiplc_core.kernel.http.deps import DbDep, MetaDep, SettingsDep, UowDep
+from aiplc_core.kernel.http.errors import responses_for
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 

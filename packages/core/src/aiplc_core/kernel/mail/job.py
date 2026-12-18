@@ -17,14 +17,14 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from aiplc_core.crypto import DecryptionError, SecretBox
-from aiplc_core.db.models import EmailDelivery
-from aiplc_core.ids import uuid7
-from aiplc_core.jobs import JobSpec, PermanentJobError
-from aiplc_core.logging import get_logger
-from aiplc_core.mail.outbox import SEND_EMAIL_JOB, Template, open_payload
-from aiplc_core.mail.render import render
-from aiplc_core.mail.sender import MailSender
+from aiplc_core.kernel.crypto import DecryptionError, SecretBox
+from aiplc_core.kernel.ids import uuid7
+from aiplc_core.kernel.jobs import JobSpec, PermanentJobError
+from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.mail.models import EmailDelivery
+from aiplc_core.kernel.mail.outbox import SEND_EMAIL_JOB, Template, open_payload
+from aiplc_core.kernel.mail.render import render
+from aiplc_core.kernel.mail.sender import MailSender
 
 log = get_logger("aiplc.mail.job")
 

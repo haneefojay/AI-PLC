@@ -1,4 +1,4 @@
-"""Request-level security: the Origin check, caching, client IP resolution and session cookies.
+"""Request-level security: the Origin check, caching and session cookies.
 
 Spec: docs/specs/auth.md §2 (cookies), §3 (cross-site request forgery), §9 (client IP);
 docs/specs/api-conventions.md §5 (caching).
@@ -6,19 +6,18 @@ docs/specs/api-conventions.md §5 (caching).
 
 from __future__ import annotations
 
-import ipaddress
 import json
 from datetime import datetime
 from urllib.parse import urlsplit
 
-from fastapi import Request, Response
+from fastapi import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from aiplc_api.request_id import current_request_id
-from aiplc_core.config import Settings
-from aiplc_core.db.base import utcnow
-from aiplc_core.errors import ERROR_CATALOGUE, ErrorCode
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.db.base import utcnow
+from aiplc_core.kernel.errors import ERROR_CATALOGUE, ErrorCode
+from aiplc_core.kernel.logging import get_logger
 
 log = get_logger("aiplc.api.security")
 
@@ -108,35 +107,6 @@ class NoStoreMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_no_store)
-
-
-def _in(address: str, networks: list[str]) -> bool:
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return False
-    for entry in networks:
-        try:
-            if ip in ipaddress.ip_network(entry, strict=False):
-                return True
-        except ValueError:
-            continue
-    return False
-
-
-def client_ip(request: Request, trusted_proxies: list[str]) -> str | None:
-    """The TCP peer, or the right-most untrusted ``X-Forwarded-For`` hop behind a trusted proxy."""
-    peer = request.client.host if request.client else None
-    if peer is None or not _in(peer, trusted_proxies):
-        return peer
-    forwarded = request.headers.get("x-forwarded-for")
-    if not forwarded:
-        return peer
-    hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
-    for hop in reversed(hops):
-        if not _in(hop, trusted_proxies):
-            return hop[:45]
-    return peer
 
 
 def set_session_cookie(

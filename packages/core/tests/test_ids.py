@@ -3,7 +3,7 @@
 import time
 import uuid
 
-from aiplc_core.ids import uuid7, uuid7_timestamp_ms
+from aiplc_core.kernel.ids import uuid7, uuid7_timestamp_ms
 
 
 def test_version_and_variant() -> None:

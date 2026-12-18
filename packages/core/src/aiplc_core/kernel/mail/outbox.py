@@ -12,9 +12,9 @@ import uuid
 from enum import StrEnum
 from typing import Any
 
-from aiplc_core.crypto import SecretBox
-from aiplc_core.ids import uuid7
-from aiplc_core.uow import UnitOfWork
+from aiplc_core.kernel.crypto import SecretBox
+from aiplc_core.kernel.ids import uuid7
+from aiplc_core.kernel.uow import UnitOfWork
 
 SEND_EMAIL_JOB = "email.send"
 SEAL_PURPOSE = "email-job"

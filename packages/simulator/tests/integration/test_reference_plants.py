@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 from aiplc_simulator.compare import compare_traces
 from aiplc_simulator.reference import (
     SuiteResult,

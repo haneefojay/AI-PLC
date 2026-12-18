@@ -7,30 +7,25 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Annotated
 
 import structlog
 from fastapi import Depends, Request
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_api.security import client_ip
 from aiplc_api.services import Services
 from aiplc_core.authz import membership_for
-from aiplc_core.config import Settings
 from aiplc_core.db.models import Membership, Organization, User, UserSession
-from aiplc_core.errors import (
+from aiplc_core.identity.accounts import AccountService
+from aiplc_core.identity.sessions import SessionService
+from aiplc_core.kernel.errors import (
     ConflictError,
     EmailNotVerifiedError,
     NotFoundError,
     ReauthenticationRequiredError,
     UnauthorizedError,
 )
-from aiplc_core.identity.accounts import AccountService
-from aiplc_core.identity.audit import RequestMeta
-from aiplc_core.identity.sessions import SessionService
-from aiplc_core.uow import UnitOfWork
+from aiplc_core.kernel.http.deps import DbDep, SettingsDep
 
 SESSION_ENDED = "Sign in to continue."
 
@@ -43,46 +38,16 @@ def get_services(request: Request) -> Services:
 ServicesDep = Annotated[Services, Depends(get_services)]
 
 
-def get_app_settings(services: ServicesDep) -> Settings:
-    return services.settings
-
-
-SettingsDep = Annotated[Settings, Depends(get_app_settings)]
-
-
-async def get_db(services: ServicesDep) -> AsyncGenerator[AsyncSession]:
-    async with services.session_factory() as session:
-        yield session
-
-
-DbDep = Annotated[AsyncSession, Depends(get_db)]
-
-
-def get_uow(services: ServicesDep, db: DbDep) -> UnitOfWork:
-    return UnitOfWork(db, services.queue)
-
-
-UowDep = Annotated[UnitOfWork, Depends(get_uow)]
-
-
-def get_request_meta(request: Request, settings: SettingsDep) -> RequestMeta:
-    return RequestMeta(
-        ip_address=client_ip(request, settings.trusted_proxies),
-        user_agent=request.headers.get("user-agent"),
-    )
-
-
-MetaDep = Annotated[RequestMeta, Depends(get_request_meta)]
-
-
 @dataclass(frozen=True)
 class AuthContext:
     session: UserSession
     user: User
 
 
-async def get_auth(request: Request, services: ServicesDep, db: DbDep) -> AuthContext:
-    token = request.cookies.get(services.settings.session_cookie_name)
+async def get_auth(
+    request: Request, services: ServicesDep, settings: SettingsDep, db: DbDep
+) -> AuthContext:
+    token = request.cookies.get(settings.session_cookie_name)
     if not token:
         raise UnauthorizedError(SESSION_ENDED)
     resolved = await services.sessions.resolve(db, token)
@@ -104,9 +69,11 @@ def get_current_user(auth: AuthDep) -> User:
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
 
 
-async def get_optional_user(request: Request, services: ServicesDep, db: DbDep) -> User | None:
+async def get_optional_user(
+    request: Request, services: ServicesDep, settings: SettingsDep, db: DbDep
+) -> User | None:
     """The signed-in user, or ``None`` (no error) when there is no live session."""
-    token = request.cookies.get(services.settings.session_cookie_name)
+    token = request.cookies.get(settings.session_cookie_name)
     if not token:
         return None
     resolved = await services.sessions.resolve(db, token)

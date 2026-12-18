@@ -23,13 +23,13 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.config import Settings, get_settings
-from aiplc_core.crypto import hash_token, new_token
-from aiplc_core.db.base import utcnow
-from aiplc_core.db.engine import create_engine, create_session_factory
 from aiplc_core.db.models import Invitation, Membership, Organization, Project, Role, User
 from aiplc_core.identity.accounts import normalize_email
 from aiplc_core.identity.passwords import PasswordHasher, check_password
+from aiplc_core.kernel.config import Settings, get_settings
+from aiplc_core.kernel.crypto import hash_token, new_token
+from aiplc_core.kernel.db.base import utcnow
+from aiplc_core.kernel.db.engine import create_engine, create_session_factory
 from aiplc_core.tenancy import INVITATION_LIFETIME
 
 DEMO_EMAIL = "demo@zoralogic.example"

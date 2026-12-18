@@ -8,9 +8,9 @@ from datetime import timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.crypto import hash_token, new_token
-from aiplc_core.db.base import utcnow
 from aiplc_core.db.models import AuthToken, TokenPurpose
+from aiplc_core.kernel.crypto import hash_token, new_token
+from aiplc_core.kernel.db.base import utcnow
 
 LIFETIMES = {
     TokenPurpose.EMAIL_VERIFICATION: timedelta(hours=24),

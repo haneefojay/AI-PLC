@@ -19,7 +19,7 @@ from typing import Any, Protocol, Self
 import httpx2
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.logging import get_logger
 from aiplc_plc.errors import (
     RuntimeBuildError,
     RuntimeCommandError,

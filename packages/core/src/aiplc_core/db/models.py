@@ -15,7 +15,6 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
-    Enum,
     ForeignKey,
     Index,
     Integer,
@@ -29,7 +28,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from aiplc_core.db.base import Base, IdMixin, TimestampMixin, utcnow
+from aiplc_core.kernel.db.base import Base, IdMixin, TimestampMixin, str_enum, utcnow
 
 
 class Role(StrEnum):
@@ -42,22 +41,6 @@ class TokenPurpose(StrEnum):
     EMAIL_VERIFICATION = "email_verification"
     PASSWORD_RESET = "password_reset"  # noqa: S105 - a purpose name, not a secret
     MFA_CHALLENGE = "mfa_challenge"
-
-
-def _values(enum: type[StrEnum]) -> list[str]:
-    return [member.value for member in enum]
-
-
-def _str_enum(enum: type[StrEnum], name: str) -> Enum:
-    # Stored as text with a CHECK constraint, so adding a value is a small migration.
-    return Enum(
-        enum,
-        name=name,
-        native_enum=False,
-        create_constraint=True,
-        length=32,
-        values_callable=_values,
-    )
 
 
 class Organization(IdMixin, TimestampMixin, Base):
@@ -107,7 +90,7 @@ class Membership(IdMixin, TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
-    role: Mapped[Role] = mapped_column(_str_enum(Role, "role"))
+    role: Mapped[Role] = mapped_column(str_enum(Role, "role"))
 
 
 class Invitation(IdMixin, Base):
@@ -128,7 +111,7 @@ class Invitation(IdMixin, Base):
     )
     email: Mapped[str] = mapped_column(String(320))
     email_normalized: Mapped[str] = mapped_column(String(320))
-    role: Mapped[Role] = mapped_column(_str_enum(Role, "invitation_role"))
+    role: Mapped[Role] = mapped_column(str_enum(Role, "invitation_role"))
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
     invited_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -171,7 +154,7 @@ class AuthToken(IdMixin, Base):
     __table_args__ = (Index("ix_auth_tokens_user_purpose", "user_id", "purpose"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    purpose: Mapped[TokenPurpose] = mapped_column(_str_enum(TokenPurpose, "token_purpose"))
+    purpose: Mapped[TokenPurpose] = mapped_column(str_enum(TokenPurpose, "token_purpose"))
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
@@ -228,17 +211,6 @@ class AuditEvent(IdMixin, Base):
     details: Mapped[dict[str, Any]] = mapped_column(
         "metadata", JSONB, default=dict, server_default=text("'{}'::jsonb")
     )
-
-
-class EmailDelivery(IdMixin, Base):
-    """One row per sent email, keyed by its send key, so a redelivered job never sends twice."""
-
-    __tablename__ = "email_deliveries"
-
-    send_key: Mapped[str] = mapped_column(String(200), unique=True)
-    template: Mapped[str] = mapped_column(String(64))
-    user_id: Mapped[uuid.UUID | None]
-    sent_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
 
 
 class Project(IdMixin, TimestampMixin, Base):

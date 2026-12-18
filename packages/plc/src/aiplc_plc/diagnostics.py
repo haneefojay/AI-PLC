@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.logging import get_logger
 from aiplc_plc.errors import CompilerCrashedError
 
 log = get_logger("aiplc.plc.diagnostics")

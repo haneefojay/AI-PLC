@@ -16,8 +16,8 @@ import asyncio
 import sys
 from pathlib import Path
 
-from aiplc_core.config import Settings
-from aiplc_core.errors import AppError
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.errors import AppError
 from aiplc_simulator.loader import Plant, PlantDefinitionError
 from aiplc_simulator.reference import (
     SuiteResult,

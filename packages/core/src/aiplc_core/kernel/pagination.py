@@ -7,7 +7,7 @@ import binascii
 import uuid
 from dataclasses import dataclass
 
-from aiplc_core.errors import ValidationFailedError
+from aiplc_core.kernel.errors import ValidationFailedError
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100

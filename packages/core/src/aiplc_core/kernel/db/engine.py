@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 
 
 def create_engine(settings: Settings, *, url: str | None = None) -> AsyncEngine:

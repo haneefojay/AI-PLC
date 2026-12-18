@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.db.models import AuditEvent
-
-MAX_USER_AGENT = 256
+from aiplc_core.kernel.http.request import RequestMeta
 
 
 class AuditType(StrEnum):
@@ -37,18 +35,6 @@ class AuditType(StrEnum):
     INVITATION_CREATED = "org.invitation.created"
     INVITATION_REVOKED = "org.invitation.revoked"
     INVITATION_ACCEPTED = "org.invitation.accepted"
-
-
-@dataclass(frozen=True)
-class RequestMeta:
-    """Who is asking, from where: the client IP and user agent of the request."""
-
-    ip_address: str | None = None
-    user_agent: str | None = None
-
-    @property
-    def short_user_agent(self) -> str | None:
-        return self.user_agent[:MAX_USER_AGENT] if self.user_agent else None
 
 
 def record(

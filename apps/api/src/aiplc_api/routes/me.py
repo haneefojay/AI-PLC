@@ -10,12 +10,13 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from aiplc_api.deps import AuthDep, DbDep, ServicesDep, SettingsDep
-from aiplc_api.errors import responses_for
+from aiplc_api.deps import AuthDep, ServicesDep
 from aiplc_api.security import set_session_cookie
 from aiplc_core.authz import membership_for
 from aiplc_core.db.models import Membership, Organization, Role, User, UserSession
 from aiplc_core.identity.sessions import SessionService
+from aiplc_core.kernel.http.deps import DbDep, SettingsDep
+from aiplc_core.kernel.http.errors import responses_for
 
 router = APIRouter(prefix="/v1/me", tags=["me"])
 

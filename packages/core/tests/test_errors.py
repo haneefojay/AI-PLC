@@ -1,6 +1,6 @@
 import pytest
 
-from aiplc_core.errors import (
+from aiplc_core.kernel.errors import (
     ERROR_CATALOGUE,
     AppError,
     ErrorCode,

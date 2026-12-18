@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.db.models import Membership, Organization, Role
-from aiplc_core.errors import ForbiddenError, NotFoundError
+from aiplc_core.kernel.errors import ForbiddenError, NotFoundError
 
 
 class Action(StrEnum):

@@ -176,7 +176,7 @@ def test_failed_sign_ins_back_off_progressively_and_never_lock_permanently(
     assert_rate_limited(client.post("/v1/auth/sign-in", json=right))
 
     # When the block ends, the next failure doubles it (progressive), capped at 15 minutes.
-    redis = harness.app.state.services.redis
+    redis = harness.app.state.kernel.redis
     portal = harness.main.portal
     assert portal is not None
     blocks = [key for key in portal.call(redis.keys, "*block*")]

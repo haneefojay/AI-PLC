@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.runtime import OpenPlcV4Adapter, tls_verification
 from aiplc_plc.sandbox import DockerContainerRunner

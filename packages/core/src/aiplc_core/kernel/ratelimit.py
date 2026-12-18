@@ -21,7 +21,7 @@ from typing import Any, cast
 
 from redis.asyncio import Redis
 
-from aiplc_core.ids import uuid7
+from aiplc_core.kernel.ids import uuid7
 
 _SLIDING_WINDOW = """
 local key = KEYS[1]

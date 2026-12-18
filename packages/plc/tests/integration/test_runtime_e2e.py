@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 from aiplc_plc import pins
 from aiplc_plc.compiler import CompiledProgram, CompilerService
 from aiplc_plc.packaging import ModbusIoPoint, ModbusTcpDevice, ProgramPackager

@@ -10,8 +10,8 @@ from redis.asyncio import Redis
 # This test exercises the Taskiq implementation itself, so it may see Taskiq's message type.
 from taskiq import AckableMessage
 
-from aiplc_core.config import Settings
-from aiplc_core.jobs import (
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.jobs import (
     CONSUMER_GROUP,
     JobSpec,
     MemoryDeadLetterSink,

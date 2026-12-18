@@ -2,8 +2,8 @@
 
 import pytest
 
-from aiplc_core.config import Settings
-from aiplc_core.crypto import (
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.crypto import (
     DecryptionError,
     SecretBox,
     hash_token,

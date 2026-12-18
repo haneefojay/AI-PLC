@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from aiplc_api.errors import ErrorResponse
+from aiplc_core.kernel.http.errors import ErrorResponse
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.model import PlantSpec
 from aiplc_simulator.registry import PlantRegistry

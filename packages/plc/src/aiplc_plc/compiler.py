@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.logging import get_logger
 from aiplc_plc.diagnostics import (
     CompilerIdentity,
     Diagnostic,

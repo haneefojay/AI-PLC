@@ -12,7 +12,7 @@ from sqlalchemy.engine import Engine
 
 from aiplc_api.main import MAX_BODY_BYTES, create_app
 from aiplc_api.routes.toolchain import get_compiler_service, image_version
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import SandboxLimits, SandboxResult, SandboxUnavailableError
 

@@ -10,14 +10,14 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from aiplc_core.config import Settings
-from aiplc_core.crypto import SecretBox
-from aiplc_core.db.engine import create_engine, create_session_factory
-from aiplc_core.jobs import PermanentJobError
-from aiplc_core.mail.job import EmailJobContext, send_email
-from aiplc_core.mail.outbox import Template, queue_email
-from aiplc_core.mail.sender import MemoryMailSender
-from aiplc_core.uow import UnitOfWork
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.crypto import SecretBox
+from aiplc_core.kernel.db.engine import create_engine, create_session_factory
+from aiplc_core.kernel.jobs import PermanentJobError
+from aiplc_core.kernel.mail.job import EmailJobContext, send_email
+from aiplc_core.kernel.mail.outbox import Template, queue_email
+from aiplc_core.kernel.mail.sender import MemoryMailSender
+from aiplc_core.kernel.uow import UnitOfWork
 
 
 class RecordingQueue:

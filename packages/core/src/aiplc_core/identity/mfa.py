@@ -20,10 +20,10 @@ from pyotp.totp import TOTP
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.crypto import SecretBox
-from aiplc_core.db.base import utcnow
 from aiplc_core.db.models import MfaTotp, RecoveryCode, User
 from aiplc_core.identity.passwords import PasswordHasher
+from aiplc_core.kernel.crypto import SecretBox
+from aiplc_core.kernel.db.base import utcnow
 
 ISSUER = "Zoralogic"
 RECOVERY_CODE_COUNT = 10

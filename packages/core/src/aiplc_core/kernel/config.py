@@ -25,7 +25,7 @@ class AIProvider(StrEnum):
 # The repository's .env, found from this file in a source checkout, so commands run from any
 # directory (``make api`` runs in apps/api) read the same file. A .env in the working directory
 # overrides it; in an installed package the first path simply does not exist.
-_REPO_ENV_FILE = Path(__file__).resolve().parents[4] / ".env"
+_REPO_ENV_FILE = Path(__file__).resolve().parents[5] / ".env"
 
 
 class Settings(BaseSettings):
