@@ -29,6 +29,7 @@ from aiplc_core.modules import (
     plants,
     projects,
     register_jobs,
+    runs,
     toolchain,
 )
 
@@ -47,6 +48,10 @@ def build_api_router() -> APIRouter:
     router.include_router(projects.router)
     router.include_router(toolchain.router)
     router.include_router(plants.router)
+    router.include_router(runs.programs_router)
+    router.include_router(runs.router)
+    router.include_router(runs.usage_router)
+    router.include_router(runs.events_router)
     return router
 
 
@@ -78,7 +83,7 @@ def create_app(settings: Settings | None = None, *, queue: TaskiqJobQueue | None
     # Connections open lazily, so building the kernel needs neither Postgres nor Redis.
     kernel = build_kernel(settings, queue=queue)
     if queue is None:
-        register_jobs(kernel.queue)
+        register_jobs(kernel.queue, kernel.run_queue)
     app.state.kernel = kernel
     app.state.modules = build_modules(kernel)
     app.add_middleware(

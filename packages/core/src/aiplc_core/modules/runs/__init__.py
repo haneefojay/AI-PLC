@@ -1,0 +1,36 @@
+"""Runs module: program versions, verification runs, events and reports (docs/specs/runs.md,
+ADR-0016). This file is its public interface (ADR-0017 rule 2).
+
+The API routers serve members; the run worker builds a ``RunExecutor`` with a
+``SandboxManager`` and runs ``runs.execute`` and the maintenance steps.
+"""
+
+from aiplc_core.modules.runs import maintenance
+from aiplc_core.modules.runs import models  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
+from aiplc_core.modules.runs.api import programs_router, router, usage_router
+from aiplc_core.modules.runs.executor import ExecutorConfig, RunExecutor
+from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
+from aiplc_core.modules.runs.models import FailureCategory, RunStatus
+from aiplc_core.modules.runs.module import RunsModule, build
+from aiplc_core.modules.runs.sandbox import SandboxConfig, SandboxManager
+from aiplc_core.modules.runs.service import EXECUTE_JOB
+from aiplc_core.modules.runs.ws import events_router
+
+__all__ = [
+    "EXECUTE_JOB",
+    "ExecutorConfig",
+    "FailureCategory",
+    "RunExecutor",
+    "RunJobContext",
+    "RunStatus",
+    "RunsModule",
+    "SandboxConfig",
+    "SandboxManager",
+    "build",
+    "events_router",
+    "maintenance",
+    "programs_router",
+    "register_run_jobs",
+    "router",
+    "usage_router",
+]

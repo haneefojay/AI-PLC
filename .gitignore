@@ -37,7 +37,7 @@ test-results/
 # --- PLC toolchain and runtime artefacts --------------------------------
 *.zip
 /var/
-runs/
+/runs/
 benchmark/results/raw/
 
 # --- Firmware ------------------------------------------------------------

@@ -1,0 +1,502 @@
+"""Verification runs (docs/specs/runs.md): creation with quotas, the state machine, cancel.
+
+The service is the only writer of ``runs``. Every status change is a conditional ``UPDATE``
+(``WHERE status IN (...)``) that also reserves the sequence numbers of the events it writes, so
+two writers (the API cancelling, the worker advancing, the maintenance job expiring) can never
+both win, and a finished run never changes. The migration's trigger enforces the same rules.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from aiplc_core.kernel.db.base import utcnow
+from aiplc_core.kernel.errors import ConflictError, NotFoundError, RateLimitedError
+from aiplc_core.kernel.http.request import RequestMeta
+from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
+from aiplc_core.kernel.uow import UnitOfWork
+from aiplc_core.modules import audit
+from aiplc_core.modules.plants import simulator_errors
+from aiplc_core.modules.projects import ProjectService
+from aiplc_core.modules.runs import events
+from aiplc_core.modules.runs.audit import AuditType
+from aiplc_core.modules.runs.events import EventType, Outbox
+from aiplc_core.modules.runs.limits import time_limit_seconds
+from aiplc_core.modules.runs.models import (
+    ACTIVE,
+    CATEGORIES,
+    RUNNING,
+    TERMINAL,
+    TRANSITIONS,
+    FailureCategory,
+    Run,
+    RunMode,
+    RunStatus,
+)
+from aiplc_core.modules.runs.programs import ARCHIVED, ProgramService
+from aiplc_core.modules.usage import UsageKey, UsageService, next_reset, utc_day
+from aiplc_simulator.loader import Plant
+from aiplc_simulator.registry import PlantRegistry
+
+NOT_FOUND = "Run not found."
+EXECUTE_JOB = "runs.execute"
+#: ``Retry-After`` hint for the concurrent-run limit: poll again shortly.
+CONCURRENT_RETRY_SECONDS = 10
+
+
+@dataclass(frozen=True)
+class RunUsage:
+    day: str
+    used_today: int
+    daily_limit: int
+    active: int
+    concurrent_limit: int
+    resets_at: datetime
+
+
+def plan_for(plant: Plant) -> dict[str, Any]:
+    """What the run will verify: every scenario and fault case of the plant, in plant order."""
+    return {
+        "plant_name": plant.spec.name,
+        "scenarios": [
+            {
+                "id": scenario.id,
+                "description": scenario.description,
+                "faults": list(scenario.faults),
+                "duration_ms": round(scenario.duration_s * 1000),
+            }
+            for scenario in plant.spec.scenarios
+        ],
+    }
+
+
+def _values(statuses: Iterable[RunStatus]) -> list[str]:
+    return [status.value for status in statuses]
+
+
+class RunService:
+    def __init__(
+        self,
+        *,
+        programs: ProgramService,
+        projects: ProjectService,
+        plants: PlantRegistry,
+        usage: UsageService,
+        time_limit_cap_seconds: int,
+    ) -> None:
+        self._programs = programs
+        self._projects = projects
+        self._plants = plants
+        self._usage = usage
+        self._cap = time_limit_cap_seconds
+
+    # --- reads ----------------------------------------------------------------------------
+
+    async def get(self, db: AsyncSession, organization_id: uuid.UUID, run_id: uuid.UUID) -> Run:
+        run = await db.scalar(
+            select(Run).where(Run.id == run_id).where(Run.organization_id == organization_id)
+        )
+        if run is None:
+            raise NotFoundError(NOT_FOUND)
+        return run
+
+    async def get_any(self, db: AsyncSession, run_id: uuid.UUID) -> Run | None:
+        """For the worker and maintenance, which act on runs, not for a member."""
+        return await db.get(Run, run_id, populate_existing=True)
+
+    async def list(
+        self,
+        db: AsyncSession,
+        organization_id: uuid.UUID,
+        project_id: uuid.UUID,
+        *,
+        program_id: uuid.UUID | None,
+        limit: int,
+        cursor: str | None,
+    ) -> Page[Run]:
+        await self._projects.get(db, organization_id, project_id)
+        stmt = select(Run).where(Run.organization_id == organization_id)
+        stmt = stmt.where(Run.project_id == project_id)
+        if program_id is not None:
+            stmt = stmt.where(Run.program_id == program_id)
+        after = decode_cursor(cursor)
+        if after is not None:
+            stmt = stmt.where(Run.id < after)
+        rows = list(await db.scalars(stmt.order_by(Run.id.desc()).limit(limit + 1)))
+        items = rows[:limit]
+        has_more = len(rows) > limit
+        return Page(items, encode_cursor(items[-1].id) if has_more and items else None)
+
+    async def queue_positions(self, db: AsyncSession, runs: Iterable[Run]) -> dict[uuid.UUID, int]:
+        """1 + the number of queued runs ahead of each queued run (all organisations)."""
+        positions: dict[uuid.UUID, int] = {}
+        for run in runs:
+            if run.status != RunStatus.QUEUED:
+                continue
+            ahead = await db.scalar(
+                select(func.count())
+                .select_from(Run)
+                .where(Run.status == RunStatus.QUEUED.value)
+                .where(Run.id < run.id)
+            )
+            positions[run.id] = int(ahead or 0) + 1
+        return positions
+
+    async def active_count(self, db: AsyncSession, user_id: uuid.UUID) -> int:
+        count = await db.scalar(
+            select(func.count())
+            .select_from(Run)
+            .where(Run.created_by_user_id == user_id)
+            .where(Run.status.in_(_values(ACTIVE)))
+        )
+        return int(count or 0)
+
+    async def usage(
+        self, db: AsyncSession, *, user_id: uuid.UUID, organization_id: uuid.UUID | None
+    ) -> RunUsage:
+        day = utc_day()
+        return RunUsage(
+            day=day.isoformat(),
+            used_today=await self._usage.used(db, UsageKey.RUNS_DAILY, subject_id=user_id, day=day),
+            daily_limit=await self._usage.limit_for(
+                db, UsageKey.RUNS_DAILY, user_id=user_id, organization_id=organization_id
+            ),
+            active=await self.active_count(db, user_id),
+            concurrent_limit=await self._usage.limit_for(
+                db, UsageKey.RUNS_CONCURRENT, user_id=user_id, organization_id=organization_id
+            ),
+            resets_at=next_reset(day),
+        )
+
+    # --- create and cancel (members) --------------------------------------------------------
+
+    async def create(
+        self,
+        uow: UnitOfWork,
+        outbox: Outbox,
+        meta: RequestMeta,
+        *,
+        organization_id: uuid.UUID,
+        user_id: uuid.UUID,
+        program_id: uuid.UUID,
+        plant_id: str,
+        seed: int,
+        mode: RunMode = RunMode.MANUAL,
+    ) -> Run:
+        db = uow.session
+        program = await self._programs.get(db, organization_id, program_id)
+        project = await self._projects.get(db, organization_id, program.project_id)
+        if project.archived_at is not None:
+            raise ConflictError(ARCHIVED)
+        with simulator_errors():
+            plant = self._plants.get(plant_id)
+
+        # One creation at a time per user, so the concurrent limit cannot be raced past.
+        await db.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(f"runs:{user_id}", 0)))
+        )
+        await self._check_quotas(db, user_id=user_id, organization_id=organization_id)
+
+        now = utcnow()
+        run = Run(
+            organization_id=organization_id,
+            project_id=program.project_id,
+            program_id=program.id,
+            program_sha256=program.sha256,
+            plant_id=plant.id,
+            plant_version=plant.version,
+            mode=mode.value,
+            status=RunStatus.QUEUED.value,
+            seed=seed,
+            time_limit_seconds=time_limit_seconds(plant, cap_seconds=self._cap),
+            scenarios_total=len(plant.spec.scenarios),
+            scenarios_done=0,
+            last_event_seq=0,
+            attempt=0,
+            plan=plan_for(plant),
+            provenance={
+                "program_sha256": program.sha256,
+                "plant_version": plant.version,
+                "seed": seed,
+            },
+            created_by_user_id=user_id,
+            created_at=now,
+            enqueued_at=now,
+        )
+        db.add(run)
+        await db.flush()
+        audit.record(
+            db,
+            AuditType.RUN_CREATED,
+            meta,
+            actor_user_id=user_id,
+            organization_id=organization_id,
+            details={"run_id": str(run.id), "program_sha256": program.sha256, "plant": plant.id},
+        )
+        uow.enqueue_after_commit(EXECUTE_JOB, {"run_id": str(run.id)})
+        return run
+
+    async def _check_quotas(
+        self, db: AsyncSession, *, user_id: uuid.UUID, organization_id: uuid.UUID
+    ) -> None:
+        concurrent = await self._usage.limit_for(
+            db, UsageKey.RUNS_CONCURRENT, user_id=user_id, organization_id=organization_id
+        )
+        active = await self.active_count(db, user_id)
+        if active >= concurrent:
+            raise RateLimitedError(
+                "You already have the maximum number of runs in progress. Wait for one to finish.",
+                retry_after_seconds=CONCURRENT_RETRY_SECONDS,
+                details=[
+                    {"quota": "concurrent_runs", "limit": concurrent, "used": active, "resets_at": None}
+                ],
+            )
+        daily = await self._usage.limit_for(
+            db, UsageKey.RUNS_DAILY, user_id=user_id, organization_id=organization_id
+        )
+        consumed = await self._usage.consume(db, UsageKey.RUNS_DAILY, subject_id=user_id, limit=daily)
+        if not consumed.ok:
+            resets_at = next_reset(consumed.day)
+            raise RateLimitedError(
+                "You have used today's runs. The limit resets at midnight UTC.",
+                retry_after_seconds=max(1, int((resets_at - utcnow()).total_seconds())),
+                details=[
+                    {
+                        "quota": "daily_runs",
+                        "limit": daily,
+                        "used": consumed.used,
+                        "resets_at": resets_at.isoformat().replace("+00:00", "Z"),
+                    }
+                ],
+            )
+
+    async def cancel(
+        self,
+        db: AsyncSession,
+        outbox: Outbox,
+        meta: RequestMeta,
+        *,
+        organization_id: uuid.UUID,
+        user_id: uuid.UUID,
+        run_id: uuid.UUID,
+    ) -> Run:
+        run = await self.get(db, organization_id, run_id)
+        if RunStatus(run.status).terminal:
+            raise ConflictError("This run has finished.")
+        if run.cancel_requested_at is not None:
+            return run
+        # A queued run ends at once; if a worker claimed it meanwhile, ask the worker instead.
+        if not await self.finish(
+            db,
+            outbox,
+            run.id,
+            RunStatus.CANCELLED,
+            FailureCategory.CANCELLED,
+            message="Cancelled by a member.",
+            only_from=(RunStatus.QUEUED,),
+        ):
+            requested = await db.scalar(
+                update(Run)
+                .where(Run.id == run.id)
+                .where(Run.status.in_(_values(RUNNING)))
+                .where(Run.cancel_requested_at.is_(None))
+                .values(cancel_requested_at=utcnow())
+                .returning(Run.id)
+            )
+            if requested is None:
+                await db.refresh(run)
+                if RunStatus(run.status).terminal:
+                    raise ConflictError("This run has finished.")
+                return run
+            await events.append(
+                db, outbox, run.id, [(EventType.LOG, {"level": "info", "message": "Cancelling…"})]
+            )
+        audit.record(
+            db,
+            AuditType.RUN_CANCELLED,
+            meta,
+            actor_user_id=user_id,
+            organization_id=organization_id,
+            details={"run_id": str(run.id), "program_sha256": run.program_sha256, "plant": run.plant_id},
+        )
+        await db.flush()
+        await db.refresh(run)
+        return run
+
+    # --- the worker's side ------------------------------------------------------------------
+
+    async def claim(
+        self, db: AsyncSession, outbox: Outbox, run_id: uuid.UUID, *, worker_id: str
+    ) -> Run | None:
+        """Take a queued run for this worker (queued → compiling), or None if it is not queued."""
+        now = utcnow()
+        claimed = await db.scalar(
+            update(Run)
+            .where(Run.id == run_id)
+            .where(Run.status == RunStatus.QUEUED.value)
+            .values(
+                status=RunStatus.COMPILING.value,
+                worker_id=worker_id,
+                attempt=Run.attempt + 1,
+                started_at=now,
+                heartbeat_at=now,
+                last_event_seq=Run.last_event_seq + 1,
+            )
+            .returning(Run.last_event_seq)
+        )
+        if claimed is None:
+            return None
+        events.write(
+            db, outbox, run_id, claimed, [(EventType.STAGE_CHANGED, {"status": "compiling"})]
+        )
+        return await self.get_any(db, run_id)
+
+    async def advance(
+        self,
+        db: AsyncSession,
+        outbox: Outbox,
+        run_id: uuid.UUID,
+        to: RunStatus,
+        *,
+        worker_id: str,
+        values: dict[str, Any] | None = None,
+    ) -> bool:
+        """Move a running run one step forward (never to a terminal status). False if it has
+        moved on meanwhile (finished, or a cancel was requested)."""
+        sources = [s for s, targets in TRANSITIONS.items() if to in targets and s in RUNNING]
+        if to.terminal or not sources:
+            raise ValueError(f"advance() cannot move a run to {to}")
+        seq = await db.scalar(
+            update(Run)
+            .where(Run.id == run_id)
+            .where(Run.worker_id == worker_id)
+            .where(Run.status.in_(_values(sources)))
+            .where(Run.cancel_requested_at.is_(None))
+            .values(status=to.value, last_event_seq=Run.last_event_seq + 1, **(values or {}))
+            .returning(Run.last_event_seq)
+        )
+        if seq is None:
+            return False
+        events.write(db, outbox, run_id, seq, [(EventType.STAGE_CHANGED, {"status": to.value})])
+        return True
+
+    async def update_progress(
+        self, db: AsyncSession, run_id: uuid.UUID, *, worker_id: str, **values: Any
+    ) -> None:
+        await db.execute(
+            update(Run)
+            .where(Run.id == run_id)
+            .where(Run.worker_id == worker_id)
+            .where(Run.status.in_(_values(RUNNING)))
+            .values(**values)
+        )
+
+    async def heartbeat(self, db: AsyncSession, run_id: uuid.UUID, *, worker_id: str) -> bool:
+        beat = await db.scalar(
+            update(Run)
+            .where(Run.id == run_id)
+            .where(Run.worker_id == worker_id)
+            .where(Run.status.in_(_values(RUNNING)))
+            .values(heartbeat_at=utcnow())
+            .returning(Run.cancel_requested_at)
+        )
+        return beat is not None
+
+    async def cancel_requested(self, db: AsyncSession, run_id: uuid.UUID) -> bool:
+        requested = await db.scalar(select(Run.cancel_requested_at).where(Run.id == run_id))
+        return requested is not None
+
+    async def finish(
+        self,
+        db: AsyncSession,
+        outbox: Outbox,
+        run_id: uuid.UUID,
+        status: RunStatus,
+        category: FailureCategory | None,
+        *,
+        message: str | None = None,
+        only_from: Iterable[RunStatus] = ACTIVE,
+        worker_id: str | None = None,
+        values: dict[str, Any] | None = None,
+    ) -> bool:
+        """End a run (with its last two events). False if it was not in ``only_from``."""
+        if status not in TERMINAL:
+            raise ValueError(f"{status} is not terminal")
+        allowed = CATEGORIES[status]
+        if (category is None) != (not allowed) or (category is not None and category not in allowed):
+            raise ValueError(f"{status} cannot end with category {category}")
+        stmt = (
+            update(Run)
+            .where(Run.id == run_id)
+            .where(Run.status.in_(_values(only_from)))
+            .values(
+                status=status.value,
+                failure_category=category.value if category else None,
+                error_message=message,
+                finished_at=utcnow(),
+                current_scenario=None,
+                last_event_seq=Run.last_event_seq + 2,
+                **(values or {}),
+            )
+            .returning(Run.last_event_seq)
+        )
+        if worker_id is not None:
+            stmt = stmt.where(Run.worker_id == worker_id)
+        last = await db.scalar(stmt)
+        if last is None:
+            return False
+        events.write(
+            db,
+            outbox,
+            run_id,
+            last - 1,
+            [
+                (EventType.STAGE_CHANGED, {"status": status.value}),
+                (
+                    EventType.COMPLETED,
+                    {"status": status.value, "failure_category": category.value if category else None},
+                ),
+            ],
+        )
+        return True
+
+    # --- maintenance --------------------------------------------------------------------------
+
+    async def stale_queued(self, db: AsyncSession, *, older_than: timedelta) -> list[uuid.UUID]:
+        """Queued runs whose message was enqueued long ago; marks them re-enqueued now."""
+        cutoff = utcnow() - older_than
+        rows = await db.scalars(
+            update(Run)
+            .where(Run.status == RunStatus.QUEUED.value)
+            .where(Run.enqueued_at < cutoff)
+            .values(enqueued_at=utcnow())
+            .returning(Run.id)
+        )
+        return list(rows)
+
+    async def lost_runs(self, db: AsyncSession, *, heartbeat_timeout: timedelta) -> list[uuid.UUID]:
+        """Running runs whose worker stopped beating, or that are well past their limit."""
+        now = utcnow()
+        stale: ColumnElement[bool] = Run.heartbeat_at < now - heartbeat_timeout
+        overdue: ColumnElement[bool] = (
+            Run.started_at + func.make_interval(0, 0, 0, 0, 0, 0, Run.time_limit_seconds)
+            < now - heartbeat_timeout
+        )
+        rows = await db.scalars(
+            select(Run.id).where(Run.status.in_(_values(RUNNING))).where(stale | overdue)
+        )
+        return list(rows)
+
+    async def statuses(self, db: AsyncSession, run_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str | None]]:
+        ids = list(run_ids)
+        if not ids:
+            return {}
+        rows = await db.execute(select(Run.id, Run.status, Run.worker_id).where(Run.id.in_(ids)))
+        return {row.id: (row.status, row.worker_id) for row in rows}

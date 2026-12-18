@@ -1,0 +1,325 @@
+"""Runs' tables (docs/specs/runs.md, ADR-0016).
+
+Database triggers (migration ``0002``) back the rules the service follows:
+
+- ``program_versions``, ``run_scenarios``, ``assertion_results``, ``run_events`` and
+  ``run_traces`` are never updated.
+- ``runs`` only moves along the allowed transitions; a finished run never changes; ``passed``
+  needs every scenario stored as passed with its trace.
+
+The foreign keys into ``organizations``, ``projects`` and ``users`` are database constraints
+only: this module reads projects through the projects module's public interface.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from aiplc_core.kernel.db.base import Base, IdMixin, utcnow
+
+
+class ProgramOrigin(StrEnum):
+    MANUAL = "manual"
+
+
+class RunMode(StrEnum):
+    MANUAL = "manual"
+
+
+class RunStatus(StrEnum):
+    QUEUED = "queued"
+    COMPILING = "compiling"
+    SIMULATING = "simulating"
+    EVALUATING = "evaluating"
+    PASSED = "passed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    TIMED_OUT = "timed_out"
+    ERROR = "error"
+
+    @property
+    def terminal(self) -> bool:
+        return self in TERMINAL
+
+    @property
+    def running(self) -> bool:
+        return self in RUNNING
+
+
+TERMINAL = frozenset(
+    {RunStatus.PASSED, RunStatus.FAILED, RunStatus.CANCELLED, RunStatus.TIMED_OUT, RunStatus.ERROR}
+)
+RUNNING = frozenset({RunStatus.COMPILING, RunStatus.SIMULATING, RunStatus.EVALUATING})
+ACTIVE = frozenset({RunStatus.QUEUED, *RUNNING})
+
+
+class FailureCategory(StrEnum):
+    COMPILE_ERROR = "compile_error"
+    ASSERTIONS_FAILED = "assertions_failed"
+    CANCELLED = "cancelled"
+    TIME_LIMIT = "time_limit"
+    SANDBOX_ERROR = "sandbox_error"
+    RUNTIME_ERROR = "runtime_error"
+    PLANT_NOT_POLLED = "plant_not_polled"
+    TRACE_INVALID = "trace_invalid"
+    WORKER_LOST = "worker_lost"
+    WORKER_SHUTDOWN = "worker_shutdown"
+    INTERNAL = "internal"
+
+
+#: The categories each terminal status allows (docs/specs/runs.md section 3).
+CATEGORIES: dict[RunStatus, frozenset[FailureCategory]] = {
+    RunStatus.PASSED: frozenset(),
+    RunStatus.FAILED: frozenset({FailureCategory.COMPILE_ERROR, FailureCategory.ASSERTIONS_FAILED}),
+    RunStatus.CANCELLED: frozenset({FailureCategory.CANCELLED}),
+    RunStatus.TIMED_OUT: frozenset({FailureCategory.TIME_LIMIT}),
+    RunStatus.ERROR: frozenset(
+        {
+            FailureCategory.SANDBOX_ERROR,
+            FailureCategory.RUNTIME_ERROR,
+            FailureCategory.PLANT_NOT_POLLED,
+            FailureCategory.TRACE_INVALID,
+            FailureCategory.WORKER_LOST,
+            FailureCategory.WORKER_SHUTDOWN,
+            FailureCategory.INTERNAL,
+        }
+    ),
+}
+
+#: Allowed status changes; the migration's trigger holds the same table.
+TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
+    RunStatus.QUEUED: frozenset(
+        {RunStatus.COMPILING, RunStatus.CANCELLED, RunStatus.TIMED_OUT, RunStatus.ERROR}
+    ),
+    RunStatus.COMPILING: frozenset(
+        {
+            RunStatus.SIMULATING,
+            RunStatus.FAILED,  # only for compile_error
+            RunStatus.CANCELLED,
+            RunStatus.TIMED_OUT,
+            RunStatus.ERROR,
+        }
+    ),
+    RunStatus.SIMULATING: frozenset(
+        {RunStatus.EVALUATING, RunStatus.CANCELLED, RunStatus.TIMED_OUT, RunStatus.ERROR}
+    ),
+    RunStatus.EVALUATING: frozenset(
+        {
+            RunStatus.PASSED,
+            RunStatus.FAILED,
+            RunStatus.CANCELLED,
+            RunStatus.TIMED_OUT,
+            RunStatus.ERROR,
+        }
+    ),
+    **{status: frozenset[RunStatus]() for status in TERMINAL},
+}
+
+
+def _check_in(column: str, values: type[StrEnum]) -> str:
+    listed = ", ".join(f"'{member.value}'" for member in values)
+    return f"{column} IN ({listed})"
+
+
+class ProgramVersion(IdMixin, Base):
+    __tablename__ = "program_versions"
+    __table_args__ = (
+        Index("uq_program_versions_project_version", "project_id", "version", unique=True),
+        Index("ix_program_versions_org_project", "organization_id", "project_id", "id"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("size_bytes BETWEEN 1 AND 65536", name="size"),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
+        CheckConstraint(_check_in("origin", ProgramOrigin), name="origin"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    label: Mapped[str | None] = mapped_column(String(120))
+    origin: Mapped[str] = mapped_column(String(16))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+
+
+class Run(IdMixin, Base):
+    __tablename__ = "runs"
+    __table_args__ = (
+        Index("ix_runs_org_project", "organization_id", "project_id", "id"),
+        Index("ix_runs_program", "program_id"),
+        Index("ix_runs_user_status", "created_by_user_id", "status"),
+        Index(
+            "ix_runs_active",
+            "status",
+            "id",
+            postgresql_where="status IN ('queued', 'compiling', 'simulating', 'evaluating')",
+        ),
+        CheckConstraint(_check_in("status", RunStatus), name="status"),
+        CheckConstraint(_check_in("mode", RunMode), name="mode"),
+        CheckConstraint(
+            "(status IN ('queued', 'compiling', 'simulating', 'evaluating', 'passed')"
+            " AND failure_category IS NULL)"
+            " OR (status = 'failed' AND failure_category IN ('compile_error', 'assertions_failed'))"
+            " OR (status = 'cancelled' AND failure_category = 'cancelled')"
+            " OR (status = 'timed_out' AND failure_category = 'time_limit')"
+            " OR (status = 'error' AND failure_category IN ('sandbox_error', 'runtime_error',"
+            " 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal'))",
+            name="failure_category",
+        ),
+        CheckConstraint("seed BETWEEN 0 AND 2147483647", name="seed"),
+        CheckConstraint("time_limit_seconds > 0", name="time_limit"),
+        CheckConstraint(
+            "scenarios_done BETWEEN 0 AND scenarios_total", name="scenarios_done"
+        ),
+        CheckConstraint("last_event_seq >= 0", name="last_event_seq"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    program_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("program_versions.id", ondelete="CASCADE")
+    )
+    program_sha256: Mapped[str] = mapped_column(String(64))
+    plant_id: Mapped[str] = mapped_column(String(64))
+    plant_version: Mapped[str] = mapped_column(String(80))
+    mode: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    failure_category: Mapped[str | None] = mapped_column(String(32))
+    error_message: Mapped[str | None] = mapped_column(String(500))
+    seed: Mapped[int] = mapped_column(Integer)
+    time_limit_seconds: Mapped[int] = mapped_column(Integer)
+    scenarios_total: Mapped[int] = mapped_column(Integer)
+    scenarios_done: Mapped[int] = mapped_column(Integer, default=0)
+    current_scenario: Mapped[str | None] = mapped_column(String(64))
+    cancel_requested_at: Mapped[datetime | None]
+    last_event_seq: Mapped[int] = mapped_column(BigInteger, default=0)
+    worker_id: Mapped[str | None] = mapped_column(String(128))
+    attempt: Mapped[int] = mapped_column(Integer, default=0)
+    heartbeat_at: Mapped[datetime | None]
+    # The plant's name and its scenarios at creation (id, description, faults, duration_ms), in
+    # plant order: what the report lists even if the plant changes later.
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # Written at creation (program, plant, seed) and completed by the worker.
+    provenance: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # ``{"ok": bool, "diagnostics": [...]}`` once the program was compiled.
+    compile_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+    # When the run's message was last put on the run stream (the sweep re-enqueues old ones).
+    enqueued_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+
+
+class RunScenario(IdMixin, Base):
+    __tablename__ = "run_scenarios"
+    __table_args__ = (
+        Index("uq_run_scenarios_run_scenario", "run_id", "scenario_id", unique=True),
+        CheckConstraint("outcome IN ('passed', 'failed')", name="outcome"),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"))
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    scenario_id: Mapped[str] = mapped_column(String(64))
+    description: Mapped[str] = mapped_column(Text)
+    faults: Mapped[list[str]] = mapped_column(JSONB)
+    outcome: Mapped[str] = mapped_column(String(16))
+    trace_sha256: Mapped[str] = mapped_column(String(64))
+    assertions_checked: Mapped[int] = mapped_column(Integer)
+    assertions_failed: Mapped[int] = mapped_column(Integer)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+
+
+class AssertionResultRow(IdMixin, Base):
+    __tablename__ = "assertion_results"
+    __table_args__ = (
+        Index("uq_assertion_results_scenario_assertion", "run_scenario_id", "assertion_id", unique=True),
+        Index("ix_assertion_results_run", "run_id"),
+        CheckConstraint("status IN ('passed', 'failed')", name="status"),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"))
+    run_scenario_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("run_scenarios.id", ondelete="CASCADE")
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    assertion_id: Mapped[str] = mapped_column(String(64))
+    fixed: Mapped[bool] = mapped_column(Boolean)
+    text: Mapped[str] = mapped_column(Text)
+    expression: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    checks: Mapped[int] = mapped_column(Integer)
+    failures: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class RunEvent(Base):
+    __tablename__ = "run_events"
+    __table_args__ = (CheckConstraint("seq >= 1", name="seq_positive"),)
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    seq: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    type: Mapped[str] = mapped_column(String(32))
+    ts: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+    # The event's own fields (everything but ``type``, ``seq`` and ``ts``).
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class RunTrace(Base):
+    __tablename__ = "run_traces"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "scenario_id"],
+            ["run_scenarios.run_id", "run_scenarios.scenario_id"],
+            ondelete="CASCADE",
+            name="fk_run_traces_run_scenario",
+        ),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
+        CheckConstraint("size_bytes > 0 AND compressed_bytes > 0", name="sizes"),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    scenario_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    compressed_bytes: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
