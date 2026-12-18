@@ -942,7 +942,7 @@ meets them anyway or where they shaped a decision.
 
 # Modular backend restructure (between B3 and B4)
 
-**Status:** NOT STARTED · **Gating ADR:** [0017](../adr/0017-modular-monolith-backend.md) (Accepted) · **Frontend pair:** none (no API change) · **Branch:** `refactor/modular-backend` · **Must finish before:** B4 starts
+**Status:** IN PROGRESS · **Gating ADR:** [0017](../adr/0017-modular-monolith-backend.md) (Accepted) · **Frontend pair:** none (no API change) · **Branch:** `refactor/modular-backend` · **Must finish before:** B4 starts
 
 ## Objective
 
@@ -1147,7 +1147,19 @@ deliberate bad import on a scratch commit that is then dropped) so we know it bi
 
 ## Implementation notes
 
-(Added when the restructure closes.)
+### Baseline (2026-12-18, before the first move; `main` at `a88426f`)
+
+| Measure | Value |
+| ------- | ----- |
+| `uv run pytest` (default markers) | 496 passed, 13 deselected (integration), 0 skipped, 0 xfail |
+| Collected node ids (sorted) | 496; SHA-256 prefix `ce1af0c1bf6b892c` |
+| Distinct test functions (node ids without parameters) | 336; SHA-256 prefix `e853a9633ded4efc` |
+| Coverage (`pytest --cov`, whole repository) | 91.68 % (8,746 statements, 728 missed) |
+| Coverage of `packages/*/src` and `apps/*/src` only | 88.70 % (5,221 statements, 590 missed) |
+| `apps/api/openapi.json` SHA-256 | `5fabf5774f19ca57e412ab985ac8a1344b69f55f182e2834ced457b50990416b` |
+| `alembic upgrade head` then `alembic check` (fresh database) | "No new upgrade operations detected." |
+| Backend Python (`packages/core/src`, `apps/api/src`, `apps/worker/src`) | 53 files, 6,214 lines |
+| `make check` | passes (ruff, pyright 0 errors, pytest, web lint/types/tests, OpenAPI and contracts checks) |
 
 ---
 
