@@ -84,7 +84,7 @@ tools follow the same steps by hand.
 | `F2`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
 | Backend structure | **COMPLETE**: merged to `main` (PR #10) (18 Dec): kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
-| `F3`              | **IN PROGRESS** on `feature/f3-auth-projects-workspace` (18 Dec)                                              |
+| `F3`              | **COMPLETE** on `feature/f3-auth-projects-workspace` (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -365,9 +365,12 @@ reference plant, hardware deployment, and the §5 matrix.
    under `aiplc_core.modules`. Results and Candidates are in the backend roadmap's "Modular
    backend restructure" implementation notes; B4 must read them first. Local development needs
    `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`.
-3. **Next phase: F3** (Authentication & Projects Workspace), in a new session. Read B3's
-   handover in the F3 section first; F3 removes `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS`.
-   Decide whether MFA becomes mandatory for approvers before B9 (B3 Candidate, ASVS V6.3.3).
+3. **F3 is complete** on `feature/f3-auth-projects-workspace` (18 Dec): review and merge it.
+   Live end-to-end tests now need the worker, Mailpit and `make seed` with
+   `AIPLC_SEED_PASSWORD`; the auth fixture for later phases is `apps/web/e2e/fixtures/auth.ts`.
+   **Next phase: B4** (Run Orchestration & Sandbox), in a new session; ADR-0016 must be written
+   and accepted first. Decide whether MFA becomes mandatory for approvers before B9 (B3
+   Candidate, ASVS V6.3.3).
 4. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
 5. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar

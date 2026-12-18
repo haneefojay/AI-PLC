@@ -71,7 +71,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | COMPLETE    |
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
-| F3  | Authentication & Projects Workspace           | B3           | No                                 | IN PROGRESS |
+| F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
@@ -558,7 +558,7 @@ B2's seed plants and reference traces.
 
 # F3 — Authentication & Projects Workspace
 
-**Status:** IN PROGRESS · **Backend pair:** B3 · **Can start before backend:** no · **Target window:** 24–28 Jan
+**Status:** COMPLETE (`feature/f3-auth-projects-workspace`, 18 Dec) · **Backend pair:** B3 · **Can start before backend:** no · **Target window:** 24–28 Jan
 
 ## Objective
 
@@ -642,13 +642,13 @@ B3 API, worker and Mailpit running; B3 seed data.
 
 ## Definition of Done
 
-1. [ ] Sign-up, verification, sign-in (with TOTP), sign-out and password reset work; protected routes redirect.
-2. [ ] Projects list, create, rename, archive and restore work with all states.
-3. [ ] Cross-tenant access shows a not-found screen.
-4. [ ] Account security (password, MFA, sessions) and organisation members and invitations work.
-5. [ ] The anonymous compile flag is removed; the playground works signed in.
-6. [ ] E2E auth fixture available for later phases.
-7. [ ] `ai-plc-ui` checklist passes.
+1. [x] Sign-up, verification, sign-in (with TOTP), sign-out and password reset work; protected routes redirect.
+2. [x] Projects list, create, rename, archive and restore work with all states.
+3. [x] Cross-tenant access shows a not-found screen.
+4. [x] Account security (password, MFA, sessions) and organisation members and invitations work.
+5. [x] The anonymous compile flag is removed; the playground works signed in.
+6. [x] E2E auth fixture available for later phases.
+7. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -657,6 +657,9 @@ B3 API, worker and Mailpit running; B3 seed data.
 ## Deferred items
 
 - Google sign-in and passkeys (B3 Candidate / Deferred).
+- Candidates from F3 (not built; see the implementation notes): a nonce-based CSP (B12), a public
+  marketing landing beyond the simple page, project delete, short "shared computer" sessions, and
+  mandatory MFA for approvers (decide before B9).
 
 ## Handover from B3 (2026-12-17)
 
@@ -675,6 +678,85 @@ B3 API, worker and Mailpit running; B3 seed data.
   `403 reauthentication_required` when the last password or TOTP entry is over 10 minutes old,
   like MFA changes; the step-up dialog covers it. Re-authentication, MFA on and MFA off rotate
   the session cookie; the browser picks the new one up with no client work.
+
+## Implementation notes (2026-12-18, phase closed)
+
+- **Branch:** `feature/f3-auth-projects-workspace`, after B3 and the modular restructure (both
+  merged). Gating ADRs 0013, 0014, 0015 and 0017 are Accepted. No order deviation.
+- **Decisions taken with the developer (18 Dec).** (1) `/` is a simple public landing for
+  signed-out visitors (what Zoralogic does, Sign in, Create account, the plant catalogue);
+  signed-in visitors go to `/projects`. (2) A static CSP at ASVS L2 from `next.config.ts`
+  `headers()`, with `'unsafe-eval'` only under `next dev`, plus `nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin`; a Playwright test fails on any
+  `securitypolicyviolation` on the landing, sign-in, projects and the playground editor.
+  (3) Design spec §12 written first, then built. (4) Sign-out clears the query cache, the
+  playground drafts and a pending invitation token; theme and UI flags stay; the same clearing
+  runs on a 401 and when the sign-out call fails; other tabs follow over `BroadcastChannel`; a
+  confirmation appears when the playground has unsaved work; no `Clear-Site-Data` (`auth.md`
+  §12.2).
+- **Specs first.** `docs/design/spec.md` §12 (every F3 screen, state and the keyboard);
+  `auth.md` §12 (protected routes and a safe `next`, what sign-out clears, the security
+  headers); `toolchain.md` and `auth.md` §9/§11 lose the anonymous flag.
+- **Session layer.** `GET /v1/me` through TanStack Query (`null` on 401). `src/proxy.ts`
+  redirects protected routes (`/projects`, `/settings`, `/playground`) to
+  `/sign-in?next=…` when there is no session cookie; it only sees the cookie, so the client
+  handles the rest: any 401 (query or mutation), or `me` answering "signed out" on a protected
+  page (a stale cookie), clears client state, calls sign-out to drop the stale cookie and goes to
+  `/sign-in?next=…&reason=expired`. `next` is accepted only as a same-origin path. Step-up
+  (`useStepUp`) retries an action once after the password or TOTP dialog; Cancel has the initial
+  focus.
+- **Found in the browser, fixed.** (a) Every `BroadcastChannel` object hears the others in the
+  same tab, so a tab acted on its own sign-out message and raced its redirect; messages now carry
+  a per-tab id. (b) The not-found screen's title was a paragraph; it is the page's `h1`.
+  (c) `usePathname` in the root providers broke prerendering under `cacheComponents`; the
+  stale-cookie check reads `window.location` in an effect.
+- **Screens.** Sign-in (password, then TOTP or a recovery code), sign-up, forgot password, and
+  the token pages (verify, reset, accept invitation) reading `#token=` and removing it from the
+  address bar; an unverified-email banner with resend; header organisation switcher and account
+  menu (Sign out on every authenticated page); create a team organisation. `/projects`: URL-kept
+  filter and Active/Archived, cursor Load more, create dialog, inline rename with optimistic
+  update and rollback, archive with Undo, restore, every empty/loading/error/offline state.
+  `/projects/[id]`: overview shell with the not-found screen for 404. `/settings`: display name,
+  password change, two-step verification (key and a QR code drawn locally to SVG with `uqr`,
+  recovery codes with copy and download, regenerate, turn off), sessions with sign-out per row and
+  for all others, usage placeholder. `/settings/organization`: rename, members with the role
+  changes and removals the caller's role allows, leave, invitations (send, list, revoke), and the
+  personal-organisation explanation. The server decides; the UI only hides what the role cannot do.
+- **Cross-side work (recorded under B3 as "F3 follow-up").** The anonymous compile flag is
+  removed from the API, settings, tests, `.env.example`, the guide and CI. The API now sends its
+  own `nosniff` and a no-content CSP: Next.js `headers()` does not reach rewritten `/api`
+  responses, which the B3 handover had assumed.
+- **ASVS 5.0 items closed here** (rows updated in B3's checklist): V6.2.6/6.2.7 password fields;
+  V7.4.4 visible sign-out; V7.4.3 the offer to end other sessions after an MFA change (a password
+  change already ends them); V14.3.1 client state cleared on sign-out; V3.4.3–3.4.6 headers on
+  pages and on `/api`, with V3.4.3 met at L2 using `'unsafe-inline'` scripts. HSTS stays with B12.
+- **Tests.** Vitest: routes and the `next` sanitiser, query 401 handling, field errors, the
+  step-up dialog (retry once, cancel, code first with MFA), sign-out clearing (localStorage keeps
+  only the theme and compile flag) and tab messages, optimistic rename rollback, permissions,
+  user agents, time. Playwright (mocked, `e2e` job): guards, two-step sign-in returning to
+  `next`, 401 and 429 messages, expired session, sign-out clearing, project states and the
+  not-found screen, CSP violations and headers, and the playground signed in. Playwright live
+  (integration job, real API, worker and Mailpit): `auth.live` (sign up → Mailpit → verify →
+  personal organisation → sign out; reset password; no session data readable by scripts),
+  `projects.live` (create, rename, archive; another user gets the not-found screen and a 404),
+  `organizations.live` (invite and accept from the email), `mfa.live` (turn on with a real TOTP
+  code, sign in with a recovery code and with a code), and `playground.live` signed in. All 48
+  pass locally against the real stack; four registrations per run, and the seed user's session is
+  reused per worker to stay inside the sign-in limit.
+- **E2E auth fixture** (`e2e/fixtures/auth.ts`, for later phases): `signInAsSeedUser(page)`,
+  `newVerifiedUser(request, label)` (register, read the Mailpit email, verify), `signIn`,
+  `tokenFromMail`, `totp`, and `apiPost` with the right Origin. Mocked specs use
+  `e2e/fixtures/session.ts` (`mockSignedIn`, `mockSignedOut`).
+- **CI.** The integration job starts Mailpit and the worker, seeds with a per-run
+  `AIPLC_SEED_PASSWORD`, and runs `playwright test live security`.
+- **`ai-plc-ui` checklist:** passed. Tokens only; colour with meaning and text (Verified, On,
+  Archived, Owner); every list has empty, loading, error and offline states; forms have visible
+  labels, inline errors and `autocomplete`; focus goes to the safe choice in confirmations; checked
+  in a browser at 1440 and 1024 px in both themes (screenshots in `docs/design/screenshots/`,
+  `landing-*`, `auth-*`, `projects-*`, `settings-*`).
+- **Candidates / Deferred.** Nonce-based CSP (B12); a public marketing landing beyond the simple
+  page; project delete; short "shared computer" sessions (session policy); mandatory MFA for
+  approvers, to decide before B9 (B3 Candidate, ASVS V6.3.3).
 
 ---
 

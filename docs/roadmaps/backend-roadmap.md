@@ -859,7 +859,7 @@ meets them anyway or where they shaped a decision.
 | 6.2.2, 6.2.3 | L1 | Met | `POST /v1/auth/password` needs the current and the new password |
 | 6.2.4 | L1 | Met | NCSC top 100 000 list, filtered to the policy's minimum length |
 | 6.2.5 | L1 | Met | No composition rules |
-| 6.2.6, 6.2.7 | L1 | Deferred to F3 | Client-side: `type=password` fields, paste and password managers allowed. The API puts no limit on either |
+| 6.2.6, 6.2.7 | L1 | Met (F3) | Every password field is `type=password` with a Show/Hide toggle, paste and password managers allowed, and `autocomplete` set. The API puts no limit on either |
 | 6.2.8 | L1 | Met | No truncation or case change; NFKC normalisation only, as NIST SP 800-63B recommends |
 | 6.2.9 | L2 | Met | Up to 128 characters |
 | 6.2.10 | L2 | Met | No forced rotation |
@@ -896,8 +896,8 @@ meets them anyway or where they shaped a decision.
 | 7.3.1, 7.3.2 | L2 | Met | Idle and absolute expiry enforced on every request (tested) |
 | 7.4.1 | L1 | Met | Sign-out and expiry revoke the server record |
 | 7.4.2 | L1 | Deferred to B12 | Accounts cannot be disabled or deleted yet; account deletion (B12) must revoke every session |
-| 7.4.3 | L2 | Met in the API | A password change ends every other session and a reset ends all of them; after an MFA change, revoke-others is available and F3 must offer it |
-| 7.4.4 | L2 | Deferred to F3 | A visible sign-out on every authenticated page |
+| 7.4.3 | L2 | Met (F3) | A password change ends every other session and a reset ends all of them; after turning MFA on or off, the settings screen offers to sign out every other session |
+| 7.4.4 | L2 | Met (F3) | Sign out is in the account menu of the header on every authenticated page |
 | 7.4.5 | L2 | Deferred to B12 | No operator console in B3; the B12 operator tooling must be able to end a user's or everyone's sessions |
 | 7.5.1 | L2 | Met | MFA changes need step-up; a password change needs the current password; email change does not exist yet (Candidate) |
 | 7.5.2 | L2 | Met | List sessions; ending another session needs step-up (fixed in this phase) |
@@ -923,13 +923,14 @@ meets them anyway or where they shaped a decision.
 | --- | --- | --- | --- |
 | 2.4.1 | L2 | Met | Rate limits on every unauthenticated flow, compile and resends |
 | 3.3.1–3.3.4 | L1–L2 | Met | `__Host-zl_session` in production: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (tested) |
-| 3.4.1, 3.4.3–3.4.6 | L1–L2 | Deferred | HSTS, CSP, `nosniff`, Referrer-Policy and `frame-ancestors` belong on the web origin, which also serves `/api`: Next.js headers in F3, HSTS at the TLS edge in B12 |
+| 3.4.3–3.4.6 | L1–L2 | Met (F3) | Pages: CSP with `frame-ancestors 'none'`, `nosniff` and `Referrer-Policy` from Next.js `headers()` (`auth.md` §12.3); `'unsafe-inline'` scripts are accepted at L2, a nonce policy is a B12 Candidate. `/api`: Next.js `headers()` does not reach rewritten responses, so the API sends `nosniff` and `default-src 'none'; frame-ancestors 'none'` itself (F3) |
+| 3.4.1 | L1 | Deferred to B12 | HSTS at the TLS edge |
 | 3.4.2 | L1 | Met | CORS allows only the configured origins (none needed for the same-origin web app) |
 | 3.5.1 | L1 | Met | Origin (or Referer) allowlist on every state-changing request, plus `SameSite=Lax` (tested) |
 | 3.5.3 | L1 | Met | No state change on `GET` |
 | 11.4.2 | L2 | Met | Argon2id, m=19 MiB, t=2, p=1, rehash on sign-in when parameters change |
 | 11.5.1 | L2 | Met | `secrets` for every token, code and salt; AES-GCM (random 96-bit nonce) for TOTP secrets |
-| 14.3.1 | L1 | Deferred to F3 | The client clears its state on sign-out; whether to send `Clear-Site-Data` is decided with the screens |
+| 14.3.1 | L1 | Met (F3) | Sign-out, an expired session and a failed sign-out call clear the query cache, the playground drafts and a pending invitation token, in every tab (`auth.md` §12.2). No `Clear-Site-Data`: every API response is `no-store`, so the HTTP cache holds nothing authenticated |
 | 14.3.2 | L2 | Met | `Cache-Control: no-store` on every response (fixed in this phase) |
 | 16.2.1 | L2 | Met | Structured logs with time, request id, route and user id; audit events record who, when, IP and user agent |
 | 16.2.5 | L2 | Met | No passwords, tokens or codes in logs or audit details; validation errors never echo values |
@@ -937,6 +938,23 @@ meets them anyway or where they shaped a decision.
 | 16.3.2 | L2 | Met | `request.denied` for every 401, 403, 404 and 429 (fixed in this phase) |
 | 16.3.3 | L2 | Met | Untrusted origins and rate-limit hits are logged |
 | 16.4.2 | L2 | Partly met | `audit_events` is append-only (database trigger). Shipping logs to a separate system and audit retention are B12 |
+
+### F3 follow-up (2026-12-18)
+
+Backend changes made in F3 (`feature/f3-auth-projects-workspace`) because the web app's result
+needed them (AGENTS.md Part 4); also recorded in the F3 implementation notes.
+
+- **Anonymous compile flag removed.** `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` is gone from `Settings`,
+  its production check, `.env.example`, the development guide and CI. `require_caller` now
+  returns the user id and every compile is limited per user. The HTTP tests of
+  `toolchain.v1` replace the session check with a fixed user through a dependency override; the
+  access tests still use real sessions. `openapi.json` changed only in the 401 descriptions.
+- **API security headers.** The B3 plan assumed the web origin's headers would also cover
+  `/api`. They do not: Next.js `headers()` is not applied to responses proxied by a rewrite
+  (checked against the real API). `ResponseHeadersMiddleware` (replacing `NoStoreMiddleware`)
+  now adds `X-Content-Type-Options: nosniff` and, on everything but HTML,
+  `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, beside `no-store`.
+  Tests in `test_security.py`; the ASVS rows above are updated.
 
 ---
 
