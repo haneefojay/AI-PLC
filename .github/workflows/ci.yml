@@ -44,6 +44,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --all-packages --locked
+      - name: FastAPI skill installed
+        run: ./scripts/check-fastapi-skill.sh
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pyright

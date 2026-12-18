@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The FastAPI skill is mandatory for all backend work (`AGENTS.md` Part 3, `/start-phase`, backend
+  roadmap rule 6). A session start hook installs it when the link is broken, so cloud and local
+  sessions both have it, and `make check` and CI fail when it is missing
+  (`scripts/check-fastapi-skill.sh`).
 - ADR-0018 accepted: a platform administration console for the Zoralogic team, separate from
   organisation admins. Staff roles (`support`, `administrator`) are granted only from the server's
   command line; the console needs TOTP, a fresh code for every change and a written reason; staff

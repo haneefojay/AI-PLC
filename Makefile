@@ -87,6 +87,9 @@ plc-down:        ## Stop OpenPLC Runtime v4
 integration:     ## Run the Docker integration tests (needs compiler-image and plc-up)
 	uv run pytest -m integration
 
-check: lint typecheck test  ## Everything CI runs
+skills-check:    ## Fail if the FastAPI skill is not installed
+	./scripts/check-fastapi-skill.sh
+
+check: skills-check lint typecheck test  ## Everything CI runs
 	uv run python -m aiplc_api.export_openapi --check
 	pnpm contracts:check

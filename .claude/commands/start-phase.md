@@ -69,7 +69,8 @@ Read before planning:
 - `AGENTS.md` in full.
 - Every document in the phase's **References** line, and the specs it must produce or consume.
 - The relevant architecture sections and ADRs.
-- **Backend phases:** the `fastapi` skill. **Frontend phases:** the `ai-plc-ui` skill
+- **Backend phases:** load the FastAPI skill (`fastapi`, installed with `library-skills`)
+  before writing code, and follow it throughout (mandatory). **Frontend phases:** the `ai-plc-ui` skill
   (mandatory), which tells you when to use `frontend-design` and `ui-ux-pro-max`.
 - The existing code the phase builds on (inspect before changing).
 
