@@ -1,9 +1,16 @@
+import "fake-indexeddb/auto";
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { meKey } from "@/lib/api/auth";
+import {
+  listLocalCopies,
+  resetLocalDraftsForTests,
+  writeLocalCopy,
+} from "@/lib/drafts/local-drafts";
 
 import {
   INVITATION_TOKEN_KEY,
@@ -20,11 +27,25 @@ import { handleUnauthorized, navigation, resetUnauthorizedHandling, useSignOut }
 function seedStorage() {
   localStorage.setItem("zoralogic-theme", "dark");
   localStorage.setItem("zoralogic-compile-when-paused", "true");
+  localStorage.setItem("zoralogic-autosave", "false");
   localStorage.setItem(
     "zoralogic-playground",
     JSON.stringify({ open: { kind: "scratch" }, scratch: { id: "s", source: "PROGRAM p" } }),
   );
   sessionStorage.setItem(INVITATION_TOKEN_KEY, "invitation-token");
+}
+
+/** A workspace change that never reached the server (Autosave off). */
+function seedLocalDraft() {
+  return writeLocalCopy({
+    userId: "user-ada",
+    projectId: "project-1",
+    source: "PROGRAM Main\nEND_PROGRAM\n",
+    baseProgramId: null,
+    serverRevision: 0,
+    synced: false,
+    savedAt: Date.now(),
+  });
 }
 
 function cachedClient() {
@@ -37,7 +58,12 @@ function cachedClient() {
 let fetchMock: ReturnType<typeof vi.fn>;
 let assign: ReturnType<typeof vi.fn<(url: string) => void>>;
 
-beforeEach(() => {
+beforeEach(async () => {
+  resetLocalDraftsForTests();
+  await new Promise<void>((resolve) => {
+    const request = indexedDB.deleteDatabase("zoralogic-drafts");
+    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+  });
   localStorage.clear();
   sessionStorage.clear();
   resetUnauthorizedHandling();
@@ -82,6 +108,16 @@ describe("handleUnauthorized", () => {
     expect(Object.keys(localStorage).sort()).toEqual([...KEPT_LOCAL_STORAGE_KEYS].sort());
   });
 
+  it("keeps the workspace's local draft copies for the same user (auth.md §12.2)", async () => {
+    window.history.pushState({}, "", "/projects/project-1");
+    await seedLocalDraft();
+    handleUnauthorized(cachedClient());
+    await vi.waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(await listLocalCopies()).toEqual([
+      expect.objectContaining({ userId: "user-ada", projectId: "project-1" }),
+    ]);
+  });
+
   it("still goes to sign-in when the sign-out call fails", async () => {
     window.history.pushState({}, "", "/settings");
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
@@ -111,6 +147,7 @@ describe("useSignOut", () => {
 
   it("clears local state, tells the other tabs and goes to sign-in, even offline", async () => {
     seedStorage();
+    await seedLocalDraft();
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     const posted: unknown[] = [];
     const listener = new BroadcastChannel(SESSION_CHANNEL);
@@ -122,6 +159,7 @@ describe("useSignOut", () => {
 
     expect(Object.keys(localStorage).sort()).toEqual([...KEPT_LOCAL_STORAGE_KEYS].sort());
     expect(client.getQueryData(["projects", "list"])).toBeUndefined();
+    expect(await listLocalCopies()).toEqual([]);
     expect(assign).toHaveBeenCalledWith("/sign-in");
     await vi.waitFor(() =>
       expect(posted).toEqual([{ from: expect.any(String), message: { type: "signed-out" } }]),

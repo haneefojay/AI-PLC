@@ -9,6 +9,9 @@ import {
  * What the browser keeps of a signed-in user, and what sign-out clears (docs/specs/auth.md
  * §12.2). Cleared: every server response held in the query cache, the playground's documents and
  * drafts, and a pending invitation token. Kept: preferences with no user content.
+ *
+ * The workspace's local draft copies (IndexedDB `zoralogic-drafts`) are cleared by sign-out only
+ * (`clearLocalCopies`); an expired session keeps them for the same user for seven days.
  */
 
 /** A pending invitation token, kept in this tab across sign-in only (design spec §12.4). */
@@ -18,6 +21,7 @@ export const INVITATION_TOKEN_KEY = "zoralogic-invitation-token";
 export const KEPT_LOCAL_STORAGE_KEYS = [
   "zoralogic-theme",
   "zoralogic-compile-when-paused",
+  "zoralogic-autosave",
 ] as const;
 
 /** localStorage keys that hold user content and are removed on sign-out. */
