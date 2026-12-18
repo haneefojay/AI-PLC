@@ -6,6 +6,7 @@ from aiplc_core.modules.usage import models  # noqa: F401  # pyright: ignore[rep
 from aiplc_core.modules.usage.module import UsageModule, build
 from aiplc_core.modules.usage.service import (
     Consumed,
+    LimitScope,
     UsageKey,
     UsageService,
     next_reset,
@@ -14,6 +15,7 @@ from aiplc_core.modules.usage.service import (
 
 __all__ = [
     "Consumed",
+    "LimitScope",
     "UsageKey",
     "UsageModule",
     "UsageService",

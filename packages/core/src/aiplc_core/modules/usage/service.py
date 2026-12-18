@@ -18,12 +18,18 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.db.base import utcnow
+from aiplc_core.kernel.ids import uuid7
 from aiplc_core.modules.usage.models import UsageCounter, UsageLimit
 
 
 class UsageKey(StrEnum):
     RUNS_CONCURRENT = "runs.concurrent"
     RUNS_DAILY = "runs.daily"
+
+
+class LimitScope(StrEnum):
+    USER = "user"
+    ORGANIZATION = "organization"
 
 
 def utc_day(now: datetime | None = None) -> date:
@@ -75,6 +81,37 @@ class UsageService:
         if "organization" in by_scope:
             return by_scope["organization"]
         return self._defaults[key]
+
+    async def set_limit(
+        self,
+        db: AsyncSession,
+        key: UsageKey,
+        *,
+        scope: LimitScope,
+        subject_id: uuid.UUID,
+        value: int,
+        reason: str,
+    ) -> None:
+        """Set an override for a user or an organisation (replaces an existing one)."""
+        if value < 0:
+            raise ValueError("a limit cannot be negative")
+        now = utcnow()
+        stmt = insert(UsageLimit).values(
+            id=uuid7(),
+            scope=scope.value,
+            subject_id=subject_id,
+            key=key.value,
+            value=value,
+            reason=reason,
+            created_at=now,
+            updated_at=now,
+        )
+        await db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["scope", "subject_id", "key"],
+                set_={"value": value, "reason": reason, "updated_at": now},
+            )
+        )
 
     async def used(
         self, db: AsyncSession, key: UsageKey, *, subject_id: uuid.UUID, day: date
