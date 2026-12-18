@@ -11,13 +11,13 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from aiplc_api.deps import OptionalUserDep
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.errors import RateLimitedError, UnauthorizedError
 from aiplc_core.kernel.http.deps import KernelDep, MetaDep
 from aiplc_core.kernel.http.errors import ErrorResponse
 from aiplc_core.kernel.logging import get_logger
 from aiplc_core.kernel.ratelimit import Window
+from aiplc_core.modules.identity import OptionalUserDep
 from aiplc_plc import pins
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.diagnostics import Diagnostic

@@ -2,7 +2,7 @@
 
 import pytest
 
-from aiplc_core.identity.passwords import (
+from aiplc_core.modules.identity.services.passwords import (
     MAX_LENGTH,
     PasswordHasher,
     check_password,

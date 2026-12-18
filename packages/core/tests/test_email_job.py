@@ -15,9 +15,10 @@ from aiplc_core.kernel.crypto import SecretBox
 from aiplc_core.kernel.db.engine import create_engine, create_session_factory
 from aiplc_core.kernel.jobs import PermanentJobError
 from aiplc_core.kernel.mail.job import EmailJobContext, send_email
-from aiplc_core.kernel.mail.outbox import Template, queue_email
+from aiplc_core.kernel.mail.outbox import queue_email
 from aiplc_core.kernel.mail.sender import MemoryMailSender
 from aiplc_core.kernel.uow import UnitOfWork
+from aiplc_core.modules.identity import EmailTemplate as Template
 
 
 class RecordingQueue:

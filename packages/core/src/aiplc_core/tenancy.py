@@ -8,15 +8,14 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
+from enum import StrEnum
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.authz import Action, membership_for, require
-from aiplc_core.db.models import Invitation, Membership, Organization, Role, User, UserSession
-from aiplc_core.identity.accounts import normalize_email
-from aiplc_core.identity.audit_types import AuditType
+from aiplc_core.db.models import Invitation, Membership, Organization, Role
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.crypto import SecretBox, hash_token, new_token
 from aiplc_core.kernel.db.base import utcnow
@@ -33,6 +32,19 @@ from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
 from aiplc_core.kernel.ratelimit import RateLimiter, Window
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules.audit import record
+from aiplc_core.modules.identity import User, UserSession, normalize_email
+
+
+class AuditType(StrEnum):
+    ORG_CREATED = "org.created"
+    ORG_RENAMED = "org.renamed"
+    MEMBER_ROLE_CHANGED = "org.member.role_changed"
+    MEMBER_REMOVED = "org.member.removed"
+    MEMBER_LEFT = "org.member.left"
+    INVITATION_CREATED = "org.invitation.created"
+    INVITATION_REVOKED = "org.invitation.revoked"
+    INVITATION_ACCEPTED = "org.invitation.accepted"
+
 
 INVITATION_LIFETIME = timedelta(days=7)
 INVITE_ACTOR = Window(limit=30, seconds=3600)
@@ -62,6 +74,44 @@ async def _owner_count(db: AsyncSession, organization_id: uuid.UUID) -> int:
         .where(Membership.role == Role.OWNER)
     )
     return int(count or 0)
+
+
+async def create_personal_organization(
+    uow: UnitOfWork, *, user: User, meta: RequestMeta
+) -> uuid.UUID:
+    """Identity's ``UserRegisteredHook``: the new user's personal organisation and their owner
+    membership, in the registration transaction (registration commits)."""
+    db = uow.session
+    organization = Organization(name=user.display_name[:80], personal=True)
+    db.add(organization)
+    await db.flush()
+    db.add(Membership(organization_id=organization.id, user_id=user.id, role=Role.OWNER))
+    record(
+        db,
+        AuditType.ORG_CREATED,
+        meta,
+        actor_user_id=user.id,
+        organization_id=organization.id,
+        details={"personal": True},
+    )
+    return organization.id
+
+
+async def default_organization_id(db: AsyncSession, user: User) -> uuid.UUID | None:
+    """The organisation a new session starts in: the last one used, else the personal one."""
+    rows = (
+        await db.execute(
+            select(Membership.organization_id, Organization.personal)
+            .join(Organization, Organization.id == Membership.organization_id)
+            .where(Membership.user_id == user.id)
+            .order_by(Membership.id)
+        )
+    ).all()
+    org_ids = [org_id for org_id, _ in rows]
+    if user.last_active_organization_id in org_ids:
+        return user.last_active_organization_id
+    personal = [org_id for org_id, is_personal in rows if is_personal]
+    return personal[0] if personal else (org_ids[0] if org_ids else None)
 
 
 class OrganizationService:

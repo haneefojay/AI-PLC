@@ -302,7 +302,7 @@ def test_change_password_keeps_this_session_and_revokes_the_others(harness: Harn
 
 
 def test_sign_in_upgrades_a_hash_with_old_parameters(harness: Harness) -> None:
-    from aiplc_core.identity.passwords import PasswordHasher
+    from aiplc_core.modules.identity import PasswordHasher
 
     harness.register(harness.browser(), "ada@example.com")
     weak = PasswordHasher(memory_kib=8192, time_cost=1).hash(PASSWORD)

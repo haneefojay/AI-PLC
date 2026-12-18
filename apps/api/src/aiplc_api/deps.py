@@ -1,33 +1,20 @@
-"""Request dependencies: database session, unit of work, current session, user and organisation.
-
-``CurrentUserDep`` and friends answer ``401 unauthorized`` without a live session.
-``VerifiedUserDep`` adds ``403 email_not_verified``; ``RecentAuthDep`` adds
-``403 reauthentication_required`` (docs/specs/auth.md §7.4).
-"""
+"""Request dependencies of the features that have not moved to a module yet: services and the
+active organisation."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Annotated
 
-import structlog
 from fastapi import Depends, Request
 
 from aiplc_api.services import Services
 from aiplc_core.authz import membership_for
-from aiplc_core.db.models import Membership, Organization, User, UserSession
-from aiplc_core.identity.accounts import AccountService
-from aiplc_core.identity.sessions import SessionService
-from aiplc_core.kernel.errors import (
-    ConflictError,
-    EmailNotVerifiedError,
-    NotFoundError,
-    ReauthenticationRequiredError,
-    UnauthorizedError,
-)
-from aiplc_core.kernel.http.deps import DbDep, SettingsDep
-
-SESSION_ENDED = "Sign in to continue."
+from aiplc_core.db.models import Membership, Organization
+from aiplc_core.kernel.errors import ConflictError, NotFoundError
+from aiplc_core.kernel.http.deps import DbDep
+from aiplc_core.modules.identity import AuthDep, User, set_session_organization
+from aiplc_core.tenancy import default_organization_id
 
 
 def get_services(request: Request) -> Services:
@@ -36,69 +23,6 @@ def get_services(request: Request) -> Services:
 
 
 ServicesDep = Annotated[Services, Depends(get_services)]
-
-
-@dataclass(frozen=True)
-class AuthContext:
-    session: UserSession
-    user: User
-
-
-async def get_auth(
-    request: Request, services: ServicesDep, settings: SettingsDep, db: DbDep
-) -> AuthContext:
-    token = request.cookies.get(settings.session_cookie_name)
-    if not token:
-        raise UnauthorizedError(SESSION_ENDED)
-    resolved = await services.sessions.resolve(db, token)
-    if resolved is None:
-        raise UnauthorizedError(SESSION_ENDED)
-    session, user = resolved
-    # Every later log line of this request names the user (cleared by RequestIdMiddleware).
-    structlog.contextvars.bind_contextvars(user_id=str(user.id))
-    return AuthContext(session=session, user=user)
-
-
-AuthDep = Annotated[AuthContext, Depends(get_auth)]
-
-
-def get_current_user(auth: AuthDep) -> User:
-    return auth.user
-
-
-CurrentUserDep = Annotated[User, Depends(get_current_user)]
-
-
-async def get_optional_user(
-    request: Request, services: ServicesDep, settings: SettingsDep, db: DbDep
-) -> User | None:
-    """The signed-in user, or ``None`` (no error) when there is no live session."""
-    token = request.cookies.get(settings.session_cookie_name)
-    if not token:
-        return None
-    resolved = await services.sessions.resolve(db, token)
-    return resolved[1] if resolved else None
-
-
-OptionalUserDep = Annotated[User | None, Depends(get_optional_user)]
-
-
-def get_verified_user(user: CurrentUserDep) -> User:
-    if user.email_verified_at is None:
-        raise EmailNotVerifiedError()
-    return user
-
-
-VerifiedUserDep = Annotated[User, Depends(get_verified_user)]
-
-
-def require_recent_auth(auth: AuthDep) -> AuthContext:
-    if SessionService.recent_auth_expires_at(auth.session) is None:
-        raise ReauthenticationRequiredError()
-    return auth
-
-
-RecentAuthDep = Annotated[AuthContext, Depends(require_recent_auth)]
 
 
 @dataclass(frozen=True)
@@ -119,11 +43,11 @@ async def get_current_org(auth: AuthDep, db: DbDep) -> OrgContext:
             return OrgContext(organization, membership, user)
         except NotFoundError:
             pass
-    fallback = await AccountService.default_organization_id(db, user)
+    fallback = await default_organization_id(db, user)
     if fallback is None:
         raise ConflictError("You do not belong to any organisation.")
     organization, membership = await membership_for(db, user.id, fallback)
-    session.active_organization_id = fallback
+    set_session_organization(session, fallback)
     await db.commit()
     return OrgContext(organization, membership, user)
 

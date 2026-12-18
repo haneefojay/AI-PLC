@@ -10,13 +10,21 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from aiplc_api.deps import AuthDep, ServicesDep
-from aiplc_api.security import set_session_cookie
 from aiplc_core.authz import membership_for
-from aiplc_core.db.models import Membership, Organization, Role, User, UserSession
-from aiplc_core.identity.sessions import SessionService
+from aiplc_core.db.models import Membership, Organization, Role
 from aiplc_core.kernel.http.deps import DbDep, SettingsDep
 from aiplc_core.kernel.http.errors import responses_for
+from aiplc_core.modules.identity import (
+    AuthDep,
+    IdentityDep,
+    SessionService,
+    User,
+    UserSession,
+    set_display_name,
+    set_session_cookie,
+    switch_organization,
+)
+from aiplc_core.tenancy import default_organization_id
 
 router = APIRouter(prefix="/v1/me", tags=["me"])
 
@@ -58,7 +66,7 @@ class ActiveOrganization(BaseModel):
     organization_id: uuid.UUID
 
 
-async def build_me(db: DbDep, services: ServicesDep, user: User, session: UserSession) -> Me:
+async def build_me(db: DbDep, identity: IdentityDep, user: User, session: UserSession) -> Me:
     rows = (
         await db.execute(
             select(Membership, Organization)
@@ -76,14 +84,14 @@ async def build_me(db: DbDep, services: ServicesDep, user: User, session: UserSe
     ]
     active = session.active_organization_id
     if active not in {m.organization.id for m in memberships}:
-        active = await services.accounts.default_organization_id(db, user)
+        active = await default_organization_id(db, user)
     return Me(
         user=UserInfo(
             id=user.id,
             email=user.email,
             display_name=user.display_name,
             email_verified=user.email_verified_at is not None,
-            mfa_enabled=await services.mfa.is_enabled(db, user.id),
+            mfa_enabled=await identity.mfa.is_enabled(db, user.id),
             created_at=user.created_at,
         ),
         active_organization_id=active,
@@ -93,15 +101,15 @@ async def build_me(db: DbDep, services: ServicesDep, user: User, session: UserSe
 
 
 @router.get("", responses=responses_for(401))
-async def get_me(auth: AuthDep, services: ServicesDep, db: DbDep) -> Me:
-    return await build_me(db, services, auth.user, auth.session)
+async def get_me(auth: AuthDep, identity: IdentityDep, db: DbDep) -> Me:
+    return await build_me(db, identity, auth.user, auth.session)
 
 
 @router.patch("", responses=responses_for(401, 422))
-async def update_me(body: MeUpdate, auth: AuthDep, services: ServicesDep, db: DbDep) -> Me:
-    auth.user.display_name = body.display_name
+async def update_me(body: MeUpdate, auth: AuthDep, identity: IdentityDep, db: DbDep) -> Me:
+    set_display_name(auth.user, body.display_name)
     await db.commit()
-    return await build_me(db, services, auth.user, auth.session)
+    return await build_me(db, identity, auth.user, auth.session)
 
 
 @router.put("/active-organization", responses=responses_for(401, 404, 422))
@@ -109,15 +117,14 @@ async def set_active_organization(
     body: ActiveOrganization,
     auth: AuthDep,
     response: Response,
-    services: ServicesDep,
+    identity: IdentityDep,
     settings: SettingsDep,
     db: DbDep,
 ) -> Me:
     """Switch organisation. The session gets a new token (a privilege change)."""
     await membership_for(db, auth.user.id, body.organization_id)
-    auth.session.active_organization_id = body.organization_id
-    auth.user.last_active_organization_id = body.organization_id
-    token = await services.sessions.rotate(db, auth.session)
+    switch_organization(auth.session, auth.user, body.organization_id)
+    token = await identity.sessions.rotate(db, auth.session)
     await db.commit()
     set_session_cookie(response, settings, token, auth.session.absolute_expires_at)
-    return await build_me(db, services, auth.user, auth.session)
+    return await build_me(db, identity, auth.user, auth.session)

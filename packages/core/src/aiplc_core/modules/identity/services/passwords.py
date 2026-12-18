@@ -40,7 +40,7 @@ def normalize(password: str) -> str:
 def common_passwords() -> frozenset[str]:
     """The bundled blocklist: the 100 000 most common passwords (NCSC list via SecLists),
     NFKC-normalised and case-folded, keeping those long enough to pass the length rule."""
-    data = resources.files("aiplc_core.identity").joinpath("data/common-passwords.txt.gz")
+    data = resources.files("aiplc_core.modules.identity").joinpath("data/common-passwords.txt.gz")
     with data.open("rb") as raw, gzip.open(raw, "rt", encoding="utf-8") as text:
         return frozenset(line.strip() for line in text if line.strip())
 

@@ -1,5 +1,7 @@
 """Queue an email to be sent by the worker once the transaction commits (auth.md §5).
 
+``template`` is a module's template enum member; its value names the template.
+
 The payload carries a send key (so a redelivered job never sends twice) and the recipient and
 template variables sealed with AES-GCM, so tokens and addresses are not readable in Redis.
 """
@@ -14,6 +16,7 @@ from typing import Any
 
 from aiplc_core.kernel.crypto import SecretBox
 from aiplc_core.kernel.ids import uuid7
+from aiplc_core.kernel.mail.render import KERNEL_PACKAGE, register_templates
 from aiplc_core.kernel.uow import UnitOfWork
 
 SEND_EMAIL_JOB = "email.send"
@@ -21,18 +24,17 @@ SEAL_PURPOSE = "email-job"
 
 
 class Template(StrEnum):
-    VERIFY_EMAIL = "verify_email"
-    PASSWORD_RESET = "password_reset"  # noqa: S105 - a template name
-    PASSWORD_CHANGED = "password_changed"  # noqa: S105 - a template name
-    ACCOUNT_EXISTS = "account_exists"
     INVITATION = "invitation"
+
+
+register_templates(KERNEL_PACKAGE, Template)
 
 
 def queue_email(
     uow: UnitOfWork,
     box: SecretBox,
     *,
-    template: Template,
+    template: StrEnum,
     to: str,
     context: dict[str, Any],
     user_id: uuid.UUID | None = None,

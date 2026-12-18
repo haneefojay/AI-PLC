@@ -1,4 +1,4 @@
-"""Audit event types of identity and organisations (values stored in ``audit_events``)."""
+"""Identity's audit event types: ``auth.*`` (docs/specs/auth.md §10). Values are stored as-is."""
 
 from __future__ import annotations
 
@@ -20,11 +20,3 @@ class AuditType(StrEnum):
     MFA_RECOVERY_CODES_REGENERATED = "auth.mfa.recovery_codes_regenerated"
     MFA_RECOVERY_CODE_USED = "auth.mfa.recovery_code_used"
     SESSION_REVOKED = "auth.session.revoked"
-    ORG_CREATED = "org.created"
-    ORG_RENAMED = "org.renamed"
-    MEMBER_ROLE_CHANGED = "org.member.role_changed"
-    MEMBER_REMOVED = "org.member.removed"
-    MEMBER_LEFT = "org.member.left"
-    INVITATION_CREATED = "org.invitation.created"
-    INVITATION_REVOKED = "org.invitation.revoked"
-    INVITATION_ACCEPTED = "org.invitation.accepted"

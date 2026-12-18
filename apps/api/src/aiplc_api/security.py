@@ -1,21 +1,17 @@
-"""Request-level security: the Origin check, caching and session cookies.
+"""Request-level security: the Origin check and caching.
 
-Spec: docs/specs/auth.md §2 (cookies), §3 (cross-site request forgery), §9 (client IP);
+Spec: docs/specs/auth.md §3 (cross-site request forgery);
 docs/specs/api-conventions.md §5 (caching).
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from urllib.parse import urlsplit
 
-from fastapi import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from aiplc_api.request_id import current_request_id
-from aiplc_core.kernel.config import Settings
-from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.errors import ERROR_CATALOGUE, ErrorCode
 from aiplc_core.kernel.logging import get_logger
 
@@ -23,7 +19,6 @@ log = get_logger("aiplc.api.security")
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 UNTRUSTED_ORIGIN = "This request did not come from a trusted origin."
-MFA_CHALLENGE_SECONDS = 300
 
 
 def _origin_of(value: str) -> str | None:
@@ -107,50 +102,3 @@ class NoStoreMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_no_store)
-
-
-def set_session_cookie(
-    response: Response, settings: Settings, token: str, expires_at: datetime
-) -> None:
-    max_age = max(0, int((expires_at - utcnow()).total_seconds()))
-    response.set_cookie(
-        settings.session_cookie_name,
-        token,
-        max_age=max_age,
-        path="/",
-        secure=settings.session_cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
-
-
-def clear_session_cookie(response: Response, settings: Settings) -> None:
-    response.delete_cookie(
-        settings.session_cookie_name,
-        path="/",
-        secure=settings.session_cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
-
-
-def set_mfa_cookie(response: Response, settings: Settings, token: str) -> None:
-    response.set_cookie(
-        settings.mfa_cookie_name,
-        token,
-        max_age=MFA_CHALLENGE_SECONDS,
-        path="/",
-        secure=settings.session_cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
-
-
-def clear_mfa_cookie(response: Response, settings: Settings) -> None:
-    response.delete_cookie(
-        settings.mfa_cookie_name,
-        path="/",
-        secure=settings.session_cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )

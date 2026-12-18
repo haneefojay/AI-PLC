@@ -21,19 +21,6 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.db.models import (
-    Membership,
-    Organization,
-    Role,
-    TokenPurpose,
-    User,
-    UserSession,
-)
-from aiplc_core.identity import tokens
-from aiplc_core.identity.audit_types import AuditType
-from aiplc_core.identity.mfa import MfaService
-from aiplc_core.identity.passwords import PasswordHasher, check_password
-from aiplc_core.identity.sessions import IssuedSession, SessionService
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.crypto import SecretBox
 from aiplc_core.kernel.db.base import utcnow
@@ -45,10 +32,23 @@ from aiplc_core.kernel.errors import (
 )
 from aiplc_core.kernel.http.request import RequestMeta
 from aiplc_core.kernel.logging import get_logger
-from aiplc_core.kernel.mail.outbox import Template, queue_email
+from aiplc_core.kernel.mail.outbox import queue_email
 from aiplc_core.kernel.ratelimit import Backoff, RateLimiter, Window
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules.audit import record
+from aiplc_core.modules.identity.audit import AuditType
+from aiplc_core.modules.identity.emails import EmailTemplate
+from aiplc_core.modules.identity.hooks import (
+    ActiveOrganizationResolver,
+    UserRegisteredHook,
+    no_active_organization,
+    no_registration_hook,
+)
+from aiplc_core.modules.identity.models import TokenPurpose, User, UserSession
+from aiplc_core.modules.identity.services import tokens
+from aiplc_core.modules.identity.services.mfa import MfaService
+from aiplc_core.modules.identity.services.passwords import PasswordHasher, check_password
+from aiplc_core.modules.identity.services.sessions import IssuedSession, SessionService
 
 log = get_logger("aiplc.identity.accounts")
 
@@ -93,6 +93,8 @@ class AccountService:
         mfa: MfaService,
         limiter: RateLimiter,
         box: SecretBox,
+        on_registered: UserRegisteredHook = no_registration_hook,
+        active_organization: ActiveOrganizationResolver = no_active_organization,
     ) -> None:
         self._settings = settings
         self._hasher = hasher
@@ -100,6 +102,8 @@ class AccountService:
         self._mfa = mfa
         self._limiter = limiter
         self._box = box
+        self._on_registered = on_registered
+        self._active_organization = active_organization
 
     # --- helpers --------------------------------------------------------------------------
 
@@ -130,33 +134,16 @@ class AccountService:
     async def user_by_email(db: AsyncSession, email: str) -> User | None:
         return await db.scalar(select(User).where(User.email_normalized == normalize_email(email)))
 
-    @staticmethod
-    async def default_organization_id(db: AsyncSession, user: User) -> uuid.UUID | None:
-        """The organisation a new session starts in: the last one used, else the personal one."""
-        rows = (
-            await db.execute(
-                select(Membership.organization_id, Organization.personal)
-                .join(Organization, Organization.id == Membership.organization_id)
-                .where(Membership.user_id == user.id)
-                .order_by(Membership.id)
-            )
-        ).all()
-        org_ids = [org_id for org_id, _ in rows]
-        if user.last_active_organization_id in org_ids:
-            return user.last_active_organization_id
-        personal = [org_id for org_id, is_personal in rows if is_personal]
-        return personal[0] if personal else (org_ids[0] if org_ids else None)
-
     def _queue_verification(
         self, uow: UnitOfWork, user: User, token: str, token_id: uuid.UUID
     ) -> None:
         queue_email(
             uow,
             self._box,
-            template=Template.VERIFY_EMAIL,
+            template=EmailTemplate.VERIFY_EMAIL,
             to=user.email,
             user_id=user.id,
-            send_key=f"{Template.VERIFY_EMAIL.value}:{token_id}",
+            send_key=f"{EmailTemplate.VERIFY_EMAIL.value}:{token_id}",
             context={
                 "display_name": user.display_name,
                 "link": self._link("/verify-email", token),
@@ -168,7 +155,7 @@ class AccountService:
         queue_email(
             uow,
             self._box,
-            template=Template.PASSWORD_CHANGED,
+            template=EmailTemplate.PASSWORD_CHANGED,
             to=user.email,
             user_id=user.id,
             context={
@@ -204,8 +191,7 @@ class AccountService:
             display_name=display_name.strip(),
             password_hash=password_hash,
         )
-        organization = Organization(name=display_name.strip()[:80], personal=True)
-        db.add_all([user, organization])
+        db.add(user)
         try:
             await db.flush()
         except IntegrityError:
@@ -216,19 +202,11 @@ class AccountService:
                 self._queue_account_exists(uow, existing)
                 await uow.commit()
             return
-        db.add(Membership(organization_id=organization.id, user_id=user.id, role=Role.OWNER))
-        user.last_active_organization_id = organization.id
         token, row = await tokens.issue(db, user.id, TokenPurpose.EMAIL_VERIFICATION)
         self._queue_verification(uow, user, token, row.id)
         record(db, AuditType.REGISTERED, meta, actor_user_id=user.id)
-        record(
-            db,
-            AuditType.ORG_CREATED,
-            meta,
-            actor_user_id=user.id,
-            organization_id=organization.id,
-            details={"personal": True},
-        )
+        # The personal organisation, in the same transaction (organizations implements the hook).
+        user.last_active_organization_id = await self._on_registered(uow, user=user, meta=meta)
         await uow.commit()
 
     def _queue_account_exists(self, uow: UnitOfWork, user: User) -> None:
@@ -236,7 +214,7 @@ class AccountService:
         queue_email(
             uow,
             self._box,
-            template=Template.ACCOUNT_EXISTS,
+            template=EmailTemplate.ACCOUNT_EXISTS,
             to=user.email,
             user_id=user.id,
             context={
@@ -313,7 +291,7 @@ class AccountService:
         self, uow: UnitOfWork, user: User, meta: RequestMeta, *, method: str
     ) -> IssuedSession:
         db = uow.session
-        org_id = await self.default_organization_id(db, user)
+        org_id = await self._active_organization(db, user)
         issued = await self._sessions.create(db, user, meta, organization_id=org_id)
         record(
             db,
@@ -392,10 +370,10 @@ class AccountService:
         queue_email(
             uow,
             self._box,
-            template=Template.PASSWORD_RESET,
+            template=EmailTemplate.PASSWORD_RESET,
             to=user.email,
             user_id=user.id,
-            send_key=f"{Template.PASSWORD_RESET.value}:{row.id}",
+            send_key=f"{EmailTemplate.PASSWORD_RESET.value}:{row.id}",
             context={
                 "display_name": user.display_name,
                 "link": self._link("/reset-password", token),

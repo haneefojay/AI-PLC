@@ -13,11 +13,11 @@ from datetime import datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.db.models import User, UserSession
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.crypto import hash_token, new_token
 from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.http.request import RequestMeta
+from aiplc_core.modules.identity.models import User, UserSession
 
 RECENT_AUTH_WINDOW = timedelta(minutes=10)
 TOUCH_INTERVAL = timedelta(minutes=5)

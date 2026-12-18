@@ -7,6 +7,7 @@ it stops.
 
 from __future__ import annotations
 
+import aiplc_core.modules  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the modules' email templates
 from aiplc_core.kernel.config import get_settings
 from aiplc_core.kernel.crypto import SecretBox
 from aiplc_core.kernel.db.engine import create_engine, create_session_factory
