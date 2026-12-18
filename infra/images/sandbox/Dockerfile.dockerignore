@@ -1,0 +1,7 @@
+# Only what the sandbox image needs from the repository root.
+*
+!infra/images/sandbox/requirements.txt
+!packages/plc/src/**
+!packages/simulator/src/**
+!schemas/plant.schema.json
+**/__pycache__

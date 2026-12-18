@@ -2,10 +2,12 @@
 # docs/guides/development.md, so the Makefile is optional.
 
 .PHONY: help setup services services-down migrate seed api worker web lint lint-imports format typecheck test e2e openapi contracts check \
-	compiler-image plc-certs plc-up plc-down integration
+	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
 COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
+# The run sandbox driver (ADR-0016); AIPLC_SANDBOX_IMAGE must name the same tag.
+SANDBOX_IMAGE ?= aiplc/sandbox:0.3.0
 # Behind a TLS-intercepting proxy: make compiler-image EXTRA_CA=/path/to/ca.pem
 EXTRA_CA ?=
 comma := ,
@@ -75,6 +77,12 @@ contracts:       ## Regenerate TypeScript contracts from the OpenAPI document
 compiler-image:  ## Build the pinned STruC++ compile sandbox image
 	docker build -t $(COMPILER_IMAGE) $(if $(EXTRA_CA),--secret id=extra_ca$(comma)src=$(EXTRA_CA)) infra/images/strucpp
 
+sandbox-image:   ## Build the run sandbox driver image (ADR-0016)
+	docker build -f infra/images/sandbox/Dockerfile -t $(SANDBOX_IMAGE) $(if $(EXTRA_CA),--secret id=extra_ca$(comma)src=$(EXTRA_CA)) .
+
+sandbox-requirements: ## Re-export the sandbox image's pinned dependencies from uv.lock
+	uv export --package aiplc-simulator --no-dev --frozen --no-emit-workspace --no-header -o infra/images/sandbox/requirements.txt
+
 plc-certs:       ## Create the OpenPLC runtime's self-signed dev certificate (once)
 	./scripts/plc-dev-certs.sh
 
@@ -84,7 +92,7 @@ plc-up: plc-certs  ## Start OpenPLC Runtime v4 (compose profile plc)
 plc-down:        ## Stop OpenPLC Runtime v4
 	docker compose --profile plc stop openplc-runtime
 
-integration:     ## Run the Docker integration tests (needs compiler-image and plc-up)
+integration:     ## Run the Docker integration tests (needs compiler-image, sandbox-image and plc-up)
 	uv run pytest -m integration
 
 check: lint typecheck test  ## Everything CI runs
