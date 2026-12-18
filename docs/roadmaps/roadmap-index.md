@@ -78,7 +78,7 @@ tools follow the same steps by hand.
 
 | Item              | State                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| Product docs      | Product overview, architecture overview, 17 ADRs (ADR-0016 reserved for B4), glossary                                  |
+| Product docs      | Product overview, architecture overview, 18 ADRs, glossary                                  |
 | Backend roadmap   | Approved 2026-12-17                                                                                           |
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
 | `B0`              | **COMPLETE**: merged to `main` (PR #1); laptop `docker compose up` check confirmed 17 Dec |
@@ -223,7 +223,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Accounts | [ADR-0014](../adr/0014-sqlalchemy-and-alembic.md) | SQLAlchemy 2 + Alembic | Accepted (B3) | B3 |
 | Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |
 | Runs | [ADR-0015](../adr/0015-taskiq-redis-streams-queue.md) | Taskiq + Redis Streams behind `JobQueue` (decided early: account email) | Accepted (B3) | B3, B4 |
-| Runs | ADR-0016 (to write) | Sandbox orchestration and trace storage | Not written | B4 |
+| Runs | [ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md) | Network-less sandbox pair per run; traces in Postgres; own run queue and worker | Accepted (18 Dec, B4) | B4 |
 | Architecture | [ADR-0017](../adr/0017-modular-monolith-backend.md) | Backend as a modular monolith; restructure before B4 | Accepted (18 Dec); restructure merged (PR #10) | B4 (met) |
 | Agent | [ADR-0006](../adr/0006-own-agent-loop-over-provider-sdks.md), [ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) | Own loop; provider by benchmark | Accepted | B5, B7, B11 |
 | Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target | **Proposed** | B6 |
@@ -231,7 +231,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Baseline | [ADR-0010](../adr/0010-product-grade-baseline.md) | Product-grade baseline | Accepted | B3, B4, B12 |
 | Operations | [ADR-0018](../adr/0018-platform-administration.md) | Platform administration console as its own module and phase pair; `usage` module from B4 | Accepted (18 Dec) | B4 and B5 (the `usage` module), B13, B12 |
 
-ADR-0016 is reserved and is written and decided at the start of B4. ADR-0013 to ADR-0015 were decided in B3.
+ADR-0016 was decided and accepted at the start of B4 (18 Dec). ADR-0013 to ADR-0015 were decided in B3.
 ADR-0018 was accepted on 18 Dec, before B4 started, so B4 creates the `usage` module.
 
 ---

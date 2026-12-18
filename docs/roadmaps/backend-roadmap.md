@@ -1326,7 +1326,7 @@ of ADR-0017 is unchanged (correction note in the ADR). What changed:
 
 # B4 — Run Orchestration & Sandbox
 
-**Status:** IN PROGRESS (started 18 Dec on `feature/b4-run-orchestration`) · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (decided 18 Dec, written first in this phase), 0017 (restructure merged, PR #10), 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** IN PROGRESS (started 18 Dec on `feature/b4-run-orchestration`) · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (accepted 18 Dec), 0017 (restructure merged, PR #10), 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.runs`, the first module allowed to use `projects`, `plants` and `toolchain` together.
 It also creates `aiplc_core.modules.usage` (limits and counters; ADR-0018), which `runs` calls; `usage` depends only on `audit` and the kernel.
@@ -1454,7 +1454,7 @@ Docker on the worker host; Redis; B1 images; B2 reference plants.
 
 ## Definition of Done
 
-1. [ ] ADR-0016 written and accepted (ADR-0015 accepted in B3).
+1. [x] ADR-0016 written and accepted (ADR-0015 accepted in B3).
 2. [ ] Program versions immutable and content-hashed.
 3. [ ] Runs execute in sandboxes through the queue with the lifecycle enforced.
 4. [ ] Live events stream over WebSocket with replay; final view equals stored report.
