@@ -20,3 +20,4 @@ for a new record and add it to the table.
 | [0013](0013-own-authentication-service.md) | Run our own authentication service inside the API | Accepted |
 | [0014](0014-sqlalchemy-and-alembic.md) | Access Postgres with SQLAlchemy 2 and migrate with Alembic | Accepted |
 | [0015](0015-taskiq-redis-streams-queue.md) | Use Taskiq with a Redis Streams broker behind our JobQueue interface | Accepted |
+| [0017](0017-modular-monolith-backend.md) | Organise the backend as a modular monolith | Accepted |

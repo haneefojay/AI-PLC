@@ -53,7 +53,7 @@ notes** are added when the phase closes.
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
-| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015 (B3), 0016    | F4            | NOT STARTED |
+| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017   | F4            | NOT STARTED |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
@@ -940,9 +940,220 @@ meets them anyway or where they shaped a decision.
 
 ---
 
+# Modular backend restructure (between B3 and B4)
+
+**Status:** NOT STARTED · **Gating ADR:** [0017](../adr/0017-modular-monolith-backend.md) (Accepted) · **Frontend pair:** none (no API change) · **Branch:** `refactor/modular-backend` · **Must finish before:** B4 starts
+
+## Objective
+
+Reorganise the backend into the modular monolith of ADR-0017 **without changing any behaviour**:
+every feature becomes a module that owns its routes, schemas, logic, tables, jobs and templates;
+shared infrastructure moves to `aiplc_core.kernel`; `apps/api` and `apps/worker` only assemble;
+import-linter enforces the boundaries in CI. B4 then builds `modules/runs/` from day one.
+
+This is not a roadmap phase with a frontend pair and is not started with `/start-phase`. It runs in
+one dedicated session from a prompt, after B3 is merged (done: PR #9). It can run while a frontend
+phase is in progress, because the API contract does not change.
+
+## Non-negotiable: zero behaviour change
+
+- No endpoint, path, method, status code, header, cookie, error code, response field or
+  `operationId` changes. `apps/api/openapi.json` stays **byte-identical**
+  (`uv run python -m aiplc_api.export_openapi --check`). Route registration order is preserved,
+  because it sets the order of paths in the OpenAPI document.
+- No table, column, index, constraint, enum value, audit event type, email subject or email body
+  changes. `alembic check` against a fully migrated database reports **no differences**. No new
+  migration file is created.
+- No test is deleted, skipped or weakened, and no assertion changes. Only imports, file locations
+  and fixtures move. The set of test function names before and after is identical.
+- Settings keep their names (`AIPLC_*`). The worker's job names stay the same (`email.send`).
+- Anything that looks wrong while moving code is written down as a Candidate, not fixed here. One
+  concern per change keeps the diff reviewable.
+
+## File mapping
+
+Moves use `git mv` so history follows the files (`git log --follow`). No compatibility shims: every
+import is updated in the same commit as its move.
+
+### Kernel (`packages/core/src/aiplc_core/kernel/`)
+
+| Today | Becomes |
+| ----- | ------- |
+| `config.py`, `logging.py`, `ids.py`, `crypto.py`, `errors.py`, `pagination.py`, `ratelimit.py`, `uow.py`, `jobs.py` | `kernel/<same name>.py` |
+| `db/base.py`, `db/engine.py`, `db/__init__.py` | `kernel/db/` (`utcnow` may move to `kernel/clock.py`; re-export it from `kernel/db` only if that keeps the diff smaller) |
+| `mail/outbox.py`, `mail/sender.py`, `mail/render.py`, `mail/job.py`, `mail/__init__.py` | `kernel/mail/` |
+| `mail/templates/_base.html`, `_button.html` | `kernel/mail/templates/` (shared layouts) |
+| `EmailDelivery` (in `db/models.py`) | `kernel/mail/models.py` |
+| `RequestMeta` (in `identity/audit.py`) | `kernel/http/request.py`, with `client_ip` from `apps/api/.../security.py` |
+| `ErrorResponse`, `ERROR_RESPONSES`, `responses_for` (in `apps/api/.../errors.py`) | `kernel/http/errors.py` (the handlers and the normalisation middleware stay in `apps/api`) |
+| Generic dependencies in `apps/api/.../deps.py` (`DbDep`, `UowDep`, `SettingsDep`, `MetaDep`, access to the kernel) | `kernel/http/deps.py`. The kernel never sees the modules: each module's `deps.py` returns its own services from `request.app.state.modules.<name>` |
+| `services.py` (`Services`, `build_services`) | `kernel/app.py` (`Kernel`, `build_kernel`) plus `modules/__init__.py` (`Modules`, `build_modules`) |
+| `registry.py` | removed: the kernel registers `email.send`; each module's `jobs.py` registers its own jobs |
+
+### Modules (`packages/core/src/aiplc_core/modules/`)
+
+| Module | Takes from today |
+| ------ | ---------------- |
+| `audit` | `AuditEvent` table; `record()`; the append-only trigger stays in the existing migration |
+| `identity` | `User`, `ExternalIdentity`, `UserSession`, `AuthToken`, `TokenPurpose`, `MfaTotp`, `RecoveryCode`; `identity/accounts.py`, `sessions.py`, `passwords.py`, `mfa.py`, `tokens.py` (into `services/`); `identity/data/`; `routes/auth.py` (into `api.py` + `schemas.py`); the user and session dependencies from `deps.py` (`CurrentUserDep`, `VerifiedUserDep`, `RecentAuthDep`, `AuthDep`, `OptionalUserDep` …) into `deps.py`; `set_session_cookie` and cookie helpers from `security.py`; templates `verify_email`, `password_reset`, `password_changed`, `account_exists`; the `auth.*` audit types; `normalize_email` (public) |
+| `organizations` | `Organization`, `Membership`, `Invitation`, `Role`; `tenancy.py` (split into `services/organizations.py`, `memberships.py`, `invitations.py`); `authz.py` (public: `membership_for`, `require`, `Action`, `Role`); `routes/organizations.py` and `routes/me.py`; organisation dependencies from `deps.py`; template `invitation`; the `org.*` audit types; implements identity's hooks |
+| `projects` | `Project`; `projects.py`; `routes/projects.py` |
+| `plants` | `routes/plants.py` (router and schemas); builds the `PlantRegistry` from `aiplc_simulator` |
+| `toolchain` | `routes/toolchain.py` (router and schemas); builds the `CompilerService` from `aiplc_plc` |
+
+### Stays in `apps/api/src/aiplc_api/` (HTTP platform and composition)
+
+`main.py` (app factory: middleware, error handlers, mounting each module's routers in today's
+order: health, auth, me, organizations, projects, toolchain, plants), `request_id.py`,
+`errors.py` (handlers and `ErrorNormalizationMiddleware` only), `security.py` (`OriginCheckMiddleware`,
+`NoStoreMiddleware` only), `routes/health.py` (readiness checks the kernel's dependencies),
+`export_openapi.py`, `seed.py` (development only; it uses modules' public services; any direct
+table access that remains is an import-linter exception listed with its reason).
+
+### Stays in `apps/worker/src/aiplc_worker/`
+
+`app.py` builds the kernel, calls `build_modules`, registers the kernel's `email.send` and each
+module's jobs. `__main__.py` unchanged.
+
+### Migrations
+
+`packages/core/src/aiplc_core/migrations/` stays where it is (outside the kernel). `env.py` imports
+`aiplc_core.modules`, which imports every module and so registers every table on the kernel's
+metadata. The existing revision file is not edited.
+
+### Email templates
+
+Template names stay exactly as they are today (`verify_email`, `invitation` …), so send keys and
+queued payloads keep their format. The kernel renderer loads from a registry of template folders
+that each module registers when it is built (a Jinja `ChoiceLoader` of `PackageLoader`s, with the
+kernel's shared layouts available to all). A duplicate template name across modules fails at start-up.
+
+### Tests
+
+| Today | Becomes |
+| ----- | ------- |
+| `packages/core/tests/test_config.py`, `test_crypto.py`, `test_errors.py`, `test_ids.py`, `test_jobs.py`, `test_ratelimit.py`, `test_email_job.py` | `packages/core/tests/kernel/` |
+| `packages/core/tests/test_passwords.py` | `packages/core/tests/modules/identity/` |
+| `packages/core/tests/test_authz.py` | `packages/core/tests/modules/organizations/` |
+| `packages/core/tests/test_migrations.py` | stays at `packages/core/tests/` (whole database) |
+| `apps/api/tests/test_auth.py` | `apps/api/tests/modules/identity/` |
+| `apps/api/tests/test_organizations.py` | `apps/api/tests/modules/organizations/` |
+| `apps/api/tests/test_projects.py`, `test_plants.py`, `test_toolchain.py` | `apps/api/tests/modules/<name>/` |
+| `apps/api/tests/test_security.py`, `test_errors.py`, `test_request_id.py`, `test_health.py`, `test_export_openapi.py` | stay at `apps/api/tests/` (cross-cutting platform behaviour) |
+
+`conftest.py` files stay at the test roots; a module folder gets its own `conftest.py` only for
+fixtures nothing else uses. Test function names do not change.
+
+## Enforcement (import-linter)
+
+Add `import-linter` as a pinned dev dependency, its contracts in the root `pyproject.toml`
+(`[tool.importlinter]`), a `make lint-imports` target that `make lint` and `make check` call, and a
+step in the CI Python job. Contracts:
+
+1. **Kernel stays below modules** (`forbidden`): `aiplc_core.kernel` may not import
+   `aiplc_core.modules`, `aiplc_api` or `aiplc_worker`.
+2. **Module dependency order** (`layers`, top to bottom): `projects`, then `organizations`, then
+   `plants | toolchain` (independent siblings), then `identity`, then `audit`. Lower layers can
+   never import higher ones, directly or indirectly.
+3. **Feature independence** (`independence`): `projects`, `plants` and `toolchain` do not import
+   each other (B4's `runs` will be the first module allowed to use all three).
+4. **Private internals** (`protected`), one contract per module: the submodules of
+   `aiplc_core.modules.<name>` may be imported only by `aiplc_core.modules.<name>` itself. Everyone
+   else, the apps included, imports the module root. If wildcards cannot express this cleanly in the
+   pinned version, write a small custom contract (import-linter supports them) or a test that walks
+   the import graph with grimp; do not drop the rule.
+5. **Engines stay framework-free** (`forbidden`, with `include_external_packages = true`):
+   `aiplc_plc`, `aiplc_simulator`, `aiplc_ladder` and `aiplc_agent` may not import `aiplc_core`,
+   `aiplc_api`, `aiplc_worker`, `fastapi` or `sqlalchemy`.
+
+Every `ignore_imports` entry carries a comment with its reason. Show each contract failing once (a
+deliberate bad import on a scratch commit that is then dropped) so we know it bites.
+
+## Steps (one commit each, `make check` green after every one)
+
+1. **Baseline.** On a fresh branch from `main`, run and record in the implementation notes: the
+   pytest count and the sorted list of test function names, total coverage, the SHA-256 of
+   `apps/api/openapi.json`, `alembic check` on a migrated database, and the line count of the
+   backend. These are the numbers the end state must match.
+2. **Docs first.** Read ADR-0017 and this section in full; add the "Backend structure" section to
+   `docs/architecture/overview.md` (module dependency diagram in Mermaid, kernel, composition
+   roots) and an "Adding a backend module" checklist to `docs/guides/development.md`.
+3. **Tooling.** Add import-linter with contracts 1 and 5 only (the ones that hold today).
+4. **Kernel.** Move the kernel files and update every import. Add `kernel/app.py` (`Kernel`,
+   `build_kernel`) and `kernel/http/`. No module exists yet; the apps keep working through updated
+   imports.
+5. **`audit` module.** Table, `record()`, open string audit types (`<area>.<event>`); the identity
+   and organisation enums move with their modules in steps 6 and 7 (values unchanged).
+6. **`identity` module.** Tables, services, router and schemas, dependencies, cookie helpers,
+   templates, data, hooks (`UserRegisteredHook`, `ActiveOrganizationResolver`) with a no-op
+   default; public `clear_active_organization` and `normalize_email`.
+7. **`organizations` module.** Tables, services, authorisation, `/me` and organisation routers,
+   invitation template; implements identity's hooks. Registration must still create the personal
+   organisation in the same transaction: the existing registration tests prove it.
+8. **`projects` module.**
+9. **`plants` and `toolchain` modules.**
+10. **Registry and composition roots.** `modules/__init__.py` with `Modules` and `build_modules`
+    (wires hooks, builds in dependency order); `apps/api/main.py` mounts routers in today's order;
+    `apps/worker/app.py` registers jobs; `migrations/env.py` imports `aiplc_core.modules`. Remove
+    `services.py`, `deps.py`, `registry.py` and the old `routes/` files that are now empty.
+11. **Tests.** Move tests to the mirrored layout (moves only).
+12. **Full enforcement.** Add contracts 2, 3 and 4; prove each one fails on a deliberate bad import,
+    then drop that scratch commit.
+13. **Docs and rules.** Update `AGENTS.md` Part 4 with one line ("Backend code follows ADR-0017:
+    new features are modules; import-linter enforces it"), `docs/README.md`, the B4 to B12 sections
+    of this roadmap (each names the module it creates or changes: B4 `runs`, B5 `agent`, B8 `exports`,
+    B9 `deployments`, B10 `plants`, B11 `evaluation`, B12 `admin` and `usage`), the third-party
+    register (import-linter) and `CHANGELOG.md`.
+14. **Verify and close** (gates below), tick the Definition of Done, add implementation notes with the
+    before and after numbers, and give the PR title and description (AGENTS.md §1.3).
+
+## Verification gates (all must pass)
+
+- `make check` passes: ruff, ruff format, pyright strict (0 errors), pytest, import-linter, the web
+  checks and the OpenAPI check.
+- Same test count; identical sorted list of test function names; no `skip` or `xfail` added;
+  coverage not lower than the baseline.
+- `apps/api/openapi.json` byte-identical (same SHA-256); `packages/ts-contracts` regenerates with no
+  diff.
+- `alembic check` on a database migrated to head: no differences. `alembic upgrade head` on an empty
+  database and `downgrade base` still work (`test_migrations.py`).
+- Live smoke on the Compose stack (`make services`, `make api`, `make worker`): register, receive the
+  verification email in Mailpit and verify, sign in, create an organisation and a project, invite a
+  member (invitation email arrives), compile in the playground, open a plant and its trace. Record
+  the result in the implementation notes.
+- The CI live tests for the playground and plants (P1, P2) pass against the restructured API.
+- `git log --follow` works on a moved file (spot-check `accounts.py`).
+
+## Definition of Done
+
+1. [ ] Baseline numbers recorded before the first move.
+2. [ ] Kernel, modules and composition roots match ADR-0017's layout; no leftover `routes/`,
+   `services.py`, `deps.py`, `registry.py` or `db/models.py`.
+3. [ ] The identity–organisations cycle is gone: identity imports nothing from organizations
+   (contract 2 proves it); registration still creates the personal organisation atomically.
+4. [ ] import-linter contracts 1 to 5 pass in `make check` and CI; each was shown to fail on a
+   deliberate bad import; every ignore has a written reason.
+5. [ ] All verification gates pass; before and after numbers in the implementation notes.
+6. [ ] Architecture overview, development guide ("Adding a backend module"), AGENTS.md, roadmap B4
+   to B12 module names, third-party register and CHANGELOG updated.
+7. [ ] Merged to `main` before B4 starts.
+
+## Deferred items
+
+- In-process domain events (only if hooks multiply; ADR-0017 rule 7).
+- Splitting a module into its own uv package or service (ADR-0017 option 3; deployments is the
+  likely first candidate, at B9 or later).
+- Renaming existing tables to show their owner (no value now; new tables are named clearly).
+
+## Implementation notes
+
+(Added when the restructure closes.)
+
+---
+
 # B4 — Run Orchestration & Sandbox
 
-**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure complete) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 ## Objective
 

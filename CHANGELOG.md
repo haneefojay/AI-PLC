@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- ADR-0017 accepted: the backend becomes a modular monolith (a kernel for shared infrastructure,
+  one module per feature owning its routes, schemas, logic, tables, jobs and templates, boundaries
+  enforced by import-linter). The restructure is planned in the backend roadmap and must finish
+  before B4.
 - Phase B3 closed: accounts, organisations and projects. The API runs its own authentication
   service (ADR-0013): registration with email verification, Argon2id passwords against a
   common-password list, opaque cookie sessions (idle 24 h, absolute 14 days), password reset and

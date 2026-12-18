@@ -73,7 +73,7 @@ tools follow the same steps by hand.
 
 | Item              | State                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| Product docs      | Product overview, architecture overview, 15 ADRs, glossary                                                    |
+| Product docs      | Product overview, architecture overview, 16 ADRs (ADR-0016 reserved for B4), glossary                         |
 | Backend roadmap   | Approved 2026-12-17                                                                                           |
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
 | `B0`              | **COMPLETE**: merged to `main` (PR #1); laptop `docker compose up` check confirmed 17 Dec |
@@ -82,7 +82,8 @@ tools follow the same steps by hand.
 | `F1`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P1 passes against the real compiler, live test in CI) |
 | `B2`              | **COMPLETE**: merged to `main` (PR #8) (17 Dec; `plants.v1` and `trace.v1` published; goldens pass and known-bads fail on the real runtime; E-stop budget deviation recorded) |
 | `F2`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
-| `B3`              | **COMPLETE** on `feature/b3-accounts-auth` (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
+| `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
+| Backend structure | **NOT STARTED**: ADR-0017 accepted 18 Dec (modular monolith). The restructure runs in its own session before B4 and changes no behaviour ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -211,6 +212,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |
 | Runs | [ADR-0015](../adr/0015-taskiq-redis-streams-queue.md) | Taskiq + Redis Streams behind `JobQueue` (decided early: account email) | Accepted (B3) | B3, B4 |
 | Runs | ADR-0016 (to write) | Sandbox orchestration and trace storage | Not written | B4 |
+| Architecture | [ADR-0017](../adr/0017-modular-monolith-backend.md) | Backend as a modular monolith; restructure before B4 | Accepted (18 Dec) | B4 (restructure must be complete) |
 | Agent | [ADR-0006](../adr/0006-own-agent-loop-over-provider-sdks.md), [ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) | Own loop; provider by benchmark | Accepted | B5, B7, B11 |
 | Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target | **Proposed** | B6 |
 | Deploy | [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md), [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) | Deploy via adapter with on-site approval; hardwired E-stop | Accepted | B9 |
@@ -354,9 +356,11 @@ reference plant, hardware deployment, and the §5 matrix.
 1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **Review and merge B3** (`feature/b3-accounts-auth`). Local development now needs
-   `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`;
-   see `docs/guides/development.md`.
+2. **Backend restructure (ADR-0017)** in its own session on `refactor/modular-backend`, from the
+   plan in the backend roadmap's "Modular backend restructure" section. No behaviour changes;
+   it can run alongside F3 and must be merged before B4. Local development needs
+   `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`
+   (B3 is merged, PR #9).
 3. **Next phase: F3** (Authentication & Projects Workspace), in a new session. Read B3's
    handover in the F3 section first; F3 removes `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS`.
    Decide whether MFA becomes mandatory for approvers before B9 (B3 Candidate, ASVS V6.3.3).
