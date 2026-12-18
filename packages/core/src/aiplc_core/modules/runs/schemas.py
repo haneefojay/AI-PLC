@@ -1,0 +1,181 @@
+"""Request and response bodies of ``runs.v1`` (docs/specs/runs.md)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from aiplc_core.modules.runs.models import FailureCategory, ProgramOrigin, RunMode, RunStatus
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# --- programs -------------------------------------------------------------------------------
+
+
+class ProgramCreate(_In):
+    source: str = Field(min_length=1, description="Structured Text, at most 64 KiB of UTF-8.")
+    label: str | None = Field(default=None, max_length=120)
+
+
+class ProgramVersionSummary(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    organization_id: uuid.UUID
+    version: int
+    label: str | None
+    origin: ProgramOrigin
+    sha256: str
+    size_bytes: int
+    created_by_user_id: uuid.UUID | None
+    created_at: datetime
+
+
+class ProgramVersionOut(ProgramVersionSummary):
+    source: str
+
+
+class ProgramPage(BaseModel):
+    items: list[ProgramVersionSummary]
+    next_cursor: str | None
+
+
+# --- runs -------------------------------------------------------------------------------------
+
+
+class RunCreate(_In):
+    program_id: uuid.UUID
+    plant_id: str = Field(min_length=1, max_length=64)
+    mode: RunMode = RunMode.MANUAL
+    seed: int = Field(default=0, ge=0, le=2_147_483_647)
+
+
+class RunOut(BaseModel):
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    project_id: uuid.UUID
+    program_id: uuid.UUID
+    program_sha256: str
+    plant_id: str
+    plant_version: str
+    mode: RunMode
+    status: RunStatus
+    failure_category: FailureCategory | None
+    seed: int
+    time_limit_seconds: int
+    queue_position: int | None
+    scenarios_total: int
+    scenarios_done: int
+    current_scenario: str | None
+    cancel_requested_at: datetime | None
+    last_event_seq: int
+    created_by_user_id: uuid.UUID | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class RunPage(BaseModel):
+    items: list[RunOut]
+    next_cursor: str | None
+
+
+# --- report -----------------------------------------------------------------------------------
+
+
+class ReportFailure(BaseModel):
+    start_ms: int
+    end_ms: int
+    message: str
+
+
+class ReportAssertion(BaseModel):
+    id: str
+    fixed: bool
+    text: str
+    expression: str
+    status: Literal["passed", "failed"]
+    checks: int
+    failures: list[ReportFailure]
+
+
+class ReportScenario(BaseModel):
+    id: str
+    description: str
+    faults: list[str]
+    duration_ms: int
+    outcome: Literal["passed", "failed", "not_run"]
+    trace_sha256: str | None
+    assertions: list[ReportAssertion]
+
+
+class ReportProgram(BaseModel):
+    id: uuid.UUID
+    version: int
+    sha256: str
+
+
+class ReportPlant(BaseModel):
+    id: str
+    name: str
+    version: str
+
+
+class ReportSummary(BaseModel):
+    scenarios_total: int
+    scenarios_passed: int
+    scenarios_not_run: int
+    assertions_checked: int
+    assertions_failed: int
+
+
+class ReportCompile(BaseModel):
+    ok: bool
+    diagnostics: list[dict[str, Any]] = Field(description="As in `toolchain.v1`.")
+
+
+class ReportError(BaseModel):
+    message: str
+
+
+class RunReport(BaseModel):
+    run_id: uuid.UUID
+    status: RunStatus
+    failure_category: FailureCategory | None
+    verification_level: Literal["reference_plant"]
+    draft_label: Literal["Draft — requires engineer review"]
+    program: ReportProgram
+    plant: ReportPlant
+    summary: ReportSummary
+    compile: ReportCompile
+    scenarios: list[ReportScenario]
+    provenance: dict[str, Any] = Field(
+        description="program_sha256, plant_version, seed, compiler, runtime, simulator_version,"
+        " sandbox_image, worker_version, timing (docs/specs/runs.md section 6)."
+    )
+    error: ReportError | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+# --- usage ------------------------------------------------------------------------------------
+
+
+class RunsUsage(BaseModel):
+    day: date
+    used_today: int
+    daily_limit: int
+    remaining_today: int
+    active: int
+    concurrent_limit: int
+    resets_at: datetime
+
+
+class UsageOut(BaseModel):
+    runs: RunsUsage

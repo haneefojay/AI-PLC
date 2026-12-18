@@ -1,0 +1,17 @@
+{
+  "type": "assertion_result",
+  "seq": 60,
+  "ts": "2026-12-18T15:00:01.120Z",
+  "scenario": "stuck-high-switch",
+  "id": "A2",
+  "fixed": false,
+  "status": "failed",
+  "checks": 1,
+  "failures": [
+    {
+      "start_ms": 14250,
+      "end_ms": 20000,
+      "message": "T1.overflow was true"
+    }
+  ]
+}

@@ -1,8 +1,9 @@
 """Product modules (ADR-0017): each one a vertical slice behind its own public interface.
 
 ``build_modules(kernel)`` builds every module in dependency order and wires the hooks, so the API
-and the worker are always assembled the same way. ``register_jobs(queue)`` registers every job:
-the kernel's and each module's (the API registers them to enqueue, the worker to run them).
+and the worker are always assembled the same way. ``register_jobs(queue, run_queue)`` registers
+every job: the kernel's and each module's (the API registers them to enqueue, the workers to run
+them).
 Importing this package imports every module, which registers their tables and email templates.
 """
 
@@ -11,8 +12,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from aiplc_core.kernel.app import Kernel, register_kernel_jobs
+from aiplc_core.kernel.config import Settings, get_settings
 from aiplc_core.kernel.jobs import TaskiqJobQueue
-from aiplc_core.modules import audit, identity, organizations, plants, projects, toolchain
+from aiplc_core.modules import (
+    audit,
+    identity,
+    organizations,
+    plants,
+    projects,
+    runs,
+    toolchain,
+    usage,
+)
 
 __all__ = [
     "Modules",
@@ -23,7 +34,9 @@ __all__ = [
     "plants",
     "projects",
     "register_jobs",
+    "runs",
     "toolchain",
+    "usage",
 ]
 
 
@@ -34,9 +47,14 @@ class Modules:
     projects: projects.ProjectsModule
     toolchain: toolchain.ToolchainModule
     plants: plants.PlantsModule
+    usage: usage.UsageModule
+    runs: runs.RunsModule
 
 
 def build_modules(kernel: Kernel) -> Modules:
+    projects_module = projects.build(kernel)
+    plants_module = plants.build(kernel)
+    usage_module = usage.build(kernel)
     return Modules(
         identity=identity.build(
             kernel,
@@ -44,12 +62,21 @@ def build_modules(kernel: Kernel) -> Modules:
             active_organization=organizations.default_organization_id,
         ),
         organizations=organizations.build(kernel),
-        projects=projects.build(kernel),
+        projects=projects_module,
         toolchain=toolchain.build(kernel),
-        plants=plants.build(kernel),
+        plants=plants_module,
+        usage=usage_module,
+        runs=runs.build(kernel, projects=projects_module, plants=plants_module, usage=usage_module),
     )
 
 
-def register_jobs(queue: TaskiqJobQueue) -> None:
-    """Every job the worker runs. No module has jobs of its own yet (B4 adds the first)."""
+def register_jobs(
+    queue: TaskiqJobQueue,
+    run_queue: TaskiqJobQueue | None = None,
+    *,
+    settings: Settings | None = None,
+) -> None:
+    """Every job: the kernel's on ``queue``; verification runs on ``run_queue`` (ADR-0016),
+    which defaults to ``queue`` (tests use one in-memory queue)."""
     register_kernel_jobs(queue)
+    runs.register_run_jobs(run_queue or queue, settings or get_settings())

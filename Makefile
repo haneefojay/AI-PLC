@@ -1,11 +1,13 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down migrate seed api worker web lint lint-imports format typecheck test e2e openapi contracts check \
-	compiler-image plc-certs plc-up plc-down integration
+.PHONY: help setup services services-down migrate seed api worker run-worker web lint lint-imports format typecheck test e2e openapi contracts check \
+	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-runs
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
 COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
+# The run sandbox driver (ADR-0016); AIPLC_SANDBOX_IMAGE must name the same tag.
+SANDBOX_IMAGE ?= aiplc/sandbox:0.3.0
 # Behind a TLS-intercepting proxy: make compiler-image EXTRA_CA=/path/to/ca.pem
 EXTRA_CA ?=
 comma := ,
@@ -34,8 +36,11 @@ services-down:   ## Stop local services
 api:             ## Run the API with reload
 	cd apps/api && uv run fastapi dev
 
-worker:          ## Run the worker
-	uv run python -m aiplc_worker
+worker:          ## Run the job worker and the run worker (Ctrl-C stops both)
+	trap 'kill 0' INT TERM; uv run python -m aiplc_worker & uv run python -m aiplc_worker runs & wait
+
+run-worker:      ## Run only the run worker (needs Docker and make sandbox-image)
+	uv run python -m aiplc_worker runs
 
 web:             ## Run the web app
 	pnpm dev:web
@@ -75,6 +80,12 @@ contracts:       ## Regenerate TypeScript contracts from the OpenAPI document
 compiler-image:  ## Build the pinned STruC++ compile sandbox image
 	docker build -t $(COMPILER_IMAGE) $(if $(EXTRA_CA),--secret id=extra_ca$(comma)src=$(EXTRA_CA)) infra/images/strucpp
 
+sandbox-image:   ## Build the run sandbox driver image (ADR-0016)
+	docker build -f infra/images/sandbox/Dockerfile -t $(SANDBOX_IMAGE) $(if $(EXTRA_CA),--secret id=extra_ca$(comma)src=$(EXTRA_CA)) .
+
+sandbox-requirements: ## Re-export the sandbox image's pinned dependencies from uv.lock
+	uv export --package aiplc-simulator --no-dev --frozen --no-emit-workspace --no-header -o infra/images/sandbox/requirements.txt
+
 plc-certs:       ## Create the OpenPLC runtime's self-signed dev certificate (once)
 	./scripts/plc-dev-certs.sh
 
@@ -84,8 +95,11 @@ plc-up: plc-certs  ## Start OpenPLC Runtime v4 (compose profile plc)
 plc-down:        ## Stop OpenPLC Runtime v4
 	docker compose --profile plc stop openplc-runtime
 
-integration:     ## Run the Docker integration tests (needs compiler-image and plc-up)
-	uv run pytest -m integration
+integration:     ## Run the PLC toolchain integration tests (needs compiler-image and plc-up)
+	uv run pytest -m integration --ignore=apps/api/tests/modules/runs/integration
+
+integration-runs: ## Run the run sandbox integration tests (needs services, compiler-image, sandbox-image)
+	uv run pytest -m integration apps/api/tests/modules/runs/integration
 
 check: lint typecheck test  ## Everything CI runs
 	uv run python -m aiplc_api.export_openapi --check

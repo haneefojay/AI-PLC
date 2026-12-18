@@ -1,0 +1,756 @@
+"""The run executor (ADR-0016 section 3, docs/specs/sandbox-protocol.md section 5).
+
+One verification run, start to finish, inside the run worker:
+
+1. **Claim** the run (``queued → compiling``). A run that is not queued (finished, cancelled,
+   claimed by another worker or expired) is dropped: the message is acknowledged and nothing
+   runs again.
+2. **Compile** the stored program version in the compiler container. A compile error ends the
+   run ``failed``/``compile_error``.
+3. **Simulate** in a sandbox pair: send the job, relay live samples as ``io_sample`` events,
+   reassemble each trace, check its size, hash and shape, **re-judge** it from its samples
+   (the driver's own verdict is never trusted) and publish the results.
+4. **Store** every trace, scenario and assertion result and the final status in one
+   transaction. Only then does the handler return, so the message is acknowledged only after
+   the final state is committed.
+
+Cancel requests are checked while the run waits on the sandbox; the wall-clock limit is
+enforced here; on any failure the run ends ``error`` (never ``passed`` or ``failed``) and the
+sandbox is always torn down.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from pydantic import ValidationError
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from aiplc_core.kernel.logging import get_logger
+from aiplc_core.modules.runs import events
+from aiplc_core.modules.runs.events import EventType, Outbox
+from aiplc_core.modules.runs.limits import (
+    LIVE_CHUNK_MS,
+    MAX_TRACE_BYTES,
+    MAX_TRACE_SAMPLES,
+    MAX_TRACE_SIGNALS,
+    SANDBOX_MODBUS_PORT,
+    sample_every_steps,
+)
+from aiplc_core.modules.runs.models import (
+    AssertionResultRow,
+    FailureCategory,
+    Run,
+    RunScenario,
+    RunStatus,
+)
+from aiplc_core.modules.runs.programs import ProgramService
+from aiplc_core.modules.runs.sandbox import RunTls, SandboxError
+from aiplc_core.modules.runs.service import RunService
+from aiplc_core.modules.runs.traces import TraceStore
+from aiplc_plc.compiler import CompiledProgram, CompileResult
+from aiplc_simulator import __version__ as simulator_version
+from aiplc_simulator.driver.protocol import (
+    MAX_INBOUND_LINE,
+    DriverError,
+    Job,
+    ProtocolError,
+    Ready,
+    SamplesChunk,
+    ScenarioStarted,
+    Stop,
+    TraceChunk,
+    TraceEnd,
+    dump_line,
+    parse_outbound,
+)
+from aiplc_simulator.evaluation import judge
+from aiplc_simulator.loader import Plant
+from aiplc_simulator.registry import PlantRegistry
+from aiplc_simulator.safety import estop_budget_ms
+from aiplc_simulator.trace import Trace, canonical_json, canonical_sha256
+
+log = get_logger("aiplc.runs.executor")
+
+#: What each failure tells the member (never internals; docs/specs/runs.md section 6).
+MESSAGES: dict[FailureCategory, str] = {
+    FailureCategory.COMPILE_ERROR: "The program does not compile.",
+    FailureCategory.ASSERTIONS_FAILED: "At least one assertion or safety rule failed.",
+    FailureCategory.CANCELLED: "Cancelled by a member.",
+    FailureCategory.TIME_LIMIT: "The run reached its time limit.",
+    FailureCategory.SANDBOX_ERROR: (
+        "The verification sandbox failed. Nothing is concluded about the program; try again."
+    ),
+    FailureCategory.RUNTIME_ERROR: (
+        "The PLC runtime failed while running the program. Nothing is concluded about it."
+    ),
+    FailureCategory.PLANT_NOT_POLLED: (
+        "The PLC runtime never polled the plant over Modbus, so the program was not verified."
+    ),
+    FailureCategory.TRACE_INVALID: "A recorded trace failed its integrity checks.",
+    FailureCategory.WORKER_LOST: "The run worker stopped responding during the run.",
+    FailureCategory.WORKER_SHUTDOWN: "The run worker shut down during the run.",
+    FailureCategory.INTERNAL: "Something went wrong on our side.",
+}
+
+DRIVER_ERRORS: dict[str, FailureCategory] = {
+    "plant_mismatch": FailureCategory.INTERNAL,
+    "runtime_unavailable": FailureCategory.SANDBOX_ERROR,
+    "build_failed": FailureCategory.RUNTIME_ERROR,
+    "plant_not_polled": FailureCategory.PLANT_NOT_POLLED,
+    "runtime_error": FailureCategory.RUNTIME_ERROR,
+    "internal": FailureCategory.SANDBOX_ERROR,
+}
+
+
+class Sandbox(Protocol):
+    """A running sandbox pair as the executor uses it (``SandboxPair`` provides it)."""
+
+    @property
+    def runtime_url(self) -> str: ...
+
+    @property
+    def password(self) -> str: ...
+
+    @property
+    def tls(self) -> RunTls: ...
+
+    async def send(self, line: bytes) -> None: ...
+
+    async def read_line(self) -> bytes: ...
+
+
+class SandboxStarter(Protocol):
+    async def start(self, run_id: uuid.UUID, *, attempt: int, worker_id: str) -> Sandbox: ...
+
+    async def teardown(self, pair: Any) -> None: ...
+
+
+Compile = Callable[[str], CompiledProgram | CompileResult]
+
+
+class RunEnded(Exception):  # noqa: N818 - control flow
+    """End the run with this status and category."""
+
+    def __init__(self, status: RunStatus, category: FailureCategory, detail: str = "") -> None:
+        super().__init__(detail or category.value)
+        self.status = status
+        self.category = category
+        self.detail = detail
+
+
+def _error(category: FailureCategory, detail: str = "") -> RunEnded:
+    return RunEnded(RunStatus.ERROR, category, detail)
+
+
+@dataclass
+class _Judged:
+    """A scenario whose trace passed every check, with the worker's own results."""
+
+    scenario: str
+    position: int
+    canonical: str
+    sha256: str
+    trace: Trace
+
+
+@dataclass
+class _Progress:
+    judged: list[_Judged] = field(default_factory=list[_Judged])
+    runtime_version: str | None = None
+
+
+@dataclass(frozen=True)
+class ExecutorConfig:
+    worker_id: str
+    worker_version: str
+    runtime_image: str
+    sandbox_image: str
+    heartbeat_seconds: float = 15.0
+    cancel_poll_seconds: float = 2.0
+    shutdown_grace_seconds: float = 20.0
+    #: The driver's Modbus port inside the sandbox (loopback; tests pick a free one).
+    modbus_port: int = SANDBOX_MODBUS_PORT
+
+
+class RunExecutor:
+    def __init__(
+        self,
+        *,
+        session_factory: async_sessionmaker[AsyncSession],
+        redis: Redis,
+        runs: RunService,
+        programs: ProgramService,
+        traces: TraceStore,
+        plants: PlantRegistry,
+        compile_program: Compile,
+        sandboxes: SandboxStarter,
+        config: ExecutorConfig,
+        sandbox_image_ref: Callable[[], Awaitable[str]] | None = None,
+    ) -> None:
+        self._sessions = session_factory
+        self._redis = redis
+        self._runs = runs
+        self._programs = programs
+        self._traces = traces
+        self._plants = plants
+        self._compile = compile_program
+        self._sandboxes = sandboxes
+        self._config = config
+        self._sandbox_image_ref = sandbox_image_ref
+        self._resolved_sandbox_image: str | None = None
+        #: The run this executor is working on (the shutdown hook reads it).
+        self.current_run: uuid.UUID | None = None
+        self._pair: Any = None
+
+    # --- transactions -------------------------------------------------------------------------
+
+    async def _tx[T](self, work: Callable[[AsyncSession, Outbox], Awaitable[T]]) -> T:
+        outbox = Outbox()
+        async with self._sessions() as db:
+            result = await work(db, outbox)
+            await db.commit()
+        await outbox.publish(self._redis)
+        return result
+
+    async def _emit(self, run_id: uuid.UUID, *items: tuple[EventType, dict[str, Any]]) -> None:
+        async def work(db: AsyncSession, outbox: Outbox) -> None:
+            await events.append(db, outbox, run_id, items)
+
+        await self._tx(work)
+
+    async def _log(self, run_id: uuid.UUID, message: str, level: str = "info") -> None:
+        await self._emit(run_id, (EventType.LOG, {"level": level, "message": message}))
+
+    # --- entry --------------------------------------------------------------------------------
+
+    async def execute(self, run_id: uuid.UUID) -> None:
+        worker = self._config.worker_id
+        run = await self._tx(
+            lambda db, outbox: self._runs.claim(db, outbox, run_id, worker_id=worker)
+        )
+        if run is None:
+            log.info("run.dropped", run_id=str(run_id), reason="not_queued")
+            return
+        self.current_run = run_id
+        log.info("run.claimed", run_id=str(run_id), attempt=run.attempt)
+        heartbeat = asyncio.create_task(self._heartbeat(run_id))
+        progress = _Progress()
+        pair: Any = None
+        try:
+            async with asyncio.timeout(run.time_limit_seconds):
+                pair = await self._execute(run, progress)
+        except TimeoutError:
+            await self._end(
+                run, progress, RunEnded(RunStatus.TIMED_OUT, FailureCategory.TIME_LIMIT)
+            )
+        except RunEnded as ended:
+            await self._end(run, progress, ended)
+        except asyncio.CancelledError:
+            # The worker is shutting down (SIGTERM past the grace period).
+            with contextlib.suppress(BaseException):
+                await asyncio.shield(
+                    self._end(run, progress, _error(FailureCategory.WORKER_SHUTDOWN))
+                )
+            raise
+        except Exception:
+            log.exception("run.failed", run_id=str(run_id))
+            await self._end(run, progress, _error(FailureCategory.INTERNAL))
+        finally:
+            heartbeat.cancel()
+            with contextlib.suppress(BaseException):
+                await heartbeat
+            await asyncio.shield(self._teardown(pair))
+            self.current_run = None
+            self._pair = None
+
+    async def abort_current(self) -> None:
+        """Shutdown hook: end the current run ``error``/``worker_shutdown`` and tear down."""
+        run_id, pair = self.current_run, self._pair
+        if run_id is None:
+            return
+        log.warning("run.aborted_on_shutdown", run_id=str(run_id))
+        worker = self._config.worker_id
+
+        async def work(db: AsyncSession, outbox: Outbox) -> bool:
+            return await self._runs.finish(
+                db,
+                outbox,
+                run_id,
+                RunStatus.ERROR,
+                FailureCategory.WORKER_SHUTDOWN,
+                message=MESSAGES[FailureCategory.WORKER_SHUTDOWN],
+                worker_id=worker,
+            )
+
+        try:
+            await self._tx(work)
+        finally:
+            await self._teardown(pair)
+
+    async def _teardown(self, pair: Any) -> None:
+        if pair is not None:
+            await self._sandboxes.teardown(pair)
+
+    async def _heartbeat(self, run_id: uuid.UUID) -> None:
+        while True:
+            await asyncio.sleep(self._config.heartbeat_seconds)
+            try:
+                async with self._sessions() as db:
+                    await self._runs.heartbeat(db, run_id, worker_id=self._config.worker_id)
+                    await db.commit()
+            except Exception as exc:  # a missed beat is tolerated; the next one retries
+                log.warning("run.heartbeat_failed", run_id=str(run_id), error=type(exc).__name__)
+
+    # --- the run ------------------------------------------------------------------------------
+
+    async def _execute(self, run: Run, progress: _Progress) -> Any:
+        worker = self._config.worker_id
+        async with self._sessions() as db:
+            program = await self._programs.get_any(db, run.program_id)
+            source = program.source
+        plant = self._plants.get(run.plant_id)
+        if plant.version != run.plant_version or plant.document is None:
+            raise _error(FailureCategory.INTERNAL, "the plant changed since the run was created")
+
+        compiled = await self._compile_step(run, source)
+        await self._raise_if_cancelled(run.id)
+
+        if not await self._tx(
+            lambda db, outbox: self._runs.advance(
+                db, outbox, run.id, RunStatus.SIMULATING, worker_id=worker
+            )
+        ):
+            await self._raise_if_cancelled(run.id)
+            raise _error(FailureCategory.INTERNAL, "the run left compiling unexpectedly")
+
+        started = time.monotonic()
+        try:
+            pair = await self._sandboxes.start(run.id, attempt=run.attempt, worker_id=worker)
+        except SandboxError as exc:
+            raise _error(FailureCategory.SANDBOX_ERROR, str(exc)) from exc
+        self._pair = pair
+        try:
+            await self._log(run.id, f"Sandbox ready in {time.monotonic() - started:.1f} s.")
+            await self._simulate(run, plant, source, compiled, pair, progress)
+        except BaseException:
+            # Hand the pair to the caller's ``finally`` through the exception path.
+            await asyncio.shield(self._teardown(pair))
+            raise
+        await self._store(run, plant, progress)
+        return pair
+
+    async def _compile_step(self, run: Run, source: str) -> CompiledProgram:
+        started = time.monotonic()
+        try:
+            result = await asyncio.to_thread(self._compile, source)
+        except Exception as exc:
+            log.exception("run.compile_failed", run_id=str(run.id))
+            raise _error(FailureCategory.INTERNAL, f"compiler: {type(exc).__name__}") from exc
+        compile_result = result.result if isinstance(result, CompiledProgram) else result
+        record = {
+            "ok": compile_result.ok,
+            "diagnostics": [d.model_dump(mode="json") for d in compile_result.diagnostics],
+        }
+        compiler = {
+            "name": compile_result.compiler.name,
+            "version": compile_result.compiler.version,
+        }
+        worker = self._config.worker_id
+
+        async def save(db: AsyncSession, outbox: Outbox) -> None:
+            current = await self._runs.get_any(db, run.id)
+            provenance = dict(current.provenance) if current else {}
+            provenance["compiler"] = compiler
+            await self._runs.update_progress(
+                db, run.id, worker_id=worker, compile_result=record, provenance=provenance
+            )
+
+        await self._tx(save)
+        seconds = time.monotonic() - started
+        if not isinstance(result, CompiledProgram):
+            await self._log(run.id, f"The program does not compile ({compiler['name']}).", "error")
+            raise RunEnded(RunStatus.FAILED, FailureCategory.COMPILE_ERROR)
+        await self._log(
+            run.id, f"Compiled with {compiler['name']} {compiler['version']} in {seconds:.1f} s."
+        )
+        return result
+
+    async def _raise_if_cancelled(self, run_id: uuid.UUID) -> None:
+        async with self._sessions() as db:
+            if await self._runs.cancel_requested(db, run_id):
+                raise RunEnded(RunStatus.CANCELLED, FailureCategory.CANCELLED)
+
+    def _job(
+        self, run: Run, plant: Plant, source: str, compiled: CompiledProgram, pair: Sandbox
+    ) -> Job:
+        identity = compiled.result.compiler
+        return Job.model_validate(
+            {
+                "run_id": str(run.id),
+                "plant": plant.document,
+                "plant_version": plant.version,
+                "scenarios": [s["id"] for s in run.plan["scenarios"]],
+                "seed": run.seed,
+                "program": {
+                    "source": source,
+                    "sha256": run.program_sha256,
+                    "compiler": {"name": identity.name, "version": identity.version},
+                    "files": compiled.files,
+                },
+                "runtime": {
+                    "url": pair.runtime_url,
+                    "username": "run-admin",
+                    "password": pair.password,
+                    "ca_pem": pair.tls.cert_pem,
+                    "image": self._config.runtime_image,
+                },
+                "modbus_port": self._config.modbus_port,
+                "live": {
+                    "sample_every_steps": sample_every_steps(plant.spec.timing.step_ms),
+                    "chunk_ms": LIVE_CHUNK_MS,
+                },
+            }
+        )
+
+    async def _simulate(
+        self,
+        run: Run,
+        plant: Plant,
+        source: str,
+        compiled: CompiledProgram,
+        pair: Sandbox,
+        progress: _Progress,
+    ) -> None:
+        try:
+            await pair.send(
+                dump_line(self._job(run, plant, source, compiled, pair), limit=MAX_INBOUND_LINE)
+            )
+        except (ProtocolError, SandboxError, OSError) as exc:
+            raise _error(FailureCategory.SANDBOX_ERROR, f"job: {exc}") from exc
+
+        reader = asyncio.create_task(self._read_driver(run, plant, pair, progress))
+        cancel_watch = asyncio.create_task(self._watch_cancel(run.id))
+        try:
+            done, _ = await asyncio.wait(
+                {reader, cancel_watch}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if cancel_watch in done and not reader.done():
+                # A member cancelled: ask the driver to stop, then end the run cancelled.
+                with contextlib.suppress(Exception):
+                    await pair.send(dump_line(Stop(), limit=MAX_INBOUND_LINE))
+                with contextlib.suppress(BaseException):
+                    await asyncio.wait_for(asyncio.shield(reader), 10)
+                raise RunEnded(RunStatus.CANCELLED, FailureCategory.CANCELLED)
+            reader.result()  # re-raises the reader's RunEnded
+        finally:
+            for task in (reader, cancel_watch):
+                task.cancel()
+            for task in (reader, cancel_watch):
+                with contextlib.suppress(BaseException):
+                    await task
+
+    async def _watch_cancel(self, run_id: uuid.UUID) -> None:
+        while True:
+            await asyncio.sleep(self._config.cancel_poll_seconds)
+            async with self._sessions() as db:
+                if await self._runs.cancel_requested(db, run_id):
+                    return
+
+    async def _read_driver(
+        self, run: Run, plant: Plant, pair: Sandbox, progress: _Progress
+    ) -> None:
+        expected = [s["id"] for s in run.plan["scenarios"]]
+        worker = self._config.worker_id
+        chunks: list[str] = []
+        received = 0
+        current: str | None = None
+        while True:
+            try:
+                line = await pair.read_line()
+            except SandboxError as exc:
+                raise _error(FailureCategory.TRACE_INVALID, str(exc)) from exc
+            if not line:
+                raise _error(FailureCategory.SANDBOX_ERROR, "the driver stopped without finishing")
+            try:
+                message = parse_outbound(line)
+            except ProtocolError as exc:
+                raise _error(FailureCategory.TRACE_INVALID, f"protocol: {exc}") from exc
+
+            if isinstance(message, Ready):
+                progress.runtime_version = message.runtime_version
+                await self._log(run.id, f"PLC runtime {message.runtime_version} is ready.")
+            elif isinstance(message, ScenarioStarted):
+                index = len(progress.judged)
+                if index >= len(expected) or message.scenario != expected[index] or current:
+                    raise _error(FailureCategory.TRACE_INVALID, "scenario out of order")
+                current, chunks, received = message.scenario, [], 0
+
+                async def started(
+                    db: AsyncSession, outbox: Outbox, m: ScenarioStarted = message
+                ) -> None:
+                    await self._runs.update_progress(
+                        db, run.id, worker_id=worker, current_scenario=m.scenario
+                    )
+                    data = m.model_dump(mode="json", exclude={"v", "type"})
+                    await events.append(db, outbox, run.id, [(EventType.SCENARIO_STARTED, data)])
+
+                await self._tx(started)
+            elif isinstance(message, SamplesChunk):
+                if message.scenario != current:
+                    raise _error(FailureCategory.TRACE_INVALID, "samples for another scenario")
+                data = message.model_dump(mode="json", exclude={"v", "type"})
+                await self._emit(run.id, (EventType.IO_SAMPLE, data))
+            elif isinstance(message, TraceChunk):
+                if message.scenario != current or message.index != len(chunks):
+                    raise _error(FailureCategory.TRACE_INVALID, "trace chunk out of order")
+                received += len(message.data.encode("utf-8"))
+                if received > MAX_TRACE_BYTES:
+                    raise _error(FailureCategory.TRACE_INVALID, "trace larger than the bound")
+                chunks.append(message.data)
+            elif isinstance(message, TraceEnd):
+                if message.scenario != current or message.chunks != len(chunks):
+                    raise _error(FailureCategory.TRACE_INVALID, "trace end does not match")
+                judged = self._check_trace(
+                    run, plant, message, "".join(chunks), len(progress.judged)
+                )
+                progress.judged.append(judged)
+                current, chunks = None, []
+                await self._publish_results(run, judged)
+            elif isinstance(message, DriverError):
+                category = DRIVER_ERRORS.get(message.code, FailureCategory.SANDBOX_ERROR)
+                raise _error(category, f"driver: {message.code}")
+            else:  # Done
+                if current is not None or len(progress.judged) != len(expected):
+                    raise _error(FailureCategory.SANDBOX_ERROR, "the driver finished early")
+                return
+
+    def _check_trace(
+        self, run: Run, plant: Plant, end: TraceEnd, text: str, position: int
+    ) -> _Judged:
+        raw = text.encode("utf-8")
+        if len(raw) != end.bytes or canonical_sha256(text) != end.sha256:
+            raise _error(FailureCategory.TRACE_INVALID, "trace size or hash mismatch")
+        try:
+            trace = Trace.model_validate_json(raw)
+        except ValidationError as exc:
+            raise _error(FailureCategory.TRACE_INVALID, "trace is not trace.v1") from exc
+        if canonical_json(trace) != text:
+            raise _error(FailureCategory.TRACE_INVALID, "trace is not canonical JSON")
+        scenario = plant.spec.scenario(end.scenario)
+        if (
+            trace.scenario != end.scenario
+            or trace.plant.id != plant.id
+            or trace.plant.version != run.plant_version
+            or trace.provenance.plant_version != run.plant_version
+            or trace.provenance.program_sha256 != run.program_sha256
+            or trace.provenance.seed != run.seed
+            or tuple(trace.faults) != tuple(scenario.faults)
+            or trace.step_ms != plant.spec.timing.step_ms
+        ):
+            raise _error(FailureCategory.TRACE_INVALID, "trace does not match the run")
+        if len(trace.t_ms) > MAX_TRACE_SAMPLES or len(trace.signals) > MAX_TRACE_SIGNALS:
+            raise _error(FailureCategory.TRACE_INVALID, "trace larger than the bound")
+        if any(len(signal.values) != len(trace.t_ms) for signal in trace.signals):
+            raise _error(FailureCategory.TRACE_INVALID, "trace columns differ in length")
+        # Re-judge from the samples: the worker's verdict, not the driver's.
+        results = judge(plant, end.scenario, trace.samples())
+        outcome = "passed" if all(r.status == "passed" for r in results) else "failed"
+        if results != trace.assertions or outcome != trace.outcome:
+            raise _error(FailureCategory.TRACE_INVALID, "trace results disagree with the worker")
+        return _Judged(end.scenario, position, text, end.sha256, trace)
+
+    async def _publish_results(self, run: Run, judged: _Judged) -> None:
+        items: list[tuple[EventType, dict[str, Any]]] = [
+            (
+                EventType.ASSERTION_RESULT,
+                {
+                    "scenario": judged.scenario,
+                    **result.model_dump(
+                        mode="json", include={"id", "fixed", "status", "checks", "failures"}
+                    ),
+                },
+            )
+            for result in judged.trace.assertions
+        ]
+        items.append(
+            (
+                EventType.SCENARIO_FINISHED,
+                {"scenario": judged.scenario, "outcome": judged.trace.outcome},
+            )
+        )
+        worker = self._config.worker_id
+
+        async def work(db: AsyncSession, outbox: Outbox) -> None:
+            await self._runs.update_progress(
+                db,
+                run.id,
+                worker_id=worker,
+                scenarios_done=judged.position + 1,
+                current_scenario=None,
+            )
+            await events.append(db, outbox, run.id, items)
+
+        await self._tx(work)
+
+    # --- storing ------------------------------------------------------------------------------
+
+    async def _add_results(self, db: AsyncSession, run: Run, progress: _Progress) -> None:
+        """Insert scenarios, then their traces and assertion results (foreign key order)."""
+        rows: list[tuple[_Judged, RunScenario]] = []
+        for judged in progress.judged:
+            trace = judged.trace
+            planned = run.plan["scenarios"][judged.position]
+            row = RunScenario(
+                id=uuid.uuid4(),
+                run_id=run.id,
+                organization_id=run.organization_id,
+                position=judged.position,
+                scenario_id=judged.scenario,
+                description=planned["description"],
+                faults=list(trace.faults),
+                outcome=trace.outcome,
+                trace_sha256=judged.sha256,
+                assertions_checked=len(trace.assertions),
+                assertions_failed=sum(1 for r in trace.assertions if r.status == "failed"),
+                duration_ms=trace.duration_ms,
+            )
+            db.add(row)
+            rows.append((judged, row))
+        await db.flush()
+        for judged, row in rows:
+            self._traces.save(
+                db,
+                run_id=run.id,
+                organization_id=run.organization_id,
+                scenario_id=judged.scenario,
+                canonical_text=judged.canonical,
+            )
+            for position, result in enumerate(judged.trace.assertions):
+                db.add(
+                    AssertionResultRow(
+                        run_id=run.id,
+                        run_scenario_id=row.id,
+                        position=position,
+                        assertion_id=result.id,
+                        fixed=result.fixed,
+                        text=result.text,
+                        expression=result.expression,
+                        status=result.status,
+                        checks=result.checks,
+                        failures=[f.model_dump(mode="json") for f in result.failures],
+                    )
+                )
+
+    async def _provenance(
+        self, db: AsyncSession, run: Run, plant: Plant, progress: _Progress
+    ) -> dict[str, Any]:
+        current = await self._runs.get_any(db, run.id)
+        provenance = dict(current.provenance) if current else dict(run.provenance)
+        if self._resolved_sandbox_image is None:
+            ref = self._sandbox_image_ref
+            self._resolved_sandbox_image = (await ref()) if ref else self._config.sandbox_image
+        timing = plant.spec.timing
+        provenance.update(
+            {
+                "simulator_version": simulator_version,
+                "sandbox_image": self._resolved_sandbox_image,
+                "worker_version": self._config.worker_version,
+                "timing": {
+                    "step_ms": timing.step_ms,
+                    "scan_ms": timing.scan_ms,
+                    "poll_ms": timing.poll_ms,
+                    "estop_budget_ms": estop_budget_ms(timing),
+                },
+            }
+        )
+        if progress.runtime_version is not None:
+            provenance["runtime"] = {
+                "version": progress.runtime_version,
+                "image": self._config.runtime_image,
+            }
+        return provenance
+
+    async def _store(self, run: Run, plant: Plant, progress: _Progress) -> None:
+        worker = self._config.worker_id
+        await self._raise_if_cancelled(run.id)
+        if not await self._tx(
+            lambda db, outbox: self._runs.advance(
+                db, outbox, run.id, RunStatus.EVALUATING, worker_id=worker
+            )
+        ):
+            await self._raise_if_cancelled(run.id)
+            raise _error(FailureCategory.INTERNAL, "the run left simulating unexpectedly")
+        passed = all(j.trace.outcome == "passed" for j in progress.judged)
+        status = RunStatus.PASSED if passed else RunStatus.FAILED
+        category = None if passed else FailureCategory.ASSERTIONS_FAILED
+
+        async def work(db: AsyncSession, outbox: Outbox) -> None:
+            await self._add_results(db, run, progress)
+            await db.flush()
+            ok = await self._runs.finish(
+                db,
+                outbox,
+                run.id,
+                status,
+                category,
+                message=None if passed else MESSAGES[FailureCategory.ASSERTIONS_FAILED],
+                only_from=(RunStatus.EVALUATING,),
+                worker_id=worker,
+                values={"provenance": await self._provenance(db, run, plant, progress)},
+            )
+            if not ok:
+                raise _error(FailureCategory.INTERNAL, "the run finished elsewhere")
+
+        await self._tx(work)
+        log.info("run.finished", run_id=str(run.id), status=status.value)
+
+    async def _end(self, run: Run, progress: _Progress, ended: RunEnded) -> None:
+        """End the run other than by a full evaluation; keeps the scenarios that were judged."""
+        worker = self._config.worker_id
+        log.info(
+            "run.ended",
+            run_id=str(run.id),
+            status=ended.status.value,
+            category=ended.category.value,
+            detail=ended.detail[:300],
+        )
+        plant = self._plants.get(run.plant_id)
+
+        async def work(db: AsyncSession, outbox: Outbox) -> bool:
+            if ended.status is not RunStatus.FAILED:
+                await self._add_results(db, run, progress)
+                await db.flush()
+            return await self._runs.finish(
+                db,
+                outbox,
+                run.id,
+                ended.status,
+                ended.category,
+                message=MESSAGES[ended.category],
+                worker_id=worker,
+                values={"provenance": await self._provenance(db, run, plant, progress)},
+            )
+
+        try:
+            if not await self._tx(work):
+                log.info("run.already_finished", run_id=str(run.id))
+        except Exception:
+            # Storing partial results failed (for example a trace the database refused): end
+            # the run without them rather than leave it running.
+            log.exception("run.end_with_results_failed", run_id=str(run.id))
+
+            async def bare(db: AsyncSession, outbox: Outbox) -> bool:
+                return await self._runs.finish(
+                    db, outbox, run.id, ended.status, ended.category,
+                    message=MESSAGES[ended.category], worker_id=worker,
+                )  # fmt: skip
+
+            await self._tx(bare)

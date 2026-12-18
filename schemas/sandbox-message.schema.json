@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zoralogic.dev/schemas/sandbox-message.schema.json",
+  "title": "Sandbox driver message (internal protocol v1)",
+  "description": "One line between the run worker and the sandbox driver. Meaning: docs/specs/sandbox-protocol.md.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "v",
+        "run_id",
+        "plant",
+        "plant_version",
+        "scenarios",
+        "seed",
+        "program",
+        "runtime",
+        "modbus_port",
+        "live"
+      ],
+      "properties": {
+        "type": {
+          "const": "job"
+        },
+        "v": {
+          "const": 1
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plant": {
+          "type": "object"
+        },
+        "plant_version": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scenarioId"
+          },
+          "minItems": 1
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "program": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "sha256", "compiler", "files"],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "compiler": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "version"],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              }
+            },
+            "files": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "minProperties": 1
+            }
+          }
+        },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "username", "password", "ca_pem", "image"],
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string",
+              "minLength": 1
+            },
+            "password": {
+              "type": "string",
+              "minLength": 16
+            },
+            "ca_pem": {
+              "type": "string",
+              "minLength": 1
+            },
+            "image": {
+              "type": "string"
+            }
+          }
+        },
+        "modbus_port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "live": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sample_every_steps", "chunk_ms"],
+          "properties": {
+            "sample_every_steps": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "chunk_ms": {
+              "type": "integer",
+              "minimum": 100
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v"],
+      "properties": {
+        "type": {
+          "const": "stop"
+        },
+        "v": {
+          "const": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v", "runtime_version"],
+      "properties": {
+        "type": {
+          "const": "ready"
+        },
+        "v": {
+          "const": 1
+        },
+        "runtime_version": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "v",
+        "scenario",
+        "index",
+        "total",
+        "faults",
+        "duration_ms",
+        "step_ms",
+        "signals"
+      ],
+      "properties": {
+        "type": {
+          "const": "scenario_started"
+        },
+        "v": {
+          "const": 1
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenarioId"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "faults": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "step_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "kind", "type"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": ["input", "output", "state"]
+              },
+              "type": {
+                "enum": ["BOOL", "INT", "REAL"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v", "scenario", "t_ms", "values"],
+      "properties": {
+        "type": {
+          "const": "samples"
+        },
+        "v": {
+          "const": 1
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenarioId"
+        },
+        "t_ms": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 1
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": ["boolean", "number"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v", "scenario", "index", "data"],
+      "properties": {
+        "type": {
+          "const": "trace_chunk"
+        },
+        "v": {
+          "const": 1
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenarioId"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 524288
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v", "scenario", "chunks", "bytes", "sha256"],
+      "properties": {
+        "type": {
+          "const": "trace_end"
+        },
+        "v": {
+          "const": 1
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenarioId"
+        },
+        "chunks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v", "code", "message", "scenario"],
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "v": {
+          "const": 1
+        },
+        "code": {
+          "enum": [
+            "plant_mismatch",
+            "runtime_unavailable",
+            "build_failed",
+            "plant_not_polled",
+            "runtime_error",
+            "internal"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "scenario": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/scenarioId"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v"],
+      "properties": {
+        "type": {
+          "const": "done"
+        },
+        "v": {
+          "const": 1
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "scenarioId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    }
+  }
+}

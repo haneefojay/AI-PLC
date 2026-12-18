@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).parents[3]
 SCHEMAS = ROOT / "schemas"
 EXAMPLES = SCHEMAS / "examples"
+KINDS = ["plant", "trace", "run-event", "sandbox-message"]
 
 
 def _load(path: Path) -> Any:
@@ -37,13 +38,13 @@ def _examples(kind: str, prefix: str) -> list[Path]:
     return found
 
 
-@pytest.mark.parametrize("kind", ["plant", "trace"])
+@pytest.mark.parametrize("kind", KINDS)
 def test_schema_is_valid_draft_2020_12(kind: str) -> None:
     _validator(kind)
 
 
 @pytest.mark.parametrize(
-    "path", _examples("plant", "valid") + _examples("trace", "valid"), ids=lambda p: p.name
+    "path", [p for kind in KINDS for p in _examples(kind, "valid")], ids=lambda p: p.name
 )
 def test_valid_examples_validate(path: Path) -> None:
     errors = _errors(path.parent.name, _load(path))
@@ -51,7 +52,7 @@ def test_valid_examples_validate(path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", _examples("plant", "invalid") + _examples("trace", "invalid"), ids=lambda p: p.name
+    "path", [p for kind in KINDS for p in _examples(kind, "invalid")], ids=lambda p: p.name
 )
 def test_invalid_examples_fail(path: Path) -> None:
     assert _errors(path.parent.name, _load(path))

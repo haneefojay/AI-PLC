@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -21,7 +22,7 @@ import structlog
 from aiplc_plc.compiler import CompiledProgram, CompilerService
 from aiplc_plc.packaging import ProgramPackager
 from aiplc_plc.runtime import BuildResult, RuntimeState, RuntimeStatus
-from aiplc_simulator.engine import SimulationEngine, image_for
+from aiplc_simulator.engine import IoValue, SimulationEngine, image_for
 from aiplc_simulator.errors import PlantNotPolledError, ProgramDoesNotCompileError
 from aiplc_simulator.evaluation import build_trace
 from aiplc_simulator.link import READ_FUNCTION_CODES, WRITE_FUNCTION_CODES, plant_device
@@ -61,12 +62,19 @@ class RunnerConfig:
     """Where the plant listens and how the runtime reaches it.
 
     In B2 the runtime runs in Docker and the plant in this process, so the runtime connects to
-    ``host.docker.internal`` and the plant listens on every interface. B4 moves both into one
-    per-run sandbox network (ADR-0016).
+    ``host.docker.internal`` and the plant listens on every interface. In a B4 run sandbox
+    (ADR-0016) the driver and the runtime share one network namespace with loopback only, so
+    the plant listens on ``127.0.0.1`` at a fixed port.
     """
 
     plant_host: str = "host.docker.internal"
     bind_host: str = "0.0.0.0"  # noqa: S104 - see the class docstring
+    #: 0 picks a free port per scenario. The sandbox driver uses a fixed loopback port.
+    plant_port: int = 0
+
+
+#: Called after every simulation step with the step index and that step's sample (live views).
+SampleObserver = Callable[[int, Mapping[str, IoValue | float]], None]
 
 
 def program_sha256(source: str) -> str:
@@ -102,9 +110,19 @@ class ScenarioRunner:
         return await asyncio.to_thread(self.prepare, source)
 
     async def run(
-        self, plant: Plant, program: PreparedProgram, scenario_id: str, *, seed: int = 0
+        self,
+        plant: Plant,
+        program: PreparedProgram,
+        scenario_id: str,
+        *,
+        seed: int = 0,
+        on_sample: SampleObserver | None = None,
     ) -> Trace:
-        """Run one scenario in real time and return its judged trace."""
+        """Run one scenario in real time and return its judged trace.
+
+        The runtime is reset first: stopped if running, the package uploaded again (a fresh
+        build and library load, so every variable starts from its initial value), then started.
+        """
         image = image_for(plant)
         engine = SimulationEngine(plant, scenario_id, image, seed=seed)
         engine.prime()
@@ -113,7 +131,9 @@ class ScenarioRunner:
         first = engine.first_action_index
         check_index = min(first, startup_index) if first is not None else startup_index
 
-        async with ModbusSlaveServer(image, host=self._config.bind_host, port=0) as server:
+        async with ModbusSlaveServer(
+            image, host=self._config.bind_host, port=self._config.plant_port
+        ) as server:
             device = plant_device(plant, host=self._config.plant_host, port=server.port)
             package = ProgramPackager().package(program.compiled, [device])
             if (await self._runtime.status()).state is RuntimeState.RUNNING:
@@ -139,6 +159,8 @@ class ScenarioRunner:
                     if engine.index == check_index:
                         await self._check_polled(server, starter)
                     engine.step()
+                    if on_sample is not None:
+                        on_sample(engine.index - 1, engine.last_sample())
                 await starter
             finally:
                 if not starter.done():

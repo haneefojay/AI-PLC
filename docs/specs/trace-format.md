@@ -140,8 +140,9 @@ are compared through the results in rule 2, not by position.
 
 Traces are at most 12,000 samples ([`plant-format.md`](plant-format.md) §12) × at most 200
 signals. A 40 s reference trace of a small plant is about 50–100 KB of JSON. The columnar shape
-(`t_ms` and one `values` array per signal) is what F2's viewer decimates. F4's live stream will
-send the same signal entries in chunks, defined with `run-events.v1` in B4.
+(`t_ms` and one `values` array per signal) is what F2's viewer decimates. F4's live stream sends the same
+signal values in decimated chunks (`io_sample` in [`run-events.v1`](run-events.md), B4); traces of
+runs are stored compressed with the SHA-256 of their canonical JSON ([`runs.v1`](runs.md) §7).
 
 ## 7. What a faulted signal should have read
 

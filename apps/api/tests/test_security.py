@@ -362,6 +362,9 @@ TENANT_BODIES: dict[tuple[str, str], dict[str, Any] | None] = {
     ("PATCH", "/v1/projects/{project_id}"): {"name": "Taken over"},
     ("POST", "/v1/projects/{project_id}/archive"): None,
     ("POST", "/v1/projects/{project_id}/restore"): None,
+    ("POST", "/v1/projects/{project_id}/programs"): {"source": "PROGRAM Main\nEND_PROGRAM\n"},
+    ("GET", "/v1/projects/{project_id}/programs"): None,
+    ("GET", "/v1/projects/{project_id}/runs"): None,
 }
 
 

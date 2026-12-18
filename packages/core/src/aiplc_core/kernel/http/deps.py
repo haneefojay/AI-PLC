@@ -39,7 +39,7 @@ DbDep = Annotated[AsyncSession, Depends(get_db)]
 
 
 def get_uow(kernel: KernelDep, db: DbDep) -> UnitOfWork:
-    return UnitOfWork(db, kernel.queue)
+    return UnitOfWork(db, kernel.jobs)
 
 
 UowDep = Annotated[UnitOfWork, Depends(get_uow)]

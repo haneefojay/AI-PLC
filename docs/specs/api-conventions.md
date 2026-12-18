@@ -86,9 +86,10 @@ could contain secrets):
 ## 4. Idempotency (implemented in B4)
 
 - `POST` endpoints that create long-running work (`POST /v1/runs`) accept an `Idempotency-Key`
-  header (8 to 128 characters).
-- The same key from the same user within 24 hours returns the original response instead of
-  creating new work. The same key with a different body returns `409 conflict`.
+  header (8 to 128 characters from `A-Z a-z 0-9 . _ : -`; anything else is `422`).
+- The same key from the same user within 24 hours returns the original status and body instead
+  of creating new work, also when both requests arrive at the same time. The same key with a
+  different body returns `409 conflict`. Keys are scoped per user and per endpoint.
 
 ## 5. Authentication, authorization and tenancy (from B3)
 
@@ -119,7 +120,12 @@ List endpoints use cursor pagination:
 
 ## 8. WebSocket conventions (from B4)
 
-- Authenticated on connect; each message is a JSON event with `type`, `seq` (monotonic per
-  stream) and `ts`.
-- Clients reconnect with the last `seq` they processed to receive missed events.
-- Errors are sent as `{"type": "error", "error": {…same envelope fields…}}` before closing.
+- Authenticated on connect with the session cookie; the handshake's `Origin` must be one of
+  `AIPLC_TRUSTED_ORIGINS` (no exception for a missing `Origin`).
+- Each message is a JSON event with `type`, `seq` (starting at 1, increasing by 1 per stream)
+  and `ts`.
+- Clients reconnect with the last `seq` they processed (`?after_seq=`) to receive missed events
+  without duplicates.
+- Errors are sent as `{"type": "error", "error": {…same envelope fields…}}` (no `seq`) before
+  closing with a 4xxx close code that mirrors the HTTP status (4401, 4403, 4404, 4422), or 1011
+  for a server failure. [`run-events.v1`](run-events.md) is the first stream.

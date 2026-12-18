@@ -20,5 +20,6 @@ for a new record and add it to the table.
 | [0013](0013-own-authentication-service.md) | Run our own authentication service inside the API | Accepted |
 | [0014](0014-sqlalchemy-and-alembic.md) | Access Postgres with SQLAlchemy 2 and migrate with Alembic | Accepted |
 | [0015](0015-taskiq-redis-streams-queue.md) | Use Taskiq with a Redis Streams broker behind our JobQueue interface | Accepted |
+| [0016](0016-run-sandbox-and-trace-storage.md) | Run each verification in a network-less sandbox pair, keep traces in Postgres, and give runs their own queue and worker | Accepted |
 | [0017](0017-modular-monolith-backend.md) | Organise the backend as a modular monolith | Accepted |
 | [0018](0018-platform-administration.md) | Give the Zoralogic team a platform administration console, built as its own module and phase | Accepted |

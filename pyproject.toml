@@ -98,12 +98,13 @@ forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
 
 [[tool.importlinter.contracts]]
 id = "module-layers"
-name = "2. Modules depend only downwards: projects, organizations, plants | toolchain, identity, audit"
+name = "2. Modules depend only downwards: runs, projects, organizations, plants | toolchain | usage, identity, audit"
 type = "layers"
 layers = [
+  "aiplc_core.modules.runs",
   "aiplc_core.modules.projects",
   "aiplc_core.modules.organizations",
-  "aiplc_core.modules.plants | aiplc_core.modules.toolchain",
+  "aiplc_core.modules.plants | aiplc_core.modules.toolchain | aiplc_core.modules.usage",
   "aiplc_core.modules.identity",
   "aiplc_core.modules.audit",
 ]
@@ -116,6 +117,20 @@ modules = [
   "aiplc_core.modules.projects",
   "aiplc_core.modules.plants",
   "aiplc_core.modules.toolchain",
+]
+
+[[tool.importlinter.contracts]]
+id = "usage-depends-on-audit-only"
+name = "3. Usage depends only on the kernel and audit (ADR-0018)"
+type = "forbidden"
+source_modules = ["aiplc_core.modules.usage"]
+forbidden_modules = [
+  "aiplc_core.modules.identity",
+  "aiplc_core.modules.organizations",
+  "aiplc_core.modules.projects",
+  "aiplc_core.modules.plants",
+  "aiplc_core.modules.toolchain",
+  "aiplc_core.modules.runs",
 ]
 
 [[tool.importlinter.contracts]]
@@ -169,6 +184,20 @@ name = "4. Only toolchain imports its own internals; everyone else uses aiplc_co
 type = "protected"
 protected_modules = ["aiplc_core.modules.toolchain.*"]
 allowed_importers = ["aiplc_core.modules.toolchain"]
+
+[[tool.importlinter.contracts]]
+id = "private-usage"
+name = "4. Only usage imports its own internals; everyone else uses aiplc_core.modules.usage"
+type = "protected"
+protected_modules = ["aiplc_core.modules.usage.*"]
+allowed_importers = ["aiplc_core.modules.usage"]
+
+[[tool.importlinter.contracts]]
+id = "private-runs"
+name = "4. Only runs imports its own internals; everyone else uses aiplc_core.modules.runs"
+type = "protected"
+protected_modules = ["aiplc_core.modules.runs.*"]
+allowed_importers = ["aiplc_core.modules.runs"]
 
 [[tool.importlinter.contracts]]
 id = "engines-framework-free"

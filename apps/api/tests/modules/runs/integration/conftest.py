@@ -1,0 +1,109 @@
+"""The runs suite on real containers (``-m integration``; `make integration-runs`).
+
+Runs go through the real API, the real ``RunExecutor``, the real compiler image and a real
+sandbox pair (``aiplc/sandbox`` driver plus the pinned OpenPLC runtime). They need Docker,
+``make compiler-image``, ``make sandbox-image`` and the runtime image pulled, plus Postgres and
+Redis like the rest of the API tests. Every test ends with no sandbox container left behind.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Iterator
+from contextlib import AbstractContextManager
+from pathlib import Path
+
+import pytest
+from sqlalchemy.engine import Engine
+
+from aiplc_core.kernel.config import Settings
+from aiplc_core.modules import runs
+from aiplc_core.modules.runs.sandbox import LABEL_RUN
+
+from ....conftest import make_settings
+from ..conftest import RunsHarness, build_runs
+
+type RealRuns = RunsHarness[runs.SandboxManager]
+DOCKER = Settings().docker_binary
+
+
+def sandbox_config(settings: Settings) -> runs.SandboxConfig:
+    return runs.SandboxConfig(
+        docker_binary=settings.docker_binary,
+        driver_image=settings.sandbox_image,
+        runtime_image=settings.plc_runtime_image,
+        driver_memory_mb=settings.sandbox_driver_memory_mb,
+        runtime_memory_mb=settings.sandbox_runtime_memory_mb,
+        cpus=settings.sandbox_cpus,
+    )
+
+
+def docker(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - fixed argument list, no shell
+        [DOCKER, *args], capture_output=True, text=True, check=check
+    )
+
+
+def labelled_containers() -> list[str]:
+    return docker("ps", "-aq", "--filter", f"label={LABEL_RUN}", check=True).stdout.split()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _images() -> None:
+    settings = Settings()
+    for image in (settings.sandbox_image, settings.compiler_image, settings.plc_runtime_image):
+        if docker("image", "inspect", image).returncode != 0:
+            pytest.fail(
+                f"{image} is missing: run `make compiler-image sandbox-image` and pull the "
+                "runtime image (`make plc-up` does).",
+                pytrace=False,
+            )
+
+
+@pytest.fixture(autouse=True)
+def no_leaked_containers() -> Iterator[None]:
+    """Each test starts clean and must leave no sandbox container behind."""
+    stale = labelled_containers()
+    if stale:
+        docker("rm", "-f", *stale)
+    yield
+    leaked = labelled_containers()
+    if leaked:
+        docker("rm", "-f", *leaked)
+    assert leaked == [], f"sandbox containers left behind: {leaked}"
+
+
+def open_real_runs(db: Engine, settings: Settings) -> AbstractContextManager[RealRuns]:
+    sandboxes = runs.SandboxManager(sandbox_config(settings))
+    config = runs.ExecutorConfig(
+        worker_id="integration-worker",
+        worker_version="0.0.0-test",
+        runtime_image=settings.plc_runtime_image,
+        sandbox_image=settings.sandbox_image,
+        heartbeat_seconds=2,
+        cancel_poll_seconds=0.5,
+    )
+    return build_runs(
+        db,
+        settings,
+        sandboxes,
+        config,
+        lambda modules: modules.toolchain.compiler.compile_for_runtime,
+        sandbox_image_ref=lambda: sandboxes.image_reference(settings.sandbox_image),
+    )
+
+
+@pytest.fixture
+def real_runs(db: Engine, database_url: str, redis_url: str) -> Iterator[RealRuns]:
+    """The reference plants as committed (full scenarios, real time)."""
+    with open_real_runs(db, make_settings(database_url, redis_url)) as opened:
+        yield opened
+
+
+@pytest.fixture
+def short_real_runs(
+    db: Engine, database_url: str, redis_url: str, plants_dir: Path
+) -> Iterator[RealRuns]:
+    """The motor plant cut to two 5 s scenarios (``plants_dir``), for lifecycle tests."""
+    with open_real_runs(db, make_settings(database_url, redis_url)) as opened:
+        yield opened

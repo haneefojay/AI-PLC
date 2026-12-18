@@ -8,6 +8,34 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Phase B4 closed: verification runs of hand-written Structured Text, queued, sandboxed,
+  streamed live and stored with provenance ([ADR-0016](docs/adr/0016-run-sandbox-and-trace-storage.md),
+  [`runs.v1`](docs/specs/runs.md), [`run-events.v1`](docs/specs/run-events.md)).
+  - **Programs and runs.** Save immutable, content-hashed program versions; start a run against a
+    reference plant (`POST /v1/runs`, `202`, `Idempotency-Key`); follow its status, history,
+    report and trace; cancel it. Every scenario and fault case of the plant is verified, and only
+    stored evaluator results can produce `passed`. Cancel, time limit, a lost or stopped worker,
+    a sandbox failure or a trace that does not re-judge the same end the run `cancelled`,
+    `timed_out` or `error`. Database triggers keep finished runs, results and traces unchanged.
+  - **Sandbox.** Each run gets its own pair of containers with no network but loopback: the
+    simulator driver and the pinned OpenPLC runtime, both non-root, read-only, without
+    capabilities and with memory, CPU and PID limits, torn down when the run ends and reaped if a
+    worker dies. New image `aiplc/sandbox` (`make sandbox-image`).
+  - **Run worker.** `python -m aiplc_worker runs` (`make worker` now starts both workers) on its
+    own stream, one run at a time, with heartbeats and maintenance every minute.
+  - **Live events** over `WS /v1/runs/{id}/events` with replay from `after_seq`; the final live
+    view equals the stored report.
+  - **Reports** carry every assertion with its failing windows, the fixed safety rules, the
+    scenarios and faults, provenance (program hash, plant version, seed, compiler, runtime and
+    sandbox images, worker version, trace hashes) and "Draft — requires engineer review".
+  - **Quotas** in the new `usage` module: one concurrent run and 50 runs a day per user by
+    default, overridable per user or organisation; `GET /v1/me/usage`.
+  - **Seed.** `make seed` adds a "Motor start/stop" project and queues a golden and a known-bad
+    run, which the run worker executes (one passes, one fails).
+  - **Tests and CI.** Every golden passes and every known-bad fails on the real pair; isolation is
+    checked from inside the containers; cancel, time limit, a killed worker, duplicate messages,
+    five queued runs and an email sent during a run are tested with real processes. New CI job
+    `runs-integration` (`make integration-runs`).
 - ADR-0018 accepted: a platform administration console for the Zoralogic team, separate from
   organisation admins. Staff roles (`support`, `administrator`) are granted only from the server's
   command line; the console needs TOTP, a fresh code for every change and a written reason; staff

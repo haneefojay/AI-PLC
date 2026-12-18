@@ -132,6 +132,35 @@ jobs:
         if: failure()
         run: tail -n 300 "$RUNNER_TEMP/worker.log" || true
 
+  runs-integration:
+    # Roadmap P4: runs through the API, the executor, the compiler image and a real sandbox
+    # pair (ADR-0016), plus both workers as processes. Real time: about 25 minutes.
+    name: Run sandbox integration (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - name: Throwaway secrets for this run
+        run: |
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          POSTGRES_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)"
+          echo "AIPLC_DATABASE_URL=postgresql+psycopg://aiplc:${POSTGRES_PASSWORD}@localhost:5432/aiplc" >> "$GITHUB_ENV"
+      - name: Start Postgres and Redis
+        run: docker compose up -d --wait postgres redis
+      - name: Build the compiler and sandbox images, pull the pinned runtime
+        run: |
+          make compiler-image sandbox-image
+          docker pull "$(uv run python -c 'from aiplc_core.kernel.config import Settings; print(Settings().plc_runtime_image)')"
+      - run: make integration-runs
+      - name: Sandbox containers left behind
+        if: failure()
+        run: docker ps -a --filter label=io.zoralogic.run
+
   web:
     name: Web (lint, types, tests, build)
     runs-on: ubuntu-latest

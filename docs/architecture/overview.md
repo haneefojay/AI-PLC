@@ -30,15 +30,17 @@ flowchart LR
 
     subgraph Backend
         api[API<br/>FastAPI]
-        worker[Worker<br/>verification runs]
+        worker[Job worker<br/>account email]
+        runworker[Run worker<br/>verification runs]
         db[(PostgreSQL)]
-        redis[(Redis<br/>queue, events, limits)]
+        redis[(Redis<br/>queues, events, limits)]
     end
 
-    subgraph Sandbox["Run sandbox (one per run, no network)"]
-        strucpp[STruC++<br/>ST to C++]
-        runtime[OpenPLC runtime<br/>scan cycle]
-        sim[Plant simulator]
+    strucpp[Compiler container<br/>STruC++, no network]
+
+    subgraph Sandbox["Run sandbox pair (one per run, no network)"]
+        sim[Driver<br/>plant simulator]
+        runtime[OpenPLC runtime<br/>untrusted program]
     end
 
     llm[(AI provider)]
@@ -47,22 +49,26 @@ flowchart LR
     web <-->|HTTPS REST + WebSocket,<br/>same origin via /api rewrite| api
     api --> db
     api <-->|enqueue runs,<br/>subscribe to events| redis
-    worker <-->|dequeue runs,<br/>publish events| redis
+    worker <-->|dequeue email jobs| redis
     worker --> db
     worker -->|account email| smtp
-    worker <-->|tool calls| llm
-    worker -->|compile, run, inject faults| Sandbox
-    sim <-->|Modbus TCP| runtime
+    runworker <-->|dequeue runs,<br/>publish events| redis
+    runworker --> db
+    runworker <-->|tool calls, from B5| llm
+    runworker -->|compile| strucpp
+    runworker <-->|job and trace,<br/>stdin/stdout lines| sim
+    sim <-->|Modbus TCP and REST<br/>over loopback| runtime
 ```
 
 | Container | Responsibility | Code |
 | --- | --- | --- |
 | Web app | Prompt, spec review, ST editor, ladder view, live plant view, approvals | `apps/web` |
 | API | Own authentication service (sessions, verification, reset, MFA; [ADR-0013](../adr/0013-own-authentication-service.md)), organisations, projects, runs; REST and WebSocket; enqueues jobs; never executes generated code | `apps/api` |
-| Worker | Executes queued jobs ([ADR-0015](../adr/0015-taskiq-redis-streams-queue.md)): account email (B3), runs (B4: agent loop, toolchain, sandbox, progress events) | `apps/worker` |
-| PostgreSQL | Users, sessions, organisations, memberships, audit events, projects, specs, programs, runs, run logs, benchmark results ([ADR-0014](../adr/0014-sqlalchemy-and-alembic.md)) | |
-| Redis | Job queue (Redis Streams), live event fan-out, rate limits (sign-in, compile) and spend limits ([ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md)) | |
-| Run sandbox | Isolated container per run: compiler, runtime and plant model ([ADR-0010](../adr/0010-product-grade-baseline.md)) | `packages/plc`, `packages/simulator` |
+| Job worker | Executes queued jobs on `aiplc:jobs` ([ADR-0015](../adr/0015-taskiq-redis-streams-queue.md)): account email (B3) | `apps/worker` (`python -m aiplc_worker`) |
+| Run worker | Executes verification runs on `aiplc:runs`, one at a time per process, and is the only process with the Docker socket ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)): claim, compile, sandbox pair, re-judge every trace, store results and report, publish events; every minute it re-enqueues stuck runs, expires lost ones and reaps orphaned containers. The agent loop runs here from B5 | `apps/worker` (`python -m aiplc_worker runs`), `aiplc_core.modules.runs` |
+| PostgreSQL | Users, sessions, organisations, memberships, audit events, projects, program versions, runs, run events, results and traces (gzip, SHA-256 checked on every read), usage limits and counters, benchmark results ([ADR-0014](../adr/0014-sqlalchemy-and-alembic.md), [ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)) | |
+| Redis | Job queues (Redis Streams: `aiplc:jobs`, `aiplc:runs`), live run event fan-out (`run:{id}:events`), rate limits (sign-in, compile) and, from B5, spend limits ([ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md)) | |
+| Run sandbox pair | Per run: a trusted driver container (`aiplc/sandbox`: plant simulator and runtime adapter, `--network none`) and the untrusted OpenPLC runtime in its network namespace; both non-root, read-only, no capabilities, with memory, CPU and PID limits ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md), [sandbox protocol](../specs/sandbox-protocol.md)) | `packages/simulator` (driver), `aiplc_core.modules.runs.sandbox` |
 
 Shared Python packages: `core` (the kernel and the product modules, below), `agent` (provider
 adapters, tools, loop), `ladder` (ladder model and compiler), `simulator` (engine, components,
@@ -71,21 +77,23 @@ Modbus link), `plc` (STruC++ and OpenPLC adapters).
 ### Backend structure
 
 The backend is a modular monolith ([ADR-0017](../adr/0017-modular-monolith-backend.md)): one
-codebase, one database, two process types (API and worker), divided into modules with boundaries
+codebase, one database, three process types (API, job worker and run worker), divided into modules with boundaries
 that import-linter enforces in `make check` and CI.
 
 ```mermaid
 flowchart TB
     subgraph roots["Composition roots (assemble only)"]
         apiapp["apps/api<br/>app factory, middleware,<br/>error handlers, health"]
-        workerapp["apps/worker<br/>registers jobs"]
+        workerapp["apps/worker<br/>registers jobs; run worker<br/>builds the executor"]
     end
 
     subgraph modules["aiplc_core.modules (one vertical slice each)"]
+        runs[runs]
         projects[projects]
         organizations[organizations]
         plants[plants]
         toolchain[toolchain]
+        usage[usage]
         identity[identity]
         audit[audit]
     end
@@ -101,10 +109,15 @@ flowchart TB
 
     apiapp --> modules
     workerapp --> modules
+    runs --> projects
+    runs --> plants
+    runs --> toolchain
+    runs --> usage
     projects --> organizations
     organizations --> identity
     plants --> identity
     toolchain --> identity
+    usage --> audit
     identity --> audit
     modules --> kernel
     plants --> simulator
@@ -121,8 +134,11 @@ flowchart TB
 - **Modules** (`aiplc_core.modules.<name>`): each owns its routes, schemas, logic, tables, jobs and
   email templates. Its `__init__.py` is the only public interface; importing it registers the
   module's tables and email templates. Modules depend on each other in
-  one direction only: `audit` → `identity` → `organizations` → `projects`; `plants` and
-  `toolchain` use `identity` and their engine. Where a lower module must call a higher one
+  one direction only: `audit` → `identity` → `organizations` → `projects` → `runs`; `plants` and
+  `toolchain` use `identity` and their engine; `usage` (limits and counters,
+  [ADR-0018](../adr/0018-platform-administration.md)) depends only on the kernel and `audit`;
+  `runs` (B4) is the first module allowed to use `projects`, `plants`, `toolchain` and `usage`
+  together. Where a lower module must call a higher one
   (registration creates the personal organisation), the lower one defines a protocol in
   `hooks.py` and `build_modules` injects the implementation.
 - **Composition roots**: `apps/api` builds the kernel, calls `build_modules(kernel)` and mounts
@@ -133,9 +149,8 @@ flowchart TB
   `SimulatorError`); the module that wraps an engine maps each one to its API error. The plants
   module also turns the settings into the simulator's `ReferenceToolchain` and owns the `aiplc-sim`
   entry point.
-- **Planned** ([ADR-0018](../adr/0018-platform-administration.md), accepted): a `usage` module from
-  B4 (limits, counters, spend; `runs` and `agent` call it) and an `admin` module in B13, last in
-  the order. Cross-tenant reads and staff actions live in a separate `platform.py` per module,
+- **Planned** ([ADR-0018](../adr/0018-platform-administration.md), accepted): AI spend in `usage`
+  (B5) and an `admin` module in B13, last in the order. Cross-tenant reads and staff actions live in a separate `platform.py` per module,
   and only `admin` may import them.
 - **Migrations** stay in `aiplc_core/migrations` (one history for the whole database); `env.py`
   imports `aiplc_core.modules`, which registers every module's tables.
@@ -193,6 +208,41 @@ That is what lets one verified program run unchanged on hardware.
 
 ## 4. Run lifecycle
 
+A verification run of a saved program (B4, [`runs.v1`](../specs/runs.md),
+[`run-events.v1`](../specs/run-events.md)):
+
+```mermaid
+sequenceDiagram
+    participant W as Web app
+    participant A as API
+    participant R as Redis
+    participant K as Run worker
+    participant S as Sandbox pair
+
+    W->>A: POST /v1/runs (program, plant; Idempotency-Key)
+    A->>A: verified email, quotas, store run (queued) with its plan
+    A->>R: enqueue run (after commit)
+    A-->>W: 202 run
+    W->>A: WebSocket /v1/runs/{id}/events (replay, then live)
+    K->>R: read one message
+    K->>K: claim in Postgres (queued to compiling), else acknowledge and drop
+    K->>K: compile (compiler container)
+    K->>S: start the pair, send the job
+    loop every scenario and fault case
+        S-->>K: samples, scenario result, trace chunks
+        K->>K: re-judge the trace, store events
+        K->>R: publish events
+        R-->>A: events
+        A-->>W: stage, live I/O, results
+    end
+    K->>K: one transaction: scenarios, assertion results, traces, outcome, provenance
+    K->>S: tear down (always)
+    K->>R: acknowledge the message
+    W->>A: GET /v1/runs/{id}/report
+```
+
+From B5 the agent loop drives the same steps for each round:
+
 ```mermaid
 sequenceDiagram
     participant W as Web app
@@ -225,10 +275,11 @@ sequenceDiagram
 
 | Threat | Control |
 | --- | --- |
-| Generated code escaping its sandbox | One short-lived container per run; no network; CPU, memory and time limits; non-root; read-only filesystem except a scratch directory |
+| Generated code escaping its sandbox | One short-lived sandbox pair per run ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)): the untrusted runtime shares only the driver's network namespace, which has no interface but loopback (no DNS, no egress, host and other runs unreachable); both containers non-root, read-only with small tmpfs, `--cap-drop ALL`, `no-new-privileges`, default seccomp, memory, CPU and PID limits; per-run runtime password and TLS certificate; a hard wall-clock limit; containers labelled by run and removed by the reaper if a worker dies. Only the run worker has the Docker socket |
+| Trusting what the sandbox reports | The worker re-judges every trace itself and ends the run `error` (`trace_invalid`) on any disagreement; traces are stored with a SHA-256 checked on every read; finished runs and their results are immutable by database trigger, for every caller |
 | Unsafe logic reaching hardware | Deploy only from a verified run; explicit approval by a person on site; audit log of who, what and when |
 | Modbus abuse (no authentication) | Modbus bound to the sandbox network or the local plant network only; never exposed publicly |
-| Cost abuse by users | Per-user run and AI spend limits enforced in Redis; global monthly budget cap |
+| Cost abuse by users | Per-user concurrent and daily run quotas, read at check time from the `usage` module (defaults from settings, overrides per user and organisation; [ADR-0018](../adr/0018-platform-administration.md)) and counted atomically; idempotent run creation; run capacity equals the number of run workers. AI spend limits and the global monthly budget cap arrive with the agent (B5) |
 | Account takeover | Own authentication service to OWASP ASVS 5.0 L2 ([ADR-0013](../adr/0013-own-authentication-service.md), [`auth.v1`](../specs/auth.md)): Argon2id, hashed opaque sessions in an `HttpOnly` `__Host-` cookie, Origin check, no account enumeration, progressive rate limits, optional TOTP, step-up before approve and deploy, audit log |
 | Cross-tenant access | Every record scoped to an organisation; checks in the service layer; another tenant's records answer 404 |
 | Platform staff misuse or takeover (planned, [ADR-0018](../adr/0018-platform-administration.md)) | Roles granted only from the server's command line; TOTP required and MFA-verified sessions; step-up and a reason for every write; staff see metadata, never customer content; staff cannot act on staff; every view and action audited; only the `admin` module may call the cross-tenant `platform.py` interfaces |
@@ -238,11 +289,12 @@ sequenceDiagram
 
 **Local development** (8 GB laptop): web app runs on the host and rewrites `/api/*` to the API;
 Postgres, Redis and Mailpit (local SMTP catcher) run in Docker (`compose.yaml`); the API and
-worker run on the host; one run sandbox at a time.
+both workers run on the host (`make worker` starts the job worker and the run worker); one run
+sandbox pair at a time (about 900 MB with the compiler).
 
 **Hosted beta**: web app on a static or edge host; API, worker, Postgres and Redis on a
-container host with Docker so run sandboxes can be started; worker count sets run
-concurrency. Hosting is a milestone of its own (phase B12, [backend roadmap](../roadmaps/backend-roadmap.md)).
+container host with Docker so run sandboxes can be started; the number of run workers sets run
+concurrency, and only they get the Docker socket. Hosting is a milestone of its own (phase B12, [backend roadmap](../roadmaps/backend-roadmap.md)).
 
 **On site (reference rig)**: a laptop runs the OpenPLC runtime as a soft PLC; an Arduino Mega
 running Modbus RTU firmware acts as its I/O board; the rig runs on 12 V DC with a hardwired

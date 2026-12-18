@@ -1,7 +1,7 @@
 # Third-party components and licences
 
 The register of external components that ship with, or run inside, Zoralogic (the PLC toolchain,
-and from B3 the account, queue and email libraries):
+from B3 the account, queue and email libraries, and from B4 the run sandbox image):
 what each is, the pinned version, its licence and what that licence asks of us. Update it in
 the same pull request that adds or upgrades a component. Ordinary library dependencies
 (FastAPI, Pydantic, httpx2 and the rest) are permissively licensed and tracked by `uv.lock` and
@@ -15,7 +15,8 @@ licence review before the public beta (B12), and before B9 ships anything to a u
 | Component | Version (pin) | Licence | Where it runs | Distributed to users? |
 | --- | --- | --- | --- | --- |
 | STruC++ compiler | 1.0.0, tarball SHA-256 in `infra/images/strucpp/Dockerfile` | GPL-3.0-only (compiler); GPL-3.0-only WITH STruCpp-runtime-exception (runtime headers) | Compile sandbox image `aiplc/strucpp`, on our servers | No (hosted) |
-| OpenPLC Runtime v4 | v4.4.1, digest in `compose.yaml` and `aiplc_plc.pins` | GPLv3, or a commercial licence from Autonomy Logic | Runtime container, on our servers; from B9 also on the user's target | Not yet; yes from B9 |
+| OpenPLC Runtime v4 | v4.4.1, digest in `compose.yaml` and `aiplc_plc.pins` | GPLv3, or a commercial licence from Autonomy Logic | Runtime container, on our servers (from B4 one per run, unmodified, inside the sandbox pair); from B9 also on the user's target | Not yet; yes from B9 |
+| Run sandbox driver image | `aiplc/sandbox:0.3.0`, built from `infra/images/sandbox` on `python:3.13-slim-bookworm` pinned by digest; Python dependencies pinned by version and hash in `requirements.txt` (exported from `uv.lock`: Pydantic, PyYAML, jsonschema, httpx2, structlog and their dependencies, all MIT, BSD or Apache-2.0) | Python: PSF-2.0; Debian packages under their own licences; the simulator and adapter inside are our own code | Run sandbox pair, on our servers ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)) | No (hosted) |
 | Node.js base image | `node:22-bookworm-slim`, digest in the Dockerfile | MIT (Node.js); Debian packages under their own licences | Compile sandbox image | No |
 | GCC (`g++`) | Debian bookworm package | GPL-3.0-or-later with the GCC Runtime Library Exception | Compile sandbox image (ST unit tests) | No |
 | pymodbus | `>=3.16,<4` (dev dependency only) | BSD-3-Clause | Test suite: conformance client for our Modbus slave | No |
