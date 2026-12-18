@@ -563,3 +563,230 @@ generated code is shown; golden programs are reference programs).
 | Conveyor symbol | Deferred until a conveyor component and diagram symbol are in `plant.schema.json` |
 | Fault ghost | Built, from `actual_signal` only (`trace-format.md` §7), labelled "should have read" |
 | Screen design | This section and the mockup, approved 17 Dec with five fixes (applied): "Not triggered" instead of a green pass for 0 checks, the playback bar at 1024, no wrapping in the I/O table, E-stop fault frame, plant time recorded as a backend Candidate |
+
+## 12. F3 in detail: accounts, organisations and projects
+
+**Status:** Direction approved by Haneef, 2026-12-18 (written before the screens, built from the
+existing tokens and components only; reviewed on screenshots at 1440 and 1024 when F3 closes). No
+mockup. Everything here traces to the F3 roadmap scope, [`auth.md`](../specs/auth.md),
+[`organizations.md`](../specs/organizations.md), [`projects.md`](../specs/projects.md) and the
+[session policy](../specs/session-policy.md); where it adds behaviour, the spec is named.
+
+### 12.1 Routes and who sees them
+
+| Route | Signed out | Signed in |
+| --- | --- | --- |
+| `/` | Landing (§12.2) | Goes to `/projects` |
+| `/sign-in`, `/sign-up`, `/forgot-password` | The form | Goes to `/projects` (or the `next` path) |
+| `/verify-email`, `/reset-password`, `/invitations/accept` | Token pages (§12.4) | Same |
+| `/projects`, `/projects/[id]`, `/settings`, `/settings/organization`, `/playground` | Goes to `/sign-in?next=<path>` | The screen |
+| `/plants`, `/plants/[id]` | Public (the plants API is public) | Same, with the account menu |
+
+`next` is accepted only as a path on this origin that starts with a single `/`; anything else
+falls back to `/projects`. Redirects happen before render when the browser has no session cookie,
+and again whenever any API call answers `401 unauthorized` (the session expired or was revoked):
+the client clears its state (§12.10) and goes to `/sign-in?next=<where the user was>`, with the
+note "Your session ended. Sign in again to continue."
+
+### 12.2 Landing `/`
+
+Not a marketing page. The 40 px header (mark, "Zoralogic", theme, **Sign in**, **Create account**
+as the one primary button), then one left-aligned column (max 720 px) on `canvas`:
+
+- `text-headline-lg`: "PLC logic, verified against a simulated plant before it runs."
+- Two sentences on what the engineer does: describe the process, review the I/O spec, get
+  IEC 61131-3 Structured Text that is compiled and run against a plant with injected faults, and
+  approve it before it is deployed.
+- A plain three-row table "How a program gets to the rig": Describe and confirm the spec · Generate
+  and verify against the plant · Review, approve and deploy on site. Each row a sentence, no icons
+  in circles, no illustrations.
+- Links: "Browse the reference plants" (`/plants`), "Try the Structured Text playground" (needs an
+  account; says so).
+- Footer line in `fg-muted`: "Generated logic is a draft until an engineer approves it."
+
+### 12.3 Sign-in, sign-up and forgot-password
+
+A single 400 px `panel` card with a 1 px `border`, top-aligned 15 vh from the top of `canvas`, under
+the same header as the landing. Title (`text-headline-md`), one line of help, the form, then the
+secondary links. One primary button per form, full width.
+
+| Screen | Fields (`autocomplete`) | Primary | Links |
+| --- | --- | --- | --- |
+| Sign in | Email (`email`), Password (`current-password`) | Sign in | Forgot password? · Create an account |
+| Sign in, step 2 (`mfa_required`) | Authentication code (`one-time-code`, `inputmode=numeric`, 6 digits) or, after "Use a recovery code", Recovery code (`one-time-code`, text) | Verify | Use a recovery code / Use your authenticator app · Start again |
+| Create account | Display name (`name`), Email (`email`), Password (`new-password`) | Create account | Already have an account? Sign in |
+| Forgot password | Email (`email`) | Send reset link | Back to sign in |
+
+- **Password fields** are `type=password` with a "Show" toggle button (accessible name "Show
+  password" / "Hide password", `aria-pressed`); paste and password managers are never blocked
+  (ASVS V6.2.6, V6.2.7). Sign-up shows the rule in help text: "At least 8 characters. Common
+  passwords are refused." No strength meter and no composition rules (auth.md §4).
+- **Errors.** Field errors from `422` `details` sit under the field (`danger-text`, octagon icon,
+  `aria-describedby`), focus moves to the first invalid field. `invalid_credentials` appears as a
+  form-level `danger` alert with the API's message ("Email or password is incorrect."). `429` shows
+  a `warning` alert "Too many attempts. Try again in 30 s." with a live countdown from `Retry-After`;
+  the button is disabled until it reaches zero. Network and 5xx errors use `ErrorState` inline
+  (code, request id).
+- **After sign-up** the card changes to "Check your email": the address, that a verification link
+  was sent and is valid for 24 hours, and "Sign in" (the API does not sign the user in, auth.md
+  §7.1). The same text is shown whether the address was new or not (auth.md §6).
+- **After forgot-password**: "If an account uses this address, a reset link is on its way. It is
+  valid for 30 minutes." whatever the answer.
+- The MFA step keeps the email visible as text, and "Start again" returns to step 1. An expired
+  challenge (`401` on step 2 after 5 minutes) returns to step 1 with "The sign-in attempt expired.
+  Enter your password again."
+
+### 12.4 Token pages
+
+`/verify-email`, `/reset-password` and `/invitations/accept` read `#token=…` from the fragment, then
+remove the fragment from the address bar (`history.replaceState`), so it is not left in history or
+copied by accident. Same card as §12.3.
+
+| Page | Flow | Result |
+| --- | --- | --- |
+| Verify email | Posts the token on load (one attempt), spinner "Verifying your email…" | "Email verified." with "Go to projects" (signed in) or "Sign in" |
+| Reset password | New password (`new-password`) + Set new password | "Password changed. Every session was signed out." with "Sign in" |
+| Accept invitation | Signed out: "Sign in or create an account with the invited address to accept." The token is kept in `sessionStorage` for this tab only and cleared after use or on sign-out. Signed in but unverified: "Verify your email first" with Resend. Signed in and verified: shows "Accept invitation" | "You joined <organisation>." Then the organisation becomes active and the user goes to `/projects` |
+
+A missing token or `400 invalid_token` shows one message for every cause: "This link is invalid or
+has expired." with the way to get a new one (resend verification from Settings, request a new reset
+link, ask for a new invitation).
+
+### 12.5 Header, navigation and banner (every signed-in screen)
+
+- **Header (40 px)**: mark · breadcrumb · `ml-auto` · organisation switcher · API status · theme ·
+  account menu.
+- **Organisation switcher**: a `ghost` button with the organisation's name and a chevron, and
+  "Personal" or the caller's role as a small `outline` badge. The menu lists every membership (role
+  shown, current one with a check), then "Create team organisation…" and "Organisation settings".
+  Choosing one calls `PUT /v1/me/active-organization`, refetches `me` and every project query, and
+  goes to `/projects` if the user was inside a project (projects belong to one organisation).
+- **Account menu**: a 28 px circle with initials (`sunken`, `border`), accessible name "Account:
+  <display name>". The menu shows the name and email, then Settings, then **Sign out** (always
+  present: ASVS V7.4.4). If the playground has unsaved scratch work, sign-out first asks "Sign out
+  and discard the playground draft?" (Cancel focused first).
+- **Nav rail**: Projects, Playground, Plants, Settings (and Workbench in development). The old
+  "Workspace" item goes; the workspace is a project (`/projects/[id]`, F4).
+- **Unverified email banner** (32 px, `action-surface`, arrow icon): "Verify your email address to
+  invite people and, from B4, to start runs. We sent a link to <email>." with "Resend link"
+  (`429` → "You can request another link in 41 min."). Shown under the header until verified.
+
+### 12.6 `/projects`
+
+Page title "Projects" and one line ("Projects in <organisation>. Each holds a process description,
+its I/O spec, its programs and their runs."), then a toolbar row: search field (`type=search`,
+"Filter by name", 250 ms debounce, `q`), a two-state segmented control **Active | Archived**, and
+**New project** (primary) at the right. The filter and status live in the URL (`?q=&status=`).
+
+Table (not cards), newest first: **Name** (link, `text-title-sm`) with the description under it in
+`fg-muted` (one line, ellipsis, full on hover), **Updated** (relative time, absolute on hover,
+right-aligned), **Created** (date), and an actions column with a `ghost` icon button "More actions
+for <name>" opening: Rename, Archive (or Restore). "Load more" appears when `next_cursor` is set.
+
+- **Rename** turns the name cell into an input (Enter saves, Esc cancels). The new name shows at
+  once; if the API refuses, the old name comes back and a toast says why (`409`: "This project is
+  archived. Restore it to edit."). Same rules for the description on the overview.
+- **Archive** needs no confirmation (nothing is deleted and Restore undoes it); the toast offers
+  "Undo". The row leaves the Active list.
+- **New project**: dialog with Name (required, 1–120) and Description (optional, up to 2000, with a
+  counter after 1800), Create; on success, go to the new project.
+
+| State | Shown |
+| --- | --- |
+| Loading | Five skeleton rows in the table's shape |
+| Empty, new user | `EmptyState` "No projects yet" — "A project holds one process: its description, its confirmed I/O spec, its programs and their verification runs." — with **New project** |
+| Empty archived | "No archived projects." |
+| No match | "No projects match "<q>"." with "Clear filter" |
+| Error | `ErrorState` with Retry when retryable |
+| Offline | Cached list, offline indicator; actions disabled with the reason in their tooltip |
+
+### 12.7 `/projects/[id]`
+
+The project's shell until F4 adds the workspace. Breadcrumb "Projects / <name>". A header block:
+name (`text-headline-lg`), **Archived** badge (`warning`, archive icon) when archived, description,
+"Created <date> by <name or 'a member'> · Updated <relative>", and the actions Rename, Edit
+description, Archive or Restore. An archived project is read-only: the edit actions are not
+offered, and a banner says "Archived projects are read-only. Restore it to edit."
+
+Below, one `panel` section "What happens here" explaining the stages that arrive in F4–F5 (describe,
+spec, program, runs) as plain text. No disabled tabs and no fake data: tabs appear with the phases
+that build them.
+
+**Not found.** `404` from `GET /v1/projects/{id}` shows a full-pane `EmptyState` "Project not found"
+— "It does not exist, or it belongs to an organisation you are not working in. If it is in another
+of your organisations, switch to it first." — with "Back to projects". The same screen for every
+cause (organisations.md §2: tenancy answers `404`, never `403`).
+
+### 12.8 `/settings`
+
+Left: a 200 px section list (Account, Security, Sessions, Usage, Organisation → `/settings/
+organization`), each an anchor; right: sections stacked, max 720 px, each a `panel` with a 32 px
+header.
+
+- **Account**: Display name (Save), Email (read only) with Verified (`success`, check) or Not
+  verified (`warning`, triangle) plus "Resend link".
+- **Security**
+  - *Password*: Current password, New password, Change password. On success: "Password changed.
+    Your other sessions were signed out." (auth.md §7.3 revokes them; this is the V7.4.3 notice).
+  - *Two-step verification*: Off: "Add an authenticator app" → step-up if needed → the setup panel:
+    a QR code drawn in the page (SVG with the light theme's `fg` on `panel` in both themes, because
+    scanners expect dark modules on a light ground; no external QR service), the secret in
+    mono groups of four with Copy, "Code from the app" (`one-time-code`), Turn on. Then the recovery
+    codes, shown once: a mono two-column list, Copy all, Download `.txt`, and "I have saved these
+    codes" to close; closing first warns that they will not be shown again. On: "On. Sign-in asks for a code
+    from your authenticator app.", recovery codes remaining (`warning` under 3), "Create new recovery codes", "Turn
+    off" (`destructive` outline; Cancel focused first). After turning it on or off: "Sign out your
+    other sessions too?" with **Sign out other sessions** (V7.4.3).
+- **Sessions**: table of active sessions: device (parsed from the user agent to "Firefox on
+  Windows", full string on hover), IP (mono), signed in, last active, expires; "This session" badge
+  on the current one. Each other row has "Sign out" (step-up); the section header has "Sign out
+  all other sessions" (step-up). Signing out the current row is the same as Sign out.
+- **Usage**: "Usage and limits arrive with runs (B4) and the agent (B5)." Nothing else.
+
+### 12.9 `/settings/organization`
+
+Works on the active organisation. Title "<organisation>" with its kind ("Personal organisation" or
+"Team organisation") and the caller's role.
+
+- **Personal organisation**: "Personal organisations have one member: you. Create a team
+  organisation to work with others." with **Create team organisation**. Rename and invitations are
+  not offered (API `409`).
+- **Team: name** (owner, admin): inline rename.
+- **Members** table: name, email, role, joined. Role is a select for those the caller may change
+  (organisations.md §2: admin changes member ↔ admin; only an owner grants or removes owner); the
+  action menu offers Remove for those the caller may remove. The caller's own row offers **Leave
+  organisation** (alert dialog; Cancel focused first). Last-owner `409` → "An organisation needs at
+  least one owner. Make someone else an owner first."
+- **Invitations** (owner, admin): "Invite" form (email, role select limited to roles the caller may
+  grant), the pending list (email, role, sent, expires) with Revoke. `409` duplicate → "There is
+  already a pending invitation for this address. Revoke it to send a new one."; unverified inviter →
+  `email_not_verified` text from the API.
+- Members see the members list only; nothing they cannot do is offered. Every server denial still
+  shows its message (frontend rule 4).
+
+### 12.10 Step-up and sign-out
+
+- **Step-up dialog** (`dialog`, not `alertdialog`): title "Confirm it's you", text "For your
+  security, enter your password to continue. This lasts 10 minutes." Password field
+  (`current-password`), or, with MFA on, a choice between "Authentication code" and "Password".
+  Buttons: Cancel (initial focus), Confirm. On success the original action runs once more; if it
+  fails again the error shows on the screen that started it. Triggered only by `403
+  reauthentication_required`.
+- **What sign-out clears.** The TanStack Query cache and the playground's scratch drafts; any
+  pending invitation token in `sessionStorage`. Kept: the theme and UI layout flags (no user
+  content). The same clearing happens when the sign-out call fails, when any call answers `401`,
+  and in every other open tab (a `BroadcastChannel` message). Recorded in auth.md §12.
+
+### 12.11 Keyboard and focus
+
+- Each form: fields in visual order, then the primary button, then the links. Enter submits. The
+  first field is focused on load on sign-in, sign-up and forgot-password only.
+- Project table: one tab stop per row link and per action button; the actions menu opens with
+  Enter or Space and arrows move inside. `/` focuses the project filter when not typing.
+- Every dialog traps focus, Esc closes, focus returns to the button that opened it.
+- Toasts are polite live regions; form alerts are `role=alert`.
+
+### 12.12 What F3 does not show
+
+Usage numbers (B4/B5), project deletion (Candidate), Google sign-in and passkeys (Deferred), a
+"shared computer" sign-in option (session policy Candidate), project tabs before their phases.
