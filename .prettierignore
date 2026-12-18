@@ -6,6 +6,7 @@
 pnpm-lock.yaml
 uv.lock
 .venv/
+.import_linter_cache/
 node_modules/
 .next/
 .claude/

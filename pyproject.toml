@@ -16,6 +16,7 @@ dev = [
   "pymodbus>=3.16,<4",
   "types-pyyaml>=6.0.12.20261217",
   "types-jsonschema>=4.26.0.20261006",
+  "import-linter==2.18",
 ]
 
 [tool.uv]
@@ -72,6 +73,28 @@ pythonVersion = "3.12"
 typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"
+
+# --- import-linter (ADR-0017) -------------------------------------------
+# Module boundaries, checked by `make lint-imports` (part of `make lint` and `make check`) and CI.
+# Every `ignore_imports` entry carries a comment with its reason.
+[tool.importlinter]
+root_packages = [
+  "aiplc_core",
+  "aiplc_api",
+  "aiplc_worker",
+  "aiplc_plc",
+  "aiplc_simulator",
+  "aiplc_ladder",
+  "aiplc_agent",
+]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "kernel-below-modules"
+name = "1. The kernel stays below the modules and the apps"
+type = "forbidden"
+source_modules = ["aiplc_core.kernel"]
+forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
 
 # --- Pytest -------------------------------------------------------------
 [tool.pytest.ini_options]

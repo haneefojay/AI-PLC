@@ -89,6 +89,7 @@ make plc-down
 | Everything CI runs | `make check` |
 | Python lint and format | `uv run ruff check .` and `uv run ruff format --check .` |
 | Python types | `uv run pyright` |
+| Backend module boundaries (ADR-0017) | `make lint-imports` (`uv run lint-imports`) |
 | Python tests | `uv run pytest` (needs Postgres and Redis: `make services`; integration tests are deselected) |
 | Migrations match the models | `cd packages/core && uv run alembic check` |
 | Docker integration tests | `make integration` (needs `make compiler-image` and `make plc-up`) |

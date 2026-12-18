@@ -47,6 +47,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pyright
+      - name: Module boundaries (import-linter)
+        run: uv run lint-imports
       - run: uv run pytest --cov --cov-report=term-missing
       - name: Migrations match the models
         working-directory: packages/core
