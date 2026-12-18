@@ -7,15 +7,22 @@ reported here, never accepted.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from pydantic import BaseModel, Field
 
 from aiplc_core.kernel.http.errors import ErrorResponse
-from aiplc_core.modules.plants import simulator_errors
+from aiplc_core.modules.plants.errors import simulator_errors
+from aiplc_core.modules.plants.module import PlantsModule
+from aiplc_core.modules.plants.schemas import (
+    AppliedSafetyRule,
+    PlantDetail,
+    PlantList,
+    PlantSummary,
+    SafetyRuleExpression,
+    ScenarioSummary,
+)
 from aiplc_simulator.loader import Plant
-from aiplc_simulator.model import PlantSpec
 from aiplc_simulator.registry import PlantRegistry
 from aiplc_simulator.safety import rules_for
 from aiplc_simulator.trace import Trace
@@ -27,51 +34,9 @@ NOT_FOUND: dict[int | str, dict[str, Any]] = {
 }
 
 
-class ScenarioSummary(BaseModel):
-    id: str
-    description: str
-    duration_s: float
-
-
-class PlantSummary(BaseModel):
-    id: str = Field(examples=["tank-fill-drain"])
-    name: str
-    description: str
-    version: str = Field(description="The definition's content hash, `sha256:` + 64 hex digits.")
-    io_count: int = Field(ge=0, description="Entries in the I/O map.")
-    scenarios: list[ScenarioSummary]
-
-
-class PlantList(BaseModel):
-    items: list[PlantSummary]
-    next_cursor: str | None = Field(
-        default=None, description="Always null: the catalogue fits in one page."
-    )
-
-
-class SafetyRuleExpression(BaseModel):
-    scenario: str
-    expression: str = Field(description="The rule as evaluated in that scenario.")
-
-
-class AppliedSafetyRule(BaseModel):
-    id: str = Field(examples=["SR-ESTOP"])
-    text: str
-    fixed: Literal[True] = Field(
-        default=True, description="Applied in code to every run; no API can remove or edit it."
-    )
-    expressions: list[SafetyRuleExpression]
-
-
-class PlantDetail(BaseModel):
-    version: str = Field(description="The definition's content hash; also sent as the ETag.")
-    definition: PlantSpec = Field(description="The `plants.v1` definition, as validated.")
-    safety_rules: list[AppliedSafetyRule]
-
-
 def get_plant_registry(request: Request) -> PlantRegistry:
-    registry: PlantRegistry = request.app.state.plant_registry
-    return registry
+    plants: PlantsModule = request.app.state.modules.plants
+    return plants.registry
 
 
 RegistryDep = Annotated[PlantRegistry, Depends(get_plant_registry)]

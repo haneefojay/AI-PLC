@@ -15,18 +15,22 @@ from aiplc_api import __version__
 from aiplc_api.errors import ErrorNormalizationMiddleware, install_error_handlers
 from aiplc_api.request_id import HEADER as REQUEST_ID_HEADER
 from aiplc_api.request_id import RequestIdMiddleware
-from aiplc_api.routes import health, plants, toolchain
+from aiplc_api.routes import health
 from aiplc_api.security import NoStoreMiddleware, OriginCheckMiddleware
 from aiplc_core.kernel.app import build_kernel
 from aiplc_core.kernel.config import Settings, get_settings
 from aiplc_core.kernel.http.errors import ERROR_RESPONSES
 from aiplc_core.kernel.jobs import TaskiqJobQueue
 from aiplc_core.kernel.logging import configure_logging
-from aiplc_core.modules import build_modules, identity, organizations, projects
+from aiplc_core.modules import (
+    build_modules,
+    identity,
+    organizations,
+    plants,
+    projects,
+    toolchain,
+)
 from aiplc_core.registry import register_jobs
-from aiplc_plc.compiler import CompilerService
-from aiplc_plc.sandbox import DockerContainerRunner
-from aiplc_simulator.registry import PlantRegistry
 
 # Requests carry prompts and programs, never large uploads. The limit is set on the top-level
 # router rather than the app: FastAPI's app-level limiter runs outside user middleware, so its
@@ -77,15 +81,6 @@ def create_app(settings: Settings | None = None, *, queue: TaskiqJobQueue | None
         register_jobs(kernel.queue)
     app.state.kernel = kernel
     app.state.modules = build_modules(kernel)
-    app.state.compiler_service = CompilerService(
-        DockerContainerRunner(settings.docker_binary),
-        image=settings.compiler_image,
-        timeout_seconds=settings.compile_timeout_seconds,
-        test_timeout_seconds=settings.compile_test_timeout_seconds,
-    )
-    # Reference plants are trusted files: load and check them now, so a broken one fails start-up.
-    app.state.plant_registry = PlantRegistry()
-    app.state.plant_registry.plants()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.api_cors_origins,

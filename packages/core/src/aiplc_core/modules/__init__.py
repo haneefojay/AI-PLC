@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from aiplc_core.kernel.app import Kernel
-from aiplc_core.modules import identity, organizations, projects
+from aiplc_core.modules import identity, organizations, plants, projects, toolchain
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,8 @@ class Modules:
     identity: identity.IdentityModule
     organizations: organizations.OrganizationsModule
     projects: projects.ProjectsModule
+    toolchain: toolchain.ToolchainModule
+    plants: plants.PlantsModule
 
 
 def build_modules(kernel: Kernel) -> Modules:
@@ -28,4 +30,6 @@ def build_modules(kernel: Kernel) -> Modules:
         ),
         organizations=organizations.build(kernel),
         projects=projects.build(kernel),
+        toolchain=toolchain.build(kernel),
+        plants=plants.build(kernel),
     )
