@@ -1326,11 +1326,10 @@ of ADR-0017 is unchanged (correction note in the ADR). What changed:
 
 # B4 — Run Orchestration & Sandbox
 
-**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure merged, PR #10), 0018 (**Proposed**: decides the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure merged, PR #10), 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.runs`, the first module allowed to use `projects`, `plants` and `toolchain` together.
-If ADR-0018 is accepted, it also creates `aiplc_core.modules.usage` (limits and counters), which
-`runs` calls; `usage` depends only on `audit` and the kernel.
+It also creates `aiplc_core.modules.usage` (limits and counters; ADR-0018), which `runs` calls; `usage` depends only on `audit` and the kernel.
 
 **Carried over from the restructure:** the plants module maps simulator errors only. When `runs`
 drives the simulator, `PlcError`s raised through it need the toolchain mapping as well, so no
@@ -1477,7 +1476,7 @@ Docker on the worker host; Redis; B1 images; B2 reference plants.
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
 
-**Status:** NOT STARTED · **Gating ADRs:** 0006, 0008 (**Proposed**: level 1 needs acceptance), 0012, 0018 (**Proposed**: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
+**Status:** NOT STARTED · **Gating ADRs:** 0006, 0008 (**Proposed**: level 1 needs acceptance), 0012, 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.agent`, wrapping the `aiplc_agent` engine.
 With ADR-0018 it also extends `aiplc_core.modules.usage` with the ledger, the global budget and
@@ -2196,7 +2195,7 @@ AI budget for the sweep (agreed with the team).
 
 # B12 — Beta Hardening & Operations
 
-**Status:** NOT STARTED · **Gating ADRs:** 0010, 0018 (**Proposed**) · **Frontend pair:** F12 · **Target window:** May onward, after B13/F13
+**Status:** NOT STARTED · **Gating ADRs:** 0010, 0018 (accepted 18 Dec) · **Frontend pair:** F12 · **Target window:** May onward, after B13/F13
 
 **Backend module (ADR-0017):** adds account export and the deletion workflow to `identity` (and
 the modules whose data it must remove), and a staff entry point for deletion to `admin`. Under
@@ -2313,7 +2312,7 @@ Hosting account and budget agreed with the team.
 
 # B13 — Platform Administration
 
-**Status:** NOT STARTED · **Gating ADRs:** 0013, 0017, 0018 (**Proposed**) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
+**Status:** NOT STARTED · **Gating ADRs:** 0013, 0017, 0018 (accepted 18 Dec) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
 
 **Backend module (ADR-0017, ADR-0018):** creates `aiplc_core.modules.admin`, the last module in
 the dependency order, and adds a `platform.py` to every module whose data staff need.
@@ -2498,18 +2497,19 @@ needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in w
 
 ## Definition of Done
 
-1. [ ] ADR-0018 accepted; `docs/specs/admin.md` accepted before the code that depends on it.
-2. [ ] `admin` module and the `platform.py` interfaces in place; the import-linter contract is
+1. [x] ADR-0018 accepted (18 Dec).
+2. [ ] `docs/specs/admin.md` accepted before the code that depends on it.
+3. [ ] `admin` module and the `platform.py` interfaces in place; the import-linter contract is
    shown to fail on a deliberate bad import.
-3. [ ] Every `admin.v1` endpoint implemented with the permission matrix tested.
-4. [ ] Access checks (404, MFA-verified session, step-up, reason, typed confirmation) tested.
-5. [ ] Suspension, session ending, MFA reset, limits, switches, registration mode and beta
+4. [ ] Every `admin.v1` endpoint implemented with the permission matrix tested.
+5. [ ] Access checks (404, MFA-verified session, step-up, reason, typed confirmation) tested.
+6. [ ] Suspension, session ending, MFA reset, limits, switches, registration mode and beta
    invitations work end to end, with their emails.
-6. [ ] Every staff write and view audited; the metadata-only schema test passes.
-7. [ ] `aiplc-admin` works and is documented in the development guide.
-8. [ ] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
-9. [ ] Seed data and the staff Playwright fixture exist.
-10. [ ] Architecture overview, glossary and CHANGELOG updated.
+7. [ ] Every staff write and view audited; the metadata-only schema test passes.
+8. [ ] `aiplc-admin` works and is documented in the development guide.
+9. [ ] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
+10. [ ] Seed data and the staff Playwright fixture exist.
+11. [ ] Architecture overview, glossary and CHANGELOG updated.
 
 ## Exit criteria
 

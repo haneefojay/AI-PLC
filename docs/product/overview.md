@@ -59,7 +59,7 @@ is one reference plant used to demonstrate deployment to real hardware.
   testers.
 - A platform administration console for the Zoralogic team: overview of every organisation,
   suspension, session control, limits, spending switches and the audit log, with customers'
-  content kept private ([ADR-0018](../adr/0018-platform-administration.md), proposed).
+  content kept private ([ADR-0018](../adr/0018-platform-administration.md)).
 - A published benchmark comparing the agent with and without the verification loop.
 
 ### Later

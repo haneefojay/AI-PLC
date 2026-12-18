@@ -78,7 +78,7 @@ tools follow the same steps by hand.
 
 | Item              | State                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| Product docs      | Product overview, architecture overview, 17 ADRs (ADR-0016 reserved for B4; ADR-0018 Proposed), glossary      |
+| Product docs      | Product overview, architecture overview, 17 ADRs (ADR-0016 reserved for B4), glossary                                  |
 | Backend roadmap   | Approved 2026-12-17                                                                                           |
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
 | `B0`              | **COMPLETE**: merged to `main` (PR #1); laptop `docker compose up` check confirmed 17 Dec |
@@ -90,7 +90,7 @@ tools follow the same steps by hand.
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
 | Backend structure | **COMPLETE**: merged to `main` (PR #10) (18 Dec): kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
 | `F3`              | **COMPLETE**: merged to `main` (PR #11) (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
-| Platform administration | **Planned** 18 Dec: [ADR-0018](../adr/0018-platform-administration.md) **Proposed**; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; the `usage` module moves into B4 if accepted |
+| Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -228,11 +228,10 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target | **Proposed** | B6 |
 | Deploy | [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md), [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) | Deploy via adapter with on-site approval; hardwired E-stop | Accepted | B9 |
 | Baseline | [ADR-0010](../adr/0010-product-grade-baseline.md) | Product-grade baseline | Accepted | B3, B4, B12 |
-| Operations | [ADR-0018](../adr/0018-platform-administration.md) | Platform administration console as its own module and phase pair; `usage` module from B4 | **Proposed** | B4 and B5 (the `usage` module), B13, B12 |
+| Operations | [ADR-0018](../adr/0018-platform-administration.md) | Platform administration console as its own module and phase pair; `usage` module from B4 | Accepted (18 Dec) | B4 and B5 (the `usage` module), B13, B12 |
 
 ADR-0016 is reserved and is written and decided at the start of B4. ADR-0013 to ADR-0015 were decided in B3.
-ADR-0018 must be accepted or rejected before B4 starts, because it decides where limits and spend
-live.
+ADR-0018 was accepted on 18 Dec, before B4 started, so B4 creates the `usage` module.
 
 ---
 
@@ -391,10 +390,9 @@ reference plant, hardware deployment, and the §5 matrix.
    **Next phase: B4** (Run Orchestration & Sandbox), in a new session; ADR-0016 must be written
    and accepted first. Decide whether MFA becomes mandatory for approvers before B9 (B3
    Candidate, ASVS V6.3.3).
-4. **Decide ADR-0018 (platform administration) before B4 starts.** It is Proposed. If accepted,
-   B4 creates the `usage` module beside `runs`, B5 puts the ledger, budget and AI switch there,
-   and B13/F13 build the console before B12. If rejected, B4 and B5 keep the original plan and
-   B13/F13 are marked `NOT PLANNED` with the reason (their IDs stay reserved, §12).
+4. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
+   beside `runs`, B5 puts the ledger, budget and AI switch there, and B13/F13 build the console
+   after F11 and before B12.
 5. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
 6. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar

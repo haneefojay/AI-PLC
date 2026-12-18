@@ -1,6 +1,6 @@
 # ADR-0018: Give the Zoralogic team a platform administration console, built as its own module and phase
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-18)
 - **Date:** 2026-12-18
 - **Deciders:** Ojutalayo Haneef Abiola
 - **Related:** [ADR-0010](0010-product-grade-baseline.md) (product-grade baseline, cost control),
@@ -254,8 +254,8 @@ access to one project is a Candidate (see Consequences).
   B12; V8.4.2 (L3) partly met (MFA-bound sessions, step-up, reasons, audit, optional network
   check; no device posture), recorded in B13's checklist. V16.4.3 (logs to a separate system)
   stays B12.
-- **Before B4 starts** this ADR must be accepted or rejected, because it moves the `usage` module
-  into B4 and B5.
+- **B4 and B5 change:** accepted before B4 started, so B4 creates the `usage` module beside
+  `runs`, and B5 puts the ledger, the budget and the AI switch there.
 - **Candidates** (recorded in B13 and F13): consented, time-limited support access to one
   project; the console on a separate origin (option 3) if the customer base or a security review
   calls for it; two-person approval for platform-wide actions; a maintenance banner shown to all

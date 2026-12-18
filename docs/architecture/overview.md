@@ -133,7 +133,7 @@ flowchart TB
   `SimulatorError`); the module that wraps an engine maps each one to its API error. The plants
   module also turns the settings into the simulator's `ReferenceToolchain` and owns the `aiplc-sim`
   entry point.
-- **Planned** ([ADR-0018](../adr/0018-platform-administration.md), proposed): a `usage` module from
+- **Planned** ([ADR-0018](../adr/0018-platform-administration.md), accepted): a `usage` module from
   B4 (limits, counters, spend; `runs` and `agent` call it) and an `admin` module in B13, last in
   the order. Cross-tenant reads and staff actions live in a separate `platform.py` per module,
   and only `admin` may import them.

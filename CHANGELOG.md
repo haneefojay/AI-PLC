@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- ADR-0018 proposed: a platform administration console for the Zoralogic team, separate from
+- ADR-0018 accepted: a platform administration console for the Zoralogic team, separate from
   organisation admins. Staff roles (`support`, `administrator`) are granted only from the server's
   command line; the console needs TOTP, a fresh code for every change and a written reason; staff
   see metadata across organisations but never customers' programs, specifications or traces; every
@@ -18,7 +18,7 @@ All notable changes to this project are documented here. The format follows
     there, with suspension, session control, a support-led MFA reset, limits, spending and run
     switches, the beta gate and the audit view. This gives B3's deferred ASVS 5.0 items 6.4.4,
     7.4.2 (disabling) and 7.4.5 an owner.
-  - **`usage` module from B4** (if accepted): limits, counters and spend move out of `runs` and
+  - **`usage` module from B4:** limits, counters and spend move out of `runs` and
     `agent` into one module, so staff can change limits and budgets without a deploy.
   - **Cut list:** B13/F13 go only with the hosted beta; while the beta is in scope its minimum is
     never cut.
