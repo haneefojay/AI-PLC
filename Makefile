@@ -1,7 +1,7 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down migrate seed api worker web lint lint-imports format typecheck test e2e openapi contracts check \
+.PHONY: help setup services services-down migrate seed api worker run-worker web lint lint-imports format typecheck test e2e openapi contracts check \
 	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
@@ -36,8 +36,11 @@ services-down:   ## Stop local services
 api:             ## Run the API with reload
 	cd apps/api && uv run fastapi dev
 
-worker:          ## Run the worker
-	uv run python -m aiplc_worker
+worker:          ## Run the job worker and the run worker (Ctrl-C stops both)
+	trap 'kill 0' INT TERM; uv run python -m aiplc_worker & uv run python -m aiplc_worker runs & wait
+
+run-worker:      ## Run only the run worker (needs Docker and make sandbox-image)
+	uv run python -m aiplc_worker runs
 
 web:             ## Run the web app
 	pnpm dev:web
