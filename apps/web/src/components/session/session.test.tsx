@@ -9,7 +9,9 @@ import {
   INVITATION_TOKEN_KEY,
   KEPT_LOCAL_STORAGE_KEYS,
   SESSION_CHANNEL,
+  broadcastSession,
   clearClientState,
+  subscribeSession,
 } from "./client-state";
 import { handleUnauthorized, navigation, resetUnauthorizedHandling, useSignOut } from "./session";
 
@@ -33,7 +35,7 @@ function cachedClient() {
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
-let assign: ReturnType<typeof vi.fn>;
+let assign: ReturnType<typeof vi.fn<(url: string) => void>>;
 
 beforeEach(() => {
   localStorage.clear();
@@ -41,7 +43,7 @@ beforeEach(() => {
   resetUnauthorizedHandling();
   fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", fetchMock);
-  assign = vi.fn();
+  assign = vi.fn<(url: string) => void>();
   vi.spyOn(navigation, "assign").mockImplementation(assign);
 });
 
@@ -121,7 +123,27 @@ describe("useSignOut", () => {
     expect(Object.keys(localStorage).sort()).toEqual([...KEPT_LOCAL_STORAGE_KEYS].sort());
     expect(client.getQueryData(["projects", "list"])).toBeUndefined();
     expect(assign).toHaveBeenCalledWith("/sign-in");
-    await vi.waitFor(() => expect(posted).toEqual([{ type: "signed-out" }]));
+    await vi.waitFor(() =>
+      expect(posted).toEqual([{ from: expect.any(String), message: { type: "signed-out" } }]),
+    );
     listener.close();
+  });
+});
+
+describe("session messages between tabs", () => {
+  it("are not delivered back to the tab that sent them", async () => {
+    const own = vi.fn();
+    const unsubscribe = subscribeSession(own);
+    const other = new BroadcastChannel(SESSION_CHANNEL);
+    const fromOther: unknown[] = [];
+    other.onmessage = (event: MessageEvent) => fromOther.push(event.data);
+
+    broadcastSession({ type: "signed-out" });
+    await vi.waitFor(() => expect(fromOther).toHaveLength(1));
+    other.postMessage({ from: "another-tab", message: { type: "signed-in" } });
+    await vi.waitFor(() => expect(own).toHaveBeenCalledWith({ type: "signed-in" }));
+    expect(own).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    other.close();
   });
 });

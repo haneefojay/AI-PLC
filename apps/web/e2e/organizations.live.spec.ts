@@ -29,7 +29,7 @@ test("an owner invites a new member, who accepts from the email", async ({ page,
   const invitee = await newVerifiedUser(page.request, "invitee");
   await page.goto("/settings/organization");
   await page.getByLabel("Email address").fill(invitee.email);
-  await page.getByRole("button", { name: "Invite" }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
   const pending = page.getByRole("table", { name: "Pending invitations" });
   await expect(pending.getByRole("cell", { name: invitee.email, exact: true })).toBeVisible();
 

@@ -154,6 +154,7 @@ For a new module `<name>`:
 | `403 forbidden` "did not come from a trusted origin" | Use the web app's origin, or add yours to `AIPLC_TRUSTED_ORIGINS` |
 | Signed in, but the next request answers `401` over http | Set `AIPLC_SESSION_COOKIE_SECURE=false` locally (browsers drop Secure cookies on http) |
 | No email arrives in Mailpit | Run `make worker`; check `AIPLC_SMTP_HOST`/`AIPLC_SMTP_PORT` |
+| Live end-to-end tests answer `429 rate_limited` after several local runs | Registration (10 an hour) and sign-in (30 per 10 minutes) are limited per IP (auth spec §9). Wait, or clear the local counters: `docker compose exec redis sh -c "redis-cli --scan --pattern 'aiplc:rl:*' \| xargs -r redis-cli del"` |
 | `/ready` answers `503` | Its `details` name the failing check: start Postgres or Redis |
 | `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |
 | `compiler image aiplc/strucpp:1.0.0 is missing` | `make compiler-image` |

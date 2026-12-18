@@ -40,17 +40,34 @@ export const SESSION_CHANNEL = "zoralogic-session";
 
 export type SessionMessage = { type: "signed-out" } | { type: "signed-in" };
 
+interface Envelope {
+  from: string;
+  message: SessionMessage;
+}
+
+/**
+ * This tab's id. Every BroadcastChannel object hears the others, including those in the same
+ * tab, so a tab must ignore what it sent itself (or its own listener would act on its sign-out).
+ */
+const TAB_ID =
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
+
 /** Tell the app's other tabs that this one signed out (or in), so they clear or reload. */
 export function broadcastSession(message: SessionMessage): void {
   if (typeof BroadcastChannel === "undefined") return;
   const channel = new BroadcastChannel(SESSION_CHANNEL);
-  channel.postMessage(message);
+  channel.postMessage({ from: TAB_ID, message } satisfies Envelope);
   channel.close();
 }
 
+/** Messages from the app's other tabs (never this one's own). */
 export function subscribeSession(onMessage: (message: SessionMessage) => void): () => void {
   if (typeof BroadcastChannel === "undefined") return () => {};
   const channel = new BroadcastChannel(SESSION_CHANNEL);
-  channel.onmessage = (event: MessageEvent<SessionMessage>) => onMessage(event.data);
+  channel.onmessage = (event: MessageEvent<Envelope>) => {
+    if (event.data?.from !== TAB_ID) onMessage(event.data.message);
+  };
   return () => channel.close();
 }

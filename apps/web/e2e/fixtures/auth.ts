@@ -1,4 +1,12 @@
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { createHmac } from "node:crypto";
+
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+  type Cookie,
+  type Page,
+} from "@playwright/test";
 
 // The auth fixture for live specs (*.live.spec.ts): real accounts on a running API, reached
 // through the web app's /api rewrite so the session cookie lands in the page's browser context.
@@ -97,9 +105,42 @@ export async function signIn(page: Page, email: string, password: string) {
   expect(await response.json()).toEqual({ status: "signed_in" });
 }
 
+let seedSession: Cookie[] | null = null;
+
+/**
+ * Signs the page's context in as the seed user. The session is made once per worker and its
+ * cookie reused: sign-in is limited to 30 attempts per 10 minutes per IP (auth.md §9). No spec
+ * signs the seed user out.
+ */
 export async function signInAsSeedUser(page: Page) {
   if (!SEED_PASSWORD) throw new Error("AIPLC_SEED_PASSWORD is not set");
+  if (seedSession) {
+    await page.context().addCookies(seedSession);
+    return;
+  }
   await signIn(page, SEED_EMAIL, SEED_PASSWORD);
+  seedSession = await page.context().cookies();
+}
+
+/** The current 30-second step of a TOTP clock (RFC 6238). */
+export function totpStep(now = Date.now()): number {
+  return Math.floor(now / 30_000);
+}
+
+/** A 6-digit TOTP code (SHA-1, 30 s) for a base32 secret, as an authenticator app shows it. */
+export function totp(secret: string, step = totpStep()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const char of secret.replace(/[\s=]/g, "").toUpperCase()) {
+    bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
+  }
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const hash = createHmac("sha1", key).update(counter).digest();
+  const offset = hash[hash.length - 1]! & 0x0f;
+  const value = (hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return value.toString().padStart(6, "0");
 }
 
 export const test = base;
