@@ -78,11 +78,23 @@ class OriginCheckMiddleware:
         await send({"type": "http.response.body", "body": body})
 
 
-class NoStoreMiddleware:
-    """Adds ``Cache-Control: no-store`` to every HTTP response that does not set its own.
+# The API serves data, never pages: nothing in a response may run, be framed or be sniffed.
+API_CONTENT_SECURITY_POLICY = b"default-src 'none'; frame-ancestors 'none'"
 
-    API responses carry personal data, session state, TOTP secrets and recovery codes, so no
-    browser or intermediary may keep a copy (ASVS 5.0 V14.3.2).
+
+class ResponseHeadersMiddleware:
+    """Adds the API's security headers to every HTTP response (docs/specs/auth.md §12.3).
+
+    - ``Cache-Control: no-store`` unless the route set its own: API responses carry personal
+      data, session state, TOTP secrets and recovery codes, so no browser or intermediary may
+      keep a copy (ASVS 5.0 V14.3.2).
+    - ``X-Content-Type-Options: nosniff`` (ASVS V3.4.4).
+    - ``Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`` on everything but
+      HTML, so a JSON body can never run as a page (V3.4.3). The development-only ``/docs``
+      page is HTML and keeps its own scripts.
+
+    The web app's ``/api`` rewrite passes these through: Next.js ``headers()`` does not apply to
+    proxied responses, so the API must send them itself.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -93,12 +105,22 @@ class NoStoreMiddleware:
             await self.app(scope, receive, send)
             return
 
-        async def send_no_store(message: Message) -> None:
+        async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers: list[tuple[bytes, bytes]] = list(message.get("headers", []))
-                if not any(name.lower() == b"cache-control" for name, _ in headers):
+                names = {name.lower() for name, _ in headers}
+                content_type = next(
+                    (value for name, value in headers if name.lower() == b"content-type"), b""
+                )
+                if b"cache-control" not in names:
                     headers.append((b"cache-control", b"no-store"))
-                    message = {**message, "headers": headers}
+                if b"x-content-type-options" not in names:
+                    headers.append((b"x-content-type-options", b"nosniff"))
+                if b"content-security-policy" not in names and not content_type.startswith(
+                    b"text/html"
+                ):
+                    headers.append((b"content-security-policy", API_CONTENT_SECURITY_POLICY))
+                message = {**message, "headers": headers}
             await send(message)
 
-        await self.app(scope, receive, send_no_store)
+        await self.app(scope, receive, send_with_headers)

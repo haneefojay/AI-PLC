@@ -297,8 +297,7 @@ nothing authenticated (ASVS 5.0 V14.3.1 is met by the client clearing above).
 
 ### 12.3 Security headers on the web origin
 
-The Next.js server sends these on every response, including the proxied `/api/*` (ASVS 5.0
-V3.4.3 to V3.4.6):
+The Next.js server sends these on every page and asset it serves (ASVS 5.0 V3.4.3 to V3.4.6):
 
 | Header | Value |
 | --- | --- |
@@ -309,4 +308,10 @@ V3.4.3 to V3.4.6):
 This is a global allowlist policy, which ASVS 5.0 level 2 accepts. `'unsafe-inline'` scripts are
 needed by Next.js's inline bootstrap and the theme script while pages are statically rendered; a
 per-response nonce policy (level 3) is a B12 Candidate. HSTS belongs to the TLS edge (B12).
+
+Next.js `headers()` does not reach responses proxied by the `/api` rewrite: those keep the API's
+own headers. The API therefore sends its own on every response (`ResponseHeadersMiddleware`):
+`Cache-Control: no-store` (unless a route sets its own), `X-Content-Type-Options: nosniff`, and,
+on every response that is not HTML, `Content-Security-Policy: default-src 'none';
+frame-ancestors 'none'`. The development-only `/docs` page is HTML and keeps its scripts.
 
