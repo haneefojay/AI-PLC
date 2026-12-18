@@ -20,10 +20,9 @@ sandbox container for every request.
 Both need a session ([`auth.v1`](auth.md)) from B3; without one they answer `401 unauthorized`.
 `compile` is rate-limited per user (§4).
 
-**Development flag (temporary).** `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true` lets callers without a
-session use both endpoints, with `compile` limited per client IP instead. It exists only so the
-B1 playground keeps working until F3 ships the sign-in screens; it is refused at start-up when
-`AIPLC_ENVIRONMENT=production`, set only in `.env.example` and the CI live job, and F3 removes it.
+The temporary development flag `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS`, which let callers without a
+session compile (limited per client IP) until the sign-in screens existed, was removed in F3. The
+playground sends the session like every other call.
 
 ## 2. `POST /v1/toolchain/compile`
 
