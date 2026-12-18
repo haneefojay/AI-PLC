@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The FastAPI skill is mandatory for all backend work (`AGENTS.md` Part 3, `/start-phase`, backend
+  roadmap rule 6). A session start hook installs it when the link is broken, so cloud and local
+  sessions both have it, and `make check` and CI fail when it is missing
+  (`scripts/check-fastapi-skill.sh`).
 - Phase B4 closed: verification runs of hand-written Structured Text, queued, sandboxed,
   streamed live and stored with provenance ([ADR-0016](docs/adr/0016-run-sandbox-and-trace-storage.md),
   [`runs.v1`](docs/specs/runs.md), [`run-events.v1`](docs/specs/run-events.md)).

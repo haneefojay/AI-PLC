@@ -147,7 +147,7 @@ Project skills live in `.claude/skills/` (mirrored in `.agents/skills/`). Projec
 | Work | Skill | Rule |
 | --- | --- | --- |
 | Any UI work in `apps/web` | `ai-plc-ui` | **Mandatory.** Read it first; it decides when to use `frontend-design` and `ui-ux-pro-max`. |
-| API code in `apps/api` | `fastapi` | Follow it for path operations, dependencies, responses and tooling. |
+| Backend work | `fastapi` | **Mandatory.** For any backend phase or backend task, load the FastAPI skill (installed with `library-skills`) before writing code, and follow it throughout. |
 | Visual direction | `frontend-design` | Only as directed by `ai-plc-ui`. |
 | Design tokens and UX lookups | `ui-ux-pro-max` | Only as directed by `ai-plc-ui`. |
 | Starting or resuming a roadmap phase | `/start-phase` command (`.claude/commands/start-phase.md`) | Run `/start-phase` (next phase) or `/start-phase B1`. |

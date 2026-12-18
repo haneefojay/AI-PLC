@@ -186,7 +186,7 @@ For a new module `<name>`:
 | `429 rate_limited` with a `quota` detail on `POST /v1/runs` | The concurrent or daily run quota: wait for the active run, or raise `AIPLC_RUNS_CONCURRENT_LIMIT` / `AIPLC_RUNS_DAILY_LIMIT` locally |
 | Live end-to-end tests answer `429 rate_limited` after several local runs | Registration (10 an hour) and sign-in (30 per 10 minutes) are limited per IP (auth spec §9). Wait, or clear the local counters: `docker compose exec redis sh -c "redis-cli --scan --pattern 'aiplc:rl:*' \| xargs -r redis-cli del"` |
 | `/ready` answers `503` | Its `details` name the failing check: start Postgres or Redis |
-| `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |
+| `.claude/skills/fastapi` is a broken link, or `make check` says the FastAPI skill is missing | Run `uv sync --all-packages`, then the `library-skills` command above. Agent sessions do this at start (`scripts/ensure-fastapi-skill.sh`, run by the hook in `.claude/settings.json`) |
 | `compiler image aiplc/strucpp:1.0.0 is missing` | `make compiler-image` |
 | Compile endpoint returns 503 `service_unavailable` | Docker is not running, or the compiler image is missing |
 | `SELF_SIGNED_CERT_IN_CHAIN` while building the compiler image | Pass your proxy's CA: `make compiler-image EXTRA_CA=…` |

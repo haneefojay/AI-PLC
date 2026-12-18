@@ -101,6 +101,9 @@ integration:     ## Run the PLC toolchain integration tests (needs compiler-imag
 integration-runs: ## Run the run sandbox integration tests (needs services, compiler-image, sandbox-image)
 	uv run pytest -m integration apps/api/tests/modules/runs/integration
 
-check: lint typecheck test  ## Everything CI runs
+skills-check:    ## Fail if the FastAPI skill is not installed
+	./scripts/check-fastapi-skill.sh
+
+check: skills-check lint typecheck test  ## Everything CI runs
 	uv run python -m aiplc_api.export_openapi --check
 	pnpm contracts:check

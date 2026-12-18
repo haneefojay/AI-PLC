@@ -4,5 +4,18 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/ensure-fastapi-skill.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
   }
 }

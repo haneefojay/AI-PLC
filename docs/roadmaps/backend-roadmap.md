@@ -21,7 +21,8 @@ sets (`Bn` then `Fn`), one phase per work session.
 4. **Testing is part of every phase.** The listed test levels are the minimum.
 5. **Backend-complete means frontend-consumable** (index §8): the paired frontend phase can build
    against real endpoints and seed data with no hand-made fixtures.
-6. **Use the `fastapi` skill** for API code and follow `AGENTS.md` for Git rules.
+6. **Use the FastAPI skill** (`fastapi`, installed with `library-skills`) for all backend work:
+   load it before writing code (mandatory, `AGENTS.md` Part 3). Follow `AGENTS.md` for Git rules.
 7. **Scope does not grow silently.** Anything useful outside the phase goes under its Deferred
    items as **Candidate / Deferred**.
 
