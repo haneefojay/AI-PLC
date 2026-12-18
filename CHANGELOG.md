@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- ADR-0018 proposed: a platform administration console for the Zoralogic team, separate from
+  organisation admins. Staff roles (`support`, `administrator`) are granted only from the server's
+  command line; the console needs TOTP, a fresh code for every change and a written reason; staff
+  see metadata across organisations but never customers' programs, specifications or traces; every
+  staff view and action is audited.
+  - **New phase pair B13/F13** (Platform Administration), worked before B12/F12 so the beta's
+    security review and runbook cover it. The admin endpoints and screen planned in B12/F12 moved
+    there, with suspension, session control, a support-led MFA reset, limits, spending and run
+    switches, the beta gate and the audit view. This gives B3's deferred ASVS 5.0 items 6.4.4,
+    7.4.2 (disabling) and 7.4.5 an owner.
+  - **`usage` module from B4** (if accepted): limits, counters and spend move out of `runs` and
+    `agent` into one module, so staff can change limits and budgets without a deploy.
+  - **Cut list:** B13/F13 go only with the hosted beta; while the beta is in scope its minimum is
+    never cut.
 - Phase F3 closed: authentication and the projects workspace. The web app has its own sign-in
   (with the two-step code or a recovery code), sign-up, email verification, password reset and
   invitation pages; protected routes go to sign-in and come back; a step-up dialog confirms

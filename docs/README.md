@@ -8,8 +8,8 @@
 | [Spikes](spikes/) | Time-boxed experiments and their evidence (for example B1: driving OpenPLC Runtime v4) |
 | [Architecture decision records](adr/README.md) | Why the main technical choices were made, one decision per record |
 | [Roadmap index](roadmaps/roadmap-index.md) | How to use the roadmaps, phase pairing, contracts, critical path, cut list |
-| [Backend roadmap](roadmaps/backend-roadmap.md) | Backend phases `B0`–`B12`: endpoints, data, jobs, security, tests, Definition of Done |
-| [Frontend roadmap](roadmaps/frontend-roadmap.md) | Frontend phases `F0`–`F12`: screens, state, API calls, accessibility, tests, Definition of Done |
+| [Backend roadmap](roadmaps/backend-roadmap.md) | Backend phases `B0`–`B13`: endpoints, data, jobs, security, tests, Definition of Done |
+| [Frontend roadmap](roadmaps/frontend-roadmap.md) | Frontend phases `F0`–`F13`: screens, state, API calls, accessibility, tests, Definition of Done |
 | [Interface design](design/spec.md) | Approved workspace layout, F1 editor and playground: mockups, states, shortcuts, focus order |
 | [Specifications](specs/README.md) | Contracts written before the code that depends on them |
 | [Development guide](guides/development.md) | Setting up, running and testing the project locally; adding a backend module |

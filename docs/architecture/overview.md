@@ -133,6 +133,10 @@ flowchart TB
   `SimulatorError`); the module that wraps an engine maps each one to its API error. The plants
   module also turns the settings into the simulator's `ReferenceToolchain` and owns the `aiplc-sim`
   entry point.
+- **Planned** ([ADR-0018](../adr/0018-platform-administration.md), proposed): a `usage` module from
+  B4 (limits, counters, spend; `runs` and `agent` call it) and an `admin` module in B13, last in
+  the order. Cross-tenant reads and staff actions live in a separate `platform.py` per module,
+  and only `admin` may import them.
 - **Migrations** stay in `aiplc_core/migrations` (one history for the whole database); `env.py`
   imports `aiplc_core.modules`, which registers every module's tables.
 
@@ -227,6 +231,7 @@ sequenceDiagram
 | Cost abuse by users | Per-user run and AI spend limits enforced in Redis; global monthly budget cap |
 | Account takeover | Own authentication service to OWASP ASVS 5.0 L2 ([ADR-0013](../adr/0013-own-authentication-service.md), [`auth.v1`](../specs/auth.md)): Argon2id, hashed opaque sessions in an `HttpOnly` `__Host-` cookie, Origin check, no account enumeration, progressive rate limits, optional TOTP, step-up before approve and deploy, audit log |
 | Cross-tenant access | Every record scoped to an organisation; checks in the service layer; another tenant's records answer 404 |
+| Platform staff misuse or takeover (planned, [ADR-0018](../adr/0018-platform-administration.md)) | Roles granted only from the server's command line; TOTP required and MFA-verified sessions; step-up and a reason for every write; staff see metadata, never customer content; staff cannot act on staff; every view and action audited; only the `admin` module may call the cross-tenant `platform.py` interfaces |
 | Secret leakage | Secrets only in environment variables; never logged; `.env` never committed |
 
 ## 6. Deployment views
