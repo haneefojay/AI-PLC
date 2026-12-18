@@ -7,9 +7,15 @@ Idempotent: running it again changes nothing that already exists. Refused in pro
 - The user's personal organisation, and a team organisation they own.
 - A pending invitation to the team for ``teammate@zoralogic.example`` (its link is printed once).
 - Demo projects in both organisations, one of them archived.
+- A "Motor start/stop" project with two saved program versions (the reference plant's golden
+  program and its "no latch" known-bad program) and a verification run of each, queued on the
+  run stream. The run worker (``make worker``) executes them for real: the golden run ends
+  ``passed`` and the known-bad run ``failed``. Nothing about a run's outcome is written here.
+  So both can wait in the queue together, the demo user's concurrent-run limit is raised to 2.
 
-Writes go straight to the database (no rate limits, no emails), through the same models and
-password hasher the API uses.
+Accounts, organisations and projects go straight to the database (no rate limits, no emails),
+through the same models and password hasher the API uses. Programs and runs go through the runs
+module's services, like the API.
 """
 
 from __future__ import annotations
@@ -18,19 +24,26 @@ import asyncio
 import os
 import secrets
 import sys
+import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiplc_core.kernel.app import build_kernel
 from aiplc_core.kernel.config import Settings, get_settings
 from aiplc_core.kernel.crypto import hash_token, new_token
 from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.db.engine import create_engine, create_session_factory
+from aiplc_core.kernel.http.request import RequestMeta
+from aiplc_core.kernel.uow import UnitOfWork
+from aiplc_core.modules import build_modules, register_jobs
 from aiplc_core.modules.identity import PasswordHasher, User, check_password, normalize_email
 from aiplc_core.modules.organizations import INVITATION_LIFETIME, Membership, Organization, Role
 from aiplc_core.modules.organizations.models import Invitation
 from aiplc_core.modules.projects.models import Project
+from aiplc_core.modules.runs import Outbox
+from aiplc_core.modules.usage import LimitScope, UsageKey
 
 DEMO_EMAIL = "demo@zoralogic.example"
 DEMO_NAME = "Demo Engineer"
@@ -46,6 +59,13 @@ PERSONAL_PROJECTS: list[tuple[str, str | None]] = [
 TEAM_PROJECTS: list[tuple[str, str | None]] = [
     ("Wastewater treatment rig", "The reference plant: inlet pump, aeration, clarifier, dosing."),
     ("Old pump station", "Superseded by the treatment rig."),
+]
+MOTOR_PROJECT = "Motor start/stop"
+MOTOR_PLANT = "motor-start-stop"
+# (file in the plant's directory, version label); runs are created in this order.
+MOTOR_PROGRAMS: list[tuple[str, str]] = [
+    ("golden.st", "Golden program"),
+    ("known-bad/no-latch.st", "Known-bad: no latch"),
 ]
 
 
@@ -179,8 +199,90 @@ async def seed(settings: Settings) -> list[str]:
     return lines
 
 
+async def seed_runs(settings: Settings) -> list[str]:
+    """The demo verification runs, queued through the runs module (see the module docstring)."""
+    kernel = build_kernel(settings)
+    register_jobs(kernel.queue, kernel.run_queue, settings=settings)
+    modules = build_modules(kernel)
+    await kernel.startup()
+    try:
+        async with kernel.session_factory() as db:
+            user = await db.scalar(
+                select(User).where(User.email_normalized == normalize_email(DEMO_EMAIL))
+            )
+            personal = (
+                await db.scalar(
+                    select(Organization)
+                    .join(Membership, Membership.organization_id == Organization.id)
+                    .where(Membership.user_id == user.id, Organization.personal.is_(True))
+                )
+                if user is not None
+                else None
+            )
+            if user is None or personal is None:
+                return ["The demo user has no personal organisation; no demo runs queued."]
+            exists = await db.scalar(
+                select(Project.id).where(
+                    Project.organization_id == personal.id, Project.name == MOTOR_PROJECT
+                )
+            )
+            if exists is not None:
+                return [f"Project {MOTOR_PROJECT!r} already exists; its runs are left unchanged."]
+            project = Project(
+                organization_id=personal.id,
+                name=MOTOR_PROJECT,
+                description="The motor start/stop reference plant: a passed and a failed run.",
+                created_by_user_id=user.id,
+            )
+            db.add(project)
+            await db.flush()
+            plant = modules.plants.registry.get(MOTOR_PLANT)
+            if plant.directory is None:
+                raise SystemExit(f"The {MOTOR_PLANT} plant has no directory.")
+            program_ids: list[uuid.UUID] = []
+            for file, label in MOTOR_PROGRAMS:
+                source = (plant.directory / file).read_text(encoding="utf-8")
+                program, _ = await modules.runs.programs.save(
+                    db, personal.id, project.id, source=source, label=label, created_by=user.id
+                )
+                program_ids.append(program.id)
+            await modules.usage.usage.set_limit(
+                db,
+                UsageKey.RUNS_CONCURRENT,
+                scope=LimitScope.USER,
+                subject_id=user.id,
+                value=len(program_ids),
+                reason="Seed: the demo runs are queued together",
+            )
+            uow = UnitOfWork(session=db, queue=kernel.jobs)
+            outbox = Outbox()
+            for program_id in program_ids:
+                await modules.runs.runs.create(
+                    uow,
+                    outbox,
+                    RequestMeta(user_agent="aiplc_api.seed"),
+                    organization_id=personal.id,
+                    user_id=user.id,
+                    program_id=program_id,
+                    plant_id=MOTOR_PLANT,
+                    seed=0,
+                )
+            await uow.commit()
+        await outbox.publish(kernel.redis)
+    finally:
+        await kernel.shutdown()
+    return [
+        f"Project {MOTOR_PROJECT!r}: {len(program_ids)} demo runs queued (golden and known-bad).",
+        "Start the run worker to execute them: make worker (needs make compiler-image "
+        "sandbox-image and the runtime image).",
+    ]
+
+
 def main() -> None:
-    for line in asyncio.run(seed(get_settings())):
+    settings = get_settings()
+    lines = asyncio.run(seed(settings))
+    lines += asyncio.run(seed_runs(settings))
+    for line in lines:
         sys.stdout.write(line + "\n")
 
 

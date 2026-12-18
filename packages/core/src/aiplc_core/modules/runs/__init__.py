@@ -10,7 +10,8 @@ from aiplc_core.modules.runs import (
     models,  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
 )
 from aiplc_core.modules.runs.api import programs_router, router, usage_router
-from aiplc_core.modules.runs.executor import ExecutorConfig, RunExecutor
+from aiplc_core.modules.runs.events import Outbox
+from aiplc_core.modules.runs.executor import Compile, ExecutorConfig, RunExecutor, SandboxStarter
 from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
 from aiplc_core.modules.runs.models import FailureCategory, RunStatus
 from aiplc_core.modules.runs.module import RunsModule, build
@@ -20,8 +21,10 @@ from aiplc_core.modules.runs.ws import events_router
 
 __all__ = [
     "EXECUTE_JOB",
+    "Compile",
     "ExecutorConfig",
     "FailureCategory",
+    "Outbox",
     "RunExecutor",
     "RunJobContext",
     "RunStatus",
@@ -29,6 +32,7 @@ __all__ = [
     "RunsModule",
     "SandboxConfig",
     "SandboxManager",
+    "SandboxStarter",
     "build",
     "events_router",
     "maintenance",
