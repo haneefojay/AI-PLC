@@ -942,7 +942,7 @@ meets them anyway or where they shaped a decision.
 
 # Modular backend restructure (between B3 and B4)
 
-**Status:** COMPLETE on `refactor/modular-backend` (18 Dec), awaiting merge before B4 · **Gating ADR:** [0017](../adr/0017-modular-monolith-backend.md) (Accepted) · **Frontend pair:** none (no API change) · **Branch:** `refactor/modular-backend` · **Must finish before:** B4 starts
+**Status:** COMPLETE: merged to `main` (PR #10, 18 Dec) · **Gating ADR:** [0017](../adr/0017-modular-monolith-backend.md) (Accepted) · **Frontend pair:** none (no API change) · **Branch:** `refactor/modular-backend` · **Must finish before:** B4 starts
 
 ## Objective
 
@@ -1148,7 +1148,7 @@ deliberate bad import on a scratch commit that is then dropped) so we know it bi
 5. [x] All verification gates pass; before and after numbers in the implementation notes.
 6. [x] Architecture overview, development guide ("Adding a backend module"), AGENTS.md, roadmap B4
    to B12 module names, third-party register and CHANGELOG updated.
-7. [ ] Merged to `main` before B4 starts.
+7. [x] Merged to `main` before B4 starts (PR #10, 18 Dec).
 
 ## Deferred items
 
@@ -1307,9 +1307,13 @@ of ADR-0017 is unchanged (correction note in the ADR). What changed:
 
 # B4 — Run Orchestration & Sandbox
 
-**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure complete) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure merged, PR #10) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.runs`, the first module allowed to use `projects`, `plants` and `toolchain` together.
+
+**Carried over from the restructure:** the plants module maps simulator errors only. When `runs`
+drives the simulator, `PlcError`s raised through it need the toolchain mapping as well, so no
+engine error reaches the API unmapped. See the restructure's Candidates.
 
 ## Objective
 

@@ -83,7 +83,7 @@ tools follow the same steps by hand.
 | `B2`              | **COMPLETE**: merged to `main` (PR #8) (17 Dec; `plants.v1` and `trace.v1` published; goldens pass and known-bads fail on the real runtime; E-stop budget deviation recorded) |
 | `F2`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
-| Backend structure | **COMPLETE** on `refactor/modular-backend` (18 Dec), awaiting merge before B4: kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
+| Backend structure | **COMPLETE**: merged to `main` (PR #10) (18 Dec): kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -212,7 +212,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |
 | Runs | [ADR-0015](../adr/0015-taskiq-redis-streams-queue.md) | Taskiq + Redis Streams behind `JobQueue` (decided early: account email) | Accepted (B3) | B3, B4 |
 | Runs | ADR-0016 (to write) | Sandbox orchestration and trace storage | Not written | B4 |
-| Architecture | [ADR-0017](../adr/0017-modular-monolith-backend.md) | Backend as a modular monolith; restructure before B4 | Accepted (18 Dec) | B4 (restructure must be complete) |
+| Architecture | [ADR-0017](../adr/0017-modular-monolith-backend.md) | Backend as a modular monolith; restructure before B4 | Accepted (18 Dec); restructure merged (PR #10) | B4 (met) |
 | Agent | [ADR-0006](../adr/0006-own-agent-loop-over-provider-sdks.md), [ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) | Own loop; provider by benchmark | Accepted | B5, B7, B11 |
 | Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target | **Proposed** | B6 |
 | Deploy | [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md), [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) | Deploy via adapter with on-site approval; hardwired E-stop | Accepted | B9 |
@@ -353,14 +353,17 @@ reference plant, hardware deployment, and the §5 matrix.
 
 ## 13. Immediate Next Actions
 
-1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
-   credential; delete the merged branches `feature/project-foundation` and
-   `chore/start-phase-command`.
-2. **Merge the backend restructure (ADR-0017)**: `refactor/modular-backend` is complete (18 Dec);
-   review and merge it before B4. Results and Candidates are in the backend roadmap's "Modular
-   backend restructure" implementation notes. Local development needs
-   `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`
-   (B3 is merged, PR #9).
+1. **Optional clean-up**: mark the GitGuardian finding on PR #1 as a test credential; delete the
+   branches already merged into `main`: `feature/project-foundation`, `feature/b1-plc-toolchain`,
+   `feature/b2-simulation-engine`, `feature/b3-accounts-auth`, `feature/f0-design-system`,
+   `feature/f1-st-editor`, `feature/f2-plant-trace-viewer`, `docs/adr-0017-modular-backend`,
+   `docs/cross-boundary-rule`, `docs/interface-design`, `docs/source-of-truth-order`,
+   `chore/rename-zoralogic`, `chore/start-phase-command` and `refactor/modular-backend`. Merge or
+   close the open Dependabot pull requests rather than deleting their branches.
+2. **Backend restructure (ADR-0017) is merged** (PR #10, 18 Dec). New backend work is a module
+   under `aiplc_core.modules`. Results and Candidates are in the backend roadmap's "Modular
+   backend restructure" implementation notes; B4 must read them first. Local development needs
+   `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`.
 3. **Next phase: F3** (Authentication & Projects Workspace), in a new session. Read B3's
    handover in the F3 section first; F3 removes `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS`.
    Decide whether MFA becomes mandatory for approvers before B9 (B3 Candidate, ASVS V6.3.3).
