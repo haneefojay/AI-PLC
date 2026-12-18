@@ -1,0 +1,127 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { meKey } from "@/lib/api/auth";
+
+import {
+  INVITATION_TOKEN_KEY,
+  KEPT_LOCAL_STORAGE_KEYS,
+  SESSION_CHANNEL,
+  clearClientState,
+} from "./client-state";
+import { handleUnauthorized, navigation, resetUnauthorizedHandling, useSignOut } from "./session";
+
+// What sign-out and an expired session clear (docs/specs/auth.md §12.1, §12.2).
+
+function seedStorage() {
+  localStorage.setItem("zoralogic-theme", "dark");
+  localStorage.setItem("zoralogic-compile-when-paused", "true");
+  localStorage.setItem(
+    "zoralogic-playground",
+    JSON.stringify({ open: { kind: "scratch" }, scratch: { id: "s", source: "PROGRAM p" } }),
+  );
+  sessionStorage.setItem(INVITATION_TOKEN_KEY, "invitation-token");
+}
+
+function cachedClient() {
+  const client = new QueryClient();
+  client.setQueryData(["projects", "list"], { items: [{ name: "Aeration basin" }] });
+  client.setQueryData(meKey, { user: { email: "ada@example.com" } });
+  return client;
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+let assign: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  resetUnauthorizedHandling();
+  fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  assign = vi.fn();
+  vi.spyOn(navigation, "assign").mockImplementation(assign);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.history.pushState({}, "", "/");
+});
+
+describe("clearClientState", () => {
+  it("removes cached responses, drafts and a pending invitation, and keeps preferences", () => {
+    seedStorage();
+    const client = cachedClient();
+    clearClientState(client);
+    expect(client.getQueryData(["projects", "list"])).toBeUndefined();
+    expect(Object.keys(localStorage).sort()).toEqual([...KEPT_LOCAL_STORAGE_KEYS].sort());
+    expect(sessionStorage.getItem(INVITATION_TOKEN_KEY)).toBeNull();
+  });
+});
+
+describe("handleUnauthorized", () => {
+  it("on a protected page: clears, clears the stale cookie, and goes to sign-in", async () => {
+    window.history.pushState({}, "", "/projects?q=pump");
+    seedStorage();
+    const client = cachedClient();
+    handleUnauthorized(client);
+    handleUnauthorized(client); // a second 401 while leaving changes nothing
+    await vi.waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("/sign-in?next=%2Fprojects%3Fq%3Dpump&reason=expired"),
+    );
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new URL((fetchMock.mock.calls[0]![0] as Request).url).pathname).toBe(
+      "/api/v1/auth/sign-out",
+    );
+    expect(Object.keys(localStorage).sort()).toEqual([...KEPT_LOCAL_STORAGE_KEYS].sort());
+  });
+
+  it("still goes to sign-in when the sign-out call fails", async () => {
+    window.history.pushState({}, "", "/settings");
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    handleUnauthorized(new QueryClient());
+    await vi.waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("/sign-in?next=%2Fsettings&reason=expired"),
+    );
+  });
+
+  it("on a public page: clears and shows the page signed out, without leaving", () => {
+    window.history.pushState({}, "", "/plants");
+    const client = cachedClient();
+    handleUnauthorized(client);
+    expect(client.getQueryData(meKey)).toBeNull();
+    expect(client.getQueryData(["projects", "list"])).toBeUndefined();
+    expect(assign).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("useSignOut", () => {
+  function wrapper(client: QueryClient) {
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    };
+  }
+
+  it("clears local state, tells the other tabs and goes to sign-in, even offline", async () => {
+    seedStorage();
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    const posted: unknown[] = [];
+    const listener = new BroadcastChannel(SESSION_CHANNEL);
+    listener.onmessage = (event: MessageEvent) => posted.push(event.data);
+
+    const client = cachedClient();
+    const { result } = renderHook(() => useSignOut(), { wrapper: wrapper(client) });
+    await act(() => result.current());
+
+    expect(Object.keys(localStorage).sort()).toEqual([...KEPT_LOCAL_STORAGE_KEYS].sort());
+    expect(client.getQueryData(["projects", "list"])).toBeUndefined();
+    expect(assign).toHaveBeenCalledWith("/sign-in");
+    await vi.waitFor(() => expect(posted).toEqual([{ type: "signed-out" }]));
+    listener.close();
+  });
+});
