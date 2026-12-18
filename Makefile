@@ -1,7 +1,7 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down migrate seed api worker web lint format typecheck test e2e openapi contracts check \
+.PHONY: help setup services services-down migrate seed api worker web lint lint-imports format typecheck test e2e openapi contracts check \
 	compiler-image plc-certs plc-up plc-down integration
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
@@ -40,11 +40,14 @@ worker:          ## Run the worker
 web:             ## Run the web app
 	pnpm dev:web
 
-lint:            ## Lint Python and TypeScript
+lint: lint-imports  ## Lint Python and TypeScript
 	uv run ruff check .
 	uv run ruff format --check .
 	pnpm lint
 	pnpm format:check
+
+lint-imports:    ## Check the backend module boundaries (import-linter, ADR-0017)
+	uv run lint-imports
 
 format:          ## Format all code
 	uv run ruff format .

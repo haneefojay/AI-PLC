@@ -16,6 +16,7 @@ dev = [
   "pymodbus>=3.16,<4",
   "types-pyyaml>=6.0.12.20261217",
   "types-jsonschema>=4.26.0.20261006",
+  "import-linter==2.18",
 ]
 
 [tool.uv]
@@ -72,6 +73,109 @@ pythonVersion = "3.12"
 typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"
+
+# --- import-linter (ADR-0017) -------------------------------------------
+# Module boundaries, checked by `make lint-imports` (part of `make lint` and `make check`) and CI.
+# Every `ignore_imports` entry carries a comment with its reason.
+[tool.importlinter]
+root_packages = [
+  "aiplc_core",
+  "aiplc_api",
+  "aiplc_worker",
+  "aiplc_plc",
+  "aiplc_simulator",
+  "aiplc_ladder",
+  "aiplc_agent",
+]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "kernel-below-modules"
+name = "1. The kernel stays below the modules and the apps"
+type = "forbidden"
+source_modules = ["aiplc_core.kernel"]
+forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
+
+[[tool.importlinter.contracts]]
+id = "module-layers"
+name = "2. Modules depend only downwards: projects, organizations, plants | toolchain, identity, audit"
+type = "layers"
+layers = [
+  "aiplc_core.modules.projects",
+  "aiplc_core.modules.organizations",
+  "aiplc_core.modules.plants | aiplc_core.modules.toolchain",
+  "aiplc_core.modules.identity",
+  "aiplc_core.modules.audit",
+]
+
+[[tool.importlinter.contracts]]
+id = "feature-independence"
+name = "3. Projects, plants and toolchain do not import each other"
+type = "independence"
+modules = [
+  "aiplc_core.modules.projects",
+  "aiplc_core.modules.plants",
+  "aiplc_core.modules.toolchain",
+]
+
+[[tool.importlinter.contracts]]
+id = "private-audit"
+name = "4. Only audit imports its own internals; everyone else uses aiplc_core.modules.audit"
+type = "protected"
+protected_modules = ["aiplc_core.modules.audit.*"]
+allowed_importers = ["aiplc_core.modules.audit"]
+
+[[tool.importlinter.contracts]]
+id = "private-identity"
+name = "4. Only identity imports its own internals; everyone else uses aiplc_core.modules.identity"
+type = "protected"
+protected_modules = ["aiplc_core.modules.identity.*"]
+allowed_importers = ["aiplc_core.modules.identity"]
+
+[[tool.importlinter.contracts]]
+id = "private-organizations"
+name = "4. Only organizations imports its own internals; everyone else uses aiplc_core.modules.organizations"
+type = "protected"
+protected_modules = ["aiplc_core.modules.organizations.*"]
+allowed_importers = ["aiplc_core.modules.organizations"]
+ignored_imports = [
+  # Development seed (aiplc_api.seed) writes straight to the database by design: no emails and no
+  # rate limits, and it prints the invitation link itself (see its docstring).
+  "aiplc_api.seed -> aiplc_core.modules.organizations.models",
+]
+
+[[tool.importlinter.contracts]]
+id = "private-projects"
+name = "4. Only projects imports its own internals; everyone else uses aiplc_core.modules.projects"
+type = "protected"
+protected_modules = ["aiplc_core.modules.projects.*"]
+allowed_importers = ["aiplc_core.modules.projects"]
+ignored_imports = [
+  # Development seed (aiplc_api.seed) writes straight to the database by design, including an
+  # archived demo project (see its docstring).
+  "aiplc_api.seed -> aiplc_core.modules.projects.models",
+]
+
+[[tool.importlinter.contracts]]
+id = "private-plants"
+name = "4. Only plants imports its own internals; everyone else uses aiplc_core.modules.plants"
+type = "protected"
+protected_modules = ["aiplc_core.modules.plants.*"]
+allowed_importers = ["aiplc_core.modules.plants"]
+
+[[tool.importlinter.contracts]]
+id = "private-toolchain"
+name = "4. Only toolchain imports its own internals; everyone else uses aiplc_core.modules.toolchain"
+type = "protected"
+protected_modules = ["aiplc_core.modules.toolchain.*"]
+allowed_importers = ["aiplc_core.modules.toolchain"]
+
+[[tool.importlinter.contracts]]
+id = "engines-framework-free"
+name = "5. The engines import no application code, web framework or database layer"
+type = "forbidden"
+source_modules = ["aiplc_plc", "aiplc_simulator", "aiplc_ladder", "aiplc_agent"]
+forbidden_modules = ["aiplc_core", "aiplc_api", "aiplc_worker", "fastapi", "sqlalchemy"]
 
 # --- Pytest -------------------------------------------------------------
 [tool.pytest.ini_options]

@@ -171,6 +171,8 @@ The roadmaps in `docs/roadmaps/` drive all implementation work.
   needs is in scope; unrelated improvements you notice are recorded as Candidate / Deferred.
 - Close a phase only when its Definition of Done is met; tick the boxes, add Implementation
   notes, update the status tables and `CHANGELOG.md`.
+- Backend code follows ADR-0017: new features are modules (`aiplc_core.modules.<name>`);
+  import-linter enforces it (`make lint-imports`).
 
 ## Part 5. Commands
 

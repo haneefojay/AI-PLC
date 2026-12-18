@@ -83,7 +83,7 @@ tools follow the same steps by hand.
 | `B2`              | **COMPLETE**: merged to `main` (PR #8) (17 Dec; `plants.v1` and `trace.v1` published; goldens pass and known-bads fail on the real runtime; E-stop budget deviation recorded) |
 | `F2`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
-| Backend structure | **NOT STARTED**: ADR-0017 accepted 18 Dec (modular monolith). The restructure runs in its own session before B4 and changes no behaviour ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
+| Backend structure | **COMPLETE** on `refactor/modular-backend` (18 Dec), awaiting merge before B4: kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -356,9 +356,9 @@ reference plant, hardware deployment, and the §5 matrix.
 1. **Optional clean-up** (B0 is complete): mark the GitGuardian finding on PR #1 as a test
    credential; delete the merged branches `feature/project-foundation` and
    `chore/start-phase-command`.
-2. **Backend restructure (ADR-0017)** in its own session on `refactor/modular-backend`, from the
-   plan in the backend roadmap's "Modular backend restructure" section. No behaviour changes;
-   it can run alongside F3 and must be merged before B4. Local development needs
+2. **Merge the backend restructure (ADR-0017)**: `refactor/modular-backend` is complete (18 Dec);
+   review and merge it before B4. Results and Candidates are in the backend roadmap's "Modular
+   backend restructure" implementation notes. Local development needs
    `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`
    (B3 is merged, PR #9).
 3. **Next phase: F3** (Authentication & Projects Workspace), in a new session. Read B3's

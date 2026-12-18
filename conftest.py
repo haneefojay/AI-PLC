@@ -25,8 +25,8 @@ from alembic.config import Config
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import OperationalError
 
-from aiplc_core.config import Settings
-from aiplc_core.db.base import Base
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.db.base import Base
 
 ALEMBIC_INI = Path(__file__).parent / "packages" / "core" / "alembic.ini"
 TEST_DATABASE = "aiplc_test"

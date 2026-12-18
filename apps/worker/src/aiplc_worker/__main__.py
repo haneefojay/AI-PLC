@@ -6,8 +6,8 @@ processes with ``AIPLC_WORKER_PROCESSES`` (default 1).
 
 from __future__ import annotations
 
-from aiplc_core.config import get_settings
-from aiplc_core.jobs import run_worker
+from aiplc_core.kernel.config import get_settings
+from aiplc_core.kernel.jobs import run_worker
 
 BROKER = "aiplc_worker.app:broker"
 

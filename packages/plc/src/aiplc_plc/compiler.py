@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from aiplc_core.logging import get_logger
+import structlog
+
 from aiplc_plc.diagnostics import (
     CompilerIdentity,
     Diagnostic,
@@ -21,7 +22,7 @@ from aiplc_plc.errors import (
 )
 from aiplc_plc.sandbox import ContainerRunner, SandboxLimits, SandboxUnavailableError
 
-log = get_logger("aiplc.plc.compiler")
+log: structlog.stdlib.BoundLogger = structlog.get_logger("aiplc.plc.compiler")
 
 MAX_SOURCE_BYTES = 64 * 1024
 

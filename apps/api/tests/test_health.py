@@ -3,8 +3,8 @@ from sqlalchemy.engine import Engine
 
 from aiplc_api import __version__
 from aiplc_api.main import create_app
-from aiplc_core.config import Settings
-from aiplc_core.crypto import new_secrets_key
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.crypto import new_secrets_key
 
 from .conftest import Harness, make_settings
 

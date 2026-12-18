@@ -1,7 +1,8 @@
 """``aiplc-sim``: run programs against plants and maintain the reference traces.
 
 Needs the compiler image and the runtime (``make compiler-image``, ``make plc-up``) and the
-runtime credentials in ``.env``.
+runtime credentials in ``.env``. The command's entry point is ``aiplc_core.modules.plants.cli``,
+which reads that configuration and passes it here as a :class:`ReferenceToolchain`.
 
     aiplc-sim run --plant tank-fill-drain --program golden.st --scenario normal
     aiplc-sim check-reference              # golden passes and matches the committed traces
@@ -14,12 +15,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
-from aiplc_core.config import Settings
-from aiplc_core.errors import AppError
+from aiplc_plc.errors import PlcError
+from aiplc_simulator.errors import SimulatorError
 from aiplc_simulator.loader import Plant, PlantDefinitionError
 from aiplc_simulator.reference import (
+    ReferenceToolchain,
     SuiteResult,
     open_scenario_runner,
     run_golden,
@@ -56,10 +59,10 @@ def _selected(registry: PlantRegistry, plant_id: str | None) -> list[Plant]:
     return [plant for plant in plants if plant.spec.reference is not None]
 
 
-async def _main(args: argparse.Namespace) -> int:
+async def _main(args: argparse.Namespace, toolchain: Callable[[], ReferenceToolchain]) -> int:
     registry = PlantRegistry(args.plants_dir)
     config = RunnerConfig(plant_host=args.plant_host, bind_host=args.bind_host)
-    async with open_scenario_runner(Settings(), config) as runner:
+    async with open_scenario_runner(toolchain(), config) as runner:
         if args.command == "run":
             plant = registry.get(args.plant)
             source = await asyncio.to_thread(Path(args.program).read_text, encoding="utf-8")
@@ -108,14 +111,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None, *, toolchain: Callable[[], ReferenceToolchain]) -> int:
+    """Run the command. ``toolchain`` is called once the plants are loaded, as the run starts."""
     args = build_parser().parse_args(argv)
     try:
-        return asyncio.run(_main(args))
-    except (AppError, PlantDefinitionError, RuntimeError, OSError) as error:
+        return asyncio.run(_main(args, toolchain))
+    except (PlcError, SimulatorError, PlantDefinitionError, RuntimeError, OSError) as error:
         print(f"aiplc-sim: {error}", file=sys.stderr)
         return 2
-
-
-if __name__ == "__main__":
-    sys.exit(main())

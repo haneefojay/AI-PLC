@@ -1,37 +1,38 @@
 """The worker's job queue: the broker Taskiq loads in each worker process.
 
-Every job is registered through ``aiplc_core.registry`` (the API registers the same jobs to
-enqueue them). Resources the jobs need are built when a worker process starts and closed when
-it stops.
+The worker is assembled like the API (ADR-0017 rule 9): it builds the kernel, calls
+``build_modules(kernel)`` and registers every job through ``aiplc_core.modules.register_jobs`` (the
+API registers the same jobs to enqueue them). Importing the modules also registers their tables
+and email templates. Connections open lazily; the job context is set when a worker process starts,
+and the connections close when it stops.
 """
 
 from __future__ import annotations
 
-from aiplc_core.config import get_settings
-from aiplc_core.crypto import SecretBox
-from aiplc_core.db.engine import create_engine, create_session_factory
-from aiplc_core.jobs import create_redis_queue
-from aiplc_core.logging import configure_logging, get_logger
-from aiplc_core.mail.job import EmailJobContext
-from aiplc_core.mail.sender import SmtpMailSender
-from aiplc_core.registry import register_jobs
+from aiplc_core.kernel.app import build_kernel
+from aiplc_core.kernel.config import get_settings
+from aiplc_core.kernel.logging import configure_logging, get_logger
+from aiplc_core.kernel.mail.job import EmailJobContext
+from aiplc_core.kernel.mail.sender import SmtpMailSender
+from aiplc_core.modules import build_modules, register_jobs
 
 settings = get_settings()
 configure_logging(settings.log_level, json=settings.is_production)
 log = get_logger("aiplc.worker")
 
-queue = create_redis_queue(settings)
-register_jobs(queue)
+kernel = build_kernel(settings)
+register_jobs(kernel.queue)
+# The modules' services, with their hooks wired; jobs that need them read them from here.
+modules = build_modules(kernel)
+queue = kernel.queue
 broker = queue.broker
-
-_engine = create_engine(settings)
 
 
 async def _startup() -> None:
     queue.set_context(
         EmailJobContext(
-            session_factory=create_session_factory(_engine),
-            box=SecretBox.from_settings(settings),
+            session_factory=kernel.session_factory,
+            box=kernel.box,
             sender=SmtpMailSender(settings),
         )
     )
@@ -39,7 +40,9 @@ async def _startup() -> None:
 
 
 async def _shutdown() -> None:
-    await _engine.dispose()
+    # Taskiq starts and stops the broker itself, so only the kernel's connections are closed here.
+    await kernel.redis.aclose()
+    await kernel.engine.dispose()
     log.info("worker.stopped")
 
 

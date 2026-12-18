@@ -64,9 +64,77 @@ flowchart LR
 | Redis | Job queue (Redis Streams), live event fan-out, rate limits (sign-in, compile) and spend limits ([ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md)) | |
 | Run sandbox | Isolated container per run: compiler, runtime and plant model ([ADR-0010](../adr/0010-product-grade-baseline.md)) | `packages/plc`, `packages/simulator` |
 
-Shared Python packages: `core` (models, config, logging), `agent` (provider adapters, tools,
-loop), `ladder` (ladder model and compiler), `simulator` (engine, components, Modbus link),
-`plc` (STruC++ and OpenPLC adapters).
+Shared Python packages: `core` (the kernel and the product modules, below), `agent` (provider
+adapters, tools, loop), `ladder` (ladder model and compiler), `simulator` (engine, components,
+Modbus link), `plc` (STruC++ and OpenPLC adapters).
+
+### Backend structure
+
+The backend is a modular monolith ([ADR-0017](../adr/0017-modular-monolith-backend.md)): one
+codebase, one database, two process types (API and worker), divided into modules with boundaries
+that import-linter enforces in `make check` and CI.
+
+```mermaid
+flowchart TB
+    subgraph roots["Composition roots (assemble only)"]
+        apiapp["apps/api<br/>app factory, middleware,<br/>error handlers, health"]
+        workerapp["apps/worker<br/>registers jobs"]
+    end
+
+    subgraph modules["aiplc_core.modules (one vertical slice each)"]
+        projects[projects]
+        organizations[organizations]
+        plants[plants]
+        toolchain[toolchain]
+        identity[identity]
+        audit[audit]
+    end
+
+    kernel["aiplc_core.kernel<br/>config, logging, db, mail, jobs,<br/>rate limits, errors, http"]
+
+    subgraph engines["Engines (framework-free)"]
+        plc[aiplc_plc]
+        simulator[aiplc_simulator]
+        ladder[aiplc_ladder]
+        agent[aiplc_agent]
+    end
+
+    apiapp --> modules
+    workerapp --> modules
+    projects --> organizations
+    organizations --> identity
+    plants --> identity
+    toolchain --> identity
+    identity --> audit
+    modules --> kernel
+    plants --> simulator
+    toolchain --> plc
+    simulator --> plc
+```
+
+- **Kernel** (`aiplc_core.kernel`): shared infrastructure with no business rules: settings,
+  logging, ids, crypto, the error catalogue, pagination, rate limits, the unit of work, the job
+  queue, the database base and session factory, the email outbox, renderer and send job, and the
+  generic HTTP pieces (error response models, request metadata, database and settings
+  dependencies). `Kernel` (`kernel/app.py`) holds the long-lived resources of one process. The
+  kernel never imports a module.
+- **Modules** (`aiplc_core.modules.<name>`): each owns its routes, schemas, logic, tables, jobs and
+  email templates. Its `__init__.py` is the only public interface; importing it registers the
+  module's tables and email templates. Modules depend on each other in
+  one direction only: `audit` → `identity` → `organizations` → `projects`; `plants` and
+  `toolchain` use `identity` and their engine. Where a lower module must call a higher one
+  (registration creates the personal organisation), the lower one defines a protocol in
+  `hooks.py` and `build_modules` injects the implementation.
+- **Composition roots**: `apps/api` builds the kernel, calls `build_modules(kernel)` and mounts
+  each module's routers; `apps/worker` builds the same kernel and modules and registers the jobs.
+  Neither holds business logic.
+- **Engines** (`aiplc_plc`, `aiplc_simulator`, `aiplc_ladder`, `aiplc_agent`) import no FastAPI,
+  SQLAlchemy or `aiplc_core`, and read no settings. They raise their own errors (`PlcError`,
+  `SimulatorError`); the module that wraps an engine maps each one to its API error. The plants
+  module also turns the settings into the simulator's `ReferenceToolchain` and owns the `aiplc-sim`
+  entry point.
+- **Migrations** stay in `aiplc_core/migrations` (one history for the whole database); `env.py`
+  imports `aiplc_core.modules`, which registers every module's tables.
 
 ## 3. The verification loop
 

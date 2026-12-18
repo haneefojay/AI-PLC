@@ -89,16 +89,13 @@ def test_timeout_becomes_a_timeout_error() -> None:
     runner = FakeRunner(
         SandboxResult(exit_code=-1, stdout=b"", stderr=b"", duration_ms=10_000, timed_out=True)
     )
-    with pytest.raises(CompileTimeoutError) as caught:
+    with pytest.raises(CompileTimeoutError):
         service(runner).compile("x")
-    assert caught.value.status == 504
-    assert caught.value.retryable is True
 
 
 def test_docker_missing_means_compiler_unavailable() -> None:
-    with pytest.raises(CompilerUnavailableError) as caught:
+    with pytest.raises(CompilerUnavailableError):
         service(FakeRunner(unavailable=True)).compile("x")
-    assert caught.value.status == 503
 
 
 def test_docker_run_failure_means_compiler_unavailable() -> None:

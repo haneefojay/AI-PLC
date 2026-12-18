@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import DockerContainerRunner
 

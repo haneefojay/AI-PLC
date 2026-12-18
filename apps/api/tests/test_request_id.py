@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from aiplc_api.main import create_app
 from aiplc_api.request_id import resolve_request_id
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 
 GENERATED = re.compile(r"^[0-9a-f]{32}$")
 

@@ -9,9 +9,10 @@ from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import aiplc_core.db.models  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
-from aiplc_core.config import get_settings
-from aiplc_core.db.base import Base
+import aiplc_core.kernel.mail.models  # pyright: ignore[reportUnusedImport] - registers the kernel's table
+import aiplc_core.modules  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers every module's tables
+from aiplc_core.kernel.config import get_settings
+from aiplc_core.kernel.db.base import Base
 
 config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):

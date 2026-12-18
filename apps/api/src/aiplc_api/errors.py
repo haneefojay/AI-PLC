@@ -11,36 +11,22 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from aiplc_api.request_id import HEADER, current_request_id
-from aiplc_core.errors import (
+from aiplc_core.kernel.errors import (
     ERROR_CATALOGUE,
     AppError,
     ErrorCode,
     RateLimitedError,
     code_for_status,
 )
-from aiplc_core.logging import get_logger
+from aiplc_core.kernel.http.errors import ErrorBody, ErrorResponse
+from aiplc_core.kernel.logging import get_logger
 
 log = get_logger("aiplc.api.errors")
-
-
-class ErrorBody(BaseModel):
-    code: ErrorCode
-    message: str
-    retryable: bool
-    request_id: str
-    details: list[dict[str, Any]] | None = None
-
-
-class ErrorResponse(BaseModel):
-    """The body of every error response."""
-
-    error: ErrorBody
 
 
 def error_response(
@@ -130,32 +116,6 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unhandled_error)
-
-
-# Documented on every operation so generated clients know the error shape.
-ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    422: {"model": ErrorResponse, "description": "Validation error"},
-    "default": {"model": ErrorResponse, "description": "Error (see docs/specs/api-conventions.md)"},
-}
-
-
-_RESPONSE_DESCRIPTIONS = {
-    400: "The link is invalid or has expired (`invalid_token`)",
-    401: "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
-    403: "Not allowed: role, unverified email, step-up needed, or untrusted origin",
-    404: "Not found (also: another organisation's resource)",
-    409: "Conflicts with the current state",
-    422: "Invalid input, including password rules",
-    429: "Too many attempts; see Retry-After",
-}
-
-
-def responses_for(*codes: int) -> dict[int | str, dict[str, Any]]:
-    """OpenAPI ``responses`` entries for a route's error statuses, all with the envelope."""
-    return {
-        code: {"model": ErrorResponse, "description": _RESPONSE_DESCRIPTIONS[code]}
-        for code in codes
-    }
 
 
 class ErrorNormalizationMiddleware:

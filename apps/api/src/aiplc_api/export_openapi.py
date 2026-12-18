@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from aiplc_api.main import create_app
-from aiplc_core.config import Settings
+from aiplc_core.kernel.config import Settings
 
 OUTPUT = Path(__file__).resolve().parents[2] / "openapi.json"
 

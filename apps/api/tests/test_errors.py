@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from aiplc_api.main import MAX_BODY_BYTES, create_app
-from aiplc_core.config import Settings
-from aiplc_core.errors import ConflictError, NotFoundError, RateLimitedError
+from aiplc_core.kernel.config import Settings
+from aiplc_core.kernel.errors import ConflictError, NotFoundError, RateLimitedError
 
 
 class Payload(BaseModel):

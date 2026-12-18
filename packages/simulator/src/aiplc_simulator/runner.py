@@ -16,7 +16,8 @@ import hashlib
 from dataclasses import dataclass
 from typing import Protocol
 
-from aiplc_core.logging import get_logger
+import structlog
+
 from aiplc_plc.compiler import CompiledProgram, CompilerService
 from aiplc_plc.packaging import ProgramPackager
 from aiplc_plc.runtime import BuildResult, RuntimeState, RuntimeStatus
@@ -28,7 +29,7 @@ from aiplc_simulator.loader import Plant
 from aiplc_simulator.modbus_slave import ModbusSlaveServer
 from aiplc_simulator.trace import RuntimeIdentity, ToolIdentity, Trace
 
-log = get_logger("aiplc.simulator.runner")
+log: structlog.stdlib.BoundLogger = structlog.get_logger("aiplc.simulator.runner")
 
 
 class ScenarioRuntime(Protocol):
