@@ -793,7 +793,7 @@ Usage numbers (B4/B5), project deletion (Candidate), Google sign-in and passkeys
 
 ## 13. F4 in detail: the run workspace (manual verification)
 
-**Status:** Draft for approval (18 Dec). Written before the screens from the existing tokens and
+**Status:** Approved by Haneef on 18 Dec, before any F4 screen was built. Written before the screens from the existing tokens and
 components only, like §12; no new mockup. Everything here traces to the F4 roadmap scope,
 [`runs.md`](../specs/runs.md) (including §1a, program drafts, added for F4),
 [`run-events.md`](../specs/run-events.md), [`auth.md`](../specs/auth.md) §12 and the decisions
