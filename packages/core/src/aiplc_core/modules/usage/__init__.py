@@ -1,0 +1,23 @@
+"""Usage module: quotas and per-day counters (ADR-0018). This file is its public interface
+(ADR-0017 rule 2). It depends only on the kernel; other modules read and consume through it.
+"""
+
+from aiplc_core.modules.usage import models  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
+from aiplc_core.modules.usage.module import UsageModule, build
+from aiplc_core.modules.usage.service import (
+    Consumed,
+    UsageKey,
+    UsageService,
+    next_reset,
+    utc_day,
+)
+
+__all__ = [
+    "Consumed",
+    "UsageKey",
+    "UsageModule",
+    "UsageService",
+    "build",
+    "next_reset",
+    "utc_day",
+]
