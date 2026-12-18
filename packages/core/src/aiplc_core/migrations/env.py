@@ -9,6 +9,7 @@ from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import aiplc_core.kernel.idempotency  # pyright: ignore[reportUnusedImport] - registers the kernel's table
 import aiplc_core.kernel.mail.models  # pyright: ignore[reportUnusedImport] - registers the kernel's table
 import aiplc_core.modules  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers every module's tables
 from aiplc_core.kernel.config import get_settings

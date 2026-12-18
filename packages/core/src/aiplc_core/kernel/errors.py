@@ -129,9 +129,13 @@ class RateLimitedError(AppError):
     code = ErrorCode.RATE_LIMITED
 
     def __init__(
-        self, message: str | None = None, *, retry_after_seconds: int | None = None
+        self,
+        message: str | None = None,
+        *,
+        retry_after_seconds: int | None = None,
+        details: list[dict[str, Any]] | None = None,
     ) -> None:
-        super().__init__(message)
+        super().__init__(message, details=details)
         self.retry_after_seconds = retry_after_seconds
 
 

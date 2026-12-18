@@ -43,6 +43,12 @@ DEAD_LETTER_STREAM = "aiplc:jobs:dead"
 # A running job is never reclaimed before this; it must exceed every job's timeout.
 IDLE_TIMEOUT_MS = 15 * 60 * 1000
 
+# Verification runs have a stream and worker of their own (ADR-0016 section 3). Its reclaim
+# timeout is derived from the run time limit cap (Settings.run_idle_timeout_effective_seconds).
+RUN_STREAM = "aiplc:runs"
+RUN_CONSUMER_GROUP = "aiplc-run-workers"
+RUN_DEAD_LETTER_STREAM = "aiplc:runs:dead"
+
 Payload = dict[str, Any]
 
 
@@ -73,14 +79,17 @@ class DeadLetterSink(Protocol):
 
 
 class RedisDeadLetterSink:
-    def __init__(self, redis_url: str, *, maxlen: int = 10_000) -> None:
+    def __init__(
+        self, redis_url: str, *, stream: str = DEAD_LETTER_STREAM, maxlen: int = 10_000
+    ) -> None:
         self._redis_url = redis_url
+        self._stream = stream
         self._maxlen = maxlen
 
     async def put(self, entry: dict[str, str]) -> None:
         redis: Redis = Redis.from_url(self._redis_url)  # pyright: ignore[reportUnknownMemberType]
         try:
-            await redis.xadd(DEAD_LETTER_STREAM, entry, maxlen=self._maxlen, approximate=True)  # pyright: ignore[reportArgumentType]
+            await redis.xadd(self._stream, entry, maxlen=self._maxlen, approximate=True)  # pyright: ignore[reportArgumentType]
         finally:
             await redis.aclose()
 
@@ -175,6 +184,9 @@ class TaskiqJobQueue:
         run.__name__ = spec.name.replace(".", "_")
         self.broker.register_task(run, task_name=spec.name, timeout=spec.timeout_seconds)
 
+    def handles(self, job: str) -> bool:
+        return job in self._specs
+
     def set_context(self, context: Any) -> None:
         """What handlers receive as their second argument (built at worker start-up)."""
         self._context = context
@@ -214,19 +226,58 @@ class TaskiqJobQueue:
                 await asyncio.sleep(0)
 
 
-def create_redis_queue(settings: Settings, *, stream: str = STREAM) -> TaskiqJobQueue:
+class QueueRouter:
+    """A ``JobQueue`` over several queues: each job goes to the queue it is registered on."""
+
+    def __init__(self, *queues: TaskiqJobQueue) -> None:
+        # The same queue may be passed twice (tests use one memory queue for everything).
+        self._queues = list(dict.fromkeys(queues))
+
+    async def enqueue(self, job: str, payload: Payload) -> None:
+        for queue in self._queues:
+            if queue.handles(job):
+                await queue.enqueue(job, payload)
+                return
+        raise ValueError(f"unknown job {job!r}")
+
+
+def create_redis_queue(
+    settings: Settings,
+    *,
+    stream: str = STREAM,
+    consumer_group: str = CONSUMER_GROUP,
+    dead_letter_stream: str = DEAD_LETTER_STREAM,
+    idle_timeout_ms: int = IDLE_TIMEOUT_MS,
+    read_count: int = 100,
+) -> TaskiqJobQueue:
     broker = RedisStreamBroker(
         settings.redis_url,
         queue_name=stream,
-        consumer_group_name=CONSUMER_GROUP,
+        consumer_group_name=consumer_group,
         # Read from the start of the stream when the group is first created, so jobs enqueued
         # before any worker ever ran are not skipped.
         consumer_id="0",
-        idle_timeout=IDLE_TIMEOUT_MS,
+        idle_timeout=idle_timeout_ms,
         maxlen=100_000,
         unacknowledged_lock_timeout=30,
+        xread_count=read_count,
+        unacknowledged_batch_size=read_count,
     )
-    return TaskiqJobQueue(broker, RedisDeadLetterSink(settings.redis_url))
+    return TaskiqJobQueue(
+        broker, RedisDeadLetterSink(settings.redis_url, stream=dead_letter_stream)
+    )
+
+
+def create_run_queue(settings: Settings) -> TaskiqJobQueue:
+    """The run stream: one message read at a time, reclaimed only after the longest run."""
+    return create_redis_queue(
+        settings,
+        stream=RUN_STREAM,
+        consumer_group=RUN_CONSUMER_GROUP,
+        dead_letter_stream=RUN_DEAD_LETTER_STREAM,
+        idle_timeout_ms=settings.run_idle_timeout_effective_seconds * 1000,
+        read_count=1,
+    )
 
 
 def create_memory_queue(
@@ -237,14 +288,27 @@ def create_memory_queue(
     return TaskiqJobQueue(broker, sink or MemoryDeadLetterSink())
 
 
-def run_worker(broker_path: str, *, workers: int = 1) -> int:
-    """Run Taskiq worker processes for the broker at ``module:attribute``."""
+def run_worker(
+    broker_path: str,
+    *,
+    workers: int = 1,
+    max_async_tasks: int = 100,
+    shutdown_timeout: float = 30,
+    wait_tasks_timeout: float | None = None,
+) -> int:
+    """Run Taskiq worker processes for the broker at ``module:attribute``.
+
+    The run worker passes ``max_async_tasks=1``: one run at a time, nothing prefetched.
+    """
     args = WorkerArgs(
         broker=broker_path,
         modules=[],
         workers=workers,
         ack_type=AcknowledgeType.WHEN_SAVED,
         configure_logging=False,
-        shutdown_timeout=30,
+        shutdown_timeout=shutdown_timeout,
+        max_async_tasks=max_async_tasks,
+        max_prefetch=0,
+        wait_tasks_timeout=wait_tasks_timeout,
     )
     return taskiq_run_worker(args) or 0

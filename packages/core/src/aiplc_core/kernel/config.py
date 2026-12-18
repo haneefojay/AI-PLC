@@ -103,12 +103,41 @@ class Settings(BaseSettings):
     plc_runtime_ca_file: Path | None = None
     plc_runtime_tls_verify: bool = True
 
+    # --- Runs (B4; docs/specs/runs.md, ADR-0016) -----------------------------------------
+    # The sandbox driver image (`make sandbox-image`); the runtime image is plc_runtime_image.
+    sandbox_image: str = "aiplc/sandbox:0.3.0"
+    # Default quotas (docs/specs/runs.md section 5); overrides live in the usage module.
+    runs_concurrent_limit: int = Field(default=1, ge=1, le=100)
+    runs_daily_limit: int = Field(default=50, ge=1, le=100_000)
+    # Cap on any run's wall-clock limit; the run stream's reclaim timeout must exceed it.
+    run_time_limit_max_seconds: int = Field(default=900, ge=60, le=3 * 3600)
+    # Reclaim (idle) timeout of the run stream. Unset: the cap plus a 5-minute margin.
+    run_idle_timeout_seconds: int | None = Field(default=None, ge=120)
+    # Run worker processes per server (`make run-worker`); each runs one run at a time.
+    run_worker_processes: int = Field(default=1, ge=1, le=32)
+    # Seconds a run worker may go without a heartbeat before its run is declared lost.
+    run_heartbeat_timeout_seconds: int = Field(default=90, ge=30, le=3600)
+    # How long the run worker waits for the current run on shutdown before ending it `error`.
+    run_shutdown_grace_seconds: int = Field(default=20, ge=1, le=600)
+    # Sandbox resource limits (both containers of a pair; ADR-0016 section 1).
+    sandbox_runtime_memory_mb: int = Field(default=768, ge=256, le=8192)
+    sandbox_driver_memory_mb: int = Field(default=256, ge=128, le=4096)
+    sandbox_cpus: float = Field(default=1.0, gt=0, le=8)
+
+    @property
+    def run_idle_timeout_effective_seconds(self) -> int:
+        """The run stream's reclaim timeout: the setting, or the run time cap plus 5 minutes."""
+        if self.run_idle_timeout_seconds is not None:
+            return self.run_idle_timeout_seconds
+        return self.run_time_limit_max_seconds + 300
+
     @field_validator(
         "plc_runtime_password",
         "plc_runtime_ca_file",
         "secrets_key",
         "smtp_username",
         "smtp_password",
+        "run_idle_timeout_seconds",
         mode="before",
     )
     @classmethod
@@ -117,6 +146,16 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @model_validator(mode="after")
+    def _run_reclaim_after_the_longest_run(self) -> Self:
+        # A running run must never be reclaimed and delivered to another worker (ADR-0016 §3).
+        if self.run_idle_timeout_effective_seconds <= self.run_time_limit_max_seconds:
+            raise ValueError(
+                "AIPLC_RUN_IDLE_TIMEOUT_SECONDS must be larger than "
+                "AIPLC_RUN_TIME_LIMIT_MAX_SECONDS"
+            )
+        return self
 
     @model_validator(mode="after")
     def _runtime_tls_on_in_production(self) -> Self:
