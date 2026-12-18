@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pyotp.totp import TOTP
 
-from .conftest import PASSWORD, Harness
+from ...conftest import PASSWORD, Harness
 
 NEW_PASSWORD = "another long passphrase here"
 

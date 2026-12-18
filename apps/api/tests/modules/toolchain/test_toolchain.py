@@ -16,9 +16,9 @@ from aiplc_core.modules.toolchain import get_compiler_service, image_version
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import SandboxLimits, SandboxResult, SandboxUnavailableError
 
-from .conftest import Harness, make_settings, open_harness
+from ...conftest import Harness, make_settings, open_harness
 
-FIXTURES = Path(__file__).parents[3] / "packages" / "plc" / "tests" / "fixtures"
+FIXTURES = Path(__file__).parents[5] / "packages" / "plc" / "tests" / "fixtures"
 
 
 @dataclass

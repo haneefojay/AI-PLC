@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .conftest import Harness
+from ...conftest import Harness
 
 
 def test_create_get_and_update_a_project(harness: Harness) -> None:
@@ -83,7 +83,7 @@ def test_bad_cursor_and_limit_are_rejected(harness: Harness) -> None:
 
 
 def test_every_member_can_work_on_projects(harness: Harness) -> None:
-    from .test_organizations import create_team, join
+    from ..organizations.test_organizations import create_team, join
 
     ada = harness.user("ada@example.com")
     org = create_team(ada)["id"]

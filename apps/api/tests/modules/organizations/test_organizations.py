@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from .conftest import Harness
+from ...conftest import Harness
 
 
 def create_team(client: TestClient, name: str = "Water Works") -> dict[str, Any]:

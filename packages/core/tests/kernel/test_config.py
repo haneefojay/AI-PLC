@@ -32,7 +32,7 @@ def test_env_example_loads(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every value in `.env.example` must parse, so a fresh copy of it works as `.env`."""
     for name in ("AIPLC_ENV", "AIPLC_API_CORS_ORIGINS", "AIPLC_PLC_RUNTIME_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
-    example = Path(__file__).resolve().parents[3] / ".env.example"
+    example = Path(__file__).resolve().parents[4] / ".env.example"
     settings = Settings(_env_file=example)  # type: ignore[call-arg]
     assert settings.api_cors_origins == ["http://localhost:3000"]
     assert settings.plc_runtime_password is None
@@ -117,4 +117,4 @@ def test_blank_secrets_key_and_smtp_credentials_are_unset(monkeypatch: pytest.Mo
 def test_the_repository_env_file_is_found_from_any_directory() -> None:
     from aiplc_core.kernel.config import _REPO_ENV_FILE  # pyright: ignore[reportPrivateUsage]
 
-    assert Path(__file__).resolve().parents[3] / ".env" == _REPO_ENV_FILE
+    assert Path(__file__).resolve().parents[4] / ".env" == _REPO_ENV_FILE
