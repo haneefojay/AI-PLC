@@ -2,7 +2,7 @@
 # docs/guides/development.md, so the Makefile is optional.
 
 .PHONY: help setup services services-down migrate seed api worker run-worker web lint lint-imports format typecheck test e2e openapi contracts check \
-	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration
+	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-runs
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
 COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
@@ -95,8 +95,11 @@ plc-up: plc-certs  ## Start OpenPLC Runtime v4 (compose profile plc)
 plc-down:        ## Stop OpenPLC Runtime v4
 	docker compose --profile plc stop openplc-runtime
 
-integration:     ## Run the Docker integration tests (needs compiler-image, sandbox-image and plc-up)
-	uv run pytest -m integration
+integration:     ## Run the PLC toolchain integration tests (needs compiler-image and plc-up)
+	uv run pytest -m integration --ignore=apps/api/tests/modules/runs/integration
+
+integration-runs: ## Run the run sandbox integration tests (needs services, compiler-image, sandbox-image)
+	uv run pytest -m integration apps/api/tests/modules/runs/integration
 
 check: lint typecheck test  ## Everything CI runs
 	uv run python -m aiplc_api.export_openapi --check
