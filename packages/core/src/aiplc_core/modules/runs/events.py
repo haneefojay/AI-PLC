@@ -67,10 +67,14 @@ class Outbox:
             try:
                 await redis.publish(channel(run_id), json.dumps(event, separators=(",", ":")))  # pyright: ignore[reportUnknownMemberType]
             except Exception as exc:  # stored already: a reconnecting client replays it
-                log.warning("run_events.publish_failed", run_id=str(run_id), error=type(exc).__name__)
+                log.warning(
+                    "run_events.publish_failed", run_id=str(run_id), error=type(exc).__name__
+                )
 
 
-def stage(run_id: uuid.UUID, seq: int, type_: EventType, data: dict[str, Any], ts: datetime) -> RunEvent:
+def stage(
+    run_id: uuid.UUID, seq: int, type_: EventType, data: dict[str, Any], ts: datetime
+) -> RunEvent:
     return RunEvent(run_id=run_id, seq=seq, type=type_.value, ts=ts, data=data)
 
 

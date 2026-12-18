@@ -21,7 +21,7 @@ configure_logging(settings.log_level, json=settings.is_production)
 log = get_logger("aiplc.worker")
 
 kernel = build_kernel(settings)
-register_jobs(kernel.queue, kernel.run_queue)
+register_jobs(kernel.queue, kernel.run_queue, settings=settings)
 # The modules' services, with their hooks wired; jobs that need them read them from here.
 modules = build_modules(kernel)
 queue = kernel.queue

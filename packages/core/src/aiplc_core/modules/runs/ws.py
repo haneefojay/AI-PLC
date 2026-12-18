@@ -68,7 +68,9 @@ async def _reject(websocket: WebSocket, reject: _Reject) -> None:
         await websocket.close(code=CLOSE_CODES[reject.code])
 
 
-async def _authorize(websocket: WebSocket, run_id_text: str, after_seq_text: str | None) -> tuple[uuid.UUID, int]:
+async def _authorize(
+    websocket: WebSocket, run_id_text: str, after_seq_text: str | None
+) -> tuple[uuid.UUID, int]:
     kernel: Kernel = websocket.app.state.kernel
     settings = kernel.settings
     origin = websocket.headers.get("origin")
@@ -112,7 +114,9 @@ async def _authorize(websocket: WebSocket, run_id_text: str, after_seq_text: str
 
 
 class _Stream:
-    def __init__(self, websocket: WebSocket, kernel: Kernel, run_id: uuid.UUID, after_seq: int) -> None:
+    def __init__(
+        self, websocket: WebSocket, kernel: Kernel, run_id: uuid.UUID, after_seq: int
+    ) -> None:
         self.websocket = websocket
         self.kernel = kernel
         self.run_id = run_id

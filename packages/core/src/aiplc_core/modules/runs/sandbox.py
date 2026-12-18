@@ -168,6 +168,9 @@ class SandboxPair:
             raise SandboxError("The sandbox driver sent a line that is too long.") from exc
 
 
+_PS_FORMAT = f'{{{{.ID}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Label "{LABEL_WORKER}"}}}}'
+
+
 class SandboxManager:
     def __init__(self, config: SandboxConfig) -> None:
         self._config = config
@@ -176,7 +179,7 @@ class SandboxManager:
     def config(self) -> SandboxConfig:
         return self._config
 
-    async def _docker(self, *args: str, timeout: float = 30.0) -> tuple[int, str, str]:
+    async def _docker(self, *args: str, limit_seconds: float = 30.0) -> tuple[int, str, str]:
         process = await asyncio.create_subprocess_exec(
             self._config.docker_binary,
             *args,
@@ -185,7 +188,7 @@ class SandboxManager:
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            out, err = await asyncio.wait_for(process.communicate(), timeout)
+            out, err = await asyncio.wait_for(process.communicate(), limit_seconds)
         except TimeoutError:
             with contextlib.suppress(ProcessLookupError):
                 process.kill()
@@ -206,7 +209,7 @@ class SandboxManager:
             "--name", f"{name}-driver",
             "--network", "none",
             *_hardening(labels),
-            *_tmpfs("/tmp", 16),
+            *_tmpfs("/tmp", 16),  # noqa: S108 - a tmpfs inside the container
             "--memory", f"{cfg.driver_memory_mb}m", "--memory-swap", f"{cfg.driver_memory_mb}m",
             "--cpus", cpus, "--pids-limit", "64",
             cfg.driver_image,
@@ -226,16 +229,17 @@ class SandboxManager:
                 *_hardening(labels),
                 *_tmpfs("/sandbox", 192, exec_=True),
                 *_tmpfs("/run", 16),
-                *_tmpfs("/tmp", 64),
+                *_tmpfs("/tmp", 64),  # noqa: S108 - a tmpfs inside the container
                 "-e", "HOME=/tmp",
                 "-e", "PYTHONDONTWRITEBYTECODE=1",
                 "-e", f"AIPLC_TLS_CERT={tls.cert_pem}",
                 "-e", f"AIPLC_TLS_KEY={tls.key_pem}",
-                "--memory", f"{cfg.runtime_memory_mb}m", "--memory-swap", f"{cfg.runtime_memory_mb}m",
+                "--memory", f"{cfg.runtime_memory_mb}m",
+                "--memory-swap", f"{cfg.runtime_memory_mb}m",
                 "--cpus", cpus, "--pids-limit", "256",
                 "--entrypoint", "sh",
                 cfg.runtime_image, "-c", RUNTIME_ENTRY,
-                timeout=cfg.start_timeout_seconds,
+                limit_seconds=cfg.start_timeout_seconds,
             )  # fmt: skip
             if code != 0:
                 raise SandboxError(f"The runtime container did not start: {err.strip()[:300]}")
@@ -275,7 +279,7 @@ class SandboxManager:
     async def teardown(self, pair: SandboxPair) -> None:
         """Remove both containers. Safe to call more than once; never raises."""
         try:
-            await self._docker("rm", "-f", pair.runtime_name, pair.driver_name, timeout=30)
+            await self._docker("rm", "-f", pair.runtime_name, pair.driver_name, limit_seconds=30)
         except Exception as exc:
             log.error("sandbox.teardown_failed", name=pair.name, error=type(exc).__name__)
         stdin = pair.driver.stdin
@@ -297,7 +301,7 @@ class SandboxManager:
         code, out, err = await self._docker(
             "ps", "-a",
             "--filter", f"label={LABEL_RUN}",
-            "--format", f'{{{{.ID}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Label "{LABEL_WORKER}"}}}}',
+            "--format", _PS_FORMAT,
         )  # fmt: skip
         if code != 0:
             raise SandboxError(f"docker ps failed: {err.strip()[:300]}")

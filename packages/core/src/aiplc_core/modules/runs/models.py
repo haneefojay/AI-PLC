@@ -181,21 +181,21 @@ class Run(IdMixin, Base):
         ),
         CheckConstraint(_check_in("status", RunStatus), name="status"),
         CheckConstraint(_check_in("mode", RunMode), name="mode"),
+        # COALESCE: a NULL category must not slip through ``IN (...)`` as "unknown".
         CheckConstraint(
-            "(status IN ('queued', 'compiling', 'simulating', 'evaluating', 'passed')"
+            "COALESCE((status IN ('queued', 'compiling', 'simulating', 'evaluating', 'passed')"
             " AND failure_category IS NULL)"
             " OR (status = 'failed' AND failure_category IN ('compile_error', 'assertions_failed'))"
             " OR (status = 'cancelled' AND failure_category = 'cancelled')"
             " OR (status = 'timed_out' AND failure_category = 'time_limit')"
             " OR (status = 'error' AND failure_category IN ('sandbox_error', 'runtime_error',"
-            " 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal'))",
+            " 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal')),"
+            " false)",
             name="failure_category",
         ),
         CheckConstraint("seed BETWEEN 0 AND 2147483647", name="seed"),
         CheckConstraint("time_limit_seconds > 0", name="time_limit"),
-        CheckConstraint(
-            "scenarios_done BETWEEN 0 AND scenarios_total", name="scenarios_done"
-        ),
+        CheckConstraint("scenarios_done BETWEEN 0 AND scenarios_total", name="scenarios_done"),
         CheckConstraint("last_event_seq >= 0", name="last_event_seq"),
     )
 
@@ -265,7 +265,12 @@ class RunScenario(IdMixin, Base):
 class AssertionResultRow(IdMixin, Base):
     __tablename__ = "assertion_results"
     __table_args__ = (
-        Index("uq_assertion_results_scenario_assertion", "run_scenario_id", "assertion_id", unique=True),
+        Index(
+            "uq_assertion_results_scenario_assertion",
+            "run_scenario_id",
+            "assertion_id",
+            unique=True,
+        ),
         Index("ix_assertion_results_run", "run_id"),
         CheckConstraint("status IN ('passed', 'failed')", name="status"),
     )

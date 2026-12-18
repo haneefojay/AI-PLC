@@ -262,7 +262,7 @@ def upgrade() -> None:
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.CheckConstraint(
-            "(status IN ('queued', 'compiling', 'simulating', 'evaluating', 'passed') AND failure_category IS NULL) OR (status = 'failed' AND failure_category IN ('compile_error', 'assertions_failed')) OR (status = 'cancelled' AND failure_category = 'cancelled') OR (status = 'timed_out' AND failure_category = 'time_limit') OR (status = 'error' AND failure_category IN ('sandbox_error', 'runtime_error', 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal'))",
+            "COALESCE(((status IN ('queued', 'compiling', 'simulating', 'evaluating', 'passed') AND failure_category IS NULL) OR (status = 'failed' AND failure_category IN ('compile_error', 'assertions_failed')) OR (status = 'cancelled' AND failure_category = 'cancelled') OR (status = 'timed_out' AND failure_category = 'time_limit') OR (status = 'error' AND failure_category IN ('sandbox_error', 'runtime_error', 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal'))), false)",
             name=op.f("ck_runs_failure_category"),
         ),
         sa.CheckConstraint("mode IN ('manual')", name=op.f("ck_runs_mode")),

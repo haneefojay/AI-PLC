@@ -176,6 +176,8 @@ class ExecutorConfig:
     heartbeat_seconds: float = 15.0
     cancel_poll_seconds: float = 2.0
     shutdown_grace_seconds: float = 20.0
+    #: The driver's Modbus port inside the sandbox (loopback; tests pick a free one).
+    modbus_port: int = SANDBOX_MODBUS_PORT
 
 
 class RunExecutor:
@@ -231,7 +233,9 @@ class RunExecutor:
 
     async def execute(self, run_id: uuid.UUID) -> None:
         worker = self._config.worker_id
-        run = await self._tx(lambda db, outbox: self._runs.claim(db, outbox, run_id, worker_id=worker))
+        run = await self._tx(
+            lambda db, outbox: self._runs.claim(db, outbox, run_id, worker_id=worker)
+        )
         if run is None:
             log.info("run.dropped", run_id=str(run_id), reason="not_queued")
             return
@@ -355,7 +359,10 @@ class RunExecutor:
             "ok": compile_result.ok,
             "diagnostics": [d.model_dump(mode="json") for d in compile_result.diagnostics],
         }
-        compiler = {"name": compile_result.compiler.name, "version": compile_result.compiler.version}
+        compiler = {
+            "name": compile_result.compiler.name,
+            "version": compile_result.compiler.version,
+        }
         worker = self._config.worker_id
 
         async def save(db: AsyncSession, outbox: Outbox) -> None:
@@ -381,7 +388,9 @@ class RunExecutor:
             if await self._runs.cancel_requested(db, run_id):
                 raise RunEnded(RunStatus.CANCELLED, FailureCategory.CANCELLED)
 
-    def _job(self, run: Run, plant: Plant, source: str, compiled: CompiledProgram, pair: Sandbox) -> Job:
+    def _job(
+        self, run: Run, plant: Plant, source: str, compiled: CompiledProgram, pair: Sandbox
+    ) -> Job:
         identity = compiled.result.compiler
         return Job.model_validate(
             {
@@ -403,7 +412,7 @@ class RunExecutor:
                     "ca_pem": pair.tls.cert_pem,
                     "image": self._config.runtime_image,
                 },
-                "modbus_port": SANDBOX_MODBUS_PORT,
+                "modbus_port": self._config.modbus_port,
                 "live": {
                     "sample_every_steps": sample_every_steps(plant.spec.timing.step_ms),
                     "chunk_ms": LIVE_CHUNK_MS,
@@ -421,14 +430,18 @@ class RunExecutor:
         progress: _Progress,
     ) -> None:
         try:
-            await pair.send(dump_line(self._job(run, plant, source, compiled, pair), limit=MAX_INBOUND_LINE))
+            await pair.send(
+                dump_line(self._job(run, plant, source, compiled, pair), limit=MAX_INBOUND_LINE)
+            )
         except (ProtocolError, SandboxError, OSError) as exc:
             raise _error(FailureCategory.SANDBOX_ERROR, f"job: {exc}") from exc
 
         reader = asyncio.create_task(self._read_driver(run, plant, pair, progress))
         cancel_watch = asyncio.create_task(self._watch_cancel(run.id))
         try:
-            done, _ = await asyncio.wait({reader, cancel_watch}, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(
+                {reader, cancel_watch}, return_when=asyncio.FIRST_COMPLETED
+            )
             if cancel_watch in done and not reader.done():
                 # A member cancelled: ask the driver to stop, then end the run cancelled.
                 with contextlib.suppress(Exception):
@@ -480,8 +493,12 @@ class RunExecutor:
                     raise _error(FailureCategory.TRACE_INVALID, "scenario out of order")
                 current, chunks, received = message.scenario, [], 0
 
-                async def started(db: AsyncSession, outbox: Outbox, m: ScenarioStarted = message) -> None:
-                    await self._runs.update_progress(db, run.id, worker_id=worker, current_scenario=m.scenario)
+                async def started(
+                    db: AsyncSession, outbox: Outbox, m: ScenarioStarted = message
+                ) -> None:
+                    await self._runs.update_progress(
+                        db, run.id, worker_id=worker, current_scenario=m.scenario
+                    )
                     data = m.model_dump(mode="json", exclude={"v", "type"})
                     await events.append(db, outbox, run.id, [(EventType.SCENARIO_STARTED, data)])
 
@@ -501,7 +518,9 @@ class RunExecutor:
             elif isinstance(message, TraceEnd):
                 if message.scenario != current or message.chunks != len(chunks):
                     raise _error(FailureCategory.TRACE_INVALID, "trace end does not match")
-                judged = self._check_trace(run, plant, message, "".join(chunks), len(progress.judged))
+                judged = self._check_trace(
+                    run, plant, message, "".join(chunks), len(progress.judged)
+                )
                 progress.judged.append(judged)
                 current, chunks = None, []
                 await self._publish_results(run, judged)
@@ -554,19 +573,28 @@ class RunExecutor:
                 EventType.ASSERTION_RESULT,
                 {
                     "scenario": judged.scenario,
-                    **result.model_dump(mode="json", include={"id", "fixed", "status", "checks", "failures"}),
+                    **result.model_dump(
+                        mode="json", include={"id", "fixed", "status", "checks", "failures"}
+                    ),
                 },
             )
             for result in judged.trace.assertions
         ]
         items.append(
-            (EventType.SCENARIO_FINISHED, {"scenario": judged.scenario, "outcome": judged.trace.outcome})
+            (
+                EventType.SCENARIO_FINISHED,
+                {"scenario": judged.scenario, "outcome": judged.trace.outcome},
+            )
         )
         worker = self._config.worker_id
 
         async def work(db: AsyncSession, outbox: Outbox) -> None:
             await self._runs.update_progress(
-                db, run.id, worker_id=worker, scenarios_done=judged.position + 1, current_scenario=None
+                db,
+                run.id,
+                worker_id=worker,
+                scenarios_done=judged.position + 1,
+                current_scenario=None,
             )
             await events.append(db, outbox, run.id, items)
 
@@ -574,17 +602,12 @@ class RunExecutor:
 
     # --- storing ------------------------------------------------------------------------------
 
-    def _add_results(self, db: AsyncSession, run: Run, progress: _Progress) -> None:
+    async def _add_results(self, db: AsyncSession, run: Run, progress: _Progress) -> None:
+        """Insert scenarios, then their traces and assertion results (foreign key order)."""
+        rows: list[tuple[_Judged, RunScenario]] = []
         for judged in progress.judged:
             trace = judged.trace
             planned = run.plan["scenarios"][judged.position]
-            sha = self._traces.save(
-                db,
-                run_id=run.id,
-                organization_id=run.organization_id,
-                scenario_id=judged.scenario,
-                canonical_text=judged.canonical,
-            )
             row = RunScenario(
                 id=uuid.uuid4(),
                 run_id=run.id,
@@ -594,13 +617,23 @@ class RunExecutor:
                 description=planned["description"],
                 faults=list(trace.faults),
                 outcome=trace.outcome,
-                trace_sha256=sha,
+                trace_sha256=judged.sha256,
                 assertions_checked=len(trace.assertions),
                 assertions_failed=sum(1 for r in trace.assertions if r.status == "failed"),
                 duration_ms=trace.duration_ms,
             )
             db.add(row)
-            for position, result in enumerate(trace.assertions):
+            rows.append((judged, row))
+        await db.flush()
+        for judged, row in rows:
+            self._traces.save(
+                db,
+                run_id=run.id,
+                organization_id=run.organization_id,
+                scenario_id=judged.scenario,
+                canonical_text=judged.canonical,
+            )
+            for position, result in enumerate(judged.trace.assertions):
                 db.add(
                     AssertionResultRow(
                         run_id=run.id,
@@ -616,7 +649,9 @@ class RunExecutor:
                     )
                 )
 
-    async def _provenance(self, db: AsyncSession, run: Run, plant: Plant, progress: _Progress) -> dict[str, Any]:
+    async def _provenance(
+        self, db: AsyncSession, run: Run, plant: Plant, progress: _Progress
+    ) -> dict[str, Any]:
         current = await self._runs.get_any(db, run.id)
         provenance = dict(current.provenance) if current else dict(run.provenance)
         if self._resolved_sandbox_image is None:
@@ -647,7 +682,9 @@ class RunExecutor:
         worker = self._config.worker_id
         await self._raise_if_cancelled(run.id)
         if not await self._tx(
-            lambda db, outbox: self._runs.advance(db, outbox, run.id, RunStatus.EVALUATING, worker_id=worker)
+            lambda db, outbox: self._runs.advance(
+                db, outbox, run.id, RunStatus.EVALUATING, worker_id=worker
+            )
         ):
             await self._raise_if_cancelled(run.id)
             raise _error(FailureCategory.INTERNAL, "the run left simulating unexpectedly")
@@ -656,7 +693,7 @@ class RunExecutor:
         category = None if passed else FailureCategory.ASSERTIONS_FAILED
 
         async def work(db: AsyncSession, outbox: Outbox) -> None:
-            self._add_results(db, run, progress)
+            await self._add_results(db, run, progress)
             await db.flush()
             ok = await self._runs.finish(
                 db,
@@ -689,7 +726,7 @@ class RunExecutor:
 
         async def work(db: AsyncSession, outbox: Outbox) -> bool:
             if ended.status is not RunStatus.FAILED:
-                self._add_results(db, run, progress)
+                await self._add_results(db, run, progress)
                 await db.flush()
             return await self._runs.finish(
                 db,

@@ -95,7 +95,9 @@ def run_out(run: Run, queue_position: int | None = None) -> RunOut:
 @programs_router.post(
     "/projects/{project_id}/programs",
     status_code=status.HTTP_201_CREATED,
-    responses={200: {"model": ProgramVersionOut, "description": "Same source as the latest version"}}
+    responses={
+        200: {"model": ProgramVersionOut, "description": "Same source as the latest version"}
+    }
     | responses_for(401, 403, 404, 409, 422),
 )
 async def save_program(
@@ -175,9 +177,7 @@ async def create_run(
     uow: UowDep,
     meta: MetaDep,
     kernel: KernelDep,
-    idempotency_key: Annotated[
-        str | None, Header(alias=idempotency.HEADER, max_length=256)
-    ] = None,
+    idempotency_key: Annotated[str | None, Header(alias=idempotency.HEADER, max_length=256)] = None,
 ) -> Any:
     if org.user.email_verified_at is None:
         raise EmailNotVerifiedError()

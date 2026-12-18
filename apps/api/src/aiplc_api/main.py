@@ -65,8 +65,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         await kernel.shutdown()
 
 
-def create_app(settings: Settings | None = None, *, queue: TaskiqJobQueue | None = None) -> FastAPI:
-    """Build the API application. ``queue`` replaces the Redis job queue (tests)."""
+def create_app(
+    settings: Settings | None = None,
+    *,
+    queue: TaskiqJobQueue | None = None,
+    run_queue: TaskiqJobQueue | None = None,
+) -> FastAPI:
+    """Build the API application. ``queue`` and ``run_queue`` replace the Redis queues (tests;
+    without ``run_queue``, runs go to ``queue``)."""
     settings = settings or get_settings()
     configure_logging(settings.log_level, json=settings.is_production)
 
@@ -81,9 +87,9 @@ def create_app(settings: Settings | None = None, *, queue: TaskiqJobQueue | None
     install_error_handlers(app)
     app.state.settings = settings
     # Connections open lazily, so building the kernel needs neither Postgres nor Redis.
-    kernel = build_kernel(settings, queue=queue)
+    kernel = build_kernel(settings, queue=queue, run_queue=run_queue)
     if queue is None:
-        register_jobs(kernel.queue, kernel.run_queue)
+        register_jobs(kernel.queue, kernel.run_queue, settings=settings)
     app.state.kernel = kernel
     app.state.modules = build_modules(kernel)
     app.add_middleware(

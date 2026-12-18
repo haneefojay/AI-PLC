@@ -77,8 +77,16 @@ class ReportService:
             "failure_category": run.failure_category,
             "verification_level": VERIFICATION_LEVEL,
             "draft_label": DRAFT_LABEL,
-            "program": {"id": str(program.id), "version": program.version, "sha256": program.sha256},
-            "plant": {"id": run.plant_id, "name": run.plan["plant_name"], "version": run.plant_version},
+            "program": {
+                "id": str(program.id),
+                "version": program.version,
+                "sha256": program.sha256,
+            },
+            "plant": {
+                "id": run.plant_id,
+                "name": run.plan["plant_name"],
+                "version": run.plant_version,
+            },
             "summary": {
                 "scenarios_total": run.scenarios_total,
                 "scenarios_passed": sum(1 for s in ran if s["outcome"] == "passed"),
@@ -94,7 +102,9 @@ class ReportService:
             },
             "scenarios": scenarios,
             "provenance": run.provenance,
-            "error": {"message": run.error_message or "The run did not finish."} if show_error else None,
+            "error": {"message": run.error_message or "The run did not finish."}
+            if show_error
+            else None,
             "created_at": _time(run.created_at),
             "started_at": _time(run.started_at),
             "finished_at": _time(run.finished_at),

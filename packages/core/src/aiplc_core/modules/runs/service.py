@@ -255,13 +255,20 @@ class RunService:
                 "You already have the maximum number of runs in progress. Wait for one to finish.",
                 retry_after_seconds=CONCURRENT_RETRY_SECONDS,
                 details=[
-                    {"quota": "concurrent_runs", "limit": concurrent, "used": active, "resets_at": None}
+                    {
+                        "quota": "concurrent_runs",
+                        "limit": concurrent,
+                        "used": active,
+                        "resets_at": None,
+                    }
                 ],
             )
         daily = await self._usage.limit_for(
             db, UsageKey.RUNS_DAILY, user_id=user_id, organization_id=organization_id
         )
-        consumed = await self._usage.consume(db, UsageKey.RUNS_DAILY, subject_id=user_id, limit=daily)
+        consumed = await self._usage.consume(
+            db, UsageKey.RUNS_DAILY, subject_id=user_id, limit=daily
+        )
         if not consumed.ok:
             resets_at = next_reset(consumed.day)
             raise RateLimitedError(
@@ -324,7 +331,11 @@ class RunService:
             meta,
             actor_user_id=user_id,
             organization_id=organization_id,
-            details={"run_id": str(run.id), "program_sha256": run.program_sha256, "plant": run.plant_id},
+            details={
+                "run_id": str(run.id),
+                "program_sha256": run.program_sha256,
+                "plant": run.plant_id,
+            },
         )
         await db.flush()
         await db.refresh(run)
@@ -430,7 +441,9 @@ class RunService:
         if status not in TERMINAL:
             raise ValueError(f"{status} is not terminal")
         allowed = CATEGORIES[status]
-        if (category is None) != (not allowed) or (category is not None and category not in allowed):
+        if (category is None) != (not allowed) or (
+            category is not None and category not in allowed
+        ):
             raise ValueError(f"{status} cannot end with category {category}")
         stmt = (
             update(Run)
@@ -461,7 +474,10 @@ class RunService:
                 (EventType.STAGE_CHANGED, {"status": status.value}),
                 (
                     EventType.COMPLETED,
-                    {"status": status.value, "failure_category": category.value if category else None},
+                    {
+                        "status": status.value,
+                        "failure_category": category.value if category else None,
+                    },
                 ),
             ],
         )
@@ -494,7 +510,9 @@ class RunService:
         )
         return list(rows)
 
-    async def statuses(self, db: AsyncSession, run_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str | None]]:
+    async def statuses(
+        self, db: AsyncSession, run_ids: Iterable[uuid.UUID]
+    ) -> dict[uuid.UUID, tuple[str, str | None]]:
         ids = list(run_ids)
         if not ids:
             return {}

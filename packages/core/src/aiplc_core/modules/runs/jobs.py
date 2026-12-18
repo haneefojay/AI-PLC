@@ -8,20 +8,23 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.jobs import JobSpec, TaskiqJobQueue
-from aiplc_core.modules.runs.executor import RunExecutor
 from aiplc_core.modules.runs.service import EXECUTE_JOB
 
 #: Taskiq's own time limit sits past the run's, so the executor always ends the run itself.
 JOB_TIMEOUT_MARGIN_SECONDS = 120
 
 
+class Executor(Protocol):
+    async def execute(self, run_id: uuid.UUID) -> None: ...
+
+
 @dataclass(frozen=True)
 class RunJobContext:
-    executor: RunExecutor
+    executor: Executor
 
 
 def execute_spec(settings: Settings) -> JobSpec:
