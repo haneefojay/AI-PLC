@@ -1,0 +1,95 @@
+"use client";
+
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect } from "react";
+
+import { meKey, meQuery, signOutRequest } from "@/lib/api/auth";
+import { isProtectedPath, SIGN_IN_PATH, signInUrl } from "@/lib/session/routes";
+
+import { broadcastSession, clearClientState, subscribeSession } from "./client-state";
+
+/** The signed-in user (`GET /v1/me`): `null` when signed out, `undefined` while loading. */
+export function useMe() {
+  return useQuery(meQuery);
+}
+
+function currentPathAndQuery(): string {
+  return `${window.location.pathname}${window.location.search}`;
+}
+
+/**
+ * Leave the page with a full navigation, so nothing of the previous session survives in memory.
+ * Replaced in tests.
+ */
+export const navigation = {
+  assign(url: string) {
+    window.location.assign(url);
+  },
+};
+
+let handlingUnauthorized = false;
+
+/**
+ * Any call answered `401 unauthorized` (docs/specs/auth.md §12.1): clear client state, tell the
+ * API to clear the stale cookie (so the proxy stops treating the browser as signed in), and send
+ * the user to sign in, back to where they were. On a public page, only the state is cleared.
+ */
+export function handleUnauthorized(queryClient: QueryClient): void {
+  if (handlingUnauthorized) return;
+  const path = window.location.pathname;
+  if (!isProtectedPath(path)) {
+    clearClientState(queryClient);
+    queryClient.setQueryData(meKey, null);
+    return;
+  }
+  handlingUnauthorized = true;
+  clearClientState(queryClient);
+  void signOutRequest()
+    .catch(() => {})
+    .finally(() => navigation.assign(signInUrl(currentPathAndQuery(), "expired")));
+}
+
+/** For tests: forget that a 401 is being handled. */
+export function resetUnauthorizedHandling(): void {
+  handlingUnauthorized = false;
+}
+
+/**
+ * Sign out (docs/specs/auth.md §12.2): revoke on the server, then, whatever the answer, clear
+ * client state, tell the other tabs and go to sign-in.
+ */
+export function useSignOut() {
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    try {
+      await signOutRequest();
+    } catch {
+      // Offline or failed: the local state is cleared anyway; the session ends at its timeout.
+    }
+    clearClientState(queryClient);
+    broadcastSession({ type: "signed-out" });
+    navigation.assign(SIGN_IN_PATH);
+  }, [queryClient]);
+}
+
+/** Follows sign-in and sign-out in the app's other tabs. */
+export function SessionEvents() {
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      subscribeSession((message) => {
+        if (message.type === "signed-in") {
+          void queryClient.invalidateQueries({ queryKey: meKey });
+          return;
+        }
+        clearClientState(queryClient);
+        if (isProtectedPath(window.location.pathname)) {
+          navigation.assign(signInUrl(currentPathAndQuery()));
+        } else {
+          queryClient.setQueryData(meKey, null);
+        }
+      }),
+    [queryClient],
+  );
+  return null;
+}

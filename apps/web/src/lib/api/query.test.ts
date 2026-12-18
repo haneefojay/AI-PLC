@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "./errors";
-import { MAX_RETRIES, createQueryClient, retryDelay, shouldRetry } from "./query";
+import { MAX_RETRIES, createQueryClient, isUnauthorized, retryDelay, shouldRetry } from "./query";
 
 function apiError(status: number | null, retryable: boolean) {
   return new ApiError({ code: "x", message: "m", status, retryable, requestId: null });
@@ -36,5 +36,52 @@ describe("createQueryClient", () => {
     const defaults = createQueryClient().getDefaultOptions();
     expect(defaults.queries?.retry).toBe(shouldRetry);
     expect(defaults.mutations?.retry).toBe(false);
+  });
+});
+
+describe("the 401 handler", () => {
+  const unauthorized = new ApiError({
+    code: "unauthorized",
+    message: "Sign in to continue.",
+    status: 401,
+    retryable: false,
+    requestId: null,
+  });
+
+  it("recognises only 401 unauthorized (not invalid_credentials)", () => {
+    expect(isUnauthorized(unauthorized)).toBe(true);
+    const wrongPassword = new ApiError({
+      code: "invalid_credentials",
+      message: "Email or password is incorrect.",
+      status: 401,
+      retryable: false,
+      requestId: null,
+    });
+    expect(isUnauthorized(wrongPassword)).toBe(false);
+    expect(isUnauthorized(new Error("x"))).toBe(false);
+  });
+
+  it("is called when a query or a mutation fails with 401 unauthorized", async () => {
+    const onUnauthorized = vi.fn();
+    const client = createQueryClient({ onUnauthorized });
+    await client
+      .fetchQuery({ queryKey: ["x"], queryFn: () => Promise.reject(unauthorized) })
+      .catch(() => {});
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    await client
+      .getMutationCache()
+      .build(client, { mutationFn: () => Promise.reject(unauthorized) })
+      .execute(undefined)
+      .catch(() => {});
+    expect(onUnauthorized).toHaveBeenCalledTimes(2);
+  });
+
+  it("is not called for other errors", async () => {
+    const onUnauthorized = vi.fn();
+    const client = createQueryClient({ onUnauthorized });
+    await client
+      .fetchQuery({ queryKey: ["y"], queryFn: () => Promise.reject(apiError(404, false)) })
+      .catch(() => {});
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });

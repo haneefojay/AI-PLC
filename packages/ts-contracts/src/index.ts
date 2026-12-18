@@ -50,3 +50,27 @@ export type FaultEvent = Schemas["FaultEvent"];
 export type AssertionResult = Schemas["AssertionResult"];
 export type TraceFailure = Schemas["TraceFailure"];
 export type Provenance = Schemas["Provenance"];
+
+/** `auth.v1` (docs/specs/auth.md). */
+export type Me = Schemas["Me"];
+export type UserInfo = Schemas["UserInfo"];
+export type MembershipInfo = Schemas["MembershipInfo"];
+export type OrganizationRef = Schemas["OrganizationRef"];
+export type Role = Schemas["Role"];
+export type SignInResponse = Schemas["SignInResponse"];
+export type SessionInfo = Schemas["SessionInfo"];
+export type MfaStatus = Schemas["MfaStatus"];
+export type TotpSetupResponse = Schemas["TotpSetupResponse"];
+export type RecoveryCodes = Schemas["RecoveryCodes"];
+
+/** `organizations.v1` (docs/specs/organizations.md). */
+export type Organization = Schemas["OrganizationOut"];
+export type Member = Schemas["MemberOut"];
+export type MemberPage = Schemas["MemberPage"];
+export type Invitation = Schemas["InvitationOut"];
+export type InvitationPage = Schemas["InvitationPage"];
+
+/** `projects.v1` (docs/specs/projects.md). */
+export type Project = Schemas["ProjectOut"];
+export type ProjectPage = Schemas["ProjectPage"];
+export type ProjectStatus = Schemas["ProjectStatus"];

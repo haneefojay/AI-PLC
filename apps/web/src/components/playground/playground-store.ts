@@ -134,6 +134,24 @@ function write(next: PlaygroundState): void {
   listeners.forEach((listener) => listener());
 }
 
+/** Whether the playground holds the user's own work (a scratch file), for the sign-out prompt. */
+export function hasPlaygroundDraft(): boolean {
+  return snapshot().scratch !== null;
+}
+
+/** Remove the playground's documents from this browser (sign-out, docs/specs/auth.md §12.2). */
+export function clearPlaygroundStorage(): void {
+  try {
+    localStorage.removeItem(PLAYGROUND_STORAGE_KEY);
+  } catch {
+    // Storage blocked: the state lived in memory only.
+  }
+  memoryState = null;
+  cachedRaw = undefined;
+  cachedState = EMPTY_PLAYGROUND;
+  listeners.forEach((listener) => listener());
+}
+
 /**
  * The playground's open document and scratch file, saved to localStorage on every change so a
  * reload or going offline loses nothing (design spec §6).

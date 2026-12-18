@@ -8,7 +8,7 @@ export {
   type ClientErrorCode,
 } from "./errors";
 export { healthQuery, HEALTH_POLL_MS } from "./health";
-export { createQueryClient, retryDelay, shouldRetry } from "./query";
+export { createQueryClient, isUnauthorized, retryDelay, shouldRetry } from "./query";
 export { newRequestId } from "./request-id";
 export { apiBaseUrl, apiUrl } from "./url";
 export { compileSource, MAX_SOURCE_BYTES, sourceBytes, toolchainInfoQuery } from "./toolchain";
