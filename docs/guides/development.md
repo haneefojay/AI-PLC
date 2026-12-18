@@ -183,7 +183,7 @@ For a new module `<name>`:
 | No email arrives in Mailpit | Run `make worker`; check `AIPLC_SMTP_HOST`/`AIPLC_SMTP_PORT` |
 | A run stays `queued` | Start the run worker (`make worker` or `make run-worker`); its log says why it refused to start |
 | A run ends `error` / `sandbox_error` | `make sandbox-image`, pull the runtime image, and check Docker; the run's `log` events and the worker log give the reason |
-| `429 rate_limited` with `quota_exceeded` on `POST /v1/runs` | The concurrent or daily run quota: wait for the active run, or raise `AIPLC_RUNS_CONCURRENT_LIMIT` / `AIPLC_RUNS_DAILY_LIMIT` locally |
+| `429 rate_limited` with a `quota` detail on `POST /v1/runs` | The concurrent or daily run quota: wait for the active run, or raise `AIPLC_RUNS_CONCURRENT_LIMIT` / `AIPLC_RUNS_DAILY_LIMIT` locally |
 | Live end-to-end tests answer `429 rate_limited` after several local runs | Registration (10 an hour) and sign-in (30 per 10 minutes) are limited per IP (auth spec §9). Wait, or clear the local counters: `docker compose exec redis sh -c "redis-cli --scan --pattern 'aiplc:rl:*' \| xargs -r redis-cli del"` |
 | `/ready` answers `503` | Its `details` name the failing check: start Postgres or Redis |
 | `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |

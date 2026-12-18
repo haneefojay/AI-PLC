@@ -53,7 +53,7 @@ notes** are added when the phase closes.
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
-| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | IN PROGRESS |
+| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | NOT STARTED |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
@@ -1326,7 +1326,7 @@ of ADR-0017 is unchanged (correction note in the ADR). What changed:
 
 # B4 — Run Orchestration & Sandbox
 
-**Status:** IN PROGRESS (started 18 Dec on `feature/b4-run-orchestration`) · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (accepted 18 Dec), 0017 (restructure merged, PR #10), 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** COMPLETE (18 Dec, on `feature/b4-run-orchestration`) · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (accepted 18 Dec), 0017 (restructure merged, PR #10), 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.runs`, the first module allowed to use `projects`, `plants` and `toolchain` together.
 It also creates `aiplc_core.modules.usage` (limits and counters; ADR-0018), which `runs` calls; `usage` depends only on `audit` and the kernel.
@@ -1455,13 +1455,127 @@ Docker on the worker host; Redis; B1 images; B2 reference plants.
 ## Definition of Done
 
 1. [x] ADR-0016 written and accepted (ADR-0015 accepted in B3).
-2. [ ] Program versions immutable and content-hashed.
-3. [ ] Runs execute in sandboxes through the queue with the lifecycle enforced.
-4. [ ] Live events stream over WebSocket with replay; final view equals stored report.
-5. [ ] Reports include assertions, failing windows, scenarios, faults, provenance and the draft label.
-6. [ ] Quotas, idempotency, cancel and reapers work.
-7. [ ] Every index §5 row marked P4 passes in CI.
-8. [ ] Seed data: a demo project with a passed and a failed run.
+2. [x] Program versions immutable and content-hashed.
+3. [x] Runs execute in sandboxes through the queue with the lifecycle enforced.
+4. [x] Live events stream over WebSocket with replay; final view equals stored report.
+5. [x] Reports include assertions, failing windows, scenarios, faults, provenance and the draft label.
+6. [x] Quotas, idempotency, cancel and reapers work.
+7. [x] Every index §5 row marked P4 passes in CI (new `runs-integration` job; see the table below).
+8. [x] Seed data: a demo project with a passed and a failed run (queued by the seed, executed for
+   real by the run worker; see below).
+
+## Implementation notes (2026-12-18)
+
+- **Decisions taken with the developer (18 Dec), recorded in
+  [ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md).** One sandbox pair per run: a trusted
+  driver container (`aiplc/sandbox`: plant simulator and runtime adapter) with `--network none`,
+  and the untrusted pinned OpenPLC runtime joining its network namespace, so Modbus and REST go
+  over loopback and Modbus parsing is the one exposed surface. Traces in Postgres (gzip, SHA-256
+  of the canonical JSON checked on every read, immutable by trigger), for integrity rather than
+  hardware. Runs on their own stream (`aiplc:runs`) and their own run-worker process, the only
+  one with the Docker socket.
+- **Feasibility first (step 2.1, [spike](../spikes/b4-run-sandbox.md)).** The upstream runtime runs
+  non-root (uid 10001) with a read-only root filesystem: its start script needs root only to
+  check the plugin virtual environments, which are already in the image, so the sandbox runs the
+  script's last command itself after copying `/workdir` (without `venvs/`) to a tmpfs. Three
+  tmpfs mounts (`/sandbox` with `exec`, `/run`, `/tmp`). No rule was relaxed.
+- **Contracts.** [`runs.v1`](../specs/runs.md), [`run-events.v1`](../specs/run-events.md) and the
+  internal [sandbox protocol](../specs/sandbox-protocol.md), with JSON Schemas and positive and
+  negative examples; `api-conventions.md` §4 covers `Idempotency-Key` and §8 the WebSocket;
+  `runs.md` §5 gives `429 rate_limited` its quota `details` (`concurrent_runs`, `daily_runs`). The lifecycle text in `runs.md` §3 now names
+  `compiling → failed` (`compile_error`) and the stored-results rule the database enforces.
+  OpenAPI and `@aiplc/ts-contracts` are regenerated.
+- **Modules (ADR-0017, ADR-0018).** `aiplc_core.modules.usage` (limits with user and organisation
+  overrides read at check time, `set_limit`, atomic per-day counters; depends only on the kernel
+  and `audit`) and `aiplc_core.modules.runs` (program versions, runs, events, reports, traces,
+  the sandbox manager, the executor, maintenance, the API and the WebSocket). The kernel gained
+  `idempotency.py` (generic, keyed by scope, user and key, 24 h) and the run queue. Import-linter
+  now has 13 contracts, all kept: `runs` is the top layer, `usage` may import only `audit`, and
+  both have private contracts.
+- **Database (migration `0002`, reversible).** `program_versions`, `runs` (with its `plan`, the
+  scenarios fixed at creation), `run_events`, `run_scenarios`, `assertion_results`, `run_traces`,
+  `usage_limits`, `usage_counters`, `idempotency_records`. Triggers: program versions, scenarios,
+  assertion results, events and traces are immutable; `runs_guard` allows only the lifecycle's
+  transitions, freezes finished runs (except `created_by_user_id`), and refuses `passed`, or
+  `failed` / `assertions_failed`, unless every planned scenario and its trace are stored, with
+  every scenario passed for `passed` and at least one failed for `failed`. A CHECK ties
+  `failure_category` to the status.
+- **Worker.** `python -m aiplc_worker runs` (`make run-worker`; `make worker` starts both
+  workers): one run per process, no prefetch, the stream's idle timeout derived from the time
+  limit cap plus 300 s, and the worker refuses to start otherwise. The executor claims the run
+  with a conditional update (or acknowledges and drops the message), compiles in the existing
+  compiler container, starts the pair, re-judges every trace with the same evaluator and ends the
+  run `error` / `trace_invalid` on any disagreement, writes scenarios, results, traces, outcome
+  and provenance in one transaction, always tears the pair down, and only then acknowledges.
+  A heartbeat every 15 s; on SIGTERM the current run gets the grace period, then ends `error`
+  (`worker_shutdown`). Maintenance every minute: re-enqueue runs queued for more than 10 minutes,
+  expire runs whose worker stopped beating (`worker_lost`), remove labelled containers whose run
+  has finished or belongs to an earlier attempt, delete expired idempotency keys.
+- **Live events.** Stored first, then published on `run:{id}:events`; sequence numbers come from
+  `runs.last_event_seq`. The WebSocket checks the Origin, the session and the organisation
+  (closing `4403`, `4401`, `4422`, `4404` after an `error` frame), subscribes before replaying
+  from `after_seq`, de-duplicates and fills gaps from the database, and closes `1000` after
+  `completed`. `io_sample` chunks are decimated to at most 10 Hz and sent every 500 ms.
+- **Measurements (cloud session; the laptop figures are still to be recorded, index §9 P4).**
+  Pair ready in 2.0–3.2 s, runtime reset about 3.8 s per scenario, teardown 0.1 s, runtime about
+  115 MiB and 17 PIDs. A full run through the API, the real compiler and the pair takes about
+  63 s for the motor plant (3 scenarios) and 101 s for the tank plant, so a run's wall-clock
+  time is the scenarios' real time plus about 3–4 s per scenario.
+- **Seed (DoD 8).** `make seed` creates "Motor start/stop" with the golden and the "no latch"
+  programs and queues a run of each through `RunService`; it writes no outcome. The run worker
+  executed them in this session: golden `passed`, known-bad `failed` / `assertions_failed`, about
+  62 s each, no container left. So both can wait together the seed raises the demo user's
+  concurrent-run limit to 2 (a `usage_limits` override with its reason).
+
+### P4 rows and where they are tested
+
+| Index §5 row | Tests |
+| --- | --- |
+| Known-bad never passes, Golden always passes | `runs/integration/test_real_pair.py`: all 12 reference programs (2 goldens, 10 known-bads) through the API, the real compiler and the real pair, each naming its `fails` assertion (16.5 min); in-process `test_execution.py` |
+| Safety rules are fixed, E-stop | Every scenario of every real run reports exactly the plant's fixed safety rules (`rules_for`); `estop-ignored` and `restart-after-estop` fail on the real pair; no route edits an outcome (`test_runs_api.py`) |
+| Provenance, Draft label | Asserted on every real report: program hash, plant version, seed, compiler, runtime image, sandbox image with its id, worker version, trace hashes, draft label |
+| Determinism | `test_execution.py` (repeat run, same results); B2's real-runtime repeat suite |
+| No false pass on failure | Real cancel and time limit (`test_real_pair.py`); a run worker killed mid-run as a process (`test_workers.py`); lying sandbox, corrupted trace, illegal endings and database guards (`test_lifecycle.py`) |
+| Duplicate submission | Idempotency, including two concurrent requests (`test_runs_api.py`); a duplicated queue message runs once (`test_workers.py`, `test_lifecycle.py`) |
+| Sandbox isolation | `test_the_runtime_is_isolated`: from inside both containers of two pairs side by side: uid 10001, only `lo`, no capabilities, `no_new_privs`, read-only root, no DNS, no egress, the Docker host unreachable |
+| Tenant isolation | Cross-tenant read, cancel, trace, report and WebSocket refused (`test_runs_api.py`, `test_events_ws.py`, `test_security.py`) |
+| Live/replay consistency | `test_events_ws.py`: replay then close, reconnect mid-run, final live view equals the report |
+
+Also covered: five queued runs on one worker complete in order, each once, with no container
+left; an email is delivered while a run executes (both workers as processes).
+
+### Deviations
+
+- **Engine changes for the sandbox (contract 5 kept):** `RunnerConfig.plant_port` (a fixed
+  loopback port), `ScenarioRunner.run(on_sample=...)` and `SimulationEngine.last_sample()` for the
+  live view, a runtime reset before every scenario, `Plant.document` (so the driver re-checks the
+  plant against the same version hash), `canonical_json` / `canonical_sha256` in `trace.py`. The
+  runner's shared test doubles moved into `packages/simulator/tests/conftest.py` for the driver
+  tests.
+- **Composition:** `create_app(settings, *, queue, run_queue)` and
+  `register_jobs(queue, run_queue, *, settings)`; tests pass in-memory queues for both.
+- `.gitignore` had `runs/`, which ignored the new module; it is now `/runs/`.
+- **CI:** a known-bad run verifies every scenario of its plant, not only its named one, so the
+  real-pair suite takes about 25 minutes. It runs in its own job, `runs-integration`
+  (`make integration-runs`), in parallel with the PLC toolchain job, whose `make integration`
+  now leaves it out.
+- **Seed:** runs are queued, not inserted; they need the run worker to finish (see above).
+
+### Candidate / Deferred
+
+- **taskiq-redis reclaims a crashed consumer's messages only after a read that returned a new
+  message** (`RedisStreamBroker.listen`, 1.2.4). On an idle stream a dead worker's message stays
+  pending until other traffic arrives. Runs are safe: maintenance ends the run, and the reclaimed
+  copy is dropped (tested). A crashed email job waits for the next email. Candidate: a periodic
+  `XAUTOCLAIM` of our own in `kernel/jobs.py`, or an upstream fix; decide by B12.
+- Laptop measurements of pair start-up, reset and memory (index §9 P4 risk).
+- Faster-than-real-time simulation; parallel scenarios in one run.
+- Rootless Docker or a Docker socket proxy for the run worker; multi-host workers (B12).
+- Object-storage `TraceStore` behind the same interface (cost at scale).
+- The run-intake switch and limits UI (B13).
+- Still open from the restructure: logger names, `test_migrations.py` run alone, plants and
+  toolchain error mapping when `runs` drives the engines (runs maps engine failures to run
+  failure categories, never to API errors, so nothing reaches the API unmapped).
 
 ## Exit criteria
 

@@ -90,7 +90,7 @@ tools follow the same steps by hand.
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
 | Backend structure | **COMPLETE**: merged to `main` (PR #10) (18 Dec): kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
 | `F3`              | **COMPLETE**: merged to `main` (PR #11) (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
-| `B4`              | **IN PROGRESS** on `feature/b4-run-orchestration` (18 Dec; ADR-0016 decided: per-run sandbox pair with no network, traces in Postgres, own run queue and run worker) |
+| `B4`              | **COMPLETE** on `feature/b4-run-orchestration` (18 Dec; ADR-0016 accepted; `runs.v1` and `run-events.v1` published; every P4 row of §5 tested, the real-pair suite in the new `runs-integration` CI job; `usage` module created; laptop measurements still to record) |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
@@ -281,7 +281,7 @@ A backend phase is ready for its frontend pair when:
 | P1 | STruC++ and runtime licence obligations for a hosted product | **Reviewed in B1** ([third-party.md](../architecture/third-party.md)); hosting is not distribution, B9 deployment is; confirm before B12 |
 | P1 | Cloud sessions cannot pull Docker Hub images | **Did not block B1:** Docker Hub and GHCR pulls worked in the cloud session once `dockerd` ran; image builds need the session proxy's CA (`make compiler-image EXTRA_CA=…`) |
 | P3 | Owning authentication (ADR-0013) means owning its security | Proven libraries for every primitive; ASVS 5.0 L2 checklist in B3; security tests per flow; review before beta (B12) |
-| P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally; measured in B4 |
+| P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally. Cloud figures recorded in B4 (pair ready in 2–3 s, reset about 3.8 s per scenario, runtime about 115 MiB); laptop figures still to record |
 | P5 | Model quality on step-bit ladder sequences | Measured in B6/B7 benchmark; hybrid fallback noted in ADR-0005 |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
 | P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
@@ -388,14 +388,18 @@ reference plant, hardware deployment, and the §5 matrix.
 3. **F3 is merged** (PR #11, 18 Dec).
    Live end-to-end tests now need the worker, Mailpit and `make seed` with
    `AIPLC_SEED_PASSWORD`; the auth fixture for later phases is `apps/web/e2e/fixtures/auth.ts`.
-   **Next phase: B4** (Run Orchestration & Sandbox), in a new session; ADR-0016 must be written
-   and accepted first. Decide whether MFA becomes mandatory for approvers before B9 (B3
-   Candidate, ASVS V6.3.3).
-4. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
+   Decide whether MFA becomes mandatory for approvers before B9 (B3 Candidate, ASVS V6.3.3).
+4. **B4 is complete** on `feature/b4-run-orchestration` (18 Dec), awaiting its pull request.
+   Runs need `make compiler-image sandbox-image`, the runtime image (`make plc-up` pulls it) and
+   `make worker` (both workers); `make seed` queues a passed and a failed demo run. On the laptop,
+   record the pair's start-up, reset and memory figures (§9 P4). Decide the taskiq-redis reclaim
+   Candidate by B12 (backend roadmap, B4 notes).
+   **Next phase: F4** (Run Workspace), in a new session.
+5. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
    beside `runs`, B5 puts the ledger, budget and AI switch there, and B13/F13 build the console
    after F11 and before B12.
-5. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
+6. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
-6. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
+7. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
    dates once the department confirms them.
-7. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
+8. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
