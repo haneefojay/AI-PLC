@@ -38,11 +38,13 @@ async function mockApi(page: Page, traceFor?: (plant: string, scenario: string) 
   await page.route("**/health", (route) =>
     route.fulfill({ json: { status: "ok", version: "0.1.0" } }),
   );
+  // The browser reaches the API through the web origin's /api rewrite (B3).
   await page.route(
-    (url) => url.pathname.startsWith("/v1/plants"),
+    (url) => url.pathname.startsWith("/api/v1/plants"),
     (route) => {
       const url = new URL(route.request().url());
-      const parts = url.pathname.split("/").filter(Boolean); // v1, plants, id?, reference-trace?
+      // v1, plants, id?, reference-trace? (after the /api prefix)
+      const parts = url.pathname.split("/").filter(Boolean).slice(1);
       if (parts.length === 2) return route.fulfill({ json: plants });
       const detail = DETAILS[parts[2]];
       if (!detail) return route.fulfill({ status: 404, headers: CORS, json: notFound });
