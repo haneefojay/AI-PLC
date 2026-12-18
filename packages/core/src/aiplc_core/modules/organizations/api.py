@@ -6,81 +6,32 @@ Contract: docs/specs/organizations.md. Not a member: 404. Member without the rol
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
-from typing import Annotated
 
-from fastapi import APIRouter, Query, status
-from pydantic import BaseModel, EmailStr, Field, StringConstraints
+from fastapi import APIRouter, status
 
-from aiplc_api.deps import ServicesDep
-from aiplc_core.authz import membership_for
-from aiplc_core.db.models import Invitation, Membership, Organization, Role
 from aiplc_core.kernel.http.deps import DbDep, MetaDep, UowDep
 from aiplc_core.kernel.http.errors import responses_for
-from aiplc_core.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from aiplc_core.kernel.pagination import DEFAULT_LIMIT
 from aiplc_core.modules.identity import CurrentUserDep, User, VerifiedUserDep
+from aiplc_core.modules.organizations.authz import membership_for
+from aiplc_core.modules.organizations.deps import OrganizationsDep
+from aiplc_core.modules.organizations.models import Invitation, Membership, Organization
+from aiplc_core.modules.organizations.schemas import (
+    Cursor,
+    InvitationAccept,
+    InvitationCreate,
+    InvitationOut,
+    InvitationPage,
+    Limit,
+    MemberOut,
+    MemberPage,
+    OrganizationCreate,
+    OrganizationOut,
+    OrganizationUpdate,
+    RoleUpdate,
+)
 
 router = APIRouter(tags=["organizations"])
-
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT)]
-Cursor = Annotated[str | None, Query(max_length=64)]
-
-
-class OrganizationOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    personal: bool
-    role: Role = Field(description="The caller's role.")
-    created_at: datetime
-
-
-class OrganizationCreate(BaseModel):
-    name: Name
-
-
-class OrganizationUpdate(BaseModel):
-    name: Name
-
-
-class MemberOut(BaseModel):
-    user_id: uuid.UUID
-    email: str
-    display_name: str
-    role: Role
-    joined_at: datetime
-
-
-class MemberPage(BaseModel):
-    items: list[MemberOut]
-    next_cursor: str | None
-
-
-class RoleUpdate(BaseModel):
-    role: Role
-
-
-class InvitationCreate(BaseModel):
-    email: EmailStr = Field(max_length=320)
-    role: Role = Role.MEMBER
-
-
-class InvitationOut(BaseModel):
-    id: uuid.UUID
-    email: str
-    role: Role
-    invited_by_user_id: uuid.UUID | None
-    created_at: datetime
-    expires_at: datetime
-
-
-class InvitationPage(BaseModel):
-    items: list[InvitationOut]
-    next_cursor: str | None
-
-
-class InvitationAccept(BaseModel):
-    token: Annotated[str, StringConstraints(min_length=1, max_length=256)]
 
 
 def _org(org: Organization, membership: Membership) -> OrganizationOut:
@@ -120,11 +71,11 @@ def _invitation(invitation: Invitation) -> InvitationOut:
 async def create_organization(
     body: OrganizationCreate,
     user: VerifiedUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     uow: UowDep,
     meta: MetaDep,
 ) -> OrganizationOut:
-    org, membership = await services.organizations.create_team(
+    org, membership = await orgs.organizations.create_team(
         uow, user=user, name=body.name, meta=meta
     )
     return _org(org, membership)
@@ -145,11 +96,11 @@ async def rename_organization(
     organization_id: uuid.UUID,
     body: OrganizationUpdate,
     user: CurrentUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     uow: UowDep,
     meta: MetaDep,
 ) -> OrganizationOut:
-    org, membership = await services.organizations.rename(
+    org, membership = await orgs.organizations.rename(
         uow, user=user, organization_id=organization_id, name=body.name, meta=meta
     )
     return _org(org, membership)
@@ -159,12 +110,12 @@ async def rename_organization(
 async def list_members(
     organization_id: uuid.UUID,
     user: CurrentUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     db: DbDep,
     limit: Limit = DEFAULT_LIMIT,
     cursor: Cursor = None,
 ) -> MemberPage:
-    page = await services.memberships.list_members(
+    page = await orgs.memberships.list_members(
         db, user=user, organization_id=organization_id, limit=limit, cursor=cursor
     )
     return MemberPage(items=[_member(m, u) for m, u in page.items], next_cursor=page.next_cursor)
@@ -179,11 +130,11 @@ async def change_member_role(
     user_id: uuid.UUID,
     body: RoleUpdate,
     user: CurrentUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     uow: UowDep,
     meta: MetaDep,
 ) -> MemberOut:
-    membership, member = await services.memberships.change_role(
+    membership, member = await orgs.memberships.change_role(
         uow,
         actor=user,
         organization_id=organization_id,
@@ -203,12 +154,12 @@ async def remove_member(
     organization_id: uuid.UUID,
     user_id: uuid.UUID,
     user: CurrentUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     uow: UowDep,
     meta: MetaDep,
 ) -> None:
     """Remove a member, or leave when ``user_id`` is your own."""
-    await services.memberships.remove(
+    await orgs.memberships.remove(
         uow, actor=user, organization_id=organization_id, target_user_id=user_id, meta=meta
     )
 
@@ -222,11 +173,11 @@ async def create_invitation(
     organization_id: uuid.UUID,
     body: InvitationCreate,
     user: CurrentUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     uow: UowDep,
     meta: MetaDep,
 ) -> InvitationOut:
-    invitation = await services.invitations.create(
+    invitation = await orgs.invitations.create(
         uow,
         actor=user,
         organization_id=organization_id,
@@ -243,12 +194,12 @@ async def create_invitation(
 async def list_invitations(
     organization_id: uuid.UUID,
     user: CurrentUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     db: DbDep,
     limit: Limit = DEFAULT_LIMIT,
     cursor: Cursor = None,
 ) -> InvitationPage:
-    page = await services.invitations.list_pending(
+    page = await orgs.invitations.list_pending(
         db, actor=user, organization_id=organization_id, limit=limit, cursor=cursor
     )
     return InvitationPage(items=[_invitation(i) for i in page.items], next_cursor=page.next_cursor)
@@ -263,18 +214,18 @@ async def revoke_invitation(
     organization_id: uuid.UUID,
     invitation_id: uuid.UUID,
     user: CurrentUserDep,
-    services: ServicesDep,
+    orgs: OrganizationsDep,
     uow: UowDep,
     meta: MetaDep,
 ) -> None:
-    await services.invitations.revoke(
+    await orgs.invitations.revoke(
         uow, actor=user, organization_id=organization_id, invitation_id=invitation_id, meta=meta
     )
 
 
 @router.post("/v1/invitations/accept", responses=responses_for(400, 401, 403, 422, 429))
 async def accept_invitation(
-    body: InvitationAccept, user: CurrentUserDep, services: ServicesDep, uow: UowDep, meta: MetaDep
+    body: InvitationAccept, user: CurrentUserDep, orgs: OrganizationsDep, uow: UowDep, meta: MetaDep
 ) -> OrganizationOut:
-    org, membership = await services.invitations.accept(uow, user=user, token=body.token, meta=meta)
+    org, membership = await orgs.invitations.accept(uow, user=user, token=body.token, meta=meta)
     return _org(org, membership)

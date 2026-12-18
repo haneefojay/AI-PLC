@@ -12,12 +12,12 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, StringConstraints
 
-from aiplc_api.deps import CurrentOrgDep, ServicesDep
-from aiplc_core.authz import Action, require
+from aiplc_api.deps import ServicesDep
 from aiplc_core.db.models import Project
 from aiplc_core.kernel.http.deps import DbDep
 from aiplc_core.kernel.http.errors import responses_for
 from aiplc_core.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
 from aiplc_core.projects import ProjectStatus
 
 router = APIRouter(prefix="/v1/projects", tags=["projects"])

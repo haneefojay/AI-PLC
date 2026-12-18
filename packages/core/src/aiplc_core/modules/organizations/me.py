@@ -1,17 +1,14 @@
-"""``auth.v1`` §7.7: the current user, their memberships and the active organisation."""
+"""``auth.v1`` §7.7: the current user, their memberships and the active organisation.
+
+Served by the organisations module: the answer is mostly memberships, and identity cannot
+import organisations (ADR-0017 rule 4).
+"""
 
 from __future__ import annotations
 
-import uuid
-from datetime import datetime
-from typing import Annotated
-
 from fastapi import APIRouter, Response
-from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from aiplc_core.authz import membership_for
-from aiplc_core.db.models import Membership, Organization, Role
 from aiplc_core.kernel.http.deps import DbDep, SettingsDep
 from aiplc_core.kernel.http.errors import responses_for
 from aiplc_core.modules.identity import (
@@ -24,46 +21,19 @@ from aiplc_core.modules.identity import (
     set_session_cookie,
     switch_organization,
 )
-from aiplc_core.tenancy import default_organization_id
+from aiplc_core.modules.organizations.authz import membership_for
+from aiplc_core.modules.organizations.models import Membership, Organization
+from aiplc_core.modules.organizations.schemas import (
+    ActiveOrganization,
+    Me,
+    MembershipInfo,
+    MeUpdate,
+    OrganizationRef,
+    UserInfo,
+)
+from aiplc_core.modules.organizations.services.organizations import default_organization_id
 
 router = APIRouter(prefix="/v1/me", tags=["me"])
-
-
-class UserInfo(BaseModel):
-    id: uuid.UUID
-    email: str
-    display_name: str
-    email_verified: bool
-    mfa_enabled: bool
-    created_at: datetime
-
-
-class OrganizationRef(BaseModel):
-    id: uuid.UUID
-    name: str
-    personal: bool
-
-
-class MembershipInfo(BaseModel):
-    organization: OrganizationRef
-    role: Role
-
-
-class Me(BaseModel):
-    user: UserInfo
-    active_organization_id: uuid.UUID | None
-    memberships: list[MembershipInfo]
-    recent_auth_expires_at: datetime | None
-
-
-class MeUpdate(BaseModel):
-    display_name: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
-    ]
-
-
-class ActiveOrganization(BaseModel):
-    organization_id: uuid.UUID
 
 
 async def build_me(db: DbDep, identity: IdentityDep, user: User, session: UserSession) -> Me:

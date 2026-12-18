@@ -2,8 +2,7 @@
 
 import pytest
 
-from aiplc_core.authz import Action, is_allowed
-from aiplc_core.db.models import Role
+from aiplc_core.modules.organizations import Action, Role, is_allowed
 
 EXPECTED = {
     Role.OWNER: set(Action),

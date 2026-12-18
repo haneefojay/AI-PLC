@@ -8,21 +8,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from aiplc_core import tenancy
 from aiplc_core.kernel.app import Kernel
-from aiplc_core.modules import identity
+from aiplc_core.modules import identity, organizations
 
 
 @dataclass(frozen=True)
 class Modules:
     identity: identity.IdentityModule
+    organizations: organizations.OrganizationsModule
 
 
 def build_modules(kernel: Kernel) -> Modules:
     return Modules(
         identity=identity.build(
             kernel,
-            on_registered=tenancy.create_personal_organization,
-            active_organization=tenancy.default_organization_id,
+            on_registered=organizations.create_personal_organization,
+            active_organization=organizations.default_organization_id,
         ),
+        organizations=organizations.build(kernel),
     )

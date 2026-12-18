@@ -15,7 +15,7 @@ from aiplc_api import __version__
 from aiplc_api.errors import ErrorNormalizationMiddleware, install_error_handlers
 from aiplc_api.request_id import HEADER as REQUEST_ID_HEADER
 from aiplc_api.request_id import RequestIdMiddleware
-from aiplc_api.routes import health, me, organizations, plants, projects, toolchain
+from aiplc_api.routes import health, plants, projects, toolchain
 from aiplc_api.security import NoStoreMiddleware, OriginCheckMiddleware
 from aiplc_api.services import build_services
 from aiplc_core.kernel.app import build_kernel
@@ -23,7 +23,7 @@ from aiplc_core.kernel.config import Settings, get_settings
 from aiplc_core.kernel.http.errors import ERROR_RESPONSES
 from aiplc_core.kernel.jobs import TaskiqJobQueue
 from aiplc_core.kernel.logging import configure_logging
-from aiplc_core.modules import build_modules, identity
+from aiplc_core.modules import build_modules, identity, organizations
 from aiplc_core.registry import register_jobs
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import DockerContainerRunner
@@ -39,7 +39,7 @@ def build_api_router() -> APIRouter:
     router = APIRouter(max_body_size=MAX_BODY_BYTES)
     router.include_router(health.router)
     router.include_router(identity.router)
-    router.include_router(me.router)
+    router.include_router(organizations.me_router)
     router.include_router(organizations.router)
     router.include_router(projects.router)
     router.include_router(toolchain.router)

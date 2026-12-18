@@ -16,18 +16,10 @@ from typing import Any
 
 from aiplc_core.kernel.crypto import SecretBox
 from aiplc_core.kernel.ids import uuid7
-from aiplc_core.kernel.mail.render import KERNEL_PACKAGE, register_templates
 from aiplc_core.kernel.uow import UnitOfWork
 
 SEND_EMAIL_JOB = "email.send"
 SEAL_PURPOSE = "email-job"
-
-
-class Template(StrEnum):
-    INVITATION = "invitation"
-
-
-register_templates(KERNEL_PACKAGE, Template)
 
 
 def queue_email(
