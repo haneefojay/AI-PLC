@@ -1,0 +1,8 @@
+{
+  "type": "trace_end",
+  "v": 1,
+  "scenario": "normal",
+  "chunks": 1,
+  "bytes": 81234,
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

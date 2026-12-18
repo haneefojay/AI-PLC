@@ -1,0 +1,7 @@
+{
+  "type": "error",
+  "v": 1,
+  "code": "plant_not_polled",
+  "message": "The PLC did not poll the plant before the first action.",
+  "scenario": "normal"
+}
