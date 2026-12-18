@@ -1,0 +1,14 @@
+Hello,
+
+{{ inviter_name }} invited you to join {{ organization_name }} on Zoralogic as {{ role }}.
+
+Accept the invitation here:
+
+{{ link }}
+
+If you do not have an account yet, create one with this email address first, then open the
+link again. The invitation works once and expires in {{ expires_in }}.
+
+If you were not expecting this, ignore this email.
+
+Zoralogic

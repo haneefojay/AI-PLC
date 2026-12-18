@@ -1,0 +1,9 @@
+{% extends "_base.html" %}
+{% block title %}You already have an account{% endblock %}
+{% block body %}
+<p>Hello {{ display_name }},</p>
+<p>Someone tried to create a new Zoralogic account with this email address, but you already have one. No new account was created.</p>
+{% with href=sign_in_link, label="Sign in" %}{% include "_button.html" %}{% endwith %}
+<p>Forgotten your password? <a href="{{ reset_link }}">Reset it here</a>.</p>
+<p>If it was not you, you can ignore this email. Your account has not changed.</p>
+{% endblock %}

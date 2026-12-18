@@ -8,7 +8,7 @@
 | [uv](https://docs.astral.sh/uv/) | latest | Python dependencies and virtual environment |
 | Node.js | 22+ | |
 | [pnpm](https://pnpm.io/) | 10+ | `corepack enable` installs the pinned version |
-| Docker | with Compose v2 | Postgres, Redis, and later the PLC runtime |
+| Docker | with Compose v2 | Postgres, Redis, Mailpit, the compiler sandbox and the PLC runtime |
 | make | optional | every target maps to a command below |
 
 8 GB of RAM is enough: run the web app and API on the host and only the data services in
@@ -34,13 +34,30 @@ cp .env.example .env                                        # set POSTGRES_PASSW
 ## Running locally
 
 ```sh
-docker compose up -d --wait               # Postgres on 5432, Redis on 6379
-cd apps/api && uv run fastapi dev         # API on http://localhost:8000 (docs at /docs)
-uv run python -m aiplc_worker             # worker (from the repository root)
+make services                             # Postgres 5432, Redis 6379, Mailpit 1025 (inbox on 8025)
+make migrate                              # apply database migrations (Alembic)
+make seed                                 # optional: demo user, organisations, projects
+make api                                  # API on http://localhost:8000 (docs at /docs)
+make worker                               # worker: sends account emails
 pnpm dev:web                              # web app on http://localhost:3000
 ```
 
 Stop services with `docker compose down` (data is kept in Docker volumes).
+
+- **One origin.** Use the web app at `http://localhost:3000`: it proxies `/api/*` to the API
+  (`AIPLC_API_ORIGIN`, read when `next dev` or `next build` starts), so the session cookie is
+  first-party and no CORS is involved (ADR-0013). Browser requests that change state must come
+  from an origin in `AIPLC_TRUSTED_ORIGINS`.
+- **Email.** The worker sends account emails (verification, reset, invitations) to Mailpit; read
+  them at http://127.0.0.1:8025. Without `make worker` they wait in the Redis queue.
+- **Settings** are read from the repository's `.env` whatever directory a command runs in.
+  `AIPLC_SESSION_COOKIE_SECURE=false` is needed over plain http. `AIPLC_SECRETS_KEY` may stay
+  empty in development (a fixed development key is used, with a warning); production requires it.
+- **Seed.** `make seed` prints the demo user's password once (or uses `AIPLC_SEED_PASSWORD`)
+  and the link of a pending invitation. Running it again changes nothing.
+- **Anonymous compiles (temporary).** Until F3 adds the sign-in screens,
+  `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true` (set in `.env.example`) lets the playground compile
+  without a session. Production refuses it.
 
 ### PLC toolchain (compiler and runtime)
 
@@ -72,13 +89,14 @@ make plc-down
 | Everything CI runs | `make check` |
 | Python lint and format | `uv run ruff check .` and `uv run ruff format --check .` |
 | Python types | `uv run pyright` |
-| Python tests | `uv run pytest` (unit tests; integration tests are deselected) |
+| Python tests | `uv run pytest` (needs Postgres and Redis: `make services`; integration tests are deselected) |
+| Migrations match the models | `cd packages/core && uv run alembic check` |
 | Docker integration tests | `make integration` (needs `make compiler-image` and `make plc-up`) |
 | Web lint, types, tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` |
 | Web production build | `pnpm build` |
 | Format everything | `make format` |
 | Web end-to-end tests (Playwright, production build) | `make e2e` (first run: `pnpm --filter @aiplc/web exec playwright install chromium`) |
-| Playground against the real compiler (Playwright) | Build the compiler image, start the API with `AIPLC_API_CORS_ORIGINS='["http://localhost:3100"]'`, then `AIPLC_API_URL=http://localhost:8000 pnpm --filter @aiplc/web exec playwright test playground.live` (skipped when `AIPLC_API_URL` is unset; CI runs it in the Docker integration job) |
+| Playground and plants against the real API (Playwright) | Build the compiler image, start the API with `AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]'` and `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true`, then `AIPLC_API_URL=http://localhost:8000 pnpm --filter @aiplc/web exec playwright test playground.live plants.live` (skipped when `AIPLC_API_URL` is unset; CI runs it in the Docker integration job) |
 | Playwright with an already-installed Chromium | Set `PLAYWRIGHT_CHROMIUM_PATH` to its executable |
 | Export the OpenAPI document and regenerate TypeScript contracts after API changes | `make openapi` (CI fails if either is stale) |
 
@@ -102,6 +120,11 @@ make plc-down
 | `pre-push: commits are not authored…` | Set `user.name` and `user.email` as above, then amend the unpushed commits |
 | `required variable POSTGRES_PASSWORD is missing` | Create `.env` from `.env.example` and set `POSTGRES_PASSWORD` |
 | Port 5432 or 6379 in use | Stop the other Postgres/Redis, or change the host port in `compose.yaml` and `.env` |
+| Tests fail with `connection refused` on 5432 or 6379 | Start the services (`make services`); point the tests elsewhere with `AIPLC_TEST_DATABASE_URL` and `AIPLC_TEST_REDIS_URL` |
+| `403 forbidden` "did not come from a trusted origin" | Use the web app's origin, or add yours to `AIPLC_TRUSTED_ORIGINS` |
+| Signed in, but the next request answers `401` over http | Set `AIPLC_SESSION_COOKIE_SECURE=false` locally (browsers drop Secure cookies on http) |
+| No email arrives in Mailpit | Run `make worker`; check `AIPLC_SMTP_HOST`/`AIPLC_SMTP_PORT` |
+| `/ready` answers `503` | Its `details` name the failing check: start Postgres or Redis |
 | `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |
 | `compiler image aiplc/strucpp:1.0.0 is missing` | `make compiler-image` |
 | Compile endpoint returns 503 `service_unavailable` | Docker is not running, or the compiler image is missing |

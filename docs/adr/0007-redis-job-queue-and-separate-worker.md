@@ -30,6 +30,9 @@ The queue library (candidates include arq and Taskiq, both asyncio-native) is ch
 worker is implemented in B4, after checking maintenance status, and recorded in a follow-up
 ADR. Redis is accessed through a small interface so the library can change.
 
+*Follow-up:* [ADR-0015](0015-taskiq-redis-streams-queue.md) (2026-12-17) chose Taskiq with a Redis
+Streams broker, decided in B3 because account emails need the queue before B4.
+
 ## Consequences
 
 - Two more processes in local development (Redis and the worker); light enough for 8 GB.

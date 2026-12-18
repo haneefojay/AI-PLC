@@ -52,8 +52,8 @@ notes** are added when the phase closes.
 | B0  | Engineering Foundation & API Conventions  | 0001, 0002                     | F0            | COMPLETE    |
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
-| B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014               | F3            | NOT STARTED |
-| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016         | F4            | NOT STARTED |
+| B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
+| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015 (B3), 0016    | F4            | NOT STARTED |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
@@ -607,34 +607,51 @@ B1's adapter and test plant.
 
 # B3 — Accounts, Organisations & Projects
 
-**Status:** NOT STARTED · **Gating ADRs:** 0010, 0013 (to write), 0014 (to write) · **Frontend pair:** F3 · **Target window:** 19–24 Jan
+**Status:** COMPLETE (17 Dec on `feature/b3-accounts-auth`) · **Gating ADRs:** 0010, 0013, 0014, 0015 (all Accepted) · **Frontend pair:** F3 · **Target window:** 19–24 Jan
 
 ## Objective
 
-Give every record an owner: sign-in with a managed provider, organisations, tenancy enforced in
-the service layer, and the database foundation every later phase writes to.
+Give every record an owner: our own authentication service in the API (ADR-0013), organisations
+with roles and invitations, tenancy enforced in the service layer, and the database and job-queue
+foundations every later phase builds on.
 
 ## Scope
 
-- **Decide and record** ADR-0013 (Clerk or Supabase Auth: cost, Next.js 16 support, organisations,
-  JWT verification from Python) and ADR-0014 (SQLAlchemy 2 + Alembic or SQLModel).
+Revised 17 Dec when ADR-0013 replaced the managed provider with our own service (the original
+scope had provider JWTs and provider webhooks).
+
+- **Decide and record** ADR-0013 (own authentication service; supersedes ADR-0010's managed
+  provider bullet), ADR-0014 (SQLAlchemy 2 + Alembic) and ADR-0015 (Taskiq with a Redis Streams
+  broker, pulled forward from B4 because account emails need the queue).
+- **Contracts first:** [`auth.v1`](../specs/auth.md), [`organizations.v1`](../specs/organizations.md),
+  [`projects.v1`](../specs/projects.md) and the [session policy](../specs/session-policy.md).
 - **Database layer:** async engine, session per request, Alembic migrations, naming conventions,
   UUIDv7 ids, `timestamptz`, `created_at`/`updated_at`, archive columns.
-- **Tenancy:** `Organization`, `User` (provider subject id), `Membership` (owner, member);
-  personal organisation created on first sign-in; every later table carries `organization_id`.
-- **Request context:** verify the provider's JWT against its JWKS (cached), resolve current user
-  and organisation; `CurrentUserDep`, `CurrentOrgDep` dependencies.
-- **Authorization service:** default deny; role plus ownership checks; cross-tenant reads return
-  404, not 403.
-- Provider webhooks for user lifecycle (created, updated, deleted), signature-verified and
-  idempotent.
-- **Projects:** create, list, get, rename, archive, restore.
+- **Identity:** users (own UUID keys; `external_identities` ready for Google later), Argon2id
+  passwords with NIST 800-63B rules and a local common-password list, opaque server sessions in
+  a hardened cookie (idle 24 h, absolute 14 days, rotation, list and revoke), email verification,
+  password reset, optional TOTP MFA with recovery codes, step-up within 10 minutes, Origin check
+  on state-changing requests, no account enumeration, progressive rate limits in Redis, and an
+  append-only audit log.
+- **Tenancy:** organisations (personal and team), memberships with roles owner, admin and member,
+  invitations by email, the active organisation per session; every later table carries
+  `organization_id`; another tenant's records answer 404.
+- **Email:** fastapi-mail over SMTP, sent by the worker through the job queue with idempotent send
+  keys; Jinja2 templates (HTML and text); Mailpit in Compose for development.
+- **Projects:** create, list (cursor, search), get, rename and describe, archive, restore.
 - Readiness endpoint checking Postgres and Redis.
-- `toolchain.v1` now requires authentication and is rate-limited per user.
+- `toolchain.v1` requires a session and is rate-limited per user. A temporary
+  `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` flag, refused in production, keeps the F1 playground working
+  until F3 sends sessions; F3 removes it.
+- **Cross-side (AGENTS.md Part 4):** the web app reaches the API through a Next.js rewrite of
+  `/api/*`, so the session cookie is first-party. No auth screens (F3).
 
 ## References
 
-[ADR-0010](../adr/0010-product-grade-baseline.md) · [Architecture §5](../architecture/overview.md) · `fastapi` skill (dependencies, `Annotated` aliases)
+[ADR-0010](../adr/0010-product-grade-baseline.md) · [ADR-0013](../adr/0013-own-authentication-service.md) ·
+[ADR-0014](../adr/0014-sqlalchemy-and-alembic.md) · [ADR-0015](../adr/0015-taskiq-redis-streams-queue.md) ·
+[Architecture §5](../architecture/overview.md) · `fastapi` skill (dependencies, `Annotated` aliases) ·
+OWASP ASVS 5.0 (V6, V7, V8) · NIST SP 800-63B
 
 ## Dependencies
 
@@ -642,88 +659,290 @@ the service layer, and the database foundation every later phase writes to.
 
 ## Modules and services
 
-`packages/core`: `db` (engine, session, base model), `tenancy` (`OrganizationService`,
-`MembershipService`), `authz` (`AuthorizationService`). `apps/api`: `auth` (JWT verification,
-webhooks), `projects` router; `ProjectService` in `packages/core`.
+`packages/core`: `db` (engine, session, base, models), `ids` (UUIDv7), `crypto` (AES-GCM),
+`jobs` (`JobQueue`; the only module importing Taskiq), `ratelimit` (Redis), `identity`
+(passwords, sessions, registration, verification, reset, MFA, audit), `tenancy`
+(organisations, memberships, invitations), `authz` (`AuthorizationService`), `projects`
+(`ProjectService`), `mail` (templates, sender, email task). `apps/api`: `auth`, `me`,
+`organizations`, `projects` routers; request dependencies; Origin middleware. `apps/worker`:
+the Taskiq worker.
 
 ## API work
 
-**Contracts published as `auth.v1` and `projects.v1` — consumed by F3.**
+**Contracts published as `auth.v1`, `organizations.v1` and `projects.v1`, consumed by F3.**
 
-| Endpoint                               | Purpose                                        |
-| -------------------------------------- | ---------------------------------------------- |
-| `GET /v1/me`                           | Current user, memberships, active organisation |
-| `POST /v1/auth/webhooks/{provider}`    | User lifecycle events (signature-verified)     |
-| `GET /v1/projects`                     | List projects in the organisation (paginated)  |
-| `POST /v1/projects`                    | Create project                                 |
-| `GET /v1/projects/{project_id}`        | Get project                                    |
-| `PATCH /v1/projects/{project_id}`      | Rename, edit description                       |
-| `POST /v1/projects/{project_id}/archive` · `/restore` | Archive or restore              |
-| `GET /ready`                           | Readiness (Postgres, Redis)                    |
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/auth/register` · `/email-verification` · `/email-verification/resend` | Registration and email verification |
+| `POST /v1/auth/sign-in` · `/sign-in/mfa` · `/sign-out` | Sign-in (with optional TOTP) and sign-out |
+| `POST /v1/auth/password-reset` · `/password-reset/confirm` · `/password` | Reset and change password |
+| `POST /v1/auth/reauthenticate` | Step-up within 10 minutes |
+| `GET /v1/auth/sessions` · `DELETE /v1/auth/sessions/{id}` · `POST …/revoke-others` | Session list and revocation |
+| `GET /v1/auth/mfa` · `POST …/totp/setup` · `…/totp/confirm` · `DELETE …/totp` · `POST …/recovery-codes` | TOTP MFA |
+| `GET /v1/me` · `PATCH /v1/me` · `PUT /v1/me/active-organization` | Current user, memberships, active organisation |
+| `POST /v1/organizations` · `GET`/`PATCH /v1/organizations/{id}` | Team organisations |
+| `GET`/`PATCH`/`DELETE /v1/organizations/{id}/members[/{user_id}]` | Members, roles, leave |
+| `POST`/`GET`/`DELETE /v1/organizations/{id}/invitations[/{id}]` · `POST /v1/invitations/accept` | Invitations |
+| `GET`/`POST /v1/projects` · `GET`/`PATCH /v1/projects/{id}` · `POST …/archive` · `…/restore` | Projects |
+| `GET /ready` | Readiness (Postgres, Redis) |
 
 ## Database work
 
-Tables `organizations`, `users`, `memberships`, `projects`; indexes led by `organization_id`;
-unique `(provider, subject)` on users; first Alembic migrations with up and down.
+Tables `organizations`, `users`, `external_identities`, `memberships`, `invitations`,
+`sessions`, `auth_tokens`, `mfa_totp`, `recovery_codes`, `audit_events` (append-only, enforced by
+a trigger), `email_deliveries`, `projects`; indexes led by `organization_id`; emails unique
+case-insensitively; first Alembic migration with up and down.
 
 ## Background jobs and workers
 
-None; webhooks are processed inline and idempotently (event id stored).
+The worker starts for real: Taskiq with a Redis Streams broker behind `JobQueue` (ADR-0015).
+B3's only task sends email, idempotently, with retries, backoff and a dead-letter stream.
 
 ## Security and authorization work
 
-- JWT checks: signature (JWKS), issuer, audience, expiry, allowed algorithms only.
-- Webhook signature verification; replayed events ignored.
-- No personal data in logs beyond ids.
+- Passwords: Argon2id (OWASP parameters, rehash on sign-in), NIST rules, local blocklist.
+- Sessions: hashed opaque tokens, `HttpOnly`/`Secure`/`SameSite=Lax`/`__Host-` cookie, idle and
+  absolute timeouts, rotation on sign-in and privilege change, revocation on password change and
+  reset.
+- CSRF: `SameSite=Lax` plus an Origin allowlist on every state-changing request.
+- No account enumeration (same responses, dummy hash for unknown accounts).
+- Progressive rate limits in Redis per account and per IP; no permanent lockout.
+- Single-use, hashed, expiring tokens (verification 24 h, reset 30 min, invitation 7 days).
+- Step-up (10 minutes) for security settings now, and for approve and deploy in B9.
+- Optional TOTP MFA with recovery codes; secrets encrypted at rest.
+- Audit log of security and membership events; logs carry ids only.
 - Tenant isolation enforced in services and tested for every endpoint.
-- Per-user rate limits.
 
 ## Verification-integrity considerations
 
-Ownership established here becomes part of run provenance (who ran what) from B4.
+Ownership established here becomes part of run provenance (who ran what) from B4. Starting a run
+needs a verified email (`VerifiedUserDep`); approving and deploying need step-up (`RecentAuthDep`).
 
 ## Testing requirements
 
-| Level       | Requirement                                                                                     |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| Unit        | Authorization decisions; JWT validation (expired, wrong audience, wrong algorithm, tampered)    |
-| Integration | Migrations up and down; project CRUD; webhook create/update/delete; first sign-in creates organisation |
-| Security    | User B gets 404 for user A's project on every route; unauthenticated requests get 401           |
-| Contract    | `auth.v1`, `projects.v1` in OpenAPI                                                              |
+| Level       | Requirement |
+| ----------- | ----------- |
+| Unit        | Authorisation decisions; password policy and rehash; token hashing and expiry; TOTP replay; UUIDv7; rate-limit backoff; Origin check; settings validators |
+| Integration | Migrations up, down, up; every auth flow; organisations and invitations; project CRUD with pagination; email task with the in-memory broker; redelivery sends no duplicate; one real-Redis queue test |
+| Security    | Enumeration; CSRF and Origin rejection; expired and reused tokens; sessions revoked after reset; 429 with `Retry-After`; cross-tenant 404 on every route; 401 when unauthenticated; step-up refused when stale; anonymous flag refused in production |
+| Contract    | `auth.v1`, `organizations.v1`, `projects.v1` in OpenAPI |
 
 ## Frontend dependencies
 
-**F3 consumes** `auth.v1` (with the provider's frontend SDK) and `projects.v1`.
+**F3 consumes** `auth.v1`, `organizations.v1` and `projects.v1` through the same-origin `/api`
+rewrite.
 
 ## Integration dependencies
 
-An account with the chosen provider (development keys); Postgres from Compose.
+Postgres and Redis from Compose; Mailpit from Compose (local SMTP). No third-party account.
 
 ## Definition of Done
 
-1. [ ] ADR-0013 and ADR-0014 written and accepted.
-2. [ ] Migrations create the four tables; up and down tested.
-3. [ ] Sign-in through the provider yields a valid session on the API; first sign-in creates a personal organisation.
-4. [ ] Project endpoints work with pagination and archive semantics.
-5. [ ] Cross-tenant access returns 404 on every route, proven by tests.
-6. [ ] Webhooks verified and idempotent.
-7. [ ] `toolchain.v1` requires authentication.
-8. [ ] Seed script creates a demo user, organisation and projects.
+1. [x] ADR-0013, ADR-0014 and ADR-0015 accepted; specs `auth.v1`, `organizations.v1`, `projects.v1`
+   and the session policy written.
+2. [x] Migrations create every table; up and down tested.
+3. [x] Register, verify, sign in (with optional TOTP) and sign out work; the session cookie meets
+   the policy; registration creates a personal organisation.
+4. [x] Password reset, password change and session list and revoke work; reset and change revoke
+   other sessions.
+5. [x] Invitations and roles work; cross-tenant access returns 404 on every route, proven by tests.
+6. [x] Rate limits, Origin checks and anti-enumeration proven by tests; the audit log records every
+   listed event.
+7. [x] Email goes through the worker queue, idempotently; Mailpit locally.
+8. [x] Project endpoints work with pagination and archive semantics; `toolchain.v1` requires a
+   session (temporary development flag documented).
+9. [x] Seed script creates a demo user, organisations and projects; `GET /ready` checks Postgres
+   and Redis.
+10. [x] ASVS 5.0 checklist in the implementation notes, each requirement met or deferred with a
+    reason.
 
 ## Exit criteria
 
-- F3 can sign in and manage projects against the real API.
-- Every later table has a tenancy pattern to follow.
+- F3 can register, sign in and manage projects and members against the real API.
+- Every later table has a tenancy pattern to follow; every later task has a queue to use.
 
 ## Deferred items
 
-- Teams with several members, invitations, SSO (product overview: Later). The data model supports them.
+- **Candidate / Deferred:** Google sign-in (the `external_identities` table is ready); passkeys
+  (WebAuthn); mandatory MFA for approvers; a "This is a shared computer" sign-in choice with short
+  lifetimes for lab PCs ([session policy](../specs/session-policy.md)); email address change;
+  deleting projects; a user-facing security-events view; a breached-password check against an
+  online k-anonymity service (no external calls for now).
+- **B4:** periodic sweeper that re-enqueues work stuck in `queued` (ADR-0015).
+- **B12:** email deliverability (domain mailbox, SPF, DKIM, DMARC); audit-log retention;
+  account deletion and data export.
+- SSO and billing (product overview: Later).
+- **Candidate (from the ASVS review):** mandatory MFA for approvers, decided before B9 (V6.3.3);
+  emails on MFA changes and suspicious sign-ins (V6.3.5, V6.3.7); a concurrent-session cap if
+  abuse is seen.
+
+## Implementation notes (2026-12-17)
+
+- **Decisions taken with the developer (17 Dec).** Own authentication service, no managed
+  provider (ADR-0013); SQLAlchemy 2 + Alembic (ADR-0014); Taskiq with `RedisStreamBroker` behind
+  `JobQueue`, under the eight conditions in ADR-0015; the full membership API (teams move to
+  Version 1); idle 24 h and absolute 14 days, with the reasoning corrected to ASVS 5.0 V7.1.1,
+  V7.3.1 and V7.3.2 in the [session policy](../specs/session-policy.md); a temporary
+  `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` flag for the F1 playground, refused in production and removed
+  in F3.
+- **Libraries.** Exact pins for the pre-1.0 and security-critical ones: `taskiq==0.13.0`,
+  `taskiq-redis==1.2.4`, `pwdlib[argon2]==0.4.2`, `fastapi-mail==1.6.9` (released 17 Dec, MIT,
+  maintained). Bounded ranges for SQLAlchemy 2.1, Alembic, psycopg 3 (LGPL-3.0, used unmodified),
+  redis-py, pyotp, cryptography and Jinja2. All are in the third-party register. The common
+  password list is the NCSC top 100 000 (46 483 entries once those too short for the policy are
+  removed), vendored gzipped.
+- **Queue.** Stream `aiplc:jobs`, consumer group `aiplc-workers`; a message is acknowledged only
+  after its task finishes; retries with backoff up to a maximum attempt count, then the message
+  goes to `aiplc:jobs:dead` and is logged. Enqueueing happens in `UnitOfWork` after commit. The
+  email task takes a `pg_advisory_xact_lock` on its send key and checks `email_deliveries`
+  first, so a redelivered message never sends twice (tested). Only `aiplc_core.jobs` imports
+  Taskiq. The end-to-end check below finished with nothing pending and an empty dead-letter
+  stream.
+- **Cross-side work (AGENTS.md Part 4), also recorded under F3.** `next.config.ts` rewrites
+  `/api/:path*` to `AIPLC_API_ORIGIN` (fixed at build time), and the web client's base URL is
+  `${location.origin}/api`, so the session cookie is first-party and auth needs no CORS.
+  `AIPLC_API_ORIGIN` replaces `NEXT_PUBLIC_API_URL`. The playground and plants live tests and
+  the CI integration job go through the rewrite. No auth screens were built.
+- **Test infrastructure.** Database and Redis tests run by default against real services
+  (`make services`; Postgres 17 and Redis 8 service containers in CI) and fail loudly, rather
+  than skip, when the services are down. `AIPLC_TEST_DATABASE_URL` and `AIPLC_TEST_REDIS_URL`
+  override the defaults; the session fixture creates and migrates `aiplc_test`, each test
+  truncates every table, and Redis uses database 15. CI also runs `alembic upgrade head` and
+  `alembic check`.
+- **Fixes found along the way.**
+  - Settings now read the repository's root `.env` whatever the working directory
+    (`apps/api` did not see it before).
+  - The in-memory queue's `wait_all` yielded to the event loop only when work was pending and
+    could spin; it now awaits `asyncio.sleep(0)` each pass.
+  - Mailpit is pinned by tag and digest (`v1.35.1`), bound to 127.0.0.1 and limited to 64 MB.
+- **Found by the ASVS review and fixed before closing.**
+  - Recovery codes (about 60 bits) were stored as unsalted SHA-256; V6.5.2 requires a salted
+    password hash below 112 bits. They are now Argon2id hashes.
+  - Responses had no caching header; every response now carries `Cache-Control: no-store`
+    unless an endpoint sets its own (V14.3.2). TOTP secrets and recovery codes are in response
+    bodies.
+  - Re-authentication and turning MFA off did not rotate the session token; both do now
+    (V7.2.4).
+  - Ending another session or all other sessions did not need step-up; it does now (V7.5.2).
+    Ending the current session is signing out and does not.
+  - Failed authorization was not logged. Every 401, 403, 404 and 429 now logs `request.denied`
+    with the code and route, and every log line of a signed-in request carries `user_id`
+    (V16.3.2).
+- **Deviations from the plan.**
+  - The in-process `SlidingWindowRateLimiter` was removed rather than kept as a unit-test
+    fallback: every limit, including the compile limit (now per user), is in Redis, and the
+    tests use a real Redis.
+  - Approving and deploying do not exist yet, so step-up is proven on the MFA and session
+    endpoints; B9 attaches `RecentAuthDep` to approve and deploy.
+- **Verification.** Full Python suite, web suite (534 tests), lint, pyright strict and the
+  OpenAPI and contract checks pass. An end-to-end script against the running API, worker,
+  Postgres, Redis and Mailpit passed every step: register, open the link from Mailpit, verify,
+  sign in, set up TOTP, sign out, sign in with TOTP, create, rename and archive a project,
+  invite a second user who accepts, the second user getting 404 on a project outside their
+  organisation and 403 on an owner-only action, a reset revoking the old session, an Origin-less
+  POST getting 403, and `GET /ready`. The playground (7) and plants (1) live Playwright tests
+  pass through the `/api` rewrite against the real compiler image.
+
+### ASVS 5.0 checklist (Level 2: V6 authentication, V7 sessions, V8 authorisation, and related)
+
+Met means implemented and covered by a test or a spec. Level 3 items are listed only where B3
+meets them anyway or where they shaped a decision.
+
+**V6 Authentication**
+
+| Req | Level | Status | How, or why deferred |
+| --- | --- | --- | --- |
+| 6.1.1 | L1 | Met | Rate limits, backoff and anti-automation documented in `auth.md` §9 |
+| 6.1.2 | L2 | Met | Context-specific words documented: the email address, its local part, "zoralogic" (`auth.md` §4) |
+| 6.1.3 | L2 | Met | One pathway in B3 (password, then optional TOTP or a recovery code), documented in `auth.md` §7 |
+| 6.2.1 | L1 | Met | Minimum 8 characters after NFKC normalisation |
+| 6.2.2, 6.2.3 | L1 | Met | `POST /v1/auth/password` needs the current and the new password |
+| 6.2.4 | L1 | Met | NCSC top 100 000 list, filtered to the policy's minimum length |
+| 6.2.5 | L1 | Met | No composition rules |
+| 6.2.6, 6.2.7 | L1 | Deferred to F3 | Client-side: `type=password` fields, paste and password managers allowed. The API puts no limit on either |
+| 6.2.8 | L1 | Met | No truncation or case change; NFKC normalisation only, as NIST SP 800-63B recommends |
+| 6.2.9 | L2 | Met | Up to 128 characters |
+| 6.2.10 | L2 | Met | No forced rotation |
+| 6.2.11 | L2 | Met | Context words rejected (`check_password`) |
+| 6.2.12 | L2 | Partly met | The local list comes from breach corpora (NCSC/Pwned Passwords top 100k); a full breached-password check would need an external call, ruled out for now (Candidate) |
+| 6.3.1 | L1 | Met | Per-account and per-IP sliding windows with progressive backoff in Redis, never a permanent lock (tested) |
+| 6.3.2 | L1 | Met | No default accounts; the seed script refuses to run in production |
+| 6.3.3 | L2 | **Not met, documented deviation** | MFA is optional in B3 by the developer's decision. The rationale and mitigating controls are in `auth.md` §7.6, as 6.3.3 allows. Mandatory MFA for approvers is a Candidate to decide before B9 |
+| 6.3.4 | L2 | Met | No undocumented pathways; the route sweep test classifies every route as public or protected |
+| 6.3.5, 6.3.7 | L3 | Partly | A password change emails the owner; notice of suspicious sign-ins and of MFA changes is a Candidate |
+| 6.3.8 | L3 | Met | Same responses and comparable timing for unknown accounts (dummy hash; tested) |
+| 6.4.1 | L1 | Met | No system-generated passwords; email tokens are random, single-use and expire |
+| 6.4.2 | L1 | Met | No hints or secret questions |
+| 6.4.3 | L2 | Met | A reset starts no session and leaves MFA on; the next sign-in still asks for the code |
+| 6.4.4 | L2 | Partly met | Recovery codes cover a lost authenticator; a support-led recovery when the codes are also lost needs an operator process (B12) |
+| 6.5.1 | L2 | Met | TOTP steps and recovery codes are usable once (last used step stored; codes marked used) |
+| 6.5.2 | L2 | Met | Recovery codes are Argon2id hashes (fixed in this phase) |
+| 6.5.3, 6.5.4 | L2 | Met | `secrets` for codes and TOTP seeds; codes carry about 60 bits |
+| 6.5.5 | L2 | Met | TOTP 30-second step, one step of drift either way |
+| 6.5.6, 6.5.8 | L3 | Met | TOTP can be turned off and codes regenerated (step-up); server clock only |
+| 6.6.x | L2 | Not applicable | No out-of-band authenticators. Email links verify the address and reset the password; they never sign anyone in |
+| 6.8.x | L2 | Not applicable | No identity provider in B3 (Google sign-in is Deferred; `external_identities` is ready) |
+
+**V7 Session management**
+
+| Req | Level | Status | How, or why deferred |
+| --- | --- | --- | --- |
+| 7.1.1 | L2 | Met | [Session policy](../specs/session-policy.md): idle 24 h, absolute 14 days, the reasons |
+| 7.1.2 | L2 | Met | Session policy: no maximum number of concurrent sessions, and why that is acceptable |
+| 7.1.3 | L2 | Not applicable | No federation |
+| 7.2.1 | L1 | Met | Every request resolves the token hash in Postgres |
+| 7.2.2, 7.2.3 | L1 | Met | Opaque reference tokens, `secrets.token_urlsafe(32)` (256 bits); only the SHA-256 hash is stored |
+| 7.2.4 | L1 | Met | New token on sign-in, MFA completion, re-authentication, password change, MFA on and off, and organisation switch; the old token stops working (tested) |
+| 7.3.1, 7.3.2 | L2 | Met | Idle and absolute expiry enforced on every request (tested) |
+| 7.4.1 | L1 | Met | Sign-out and expiry revoke the server record |
+| 7.4.2 | L1 | Deferred to B12 | Accounts cannot be disabled or deleted yet; account deletion (B12) must revoke every session |
+| 7.4.3 | L2 | Met in the API | A password change ends every other session and a reset ends all of them; after an MFA change, revoke-others is available and F3 must offer it |
+| 7.4.4 | L2 | Deferred to F3 | A visible sign-out on every authenticated page |
+| 7.4.5 | L2 | Deferred to B12 | No operator console in B3; the B12 operator tooling must be able to end a user's or everyone's sessions |
+| 7.5.1 | L2 | Met | MFA changes need step-up; a password change needs the current password; email change does not exist yet (Candidate) |
+| 7.5.2 | L2 | Met | List sessions; ending another session needs step-up (fixed in this phase) |
+| 7.5.3 | L3 | Met in design | Step-up before approve and deploy is specified; B9 attaches it |
+| 7.6.x | L2 | Not applicable | No identity provider |
+
+**V8 Authorisation**
+
+| Req | Level | Status | How |
+| --- | --- | --- | --- |
+| 8.1.1 | L1 | Met | Roles and rules in `organizations.v1` §2; tenancy rule in `api-conventions.md` §5 |
+| 8.1.2 | L2 | Met | Field rules documented (for example, only owners change roles to or from owner; a member edits their own display name only) |
+| 8.2.1 | L1 | Met | Role checks in `AuthorizationService`, deny by default |
+| 8.2.2 | L1 | Met | Every org and project query is scoped by `organization_id` and membership |
+| 8.2.3 | L2 | Met | Request models list writable fields only; ids, roles and owners are not writable through generic updates |
+| 8.3.1 | L1 | Met | Enforced in the service layer behind the API |
+| 8.3.2 | L3 | Met | Roles are read from Postgres on every request, so a change applies at once |
+| 8.4.1 | L2 | Met | Another tenant's resources answer 404; a parametrised test covers every tenant route |
+
+**Related requirements**
+
+| Req | Level | Status | How, or why deferred |
+| --- | --- | --- | --- |
+| 2.4.1 | L2 | Met | Rate limits on every unauthenticated flow, compile and resends |
+| 3.3.1–3.3.4 | L1–L2 | Met | `__Host-zl_session` in production: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (tested) |
+| 3.4.1, 3.4.3–3.4.6 | L1–L2 | Deferred | HSTS, CSP, `nosniff`, Referrer-Policy and `frame-ancestors` belong on the web origin, which also serves `/api`: Next.js headers in F3, HSTS at the TLS edge in B12 |
+| 3.4.2 | L1 | Met | CORS allows only the configured origins (none needed for the same-origin web app) |
+| 3.5.1 | L1 | Met | Origin (or Referer) allowlist on every state-changing request, plus `SameSite=Lax` (tested) |
+| 3.5.3 | L1 | Met | No state change on `GET` |
+| 11.4.2 | L2 | Met | Argon2id, m=19 MiB, t=2, p=1, rehash on sign-in when parameters change |
+| 11.5.1 | L2 | Met | `secrets` for every token, code and salt; AES-GCM (random 96-bit nonce) for TOTP secrets |
+| 14.3.1 | L1 | Deferred to F3 | The client clears its state on sign-out; whether to send `Clear-Site-Data` is decided with the screens |
+| 14.3.2 | L2 | Met | `Cache-Control: no-store` on every response (fixed in this phase) |
+| 16.2.1 | L2 | Met | Structured logs with time, request id, route and user id; audit events record who, when, IP and user agent |
+| 16.2.5 | L2 | Met | No passwords, tokens or codes in logs or audit details; validation errors never echo values |
+| 16.3.1 | L2 | Met | Audit events for every sign-in success and failure, sign-out, verification, reset, password change, MFA change, step-up and session revocation |
+| 16.3.2 | L2 | Met | `request.denied` for every 401, 403, 404 and 429 (fixed in this phase) |
+| 16.3.3 | L2 | Met | Untrusted origins and rate-limit hits are logged |
+| 16.4.2 | L2 | Partly met | `audit_events` is append-only (database trigger). Shipping logs to a separate system and audit retention are B12 |
 
 ---
 
 # B4 — Run Orchestration & Sandbox
 
-**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (to write), 0016 (to write) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 ## Objective
 
@@ -733,9 +952,13 @@ any AI, so the pipeline is proven before the agent depends on it.
 
 ## Scope
 
-- **Decide and record** ADR-0015 (queue library: arq, Taskiq or other, after checking maintenance)
-  and ADR-0016 (sandbox orchestration: per-run Docker network with a runtime container and the
-  simulator; trace storage: compressed in Postgres or object storage).
+- **Decide and record** ADR-0016 (sandbox orchestration: per-run Docker network with a runtime
+  container and the simulator; trace storage: compressed in Postgres or object storage). The queue
+  library was decided in B3 ([ADR-0015](../adr/0015-taskiq-redis-streams-queue.md): Taskiq,
+  Redis Streams, behind `JobQueue`); the run task must check the run's state in Postgres before
+  acting, and its idle timeout must exceed its time limit.
+- **Sweeper:** a periodic job re-enqueues runs stuck in `queued` (ADR-0015 rule 4).
+- Starting a run needs a verified email (`VerifiedUserDep`, B3).
 - **Program versions:** immutable `ProgramVersion` rows (ST source, content hash, origin:
   `manual`, later `agent` and `ladder`).
 - **Run lifecycle:** `queued → compiling → simulating → evaluating → passed | failed | error |
@@ -836,7 +1059,7 @@ Docker on the worker host; Redis; B1 images; B2 reference plants.
 
 ## Definition of Done
 
-1. [ ] ADR-0015 and ADR-0016 written and accepted.
+1. [ ] ADR-0016 written and accepted (ADR-0015 accepted in B3).
 2. [ ] Program versions immutable and content-hashed.
 3. [ ] Runs execute in sandboxes through the queue with the lifecycle enforced.
 4. [ ] Live events stream over WebSocket with replay; final view equals stored report.
@@ -1291,8 +1514,10 @@ person approves at the rig, with every deployment audited.
   stop at any time.
 - **Approval:** typed confirmation showing program name, version hash, verification result and
   target; single-use approval token; approver recorded.
-- **Audit log:** append-only `audit_events` (database trigger rejects update and delete) for
-  deploy, approve, stop.
+- **Audit log:** deploy, approve and stop events in the append-only `audit_events` table created
+  in B3 (a database trigger already rejects update and delete).
+- **Step-up:** approving and deploying use `RecentAuthDep` from B3 (password or TOTP within the
+  last 10 minutes), with tests that a stale session is refused.
 - **Device status:** runtime state and I/O board link health through the adapter.
 - **Firmware link:** integrate with hardware track H3 (Mega Modbus RTU firmware) and test on the
   bench.
@@ -1572,7 +1797,10 @@ security and held within cost limits.
 - Backups with a tested restore.
 - Rate limit and quota tuning; admin controls for user limits; invitation gate for the beta.
 - Privacy: account deletion and data export; terms and privacy acceptance recorded.
-- Security review (OWASP ASVS level 1 checklist), dependency and container scanning (Trivy),
+- Email deliverability for account email (B3): a domain mailbox with SPF, DKIM and DMARC.
+- Audit-log retention policy (B3's `audit_events` holds IP addresses and user agents).
+- Security review (OWASP ASVS 5.0: re-check B3's level 2 checklist for authentication and sessions,
+  level 1 elsewhere), dependency and container scanning (Trivy),
   sandbox escape tests, licence register re-check.
 - Load test of the worker pool (k6 or Locust).
 - Incident runbook.
@@ -1587,7 +1815,7 @@ security and held within cost limits.
 
 ## Modules and services
 
-`apps/api`: `admin`, `account` routers; `packages/core`: `AccountDataService`, `InvitationService`.
+`apps/api`: `admin`, `account` routers; `packages/core`: `AccountDataService`, `BetaInvitationService`.
 
 ## API work
 
@@ -1604,7 +1832,7 @@ security and held within cost limits.
 
 ## Database work
 
-Tables `invitations`, `terms_acceptances`; deletion workflow (soft then hard delete).
+Tables `beta_invitations` (B3 already has organisation `invitations`), `terms_acceptances`; deletion workflow (soft then hard delete).
 
 ## Background jobs and workers
 
@@ -1648,4 +1876,4 @@ Hosting account and budget agreed with the team.
 
 ## Deferred items
 
-- Billing, teams, SSO (product overview: Later).
+- Billing and SSO (product overview: Later). Teams arrived in B3.

@@ -15,6 +15,10 @@ these documents.
 | [`api-conventions.md`](api-conventions.md) + `apps/api/openapi.json` | Error envelope, request ids, idempotency, pagination; REST and WebSocket contracts | Web, API | B0 | Accepted |
 | [`toolchain.md`](toolchain.md) + `apps/api/openapi.json` | `toolchain.v1`: compile ST and return compiler diagnostics; pinned toolchain versions | Web (F1), API | B1 | Accepted |
 | [`plants.md`](plants.md) + `apps/api/openapi.json` | `plants.v1`: reference plant catalogue, definitions with the fixed safety rules applied, golden `trace.v1` traces | Web (F2), API | B2 | Accepted |
+| [`auth.md`](auth.md) + `apps/api/openapi.json` | `auth.v1`: registration, sign-in, sessions, verification, reset, MFA, step-up, rate limits, audit events | Web (F3), API | B3 | Accepted |
+| [`session-policy.md`](session-policy.md) | Session timeouts and why they are acceptable (ASVS 5.0 V7) | API, web, security review | B3 | Accepted |
+| [`organizations.md`](organizations.md) + `apps/api/openapi.json` | `organizations.v1`: organisations, roles, members, invitations | Web (F3), API | B3 | Accepted |
+| [`projects.md`](projects.md) + `apps/api/openapi.json` | `projects.v1`: projects in the active organisation, archive and restore | Web (F3), API | B3 | Accepted |
 | `ladder-model.md` + `schemas/ladder.schema.json` | Ladder elements, addressing, naming rules | Agent, compiler, renderer | B6 | Planned |
 | `benchmark.md` | Task format, scoring rules, reporting | Evaluation | B7 | Planned |
 | `deploy-protocol.md` + `schemas/target-profile.schema.json` | Target profiles, deploy request, approval, audit record | API, worker, web | B9 | Planned |

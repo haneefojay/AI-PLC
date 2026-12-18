@@ -1,0 +1,12 @@
+Hello {{ display_name }},
+
+Confirm that this is your email address to finish setting up your Zoralogic account:
+
+{{ link }}
+
+The link works once and expires in {{ expires_in }}. Until you confirm, you can sign in and look
+around, but you cannot start verification runs.
+
+If you did not create an account, ignore this email; nothing will happen.
+
+Zoralogic

@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test";
 
 // The plant screens against the real API (roadmap P2: a reference plant and its golden-program
 // trace render and play back in the browser). Runs only when AIPLC_API_URL names a running API,
-// and the web build points at it (NEXT_PUBLIC_API_URL, default http://localhost:8000). The API
-// must allow the test origin, e.g. AIPLC_API_CORS_ORIGINS='["http://localhost:3100"]'.
+// and the web build proxies /api to it (AIPLC_API_ORIGIN at build time, default
+// http://localhost:8000). The API must trust the test origin and, until F3 adds sign-in, allow
+// anonymous compiles: AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]' and
+// AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true.
 //
 //   AIPLC_API_URL=http://localhost:8000 pnpm test:e2e plants.live
 

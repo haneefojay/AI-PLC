@@ -1,0 +1,14 @@
+Hello {{ display_name }},
+
+Someone tried to create a new Zoralogic account with this email address, but you already have
+one. No new account was created.
+
+If it was you, sign in instead:
+{{ sign_in_link }}
+
+Forgotten your password? Reset it here:
+{{ reset_link }}
+
+If it was not you, you can ignore this email. Your account has not changed.
+
+Zoralogic

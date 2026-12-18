@@ -42,12 +42,14 @@ flowchart LR
     end
 
     llm[(AI provider)]
+    smtp[(SMTP server<br/>Mailpit in development)]
 
-    web <-->|HTTPS REST + WebSocket| api
+    web <-->|HTTPS REST + WebSocket,<br/>same origin via /api rewrite| api
     api --> db
     api <-->|enqueue runs,<br/>subscribe to events| redis
     worker <-->|dequeue runs,<br/>publish events| redis
     worker --> db
+    worker -->|account email| smtp
     worker <-->|tool calls| llm
     worker -->|compile, run, inject faults| Sandbox
     sim <-->|Modbus TCP| runtime
@@ -56,10 +58,10 @@ flowchart LR
 | Container | Responsibility | Code |
 | --- | --- | --- |
 | Web app | Prompt, spec review, ST editor, ladder view, live plant view, approvals | `apps/web` |
-| API | Accounts, projects, runs; REST and WebSocket; enqueues runs; never executes generated code | `apps/api` |
-| Worker | Executes runs: drives the agent loop, the toolchain and the sandbox; publishes progress | `apps/worker` |
-| PostgreSQL | Users, organisations, projects, specs, programs, runs, run logs, benchmark results | |
-| Redis | Run queue, live event fan-out, per-user rate and spend limits ([ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md)) | |
+| API | Own authentication service (sessions, verification, reset, MFA; [ADR-0013](../adr/0013-own-authentication-service.md)), organisations, projects, runs; REST and WebSocket; enqueues jobs; never executes generated code | `apps/api` |
+| Worker | Executes queued jobs ([ADR-0015](../adr/0015-taskiq-redis-streams-queue.md)): account email (B3), runs (B4: agent loop, toolchain, sandbox, progress events) | `apps/worker` |
+| PostgreSQL | Users, sessions, organisations, memberships, audit events, projects, specs, programs, runs, run logs, benchmark results ([ADR-0014](../adr/0014-sqlalchemy-and-alembic.md)) | |
+| Redis | Job queue (Redis Streams), live event fan-out, rate limits (sign-in, compile) and spend limits ([ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md)) | |
 | Run sandbox | Isolated container per run: compiler, runtime and plant model ([ADR-0010](../adr/0010-product-grade-baseline.md)) | `packages/plc`, `packages/simulator` |
 
 Shared Python packages: `core` (models, config, logging), `agent` (provider adapters, tools,
@@ -155,13 +157,15 @@ sequenceDiagram
 | Unsafe logic reaching hardware | Deploy only from a verified run; explicit approval by a person on site; audit log of who, what and when |
 | Modbus abuse (no authentication) | Modbus bound to the sandbox network or the local plant network only; never exposed publicly |
 | Cost abuse by users | Per-user run and AI spend limits enforced in Redis; global monthly budget cap |
-| Cross-tenant access | Every record scoped to a user and an organisation; checks in the API layer |
+| Account takeover | Own authentication service to OWASP ASVS 5.0 L2 ([ADR-0013](../adr/0013-own-authentication-service.md), [`auth.v1`](../specs/auth.md)): Argon2id, hashed opaque sessions in an `HttpOnly` `__Host-` cookie, Origin check, no account enumeration, progressive rate limits, optional TOTP, step-up before approve and deploy, audit log |
+| Cross-tenant access | Every record scoped to an organisation; checks in the service layer; another tenant's records answer 404 |
 | Secret leakage | Secrets only in environment variables; never logged; `.env` never committed |
 
 ## 6. Deployment views
 
-**Local development** (8 GB laptop): web app runs on the host; Postgres and Redis run in
-Docker (`compose.yaml`); the API and worker run on the host; one run sandbox at a time.
+**Local development** (8 GB laptop): web app runs on the host and rewrites `/api/*` to the API;
+Postgres, Redis and Mailpit (local SMTP catcher) run in Docker (`compose.yaml`); the API and
+worker run on the host; one run sandbox at a time.
 
 **Hosted beta**: web app on a static or edge host; API, worker, Postgres and Redis on a
 container host with Docker so run sandboxes can be started; worker count sets run

@@ -38,7 +38,7 @@ One Next.js 16 application (`apps/web`, App Router):
 
 ```text
 /                          → landing; signed-in users go to /projects
-/sign-in, /sign-up         → auth provider screens (F3)
+/sign-in, /sign-up         → our own sign-in and sign-up screens against auth.v1 (F3)
 /playground                → scratch Structured Text editor with compile feedback (F1)
 /plants, /plants/[id]      → plant catalogue, plant view, trace playback (F2)
 /projects                  → project list (F3)
@@ -562,44 +562,61 @@ B2's seed plants and reference traces.
 
 ## Objective
 
-Sign-in, organisation context and the projects workspace, with server-enforced access handled
-gracefully.
+Our own sign-in and account screens, organisation context and the projects workspace, with
+server-enforced access handled gracefully.
 
 ## Scope
 
-- Auth provider integration (per ADR-0013): sign-in, sign-up, sign-out, session refresh; protected
-  routes; token attached to API calls.
-- Organisation context from `GET /v1/me`.
+Revised 17 Dec with ADR-0013: there is no auth provider SDK and no hosted sign-in page. Every
+screen is ours and calls `auth.v1` through the same-origin `/api` rewrite (set up in B3). The web
+app never stores tokens; the API's `HttpOnly` cookie is the session.
+
+- Sign-up, sign-in (with the TOTP step when MFA is on), sign-out; verify-email, forgot-password
+  and reset-password pages that read the token from the URL fragment; protected routes redirect
+  to sign-in on `401` and return the user afterwards.
+- Step-up dialog: on `403 reauthentication_required`, ask for the password or TOTP code, call
+  `reauthenticate` and retry the action.
+- Organisation context from `GET /v1/me`; organisation switcher; create a team organisation.
 - `/projects`: list, search, create, rename, archive, restore; empty state for new users.
 - Project overview shell at `/projects/[id]` (tabs for later phases).
-- `/settings`: account basics and usage placeholder.
-- Playwright authentication fixture for later E2E tests.
+- `/settings`: account basics, password change, MFA setup with recovery codes, active sessions
+  with revoke, usage placeholder.
+- `/settings/organization`: members, roles, invitations (owner and admin); accept-invitation page.
+- **Remove the temporary `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` flag** (B3): the playground sends the
+  session like every other call; update its live test and the CI job.
+- Playwright authentication fixture for later E2E tests (registers and verifies through Mailpit,
+  or uses the B3 seed user).
 
 ## References
 
-ADR-0013 (B3) · `auth.v1`, `projects.v1` (B3)
+ADR-0013 (B3) · [`auth.v1`](../specs/auth.md), [`organizations.v1`](../specs/organizations.md),
+[`projects.v1`](../specs/projects.md), [session policy](../specs/session-policy.md) (B3)
 
 ## Backend dependencies
 
-**Consumes `auth.v1` and `projects.v1`** from B3.
+**Consumes `auth.v1`, `organizations.v1` and `projects.v1`** from B3.
 
 ## Screens, routes and components
 
 | Route              | Screen                                 |
 | ------------------ | -------------------------------------- |
-| `/sign-in`, `/sign-up` | Provider screens styled to the design system |
+| `/sign-in`, `/sign-up` | Our forms, styled to the design system |
+| `/verify-email`, `/forgot-password`, `/reset-password`, `/invitations/accept` | Token pages (token in the URL fragment) |
 | `/projects`        | Project list                           |
 | `/projects/[id]`   | Project overview (tabs placeholder)    |
-| `/settings`        | Account and usage                      |
+| `/settings`        | Account, security (password, MFA, sessions) and usage |
+| `/settings/organization` | Members and invitations           |
 
 ## State management and data fetching
 
-Session from the provider SDK; `me` and projects via TanStack Query; optimistic rename with
-rollback on error.
+Session state from `GET /v1/me` (TanStack Query); projects and members via TanStack Query;
+optimistic rename with rollback on error. No token handling in the client.
 
 ## API calls
 
-`GET /v1/me` · `GET/POST /v1/projects` · `GET/PATCH /v1/projects/{id}` · `POST …/archive`, `…/restore`
+`auth.v1` (register, sign-in, MFA, sign-out, verification, reset, password, reauthenticate,
+sessions, MFA) · `GET`/`PATCH /v1/me` · `PUT /v1/me/active-organization` · `organizations.v1` ·
+`GET/POST /v1/projects` · `GET/PATCH /v1/projects/{id}` · `POST …/archive`, `…/restore`
 
 ## Live-run and real-time considerations
 
@@ -607,27 +624,31 @@ Expired session mid-action redirects to sign-in and returns the user to where th
 
 ## Accessibility and `ai-plc-ui` checks
 
-Forms with visible labels and inline errors; project list keyboard-navigable.
+Forms with visible labels and inline errors; password fields allow paste and managers, with a
+show-password toggle; `autocomplete` attributes (`email`, `current-password`, `new-password`,
+`one-time-code`); project and member lists keyboard-navigable.
 
 ## Testing requirements
 
 | Level     | Requirement                                                              |
 | --------- | ------------------------------------------------------------------------ |
-| Component | Project list states; create and rename forms with validation errors      |
-| E2E       | Sign up → create, rename, archive project; second user cannot open it (not-found screen) |
-| Security  | No tokens in `localStorage`; sign-out clears server-state caches         |
+| Component | Project list states; auth forms with validation and rate-limit errors; step-up dialog |
+| E2E       | Sign up → verify (Mailpit) → create, rename, archive project; second user cannot open it (not-found screen); invite and accept |
+| Security  | No tokens in `localStorage` or readable cookies; sign-out clears server-state caches |
 
 ## Integration dependencies
 
-Provider development keys; B3 seed data.
+B3 API, worker and Mailpit running; B3 seed data.
 
 ## Definition of Done
 
-1. [ ] Sign-in, sign-up and sign-out work; protected routes redirect.
+1. [ ] Sign-up, verification, sign-in (with TOTP), sign-out and password reset work; protected routes redirect.
 2. [ ] Projects list, create, rename, archive and restore work with all states.
 3. [ ] Cross-tenant access shows a not-found screen.
-4. [ ] E2E auth fixture available for later phases.
-5. [x] `ai-plc-ui` checklist passes.
+4. [ ] Account security (password, MFA, sessions) and organisation members and invitations work.
+5. [ ] The anonymous compile flag is removed; the playground works signed in.
+6. [ ] E2E auth fixture available for later phases.
+7. [ ] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -635,7 +656,25 @@ Provider development keys; B3 seed data.
 
 ## Deferred items
 
-- Organisation member management (product overview: Later).
+- Google sign-in and passkeys (B3 Candidate / Deferred).
+
+## Handover from B3 (2026-12-17)
+
+- **Done in B3 (cross-side, AGENTS.md Part 4).** `next.config.ts` rewrites `/api/:path*` to
+  `AIPLC_API_ORIGIN` (read at build time; replaces `NEXT_PUBLIC_API_URL`), and the API client's
+  base URL is `${location.origin}/api`. The playground and plants live tests and the CI
+  integration job already go through the rewrite. No auth screens were built.
+- **ASVS 5.0 items left to F3** (from B3's checklist; each needs a screen, not an API change):
+  `type=password` fields with paste and password managers allowed (V6.2.6, V6.2.7); a visible
+  sign-out on every authenticated page (V7.4.4); after a password or MFA change, offer to end
+  other sessions (V7.4.3); clear client state on sign-out, and decide on `Clear-Site-Data`
+  (V14.3.1); security headers on the web origin, which also covers `/api`: CSP with
+  `frame-ancestors`, `X-Content-Type-Options: nosniff` and `Referrer-Policy` (V3.4.3 to V3.4.6).
+  HSTS belongs to the TLS edge (B12).
+- **Behaviour to handle.** Ending another session (and revoke-others) answers
+  `403 reauthentication_required` when the last password or TOTP entry is over 10 minutes old,
+  like MFA changes; the step-up dialog covers it. Re-authentication, MFA on and MFA off rotate
+  the session cookie; the browser picks the new one up with no client work.
 
 ---
 

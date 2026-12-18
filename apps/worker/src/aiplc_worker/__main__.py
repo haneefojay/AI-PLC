@@ -1,22 +1,19 @@
-"""Worker entry point: ``uv run python -m aiplc_worker``.
+"""Worker entry point: ``uv run python -m aiplc_worker`` (``make worker``).
 
-The job queue library is chosen in ADR-0007; until then the worker only starts,
-logs its configuration and exits, so the process wiring can be tested.
+Runs Taskiq worker processes on the Redis Streams queue (ADR-0015). Set the number of
+processes with ``AIPLC_WORKER_PROCESSES`` (default 1).
 """
 
 from __future__ import annotations
 
 from aiplc_core.config import get_settings
-from aiplc_core.logging import configure_logging, get_logger
+from aiplc_core.jobs import run_worker
+
+BROKER = "aiplc_worker.app:broker"
 
 
 def main() -> int:
-    settings = get_settings()
-    configure_logging(settings.log_level, json=settings.is_production)
-    log = get_logger("aiplc.worker")
-    log.info("worker.start", env=settings.env.value, redis_url=settings.redis_url)
-    log.warning("worker.queue_not_configured", detail="see docs/adr/0007")
-    return 0
+    return run_worker(BROKER, workers=get_settings().worker_processes)
 
 
 if __name__ == "__main__":

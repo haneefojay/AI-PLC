@@ -12,8 +12,12 @@ from typing import Any, ClassVar
 
 class ErrorCode(StrEnum):
     BAD_REQUEST = "bad_request"
+    INVALID_TOKEN = "invalid_token"  # noqa: S105 - an error code
     UNAUTHORIZED = "unauthorized"
+    INVALID_CREDENTIALS = "invalid_credentials"
     FORBIDDEN = "forbidden"
+    EMAIL_NOT_VERIFIED = "email_not_verified"
+    REAUTHENTICATION_REQUIRED = "reauthentication_required"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     CONFLICT = "conflict"
@@ -28,8 +32,12 @@ class ErrorCode(StrEnum):
 # HTTP status, default message and retryability for every code.
 ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
     ErrorCode.BAD_REQUEST: (400, "The request is malformed.", False),
+    ErrorCode.INVALID_TOKEN: (400, "This link is invalid or has expired.", False),
     ErrorCode.UNAUTHORIZED: (401, "Authentication is required.", False),
+    ErrorCode.INVALID_CREDENTIALS: (401, "Email or password is incorrect.", False),
     ErrorCode.FORBIDDEN: (403, "You are not allowed to do this.", False),
+    ErrorCode.EMAIL_NOT_VERIFIED: (403, "Verify your email address to continue.", False),
+    ErrorCode.REAUTHENTICATION_REQUIRED: (403, "Confirm your password to continue.", False),
     ErrorCode.NOT_FOUND: (404, "Not found.", False),
     ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed.", False),
     ErrorCode.CONFLICT: (409, "The request conflicts with the current state.", False),
@@ -41,9 +49,11 @@ ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
     ErrorCode.TIMEOUT: (504, "The operation did not finish in time.", True),
 }
 
-_STATUS_TO_CODE: dict[int, ErrorCode] = {
-    status: code for code, (status, _, _) in ERROR_CATALOGUE.items()
-}
+# The generic code for each status: the first catalogue entry with that status. More specific
+# codes that share a status (``invalid_credentials`` for 401) are raised explicitly.
+_STATUS_TO_CODE: dict[int, ErrorCode] = {}
+for _code, (_status, _, _) in ERROR_CATALOGUE.items():
+    _STATUS_TO_CODE.setdefault(_status, _code)
 
 
 def code_for_status(status: int) -> ErrorCode:
@@ -73,8 +83,24 @@ class BadRequestError(AppError):
     code = ErrorCode.BAD_REQUEST
 
 
+class InvalidTokenError(AppError):
+    code = ErrorCode.INVALID_TOKEN
+
+
 class UnauthorizedError(AppError):
     code = ErrorCode.UNAUTHORIZED
+
+
+class InvalidCredentialsError(AppError):
+    code = ErrorCode.INVALID_CREDENTIALS
+
+
+class EmailNotVerifiedError(AppError):
+    code = ErrorCode.EMAIL_NOT_VERIFIED
+
+
+class ReauthenticationRequiredError(AppError):
+    code = ErrorCode.REAUTHENTICATION_REQUIRED
 
 
 class ForbiddenError(AppError):
@@ -87,6 +113,12 @@ class NotFoundError(AppError):
 
 class ConflictError(AppError):
     code = ErrorCode.CONFLICT
+
+
+class ValidationFailedError(AppError):
+    """Input that passed the schema but broke a rule only a service can check (422)."""
+
+    code = ErrorCode.VALIDATION_ERROR
 
 
 class PayloadTooLargeError(AppError):

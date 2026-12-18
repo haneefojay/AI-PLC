@@ -1,6 +1,7 @@
 # Third-party components and licences
 
-The register of external components that ship with, or run inside, Zoralogic's PLC toolchain:
+The register of external components that ship with, or run inside, Zoralogic (the PLC toolchain,
+and from B3 the account, queue and email libraries):
 what each is, the pinned version, its licence and what that licence asks of us. Update it in
 the same pull request that adds or upgrades a component. Ordinary library dependencies
 (FastAPI, Pydantic, httpx2 and the rest) are permissively licensed and tracked by `uv.lock` and
@@ -18,6 +19,16 @@ licence review before the public beta (B12), and before B9 ships anything to a u
 | Node.js base image | `node:22-bookworm-slim`, digest in the Dockerfile | MIT (Node.js); Debian packages under their own licences | Compile sandbox image | No |
 | GCC (`g++`) | Debian bookworm package | GPL-3.0-or-later with the GCC Runtime Library Exception | Compile sandbox image (ST unit tests) | No |
 | pymodbus | `>=3.16,<4` (dev dependency only) | BSD-3-Clause | Test suite: conformance client for our Modbus slave | No |
+| Taskiq | `==0.13.0` (exact; pre-1.0) | MIT | API and worker: job queue ([ADR-0015](../adr/0015-taskiq-redis-streams-queue.md)) | No |
+| taskiq-redis | `==1.2.4` (exact) | MIT | API and worker: Redis Streams broker | No |
+| fastapi-mail | `==1.6.9` (released 17 Dec 2026; maintained) | MIT | Worker: SMTP sending of account email | No |
+| pwdlib (Argon2 via argon2-cffi) | `==0.4.2` | MIT (argon2-cffi: MIT) | API: password hashing | No |
+| pyotp | `>=2.12.5,<3` | MIT | API: TOTP | No |
+| cryptography | `>=50,<52` | Apache-2.0 or BSD-3-Clause | API and worker: AES-GCM for TOTP secrets and queued email payloads | No |
+| psycopg 3 | `>=3.3.10,<4` | LGPL-3.0-only | API and worker: Postgres driver, used unmodified as a library | No |
+| SQLAlchemy, Alembic | `>=2.1.10,<2.2`, `>=1.20.1,<2` | MIT | API and worker: database access and migrations ([ADR-0014](../adr/0014-sqlalchemy-and-alembic.md)) | No |
+| Common-password list | NCSC "100k most used passwords" via SecLists (`Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`, SHA-256 `c2e56968…c576e0`), NFKC-normalised, case-folded, 8+ characters kept | MIT (SecLists) | API: password blocklist, `aiplc_core/identity/data/common-passwords.txt.gz` | Yes, inside our package (attribution kept here) |
+| Mailpit | Docker image pinned in `compose.yaml` | MIT | Local development only: SMTP catcher | No |
 
 STruC++'s licence is **GPL-3.0-only**, as its `package.json` and SPDX headers state. ADR-0003
 says "or later"; the B1 spike corrected it (`docs/spikes/b1-openplc-v4.md`).
@@ -46,3 +57,7 @@ The choice is recorded in B9's ADR. Until then nothing is deployed to user hardw
 
 **Our own modifications.** We do not patch STruC++ or the runtime. If we ever do, the patch is
 published with the image that contains it, and this register says so.
+
+**psycopg 3 (LGPL-3.0).** We use it unmodified as a dynamically imported library. The LGPL asks
+that users of a distributed product can replace the library; that matters only if we ever ship
+the API to users (an on-premises edition), and installing from `uv.lock` keeps it replaceable.

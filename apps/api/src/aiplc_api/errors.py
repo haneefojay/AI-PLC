@@ -70,9 +70,23 @@ def error_response(
     )
 
 
+_DENIED_STATUSES = frozenset({401, 403, 404, 429})
+
+
 async def _app_error(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, AppError):  # handlers are registered per type
         raise exc
+    status = ERROR_CATALOGUE[exc.code][0]
+    if status in _DENIED_STATUSES:
+        # Failed authentication and authorization attempts (ASVS 5.0 V16.3.1, V16.3.2): codes
+        # and the route only; the user id, when signed in, comes from the bound log context.
+        log.info(
+            "request.denied",
+            code=exc.code.value,
+            status=status,
+            method=request.method,
+            path=request.url.path,
+        )
     headers = None
     if isinstance(exc, RateLimitedError) and exc.retry_after_seconds is not None:
         headers = {"Retry-After": str(exc.retry_after_seconds)}
@@ -123,6 +137,25 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     422: {"model": ErrorResponse, "description": "Validation error"},
     "default": {"model": ErrorResponse, "description": "Error (see docs/specs/api-conventions.md)"},
 }
+
+
+_RESPONSE_DESCRIPTIONS = {
+    400: "The link is invalid or has expired (`invalid_token`)",
+    401: "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+    403: "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+    404: "Not found (also: another organisation's resource)",
+    409: "Conflicts with the current state",
+    422: "Invalid input, including password rules",
+    429: "Too many attempts; see Retry-After",
+}
+
+
+def responses_for(*codes: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI ``responses`` entries for a route's error statuses, all with the envelope."""
+    return {
+        code: {"model": ErrorResponse, "description": _RESPONSE_DESCRIPTIONS[code]}
+        for code in codes
+    }
 
 
 class ErrorNormalizationMiddleware:

@@ -1,0 +1,9 @@
+{% extends "_base.html" %}
+{% block title %}You are invited to {{ organization_name }}{% endblock %}
+{% block body %}
+<p>Hello,</p>
+<p>{{ inviter_name }} invited you to join <strong>{{ organization_name }}</strong> on Zoralogic as {{ role }}.</p>
+{% with href=link, label="Accept invitation" %}{% include "_button.html" %}{% endwith %}
+<p>If you do not have an account yet, create one with this email address first, then open the link again. The invitation works once and expires in {{ expires_in }}.</p>
+<p>If you were not expecting this, ignore this email.</p>
+{% endblock %}

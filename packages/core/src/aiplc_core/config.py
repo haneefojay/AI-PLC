@@ -22,12 +22,18 @@ class AIProvider(StrEnum):
     OPENAI = "openai"
 
 
+# The repository's .env, found from this file in a source checkout, so commands run from any
+# directory (``make api`` runs in apps/api) read the same file. A .env in the working directory
+# overrides it; in an installed package the first path simply does not exist.
+_REPO_ENV_FILE = Path(__file__).resolve().parents[4] / ".env"
+
+
 class Settings(BaseSettings):
     """Runtime configuration shared by the API and the worker."""
 
     model_config = SettingsConfigDict(
         env_prefix="AIPLC_",
-        env_file=".env",
+        env_file=(_REPO_ENV_FILE, ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -38,8 +44,37 @@ class Settings(BaseSettings):
     # Credentials come from the environment (.env); the default has none.
     database_url: str = "postgresql+psycopg://localhost:5432/aiplc"
     redis_url: str = "redis://localhost:6379/0"
+    # Taskiq worker processes started by `python -m aiplc_worker` (ADR-0015).
+    worker_processes: int = Field(default=1, ge=1, le=32)
 
     api_cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+
+    # --- Accounts and sessions (B3; docs/specs/auth.md, docs/specs/session-policy.md) ------
+    session_idle_timeout_seconds: int = Field(default=24 * 3600, ge=300)
+    session_absolute_lifetime_seconds: int = Field(default=14 * 24 * 3600, ge=3600)
+    session_cookie_secure: bool = True
+    # Origins allowed to send state-changing requests (the web app's origin).
+    trusted_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    # Peers whose X-Forwarded-For is believed (the Next.js server that rewrites /api).
+    trusted_proxies: list[str] = Field(default_factory=lambda: ["127.0.0.1", "::1"])
+    web_base_url: str = "http://localhost:3000"
+    # 32 random bytes, base64url: encrypts TOTP secrets and queued email payloads.
+    secrets_key: SecretStr | None = None
+    # Temporary (B3 to F3): lets the playground compile without a session. Never in production.
+    toolchain_allow_anonymous: bool = False
+
+    # --- Email (B3; sent by the worker) ---------------------------------------------------
+    smtp_host: str = "localhost"
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = False
+    smtp_ssl_tls: bool = False
+    # A real mailbox on our domain from B12 (SPF, DKIM, DMARC); a placeholder until then.
+    mail_from: str = "no-reply@zoralogic.example"
+    mail_from_name: str = "Zoralogic"
+    # Render emails but do not connect to SMTP (tests).
+    mail_suppress_send: bool = False
 
     ai_provider: AIProvider = AIProvider.ANTHROPIC
     ai_model: str | None = None
@@ -70,7 +105,14 @@ class Settings(BaseSettings):
     plc_runtime_ca_file: Path | None = None
     plc_runtime_tls_verify: bool = True
 
-    @field_validator("plc_runtime_password", "plc_runtime_ca_file", mode="before")
+    @field_validator(
+        "plc_runtime_password",
+        "plc_runtime_ca_file",
+        "secrets_key",
+        "smtp_username",
+        "smtp_password",
+        mode="before",
+    )
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         # `.env.example` lists these keys with empty values; an empty value means "not set".
@@ -83,6 +125,32 @@ class Settings(BaseSettings):
         if self.env is Environment.PRODUCTION and not self.plc_runtime_tls_verify:
             raise ValueError("AIPLC_PLC_RUNTIME_TLS_VERIFY cannot be false in production")
         return self
+
+    @model_validator(mode="after")
+    def _accounts_safe_in_production(self) -> Self:
+        if self.session_absolute_lifetime_seconds < self.session_idle_timeout_seconds:
+            raise ValueError(
+                "AIPLC_SESSION_ABSOLUTE_LIFETIME_SECONDS must not be shorter than the idle timeout"
+            )
+        if self.env is not Environment.PRODUCTION:
+            return self
+        if self.toolchain_allow_anonymous:
+            raise ValueError("AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS cannot be true in production")
+        if not self.session_cookie_secure:
+            raise ValueError("AIPLC_SESSION_COOKIE_SECURE cannot be false in production")
+        if self.secrets_key is None:
+            raise ValueError("AIPLC_SECRETS_KEY is required in production")
+        if self.mail_suppress_send:
+            raise ValueError("AIPLC_MAIL_SUPPRESS_SEND cannot be true in production")
+        return self
+
+    @property
+    def session_cookie_name(self) -> str:
+        return "__Host-zl_session" if self.is_production else "zl_session"
+
+    @property
+    def mfa_cookie_name(self) -> str:
+        return "__Host-zl_mfa" if self.is_production else "zl_mfa"
 
     @property
     def is_production(self) -> bool:

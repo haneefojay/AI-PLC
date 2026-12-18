@@ -1,0 +1,9 @@
+{% extends "_base.html" %}
+{% block title %}Confirm your email address{% endblock %}
+{% block body %}
+<p>Hello {{ display_name }},</p>
+<p>Confirm that this is your email address to finish setting up your Zoralogic account.</p>
+{% with href=link, label="Confirm email address" %}{% include "_button.html" %}{% endwith %}
+<p>The link works once and expires in {{ expires_in }}. Until you confirm, you can sign in and look around, but you cannot start verification runs.</p>
+<p>If you did not create an account, ignore this email; nothing will happen.</p>
+{% endblock %}

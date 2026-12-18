@@ -35,7 +35,6 @@ async function mockApi(page: Page, replies: Reply[]) {
     const reply = replies[Math.min(compiled.length - 1, replies.length - 1)]!;
     if (typeof reply === "function") return reply(route);
     if ("response" in reply) return route.fulfill({ json: reply.response });
-    // The web app and API are on different origins: expose headers as the real API does (B1).
     return route.fulfill({
       status: reply.status,
       headers: { ...reply.headers, ...CORS_HEADERS },

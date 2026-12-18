@@ -1,0 +1,262 @@
+# `auth.v1`: accounts, sessions, verification, reset and MFA
+
+- **Version:** 1 · **Status:** Accepted (2026-12-17) · **Phase:** B3
+- **Decision:** [ADR-0013](../adr/0013-own-authentication-service.md) (own authentication service)
+- **Related:** [session policy](session-policy.md) · [`organizations.v1`](organizations.md) ·
+  [`projects.v1`](projects.md) · [API conventions](api-conventions.md)
+- **Source of truth for shapes:** `apps/api/openapi.json` (tag `auth` and `me`).
+- **Target:** OWASP ASVS 5.0 level 2 for authentication (V6), session management (V7) and
+  authorisation (V8). The checklist is in B3's implementation notes.
+
+## 1. Principles
+
+- The API owns identity. The web app never sees passwords after submitting the form, never sees
+  hashes or session tokens, and holds no auth logic beyond redirecting on `401`.
+- The API is reached on the web app's origin: Next.js rewrites `/api/*` to the API, so
+  `/api/v1/auth/sign-in` in the browser is `POST /v1/auth/sign-in` here. Cookies are
+  first-party; authentication needs no CORS.
+- Every security primitive comes from a maintained library: Argon2id (pwdlib over
+  argon2-cffi), `secrets` for tokens, pyotp for TOTP, `cryptography` AES-GCM for secrets at rest.
+- No response reveals whether an email address has an account (§6).
+
+## 2. Cookies
+
+| Cookie | Name (production) | Name (development, test) | Lifetime | Holds |
+| --- | --- | --- | --- | --- |
+| Session | `__Host-zl_session` | `zl_session` | `Max-Age` = remaining absolute lifetime | Opaque session token |
+| MFA challenge | `__Host-zl_mfa` | `zl_mfa` | 5 minutes | Opaque challenge token (password accepted, TOTP pending) |
+
+Attributes on both: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no `Domain`. `Secure` can be
+turned off only outside production (`AIPLC_SESSION_COOKIE_SECURE=false`) for browsers that refuse
+`Secure` cookies on `http://localhost`. Tokens are 32 random bytes from `secrets.token_urlsafe`;
+the database stores only their SHA-256 hash. Timeouts, rotation and revocation are in the
+[session policy](session-policy.md).
+
+## 3. Cross-site request forgery
+
+1. `SameSite=Lax` keeps the session cookie off cross-site `POST`, `PUT`, `PATCH` and `DELETE`.
+2. **Origin check.** Every request with one of those methods, signed in or not, must carry an
+   `Origin` header whose value is in `AIPLC_TRUSTED_ORIGINS`. If `Origin` is absent, the origin of
+   `Referer` is used. If neither is present or the origin is not trusted, the API answers
+   `403 forbidden` ("This request did not come from a trusted origin.") before any handler runs.
+   This also blocks login CSRF on sign-in and registration.
+3. `GET`, `HEAD` and `OPTIONS` never change state.
+
+## 4. Passwords
+
+Rules follow NIST SP 800-63B §3.1.1:
+
+| Rule | Value |
+| --- | --- |
+| Normalisation | Unicode NFKC before length checks and hashing |
+| Length | at least 8 and at most 128 characters (NIST asks for at least 64 allowed) |
+| Composition rules | none (no required digits, symbols or case) |
+| Blocklist | rejected if, ignoring case, it is in the bundled list of 100 000 common passwords, or equals the email address, its local part or "zoralogic" |
+| Breach check | local list only; no external call |
+| Hashing | Argon2id, memory 19 MiB, 2 iterations, 1 lane (OWASP Password Storage Cheat Sheet); hashes made with older parameters are rehashed at the next successful sign-in |
+| Paste and managers | allowed (no client-side restrictions) |
+
+A password that breaks a rule returns `422 validation_error` with one `details` entry, never
+echoing the password:
+
+```json
+{ "location": ["body", "password"], "type": "password_too_common", "message": "This password is too common. Choose another." }
+```
+
+`type` is one of `password_too_short`, `password_too_long`, `password_too_common`.
+
+## 5. Tokens sent by email
+
+| Purpose | Lifetime | Link (on the web app) | Notes |
+| --- | --- | --- | --- |
+| Email verification | 24 hours | `/verify-email#token=…` | Issuing a new one revokes older unused ones |
+| Password reset | 30 minutes | `/reset-password#token=…` | Issuing a new one revokes older unused ones |
+| Invitation | 7 days | `/invitations/accept#token=…` | See [`organizations.v1`](organizations.md) |
+
+Tokens are single-use, 32 random bytes, stored as SHA-256 hashes. They travel in the URL
+fragment, so they never reach server logs or `Referer` headers; the web page posts them to the
+API. An unknown, expired or used token always gives the same `400 invalid_token` ("This link is
+invalid or has expired."), whichever the reason.
+
+Emails are sent by the worker through the job queue
+([ADR-0015](../adr/0015-taskiq-redis-streams-queue.md)), after the database transaction commits.
+The message payload is sealed with AES-GCM under `AIPLC_SECRETS_KEY`, so tokens are not readable
+in Redis. Every email has a send key; a redelivered message is never sent twice.
+
+## 6. No account enumeration
+
+- `POST /v1/auth/register` and `POST /v1/auth/password-reset` answer `202` with the same body
+  whether or not the address has an account. An existing account receives an email instead
+  ("someone tried to register with this address" or the reset link); an unknown address
+  receives nothing from the reset request.
+- `POST /v1/auth/sign-in` answers `401 invalid_credentials` ("Email or password is incorrect.")
+  for an unknown address and for a wrong password. For an unknown address the password is
+  checked against a dummy Argon2id hash, so the timing is comparable.
+- Rate limits keyed by email address apply to every address, existing or not (§9).
+
+## 7. Endpoints
+
+All bodies are JSON. Signed-in endpoints answer `401 unauthorized` without a valid session.
+
+### 7.1 Registration and verification
+
+| Method and path | Session | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /v1/auth/register` | no | `email`, `password`, `display_name` (1–80 characters) | `202 {"status": "accepted"}` | 422, 429 |
+| `POST /v1/auth/email-verification` | no | `token` | `204` | `400 invalid_token`, 429 |
+| `POST /v1/auth/email-verification/resend` | yes | none | `202 {"status": "accepted"}` (also when already verified) | 429 |
+
+Registration of a new address creates the user, a personal organisation named after the user
+(role `owner`) and a verification email, in one transaction. It does not sign the user in. A user
+may sign in before verifying; actions that need a verified address (starting runs from B4,
+sending invitations) answer `403 email_not_verified`.
+
+### 7.2 Sign-in and sign-out
+
+| Method and path | Session | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /v1/auth/sign-in` | no | `email`, `password` | `200 {"status": "signed_in"}` and session cookie, or `200 {"status": "mfa_required"}` and MFA challenge cookie | `401 invalid_credentials`, 429 |
+| `POST /v1/auth/sign-in/mfa` | MFA cookie | `code`: a 6-digit TOTP code or a recovery code | `200 {"status": "signed_in"}` and session cookie | `401 invalid_credentials` (wrong code, or challenge missing or expired), 429 |
+| `POST /v1/auth/sign-out` | optional | none | `204`, session revoked and cookie cleared | none |
+
+A sign-in always issues a new session token (any session cookie the browser sent is revoked).
+A challenge allows five wrong codes, then it is revoked and the user signs in again.
+
+### 7.3 Password
+
+| Method and path | Session | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /v1/auth/password-reset` | no | `email` | `202 {"status": "accepted"}` | 422, 429 |
+| `POST /v1/auth/password-reset/confirm` | no | `token`, `new_password` | `204` | `400 invalid_token`, 422, 429 |
+| `POST /v1/auth/password` | yes | `current_password`, `new_password` | `204`, current session rotated | `401 invalid_credentials`, 422, 429 |
+
+A completed reset revokes **every** session of the user, marks the email address verified (the
+link proved control of it) and sends a "your password was changed" notice. It does not sign the
+user in. A password change revokes every **other** session, rotates the current one, counts as a
+recent authentication and sends the same notice.
+
+### 7.4 Recent authentication (step-up)
+
+| Method and path | Session | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /v1/auth/reauthenticate` | yes | exactly one of `password` or `code` (TOTP, only when MFA is on) | `204`, session rotated | `401 invalid_credentials`, 422, 429 |
+
+Actions marked **step-up** below, and later approving a program and deploying to hardware (B9),
+need a password or TOTP entry within the last 10 minutes on this session. Otherwise they answer
+`403 reauthentication_required` ("Confirm your password to continue."). The client asks for the
+password, calls `reauthenticate` and repeats the action.
+
+### 7.5 Sessions
+
+| Method and path | Session | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /v1/auth/sessions` | yes | `200 {"items": [Session]}`: active sessions, newest first, at most 100 | none |
+| `DELETE /v1/auth/sessions/{session_id}` | yes; step-up unless it is the current session | `204`; revoking the current session also clears its cookie | `404 not_found` (not this user's), `403 reauthentication_required` |
+| `POST /v1/auth/sessions/revoke-others` | step-up | `204` | `403 reauthentication_required` |
+
+Ending another session needs step-up (ASVS 5.0 V7.5.2), so a stolen session cannot sign its owner
+out everywhere; ending the current one is the same as signing out and does not.
+
+`Session`: `id`, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`,
+`ip_address`, `user_agent` (truncated to 256 characters), `current` (boolean).
+
+### 7.6 Multi-factor authentication (TOTP)
+
+| Method and path | Session | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET /v1/auth/mfa` | yes | none | `200 {"totp_enabled": bool, "recovery_codes_remaining": int}` | none |
+| `POST /v1/auth/mfa/totp/setup` | step-up | none | `200 {"secret": "BASE32…", "otpauth_uri": "otpauth://totp/Zoralogic:…"}` | `409 conflict` (already enabled) |
+| `POST /v1/auth/mfa/totp/confirm` | step-up | `code` | `200 {"recovery_codes": ["xxxx-xxxx-xxxx", … 10]}`, session rotated | `401 invalid_credentials`, `409 conflict` (no setup pending) |
+| `DELETE /v1/auth/mfa/totp` | step-up | none | `204`, session rotated | `409 conflict` (not enabled) |
+| `POST /v1/auth/mfa/recovery-codes` | step-up | none | `200 {"recovery_codes": [...]}`, older codes revoked | `409 conflict` (not enabled) |
+
+TOTP: RFC 6238, SHA-1, 6 digits, 30-second step, one step of clock drift accepted either way. A
+code is accepted at most once (the last used step is stored). The secret is encrypted at rest
+with AES-GCM under `AIPLC_SECRETS_KEY`. Recovery codes are 12 random base32 characters (about 60 bits),
+shown once, stored as salted Argon2id hashes like passwords (ASVS 6.5.2), single-use. MFA is optional in B3; the data model allows making it mandatory for a
+role later.
+
+**Why MFA is optional (ASVS 5.0 V6.3.3).** Level 2 asks for MFA on every account, or a documented
+rationale with mitigating controls. B3 keeps it optional by the developer's decision (17 Dec): the
+first users are students and engineers trying the product, and nothing in B3 touches hardware.
+The mitigations are the breached and common password list (§4), per-account and per-IP backoff
+(§9), no account enumeration (§6), short sessions with rotation ([session policy](session-policy.md)),
+step-up before security changes now and before approving or deploying (B9), and a person on site
+for any deployment (ADR-0009). Making MFA mandatory for approvers is recorded as a Candidate and
+should be decided before B9 ships hardware deployment.
+
+### 7.7 Current user (`me`)
+
+| Method and path | Session | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET /v1/me` | yes | none | `200 Me` | none |
+| `PATCH /v1/me` | yes | `display_name` | `200 Me` | 422 |
+| `PUT /v1/me/active-organization` | yes | `organization_id` | `200 Me`, session rotated | `404 not_found` (not a member) |
+
+`Me`: `user` (`id`, `email`, `display_name`, `email_verified`, `mfa_enabled`, `created_at`),
+`active_organization_id`, `memberships` (each `organization` {`id`, `name`, `personal`} and
+`role`), `recent_auth_expires_at` (when step-up lapses, or null).
+
+## 8. Error codes added by this contract
+
+| HTTP | `code` | When |
+| --- | --- | --- |
+| 401 | `invalid_credentials` | Wrong email, password or code; missing or expired MFA challenge |
+| 403 | `email_not_verified` | The action needs a verified email address |
+| 403 | `reauthentication_required` | The action needs a step-up within the last 10 minutes |
+| 400 | `invalid_token` | An email token is unknown, expired or already used |
+
+`401 unauthorized` (no or invalid session) and `403 forbidden` (untrusted origin, or a role that
+may not do this inside an organisation the user belongs to) keep their meaning.
+
+## 9. Rate limits
+
+Held in Redis, shared by every API process. A limited request answers `429 rate_limited` with a
+`Retry-After` header. No limit locks an account permanently; every block expires.
+
+| Action | Key | Limit |
+| --- | --- | --- |
+| Sign-in, failed attempts | email address (existing or not) | progressive backoff: after 5 failures in 24 hours, a block of 30 s that doubles with each further failure, capped at 15 minutes; a success clears it |
+| Sign-in, all attempts | client IP | 30 per 10 minutes |
+| MFA code, failed attempts | user | the same progressive backoff as sign-in |
+| Re-authentication, failed attempts | user | the same progressive backoff as sign-in |
+| Registration | client IP · email address | 10 per hour · 3 per hour |
+| Password reset request | client IP · email address | 10 per hour · 3 per hour |
+| Verification email resend | user | 3 per hour |
+| Token submission (verify, reset confirm, invitation accept) | client IP | 30 per 10 minutes |
+| Compile (`toolchain.v1`) | user (IP while the anonymous development flag is on) | `AIPLC_COMPILE_RATE_LIMIT` per `AIPLC_COMPILE_RATE_WINDOW_SECONDS` |
+
+The client IP is the TCP peer, or the right-most address in `X-Forwarded-For` that is not one of
+`AIPLC_TRUSTED_PROXIES` when the peer is a trusted proxy (the Next.js server).
+
+## 10. Audit events
+
+Written to the `audit_events` table in the same transaction as the change. Each has `id`,
+`occurred_at`, `event_type`, `actor_user_id` (null when unknown), `organization_id` (when the
+event belongs to one), `subject_user_id` (for membership changes), `ip_address`, `user_agent` and
+a small `metadata` object that never holds secrets, tokens or passwords.
+
+`auth.registered` · `auth.sign_in.succeeded` · `auth.sign_in.failed` (metadata `reason`:
+`invalid_credentials`, `mfa_failed`) · `auth.signed_out` · `auth.password.changed` ·
+`auth.password.reset_requested` · `auth.password.reset_completed` · `auth.email.verified` ·
+`auth.reauthenticated` · `auth.mfa.enabled` · `auth.mfa.disabled` ·
+`auth.mfa.recovery_codes_regenerated` · `auth.mfa.recovery_code_used` · `auth.session.revoked` ·
+`org.created` · `org.renamed` · `org.member.role_changed` · `org.member.removed` · `org.member.left` ·
+`org.invitation.created` · `org.invitation.revoked` · `org.invitation.accepted`.
+
+A failed sign-in for an unknown address is recorded without a user id or the address. Logs carry
+ids only, never email addresses or names.
+
+## 11. Configuration
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `AIPLC_SESSION_IDLE_TIMEOUT_SECONDS` | 86400 (24 h) | See the session policy |
+| `AIPLC_SESSION_ABSOLUTE_LIFETIME_SECONDS` | 1209600 (14 days) | See the session policy |
+| `AIPLC_SESSION_COOKIE_SECURE` | true | Must be true in production |
+| `AIPLC_TRUSTED_ORIGINS` | `["http://localhost:3000"]` | Origins allowed to send state-changing requests |
+| `AIPLC_TRUSTED_PROXIES` | `["127.0.0.1", "::1"]` | Peers whose `X-Forwarded-For` is believed |
+| `AIPLC_WEB_BASE_URL` | `http://localhost:3000` | Base of links in emails |
+| `AIPLC_SECRETS_KEY` | none (required in production) | 32 random bytes, base64url: encrypts TOTP secrets and queued email payloads |
+| `AIPLC_SMTP_*`, `AIPLC_MAIL_FROM` | Mailpit on localhost | Outgoing mail |
+| `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS` | false | Temporary, development only, refused in production; removed in F3 |

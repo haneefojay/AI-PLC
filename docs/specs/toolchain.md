@@ -17,8 +17,13 @@ sandbox container for every request.
 | `POST /v1/toolchain/compile` | Compile one ST source and return its diagnostics                  |
 | `GET /v1/toolchain/info`     | The pinned compiler and runtime versions                          |
 
-Both are unauthenticated while the API runs locally (B1) and require authentication from B3.
-`compile` is rate-limited per client IP (§4).
+Both need a session ([`auth.v1`](auth.md)) from B3; without one they answer `401 unauthorized`.
+`compile` is rate-limited per user (§4).
+
+**Development flag (temporary).** `AIPLC_TOOLCHAIN_ALLOW_ANONYMOUS=true` lets callers without a
+session use both endpoints, with `compile` limited per client IP instead. It exists only so the
+B1 playground keeps working until F3 ships the sign-in screens; it is refused at start-up when
+`AIPLC_ENVIRONMENT=production`, set only in `.env.example` and the CI live job, and F3 removes it.
 
 ## 2. `POST /v1/toolchain/compile`
 
@@ -92,9 +97,10 @@ All errors use the canonical envelope.
 
 | HTTP | `code`                | When                                                                     |
 | ---- | --------------------- | ------------------------------------------------------------------------ |
+| 401  | `unauthorized`        | No live session (and the development flag is not set)                    |
 | 413  | `payload_too_large`   | `source` is over 64 KiB, or the body is over the 1 MB API limit           |
 | 422  | `validation_error`    | `source` missing or not a string                                         |
-| 429  | `rate_limited`        | Too many compiles from this client (§4); `Retry-After` gives the seconds |
+| 429  | `rate_limited`        | Too many compiles from this user (§4); `Retry-After` gives the seconds   |
 | 503  | `service_unavailable` | The compiler sandbox could not be started (Docker down, image missing)    |
 | 504  | `timeout`             | The compile did not finish within 10 seconds and was killed               |
 
@@ -122,10 +128,10 @@ down. It never returns secrets or hostnames.
 | --------------------- | ----------------------------- | ------------------------------- |
 | Source size           | 64 KiB (UTF-8 bytes)          | fixed                           |
 | Compile wall clock    | 10 s, then the container is killed | `AIPLC_COMPILE_TIMEOUT_SECONDS` |
-| Compiles per client IP | 30 per 60 s (sliding window) | `AIPLC_COMPILE_RATE_LIMIT`, `AIPLC_COMPILE_RATE_WINDOW_SECONDS` |
+| Compiles per user (per client IP under the development flag) | 30 per 60 s (sliding window) | `AIPLC_COMPILE_RATE_LIMIT`, `AIPLC_COMPILE_RATE_WINDOW_SECONDS` |
 
-In B1 the rate limit is held in the API process; it moves to Redis when the API runs more than one
-process (B3 or B12).
+From B3 the limit is kept in Redis, so it holds across API processes (in B1 it was held in the
+API process).
 
 ## 5. Sandbox
 
