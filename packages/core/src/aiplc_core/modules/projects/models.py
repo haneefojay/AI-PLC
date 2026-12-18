@@ -1,4 +1,9 @@
-"""Tables that have not moved to a module yet: projects (docs/specs/projects.md)."""
+"""Projects' table (docs/specs/projects.md).
+
+Every tenant-owned table carries ``organization_id`` and an index that starts with it. The
+foreign keys into ``organizations`` and ``users`` are database constraints only: this module
+never queries those tables.
+"""
 
 from __future__ import annotations
 

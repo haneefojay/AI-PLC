@@ -9,13 +9,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from aiplc_core.kernel.app import Kernel
-from aiplc_core.modules import identity, organizations
+from aiplc_core.modules import identity, organizations, projects
 
 
 @dataclass(frozen=True)
 class Modules:
     identity: identity.IdentityModule
     organizations: organizations.OrganizationsModule
+    projects: projects.ProjectsModule
 
 
 def build_modules(kernel: Kernel) -> Modules:
@@ -26,4 +27,5 @@ def build_modules(kernel: Kernel) -> Modules:
             active_organization=organizations.default_organization_id,
         ),
         organizations=organizations.build(kernel),
+        projects=projects.build(kernel),
     )

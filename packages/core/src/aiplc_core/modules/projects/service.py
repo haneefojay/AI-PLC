@@ -8,10 +8,10 @@ from enum import StrEnum
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.db.models import Project
 from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.errors import ConflictError, NotFoundError
 from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
+from aiplc_core.modules.projects.models import Project
 
 NOT_FOUND = "Project not found."
 
