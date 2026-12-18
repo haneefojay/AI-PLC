@@ -942,7 +942,7 @@ meets them anyway or where they shaped a decision.
 
 # Modular backend restructure (between B3 and B4)
 
-**Status:** IN PROGRESS · **Gating ADR:** [0017](../adr/0017-modular-monolith-backend.md) (Accepted) · **Frontend pair:** none (no API change) · **Branch:** `refactor/modular-backend` · **Must finish before:** B4 starts
+**Status:** COMPLETE on `refactor/modular-backend` (18 Dec), awaiting merge before B4 · **Gating ADR:** [0017](../adr/0017-modular-monolith-backend.md) (Accepted) · **Frontend pair:** none (no API change) · **Branch:** `refactor/modular-backend` · **Must finish before:** B4 starts
 
 ## Objective
 
@@ -1137,15 +1137,16 @@ deliberate bad import on a scratch commit that is then dropped) so we know it bi
 
 ## Definition of Done
 
-1. [ ] Baseline numbers recorded before the first move.
-2. [ ] Kernel, modules and composition roots match ADR-0017's layout; no leftover `routes/`,
-   `services.py`, `deps.py`, `registry.py` or `db/models.py`.
-3. [ ] The identity–organisations cycle is gone: identity imports nothing from organizations
+1. [x] Baseline numbers recorded before the first move.
+2. [x] Kernel, modules and composition roots match ADR-0017's layout; no leftover `routes/`,
+   `services.py`, `deps.py`, `registry.py` or `db/models.py` (only `routes/health.py` stays, as
+   mapped).
+3. [x] The identity–organisations cycle is gone: identity imports nothing from organizations
    (contract 2 proves it); registration still creates the personal organisation atomically.
-4. [ ] import-linter contracts 1 to 5 pass in `make check` and CI; each was shown to fail on a
+4. [x] import-linter contracts 1 to 5 pass in `make check` and CI; each was shown to fail on a
    deliberate bad import; every ignore has a written reason.
-5. [ ] All verification gates pass; before and after numbers in the implementation notes.
-6. [ ] Architecture overview, development guide ("Adding a backend module"), AGENTS.md, roadmap B4
+5. [x] All verification gates pass; before and after numbers in the implementation notes.
+6. [x] Architecture overview, development guide ("Adding a backend module"), AGENTS.md, roadmap B4
    to B12 module names, third-party register and CHANGELOG updated.
 7. [ ] Merged to `main` before B4 starts.
 
@@ -1171,6 +1172,136 @@ deliberate bad import on a scratch commit that is then dropped) so we know it bi
 | `alembic upgrade head` then `alembic check` (fresh database) | "No new upgrade operations detected." |
 | Backend Python (`packages/core/src`, `apps/api/src`, `apps/worker/src`) | 53 files, 6,214 lines |
 | `make check` | passes (ruff, pyright 0 errors, pytest, web lint/types/tests, OpenAPI and contracts checks) |
+
+### After (2026-12-18, branch head)
+
+| Measure | Before | After |
+| ------- | ------ | ----- |
+| `uv run pytest` (default markers) | 496 passed, 13 deselected | 518 passed, 13 deselected: the same 496 plus 22 new engine-error mapping tests; no skip or xfail added |
+| Test function names | 336 distinct | The same 336 names with the same count per file. Node ids changed only by file moves. Plus 6 new names in `test_toolchain_errors.py` and `test_plants_errors.py` (2 of their 8 functions share a name with an existing API test) |
+| Coverage, whole repository | 91.68 % (8,746 / 728 missed) | 91.91 % (9,185 / 743 missed) |
+| Coverage, `src` only | 88.70 % (5,221 / 590 missed) | 89.19 % (5,585 / 604 missed) |
+| `apps/api/openapi.json` SHA-256 | `5fabf577…0416b` | identical; `pnpm contracts:check` reports no diff |
+| `alembic check` (fresh database) | no operations | no operations; no new revision |
+| Backend Python (core, api, worker `src`) | 53 files, 6,214 lines | 94 files, 7,238 lines (per-module `__init__`, `module.py`, `deps.py`, `schemas.py`; engine-error tables) |
+| Engine Python (`plc`, `simulator`, `ladder`, `agent` `src`) | 4,394 lines | 4,412 lines |
+| import-linter | none | 10 contracts kept: 1, 2, 3, 4 (one per module, six in all) and 5; 2 ignores, both with reasons |
+| Docker integration (`make integration`, compiler image and OpenPLC v4 run locally) | not run | 13 passed |
+| CI live tests P1 and P2 (`playground.live`, `plants.live`) against the restructured API | not run | 8 passed |
+| `git log --follow` on `modules/identity/services/accounts.py` | | reaches `7e3eedc` (B3) |
+
+**Live smoke** (Compose services, `fastapi run` and `python -m aiplc_worker`, 18 Dec): all 20
+checks passed:
+- **Account:** register (202); the verification email arrives in Mailpit and its token verifies
+  (204); sign in (200); `/v1/me` shows the personal organisation, created by the registration
+  hook.
+- **Organisations and projects:** create a team organisation; switch to it; create and list a
+  project; invite a member (201) and the invitation email arrives; list the members.
+- **Toolchain:** compile a valid program on the real `aiplc/strucpp:1.0.0` (`ok: true`); compile
+  errors come back as the result (200); a source over 64 KiB is 413 `payload_too_large`;
+  toolchain info.
+- **Plants:** the catalogue (2 plants); a plant detail with its ETag; its reference trace; an
+  unknown plant is 404 `not_found`.
+
+**Commits, one per step:**
+
+| Step | Commit |
+| ---- | ------ |
+| 1 baseline | `e2b100d` |
+| 2 docs | `e66c182` |
+| 3 tooling | `0183a84` |
+| 4 kernel | `6f372a9` |
+| 5 to 8 modules | `0c9e6f8` audit, `6c17666` identity, `593273a` organizations, `12da354` projects |
+| 8b engines | `883cca8` |
+| 9 plants and toolchain | `f528c22` |
+| 10 registry | `4539729`, and `d580750` for the worker per ADR-0017 rule 9 |
+| 11 tests | `814cb20` |
+| 12 contracts | `131d0b4` |
+| 13 docs | the docs commit |
+
+`make check` passed after every commit.
+
+**Engines framework-free (step 8b, the ADR-0017 correction).** Before this branch, the engines
+imported the kernel: their errors subclassed `AppError`, they logged through
+`aiplc_core.logging`, and the simulator's reference wiring and CLI read `Settings`. The decision
+of ADR-0017 is unchanged (correction note in the ADR). What changed:
+- **Errors.** `aiplc_plc.errors.PlcError` and `aiplc_simulator.errors.SimulatorError` are plain
+  exceptions with the same class names, messages, `details` and `logs`, and no code or status.
+  `modules/toolchain/errors.py` and `modules/plants/errors.py` hold the table from each engine
+  error to the `AppError` class it used to be. `toolchain_errors()` and `simulator_errors()`
+  translate at the routes.
+- **Mapping tests.** New tests check that every engine error is in the table with its former
+  code, status, retryability, message and details. Two assertions moved there:
+  - from `test_compiler.py::test_timeout_becomes_a_timeout_error`: `.status == 504` and
+    `.retryable is True`;
+  - from `test_compiler.py::test_docker_missing_means_compiler_unavailable`: `.status == 503`.
+
+  Both now live in `test_toolchain_errors.py`, which also covers them in its table test. The
+  compiler tests still assert the error types.
+- **Logging.** The engines call `structlog.get_logger` with the same logger names. The output is
+  the same, because the kernel's `get_logger` was a one-line wrapper. `structlog` is now a
+  dependency of plc and simulator.
+- **Configuration.** `open_scenario_runner` takes a `ReferenceToolchain` dataclass. The plants
+  module's `reference_toolchain(settings)` builds it, with the same "AIPLC_PLC_RUNTIME_PASSWORD is
+  not set" error.
+- **CLI.** The `aiplc-sim` script now points at `aiplc_core.modules.plants.cli:main` and is
+  declared in core's `pyproject.toml`. The parser, the run loop and the error output stay in the
+  engine. `--help`, the missing-password run, the missing-command run and a `run` matched the
+  baseline commit byte for byte, exit codes included.
+- **Dependencies.** `aiplc-core` left the dependencies of plc, simulator, ladder and agent. Core
+  now depends on plc and simulator, so the dependency only ever points one way. Contract 5
+  passes with no `ignore_imports`.
+
+**Decisions and deviations from the plan:**
+- **Hooks.** Identity's `UserRegisteredHook` returns the new personal organisation's id, and
+  identity sets `last_active_organization_id` itself. `ActiveOrganizationResolver` replaces
+  `AccountService.default_organization_id`. The audit order is unchanged (`auth.registered`, then
+  `org.created`, one transaction).
+- **Organisations read users through identity's public functions** (rules 5 and 6):
+  `users_by_ids`, `get_user`, `user_id_by_email`, `set_display_name`, `switch_organization`,
+  `set_session_organization` and `clear_active_organization`. The results are the same.
+  `list_members`, the member lookup and the "already a member" check now take two queries
+  instead of one join.
+- **`/v1/me`.** The organisations module serves it (`me_router`): the answer is mostly
+  memberships, and identity cannot import organisations.
+- **Routers.** Each module's dataclass holds its services, and its routers are exported from
+  `__init__` and mounted by `main.py` in the old order. This avoids an import cycle (module →
+  app → module).
+- **Email templates register on import, not at build time.** Each module's `__init__` imports
+  its `emails.py`, as it imports its `models.py`. That way the kernel's email job can render
+  without building the modules, and a duplicate name still fails at start-up. The "Email
+  templates" paragraph above is corrected to say so.
+- **Small moves.** `_str_enum` (shared by `Role` and `TokenPurpose`) moved into the kernel as
+  `str_enum`. `client_ip` moved from the API's `security.py` to `kernel/http/request.py`.
+- **History of the `tenancy.py` split.** Git links `tenancy.py` to `services/invitations.py` at
+  44 % similarity (`git log --follow -M40%`); `organizations.py` and `memberships.py` are new
+  files. Whole-file moves follow at the default threshold.
+- **The worker** builds the kernel and the modules like the API (ADR-0017 rule 9). Taskiq still
+  starts and stops the broker. The plant registry now also loads in the worker; there is no
+  worker image, and a missing `plants/` gives an empty catalogue.
+- **`seed.py`** writes `Invitation` and `Project` rows directly (no emails, no rate limits, by
+  design). Contract 4 ignores those two imports, with the reason written next to each.
+- **Contracts shown to fail.** A scratch commit on a detached HEAD (`6e98d77`, never pushed,
+  dropped) added one bad import per contract: the kernel importing `audit`, identity importing
+  organizations, projects importing plants, the API importing each module's internals, and
+  `aiplc_ladder` importing `fastapi`. Result: "Contracts: 0 kept, 10 broken".
+- **Old paths in accepted ADRs.** ADR-0014 (`aiplc_core.db`) and ADR-0015 (`aiplc_core.jobs`)
+  still name the old paths. Accepted ADRs are not edited; ADR-0017 records the move.
+
+**Candidates** (noticed while moving code, deliberately not fixed here):
+- `test_migrations.py` fails when run on its own: it builds the expected tables from
+  `Base.metadata` without importing the models. It fails the same way at the baseline commit.
+- The toolchain router keeps its own settings dependency (`app.state.settings`) instead of the
+  kernel's `SettingsDep`, so `app.state.settings` stays.
+- Logger names still carry the old locations (`aiplc.api.services` for the kernel,
+  `aiplc.api.toolchain`), so log output is unchanged. Rename them in a change that says so.
+- `aiplc_simulator.registry` reads `AIPLC_PLANTS_DIR` from the environment itself. This is not
+  `Settings`, but configuration the plants module could pass in.
+- The plants table maps simulator errors only, because that is all the plants API raises today.
+  When B4's `runs` module drives the simulator, `PlcError`s raised through it need the toolchain
+  table too.
+- The engines' integration tests still import `aiplc_core` (`Settings`, `reference_toolchain`) to
+  read `.env`. They are workspace tests, not engine code; contract 5 covers the engine packages.
 
 ---
 
