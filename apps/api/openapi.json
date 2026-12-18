@@ -2945,7 +2945,7 @@
             }
           },
           "401": {
-            "description": "No session (unless the development anonymous flag is set)",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -3037,7 +3037,7 @@
             }
           },
           "401": {
-            "description": "No session (unless the development anonymous flag is set)",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {

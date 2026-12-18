@@ -71,7 +71,6 @@ def test_a_complete_production_configuration_loads() -> None:
 @pytest.mark.parametrize(
     ("values", "match"),
     [
-        ({"toolchain_allow_anonymous": True}, "TOOLCHAIN_ALLOW_ANONYMOUS"),
         ({"session_cookie_secure": False}, "SESSION_COOKIE_SECURE"),
         ({"secrets_key": None}, "SECRETS_KEY"),
         ({"mail_suppress_send": True}, "MAIL_SUPPRESS_SEND"),
@@ -84,9 +83,8 @@ def test_unsafe_account_settings_are_refused_in_production(
         production(**values)
 
 
-def test_development_allows_the_temporary_flags() -> None:
-    flags: dict[str, object] = {"toolchain_allow_anonymous": True, "session_cookie_secure": False}
-    settings = Settings(_env_file=None, **flags)  # type: ignore[call-arg]
+def test_development_allows_insecure_cookies() -> None:
+    settings = Settings(_env_file=None, session_cookie_secure=False)  # type: ignore[call-arg]
     assert settings.session_cookie_name == "zl_session"
     assert settings.mfa_cookie_name == "zl_mfa"
 

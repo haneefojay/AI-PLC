@@ -4416,7 +4416,7 @@ export interface operations {
                     "application/json": components["schemas"]["CompileResult"];
                 };
             };
-            /** @description No session (unless the development anonymous flag is set) */
+            /** @description No session */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4499,7 +4499,7 @@ export interface operations {
                     "application/json": components["schemas"]["ToolchainInfo"];
                 };
             };
-            /** @description No session (unless the development anonymous flag is set) */
+            /** @description No session */
             401: {
                 headers: {
                     [name: string]: unknown;
