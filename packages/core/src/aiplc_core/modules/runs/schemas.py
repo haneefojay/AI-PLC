@@ -45,6 +45,33 @@ class ProgramPage(BaseModel):
     next_cursor: str | None
 
 
+# --- program drafts (section 1a) ------------------------------------------------------------
+
+
+class ProgramDraftPut(_In):
+    source: str = Field(description="Structured Text, at most 64 KiB of UTF-8; may be empty.")
+    base_program_id: uuid.UUID | None = Field(
+        default=None, description="The version of this project the draft started from."
+    )
+    revision: int = Field(
+        ge=0, description="The draft revision the client last saw; 0 when it has none."
+    )
+
+
+class ProgramDraftOut(BaseModel):
+    project_id: uuid.UUID
+    source: str
+    sha256: str
+    size_bytes: int
+    base_program_id: uuid.UUID | None
+    revision: int
+    updated_at: datetime
+
+
+class ProgramDraftEnvelope(BaseModel):
+    draft: ProgramDraftOut | None
+
+
 # --- runs -------------------------------------------------------------------------------------
 
 

@@ -10,6 +10,7 @@ from aiplc_core.modules.runs import (
     models,  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
 )
 from aiplc_core.modules.runs.api import programs_router, router, usage_router
+from aiplc_core.modules.runs.drafts import delete_member_drafts
 from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.executor import Compile, ExecutorConfig, RunExecutor, SandboxStarter
 from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
@@ -34,6 +35,7 @@ __all__ = [
     "SandboxManager",
     "SandboxStarter",
     "build",
+    "delete_member_drafts",
     "events_router",
     "maintenance",
     "programs_router",

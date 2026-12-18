@@ -61,7 +61,7 @@ def build_modules(kernel: Kernel) -> Modules:
             on_registered=organizations.create_personal_organization,
             active_organization=organizations.default_organization_id,
         ),
-        organizations=organizations.build(kernel),
+        organizations=organizations.build(kernel, on_membership_ended=runs.delete_member_drafts),
         projects=projects_module,
         toolchain=toolchain.build(kernel),
         plants=plants_module,

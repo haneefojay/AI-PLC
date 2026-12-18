@@ -167,6 +167,38 @@ class ProgramVersion(IdMixin, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
 
 
+class ProgramDraft(IdMixin, Base):
+    """The program a user is still editing in a project (docs/specs/runs.md section 1a).
+
+    One per user and project, private to that user. Never run, approved or exported: only a
+    saved ``ProgramVersion`` is. ``revision`` guards every write (compare-and-set).
+    """
+
+    __tablename__ = "program_drafts"
+    __table_args__ = (
+        Index("uq_program_drafts_user_project", "user_id", "project_id", unique=True),
+        Index("ix_program_drafts_org_user", "organization_id", "user_id"),
+        CheckConstraint("revision >= 1", name="revision_positive"),
+        CheckConstraint("size_bytes BETWEEN 0 AND 65536", name="size"),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    base_program_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("program_versions.id", ondelete="SET NULL")
+    )
+    revision: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+
+
 class Run(IdMixin, Base):
     __tablename__ = "runs"
     __table_args__ = (

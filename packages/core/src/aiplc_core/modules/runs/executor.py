@@ -71,6 +71,7 @@ from aiplc_simulator.driver.protocol import (
     dump_line,
     parse_outbound,
 )
+from aiplc_simulator.engine import signal_header
 from aiplc_simulator.evaluation import judge
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.registry import PlantRegistry
@@ -492,14 +493,24 @@ class RunExecutor:
                 if index >= len(expected) or message.scenario != expected[index] or current:
                     raise _error(FailureCategory.TRACE_INVALID, "scenario out of order")
                 current, chunks, received = message.scenario, [], 0
+                # The live header comes from the trusted engine, the same one that writes the
+                # stored trace (run-events.md section 4); the driver's list must agree with it.
+                header = signal_header(plant, message.scenario)
+                announced = [(s.name, s.kind, s.type) for s in message.signals]
+                if announced != [(h["name"], h["kind"], h["type"]) for h in header]:
+                    raise _error(FailureCategory.TRACE_INVALID, "signals do not match the plant")
 
                 async def started(
-                    db: AsyncSession, outbox: Outbox, m: ScenarioStarted = message
+                    db: AsyncSession,
+                    outbox: Outbox,
+                    m: ScenarioStarted = message,
+                    signals: list[dict[str, object]] = header,
                 ) -> None:
                     await self._runs.update_progress(
                         db, run.id, worker_id=worker, current_scenario=m.scenario
                     )
                     data = m.model_dump(mode="json", exclude={"v", "type"})
+                    data["signals"] = signals
                     await events.append(db, outbox, run.id, [(EventType.SCENARIO_STARTED, data)])
 
                 await self._tx(started)

@@ -296,3 +296,13 @@ class SimulationEngine:
     def signal_names(self) -> list[str]:
         """Signal names in trace order (I/O tags, then component states)."""
         return list(self._names)
+
+
+def signal_header(plant: Plant, scenario_id: str) -> list[dict[str, object]]:
+    """The scenario's trace signals without values, in trace order (run-events.md section 4).
+
+    Built by the same engine that writes the stored trace, so a live view's rows, addresses,
+    units, fault marks and "should have read" names equal the stored trace's.
+    """
+    engine = SimulationEngine(plant, scenario_id, IoImage())
+    return [signal.model_dump(mode="json", exclude={"values"}) for signal in engine.signals()]
