@@ -35,7 +35,7 @@ standard streams.
 | `plant_version` | Its version hash; the driver recomputes it and refuses a mismatch (`error`, `plant_mismatch`). |
 | `scenarios` | Scenario ids to run, in order. |
 | `seed` | The seed for the plant's random generator. |
-| `program` | `sha256`, `compiler` (`name`, `version`) and `files` (name → text): the compiler's output for the runtime (`CompiledProgram.files`). The driver packages it with the plant's Modbus device at `127.0.0.1:<modbus_port>`. |
+| `program` | `source` (the Structured Text, packaged as `program.st`), `sha256` (of the source; the driver checks it), `compiler` (`name`, `version`) and `files` (name → text): the compiler's output for the runtime (`CompiledProgram.files`). The driver packages it with the plant's Modbus device at `127.0.0.1:<modbus_port>`. |
 | `runtime` | `url` (`https://127.0.0.1:8443`), `username`, `password`, `ca_pem` (the per-run certificate, used to verify the runtime's TLS), `image` (the pinned reference, for provenance). |
 | `modbus_port` | The loopback port the plant listens on (`1502`). |
 | `live` | `sample_every_steps` (2 at 50 ms) and `chunk_ms` (500): decimation and chunking of `samples`. |

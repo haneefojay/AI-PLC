@@ -7,6 +7,8 @@ the same shape.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -138,3 +140,19 @@ class Trace(_Model):
             if result.id == assertion_id:
                 return result
         raise KeyError(assertion_id)
+
+
+def canonical_json(trace: Trace) -> str:
+    """The canonical JSON text of a trace: sorted keys, no whitespace, UTF-8 characters kept.
+
+    Its SHA-256 identifies a stored run trace (ADR-0016 §2); the sandbox driver sends exactly
+    this text and the worker recomputes it to check what it received.
+    """
+    return json.dumps(
+        trace.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+
+
+def canonical_sha256(text: str) -> str:
+    """SHA-256 (lowercase hex) of canonical JSON text encoded as UTF-8."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()

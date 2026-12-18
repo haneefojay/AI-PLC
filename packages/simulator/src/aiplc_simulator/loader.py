@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -49,12 +49,17 @@ class PlantDefinitionError(ValueError):
 
 @dataclass(frozen=True)
 class Plant:
-    """A checked plant: its definition, parsed assertions, version hash and directory."""
+    """A checked plant: its definition, parsed assertions, version hash and directory.
+
+    ``document`` is the parsed definition the version hash was computed from, so the plant can be
+    sent elsewhere (the run sandbox) and checked there against the same hash.
+    """
 
     spec: PlantSpec
     assertions: dict[str, Temporal]
     version: str
     directory: Path | None = None
+    document: Any = field(default=None, compare=False, repr=False)
 
     @property
     def id(self) -> str:
@@ -98,7 +103,11 @@ def load_plant_document(
     if problems:
         raise PlantDefinitionError(source, problems)
     return Plant(
-        spec=spec, assertions=assertions, version=version_hash(document), directory=directory
+        spec=spec,
+        assertions=assertions,
+        version=version_hash(document),
+        directory=directory,
+        document=document,
     )
 
 

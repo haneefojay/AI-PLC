@@ -286,3 +286,13 @@ class SimulationEngine:
 
     def t_ms(self) -> list[int]:
         return [index * self.step_ms for index in range(self.index)]
+
+    def last_sample(self) -> dict[str, IoValue | float]:
+        """The most recent sample of every signal, by name (live views; not for judging)."""
+        if self.index == 0:
+            return {}
+        return {name: values[-1] for name, values in self._values.items()}
+
+    def signal_names(self) -> list[str]:
+        """Signal names in trace order (I/O tags, then component states)."""
+        return list(self._names)
