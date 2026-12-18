@@ -40,10 +40,10 @@ frontend phase. See `AGENTS.md` Part 4.
 ## 3. Identify the phase
 
 1. Read `docs/roadmaps/roadmap-index.md` (§1 working order, §2 current state, §3 pairing map).
-2. If **$ARGUMENTS** names a phase (`B0`–`B12`, `F0`–`F12`, case-insensitive), use it.
-   Otherwise take the first phase in the working order
-   `B0 → F0 → B1 → F1 → … → B12 → F12` whose status in its roadmap's Phase Map is not
-   `COMPLETE` or `PARTIAL`.
+2. If **$ARGUMENTS** names a phase (`B0`–`B13`, `F0`–`F13`, case-insensitive), use it.
+   Otherwise take the first phase in the working order of index §1
+   (`B0 → F0 → … → B11 → F11 → B13 → F13 → B12 → F12`: B13/F13 come before B12/F12) whose
+   status in its roadmap's Phase Map is not `COMPLETE` or `PARTIAL`.
 3. Read that phase's full section in `docs/roadmaps/backend-roadmap.md` (B phases) or
    `docs/roadmaps/frontend-roadmap.md` (F phases).
 

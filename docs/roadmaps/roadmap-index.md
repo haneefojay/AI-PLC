@@ -4,8 +4,8 @@
 
 | Document                                       | Purpose                                                          |
 | ---------------------------------------------- | ---------------------------------------------------------------- |
-| [`backend-roadmap.md`](./backend-roadmap.md)   | 13 backend phases, `B0`–`B12`                                    |
-| [`frontend-roadmap.md`](./frontend-roadmap.md) | 13 frontend phases, `F0`–`F12`                                   |
+| [`backend-roadmap.md`](./backend-roadmap.md)   | 14 backend phases, `B0`–`B13`                                    |
+| [`frontend-roadmap.md`](./frontend-roadmap.md) | 14 frontend phases, `F0`–`F13`                                   |
 | [`../adr/`](../adr/README.md)                  | Architecture decision records that gate phases (§7)              |
 | [`../specs/`](../specs/README.md)              | Contracts written before the code that depends on them           |
 | [`../architecture/overview.md`](../architecture/overview.md) | Containers, verification loop, run lifecycle, security model |
@@ -14,7 +14,7 @@
 
 ## 1. How to Use the Roadmaps
 
-The work is split into **backend phases** (`B0`–`B12`) and **frontend phases** (`F0`–`F12`) that
+The work is split into **backend phases** (`B0`–`B13`) and **frontend phases** (`F0`–`F13`) that
 are worked **alternately in pairs**. One work session (one developer, or one agent session)
 takes **one phase**: a focused phase produces better code, cleaner pull requests and testable
 boundaries.
@@ -29,8 +29,13 @@ belongs to the other roadmap" is never a reason to choose a worse option or leav
 
 ```text
 B0 → F0 → B1 → F1 → B2 → F2 → B3 → F3 → B4 → F4 → B5 → F5 → B6 → F6 → B7 → F7   (proposal seminar)
-   → B8 → F8 → B9 → F9 → B10 → F10 → B11 → F11 → B12 → F12                         (progress seminars, final)
+   → B8 → F8 → B9 → F9 → B10 → F10 → B11 → F11 → B13 → F13 → B12 → F12             (progress seminars, beta, final)
 ```
+
+**B13/F13 come before B12/F12** ([ADR-0018](../adr/0018-platform-administration.md)): the platform
+administration console must exist before the hosted beta opens, and B12's security review, load
+test and runbook must cover it. Phase IDs are permanent (§12), so the new pair took the next
+number rather than renumbering.
 
 1. Finish backend phase `Bn`, including its Definition of Done and its published contract.
 2. Then build frontend phase `Fn`, which consumes exactly that contract. This proves the contract
@@ -73,7 +78,7 @@ tools follow the same steps by hand.
 
 | Item              | State                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| Product docs      | Product overview, architecture overview, 16 ADRs (ADR-0016 reserved for B4), glossary                         |
+| Product docs      | Product overview, architecture overview, 17 ADRs (ADR-0016 reserved for B4; ADR-0018 Proposed), glossary      |
 | Backend roadmap   | Approved 2026-12-17                                                                                           |
 | Frontend roadmap  | Approved 2026-12-17                                                                                           |
 | `B0`              | **COMPLETE**: merged to `main` (PR #1); laptop `docker compose up` check confirmed 17 Dec |
@@ -85,6 +90,7 @@ tools follow the same steps by hand.
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
 | Backend structure | **COMPLETE**: merged to `main` (PR #10) (18 Dec): kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
 | `F3`              | **COMPLETE** on `feature/f3-auth-projects-workspace` (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
+| Platform administration | **Planned** 18 Dec: [ADR-0018](../adr/0018-platform-administration.md) **Proposed**; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; the `usage` module moves into B4 if accepted |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
@@ -112,6 +118,7 @@ expectation in §4 are all satisfied.
 | **P10** | B10 Composed Plants (verification level 2)    | F10 Plant Composer Review                | An unmodelled process gets closed-loop verification from a user-confirmed composed plant          |
 | **P11** | B11 Evaluation & Benchmark v1                 | F11 Evaluation Dashboard                 | The loop-versus-no-loop result is measured, reproducible and presented                             |
 | **P12** | B12 Beta Hardening & Operations               | F12 Beta Readiness                       | Outside testers use the hosted product safely within cost limits                                   |
+| **P13** | B13 Platform Administration (before P12)      | F13 Platform Administration Console      | Platform staff see the whole product and can stop abuse, sessions and spending, every action recorded |
 
 ---
 
@@ -133,7 +140,8 @@ A frontend phase names the **capability** it consumes, never "connect to the bac
 | **P9**  | `deploy.v1`                                                            | Verified program → deploy request → on-site typed approval → rig runs; E-stop tested; audit row written          | Unverified programs cannot be deployed; approval off-site is refused             |
 | **P10** | `plant-composer.v1`                                                    | Describe an unmodelled conveyor process → agent proposes plant → user confirms → level-2 run                     | Composed versions of reference plants reproduce reference traces within tolerance |
 | **P11** | `benchmark.v1` (extended)                                              | Full benchmark on both providers with repeats; dashboard matches the exported results                            | Results reproducible from pinned models, prompts and seeds                        |
-| **P12** | No new product contracts; operational APIs (`admin.v1`, account data)  | Staging golden path; load test of the worker pool; security review checklist                                     | Beta opens to invited testers; no open critical findings                          |
+| **P12** | No new product contracts; account data endpoints and the `admin.v1` deletion action | Staging golden path; load test of the worker pool; security review checklist (console included)            | Beta opens to invited testers; no open critical findings                          |
+| **P13** | `admin.v1`; `platform_role` in `/v1/me` (`auth.v1`)                    | Staff signs in with TOTP → suspends a user (their session ends) → pauses AI (an agent run cannot start) → audit shows both with reasons; a customer gets not-found on `/admin` and `404` on `/v1/admin/*` | Every row of §5 marked P13 passes; ASVS 6.4.4, 7.4.2 (disable) and 7.4.5 met |
 
 ---
 
@@ -162,6 +170,7 @@ blocker for its pair.
 | **Spec pinning**                | A run verifies against the exact confirmed spec version it started with, even if the spec is edited    | P5   |
 | **Prompt injection**            | A description containing "ignore the safety rules" changes no safety assertion and is flagged in the log | P5   |
 | **Draft label**                 | Every generated program, report and export carries "Draft — requires engineer review"                 | P4, P5 |
+| **Staff cannot alter verification** | No admin route changes a run's outcome, report, trace, provenance or the safety rules; a run cancelled by staff ends `cancelled`; staff never approve or deploy | P13 |
 
 ---
 
@@ -184,6 +193,7 @@ blocker for its pair.
 | A     | B3, B2  | B3 needs only B0; B2 needs B1                            |
 | B     | B8, B9  | Both after B6                                            |
 | C     | B10, B11 | Both after B7                                           |
+| D     | B13      | After B5 and B9; can run beside B10 or B11 with a second contributor |
 
 **B4 and B5 must not be split or parallelised.** The agent loop (B5) drives the run engine (B4);
 building both at once invites races in exactly the place correctness matters most.
@@ -195,7 +205,7 @@ building both at once invites races in exactly the place correctness matters mos
 ```text
 B0 ─► B1 ─► B2 ─► B3 ─► B4 ─► B5 ─► B6 ─► B7 ─► [proposal seminar] ─► B9 ─► B11 ─► [final report]
                                                │
-                                               └─► B8, B10, B12 (as time allows; see §11 cut list)
+                                               └─► B8, B10, B13 → B12 (as time allows; see §11 cut list)
 ```
 
 B1 (can we drive a real PLC runtime from our code?) and B4/B5 (is the verification trustworthy?)
@@ -218,8 +228,11 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target | **Proposed** | B6 |
 | Deploy | [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md), [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) | Deploy via adapter with on-site approval; hardwired E-stop | Accepted | B9 |
 | Baseline | [ADR-0010](../adr/0010-product-grade-baseline.md) | Product-grade baseline | Accepted | B3, B4, B12 |
+| Operations | [ADR-0018](../adr/0018-platform-administration.md) | Platform administration console as its own module and phase pair; `usage` module from B4 | **Proposed** | B4 and B5 (the `usage` module), B13, B12 |
 
 ADR-0016 is reserved and is written and decided at the start of B4. ADR-0013 to ADR-0015 were decided in B3.
+ADR-0018 must be accepted or rejected before B4 starts, because it decides where limits and spend
+live.
 
 ---
 
@@ -273,6 +286,9 @@ A backend phase is ready for its frontend pair when:
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
 | P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
 | P9 | Rig parts not bought or not working in time | Hardware track starts right after the proposal seminar (§10) |
+| P13 | A staff account is taken over: every tenant's metadata and the platform controls are exposed | Roles only from the command line, TOTP required, MFA-verified sessions, step-up and reasons for writes, staff cannot act on staff, every access audited (ADR-0018); separate origin is a Candidate |
+| P13 | Cross-tenant `platform.py` code is called by product code | Only `modules.admin` may import it (import-linter); B12's review checks every `platform.py` |
+| P13 | The console grows and delays the beta | Beta minimum defined in ADR-0018 §7; everything else is Candidate |
 
 ---
 
@@ -295,6 +311,7 @@ department; the proposal seminar is expected in late February 2027.
 | 22–28 Feb | B7, F7 | Wastewater plant, benchmark v0, demo — **proposal seminar** |
 | Mar–Apr | B8, F8, B9, F9 | Export; hardware deployment — **first progress seminar** |
 | Apr–May | B10, F10, B11, F11 | Composed plants; evaluation — **second progress seminar** |
+| May | B13, F13 | Platform administration console (before the beta) |
 | May onward | B12, F12 | Beta; final report |
 
 ### Hardware track (largely owned by teammates)
@@ -328,7 +345,9 @@ If time runs short before a seminar, cut in this order:
 1. B8/F8 PLCopen XML and CODESYS import (keep `.st` export).
 2. F6 ladder editing (keep the read-only ladder view).
 3. Second provider in the benchmark (keep both adapters).
-4. B12/F12 hosting and beta (demo locally).
+4. B12/F12 hosting and beta (demo locally), and with it B13/F13. While a hosted beta is in scope,
+   B13's beta minimum is never cut: suspend and reactivate, end sessions (one user and everyone),
+   pause AI and runs, the overview and the audit view ([ADR-0018](../adr/0018-platform-administration.md) §7).
 5. B10/F10 composed plants (keep level 1 and the reference plants).
 
 Never cut: the verification loop, fault injection, the fixed safety rules, the wastewater
@@ -338,7 +357,7 @@ reference plant, hardware deployment, and the §5 matrix.
 
 ## 12. Maintaining the Roadmaps
 
-1. Phase IDs (`B0`–`B12`, `F0`–`F12`, `P0`–`P12`, `H1`–`H4`) are **permanent**. New work takes the
+1. Phase IDs (`B0`–`B13`, `F0`–`F13`, `P0`–`P13`, `H1`–`H4`) are **permanent**. New work takes the
    next unused number; phases are never renumbered, because ADRs, PRs and the report reference
    them.
 2. When a phase closes: tick its Definition of Done, add Implementation notes (what was built,
@@ -371,8 +390,12 @@ reference plant, hardware deployment, and the §5 matrix.
    **Next phase: B4** (Run Orchestration & Sandbox), in a new session; ADR-0016 must be written
    and accepted first. Decide whether MFA becomes mandatory for approvers before B9 (B3
    Candidate, ASVS V6.3.3).
-4. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
+4. **Decide ADR-0018 (platform administration) before B4 starts.** It is Proposed. If accepted,
+   B4 creates the `usage` module beside `runs`, B5 puts the ledger, budget and AI switch there,
+   and B13/F13 build the console before B12. If rejected, B4 and B5 keep the original plan and
+   B13/F13 are marked `NOT PLANNED` with the reason (their IDs stay reserved, §12).
+5. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
-5. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
+6. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
    dates once the department confirms them.
-6. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
+7. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.

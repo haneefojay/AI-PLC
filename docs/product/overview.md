@@ -57,6 +57,9 @@ is one reference plant used to demonstrate deployment to real hardware.
 - Accounts (our own authentication service, optional MFA), organisations with owners, admins
   and members, invitations, per-user usage limits and isolated execution, ready for public
   testers.
+- A platform administration console for the Zoralogic team: overview of every organisation,
+  suspension, session control, limits, spending switches and the audit log, with customers'
+  content kept private ([ADR-0018](../adr/0018-platform-administration.md), proposed).
 - A published benchmark comparing the agent with and without the verification loop.
 
 ### Later

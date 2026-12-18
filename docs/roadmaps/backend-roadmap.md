@@ -7,7 +7,7 @@
 
 ## How to Use This Roadmap
 
-This is the backend execution tracker. Every phase has a permanent ID (`B0`–`B12`) referenced by
+This is the backend execution tracker. Every phase has a permanent ID (`B0`–`B13`) referenced by
 the frontend roadmap, the index, ADRs and pull requests. Work the phases in the order the index
 sets (`Bn` then `Fn`), one phase per work session.
 
@@ -53,15 +53,16 @@ notes** are added when the phase closes.
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
-| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017   | F4            | NOT STARTED |
-| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012               | F5            | NOT STARTED |
+| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | NOT STARTED |
+| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | NOT STARTED |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
-| B12 | Beta Hardening & Operations               | 0010                           | F12           | NOT STARTED |
+| B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
+| B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | NOT STARTED |
 
 ---
 
@@ -874,7 +875,7 @@ meets them anyway or where they shaped a decision.
 | 6.4.1 | L1 | Met | No system-generated passwords; email tokens are random, single-use and expire |
 | 6.4.2 | L1 | Met | No hints or secret questions |
 | 6.4.3 | L2 | Met | A reset starts no session and leaves MFA on; the next sign-in still asks for the code |
-| 6.4.4 | L2 | Partly met | Recovery codes cover a lost authenticator; a support-led recovery when the codes are also lost needs an operator process (B12) |
+| 6.4.4 | L2 | Partly met | Recovery codes cover a lost authenticator; a support-led recovery when the codes are also lost needs an operator process (re-targeted 18 Dec from B12 to B13: [ADR-0018](../adr/0018-platform-administration.md) §6) |
 | 6.5.1 | L2 | Met | TOTP steps and recovery codes are usable once (last used step stored; codes marked used) |
 | 6.5.2 | L2 | Met | Recovery codes are Argon2id hashes (fixed in this phase) |
 | 6.5.3, 6.5.4 | L2 | Met | `secrets` for codes and TOTP seeds; codes carry about 60 bits |
@@ -895,10 +896,10 @@ meets them anyway or where they shaped a decision.
 | 7.2.4 | L1 | Met | New token on sign-in, MFA completion, re-authentication, password change, MFA on and off, and organisation switch; the old token stops working (tested) |
 | 7.3.1, 7.3.2 | L2 | Met | Idle and absolute expiry enforced on every request (tested) |
 | 7.4.1 | L1 | Met | Sign-out and expiry revoke the server record |
-| 7.4.2 | L1 | Deferred to B12 | Accounts cannot be disabled or deleted yet; account deletion (B12) must revoke every session |
+| 7.4.2 | L1 | Deferred to B13 and B12 | Accounts cannot be disabled or deleted yet; suspension (B13, [ADR-0018](../adr/0018-platform-administration.md) §6) and account deletion (B12) must revoke every session |
 | 7.4.3 | L2 | Met (F3) | A password change ends every other session and a reset ends all of them; after turning MFA on or off, the settings screen offers to sign out every other session |
 | 7.4.4 | L2 | Met (F3) | Sign out is in the account menu of the header on every authenticated page |
-| 7.4.5 | L2 | Deferred to B12 | No operator console in B3; the B12 operator tooling must be able to end a user's or everyone's sessions |
+| 7.4.5 | L2 | Deferred to B13 | No operator console in B3; the B13 console ([ADR-0018](../adr/0018-platform-administration.md)) ends one user's or everyone's sessions (re-targeted 18 Dec from B12) |
 | 7.5.1 | L2 | Met | MFA changes need step-up; a password change needs the current password; email change does not exist yet (Candidate) |
 | 7.5.2 | L2 | Met | List sessions; ending another session needs step-up (fixed in this phase) |
 | 7.5.3 | L3 | Met in design | Step-up before approve and deploy is specified; B9 attaches it |
@@ -1325,9 +1326,11 @@ of ADR-0017 is unchanged (correction note in the ADR). What changed:
 
 # B4 — Run Orchestration & Sandbox
 
-**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure merged, PR #10) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure merged, PR #10), 0018 (**Proposed**: decides the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.runs`, the first module allowed to use `projects`, `plants` and `toolchain` together.
+If ADR-0018 is accepted, it also creates `aiplc_core.modules.usage` (limits and counters), which
+`runs` calls; `usage` depends only on `audit` and the kernel.
 
 **Carried over from the restructure:** the plants module maps simulator errors only. When `runs`
 drives the simulator, `PlcError`s raised through it need the toolchain mapping as well, so no
@@ -1360,6 +1363,10 @@ any AI, so the pipeline is proven before the agent depends on it.
 - **Report:** verification level, every assertion result with its failing window, scenarios and
   faults covered, provenance block, draft label.
 - **Quotas:** per-user concurrent runs (1) and runs per day; global concurrency equals worker count.
+  With ADR-0018 they live in the `usage` module and are read from `usage_limits` at check time
+  (defaults from settings, overrides per user and per organisation), so staff can change them in
+  B13 without a deploy. Every run records its worker, its queued, started and finished times and
+  a failure category, so the B13 console reports runs without reading their content.
 - **Reapers:** a scheduled job removes orphaned sandboxes and marks stale runs `error`.
 - `Idempotency-Key` on run creation.
 
@@ -1374,8 +1381,8 @@ any AI, so the pipeline is proven before the agent depends on it.
 
 ## Modules and services
 
-`packages/core`: `ProgramService`, `RunService` (state machine), `ReportService`, `QuotaService`,
-`EventPublisher`. `apps/worker`: `RunExecutor`, `SandboxManager`, `Reaper`. `apps/api`: `programs`,
+`packages/core`: `ProgramService`, `RunService` (state machine), `ReportService`, `QuotaService`
+(in `usage` with ADR-0018), `EventPublisher`. `apps/worker`: `RunExecutor`, `SandboxManager`, `Reaper`. `apps/api`: `programs`,
 `runs` routers, `runs/events` WebSocket.
 
 ## API work
@@ -1402,7 +1409,7 @@ any AI, so the pipeline is proven before the agent depends on it.
 ## Database work
 
 Tables `program_versions`, `runs`, `run_events`, `run_traces`, `assertion_results`,
-`usage_counters`; check constraint on run status; completed runs are immutable (database trigger
+`usage_counters` and `usage_limits` (the last two owned by `usage` with ADR-0018); check constraint on run status; completed runs are immutable (database trigger
 rejects updates other than archival).
 
 ## Background jobs and workers
@@ -1470,9 +1477,11 @@ Docker on the worker host; Redis; B1 images; B2 reference plants.
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
 
-**Status:** NOT STARTED · **Gating ADRs:** 0006, 0008 (**Proposed**: level 1 needs acceptance), 0012 · **Frontend pair:** F5 · **Target window:** 5–14 Feb
+**Status:** NOT STARTED · **Gating ADRs:** 0006, 0008 (**Proposed**: level 1 needs acceptance), 0012, 0018 (**Proposed**: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.agent`, wrapping the `aiplc_agent` engine.
+With ADR-0018 it also extends `aiplc_core.modules.usage` with the ledger, the global budget and
+the AI pause switch.
 
 ## Objective
 
@@ -1496,7 +1505,12 @@ verified program through the bounded generate–compile–verify–repair loop, 
 - **Verification level 1** (ADR-0008): when no plant is chosen, generate a test bench from the
   confirmed spec (scripted input sequences) and verify spec-derived assertions plus safety rules.
 - **Cost control:** usage ledger per call (tokens, cost); per-user monthly and global budget
-  checked before every model call; run ends cleanly when exceeded.
+  checked before every model call; run ends cleanly when exceeded. With ADR-0018 the ledger,
+  the budget and an AI pause switch live in the `usage` module: every ledger entry carries
+  `organization_id`, `user_id`, the run or spec conversation id, provider, model, tokens and
+  cost; the global budget and the switch are stored data (settings give the starting values),
+  so staff change them in B13 at run time. A paused switch ends agent runs the same clean way as
+  an exhausted budget.
 - **Explanation:** plain-English summary of the final program.
 - **Baseline mode:** single-shot generation without the loop, for the benchmark (flag, not exposed
   in the UI).
@@ -1513,7 +1527,8 @@ verified program through the bounded generate–compile–verify–repair loop, 
 ## Modules and services
 
 `packages/agent`: `providers/anthropic.py`, `providers/openai.py`, `ToolRegistry`, `tools/*`,
-`SpecConversationService`, `LoopController`, `PromptBuilder`, `BudgetGuard`, `UsageLedger`,
+`SpecConversationService`, `LoopController`, `PromptBuilder`, `BudgetGuard` and `UsageLedger`
+(in `usage` with ADR-0018),
 `TestBenchGenerator` (level 1). `apps/worker`: `AgentRunExecutor`.
 
 ## API work
@@ -1536,7 +1551,7 @@ verified program through the bounded generate–compile–verify–repair loop, 
 ## Database work
 
 Tables `spec_conversations`, `spec_messages`, `io_specs` (versions, immutable once confirmed),
-`run_rounds`, `agent_log_entries`, `usage_ledger`; runs gain `mode`, `spec_version_id`,
+`run_rounds`, `agent_log_entries`, `usage_ledger` (owned by `usage` with ADR-0018); runs gain `mode`, `spec_version_id`,
 `verification_level`.
 
 ## Background jobs and workers
@@ -2181,9 +2196,12 @@ AI budget for the sweep (agreed with the team).
 
 # B12 — Beta Hardening & Operations
 
-**Status:** NOT STARTED · **Gating ADRs:** 0010 · **Frontend pair:** F12 · **Target window:** May onward
+**Status:** NOT STARTED · **Gating ADRs:** 0010, 0018 (**Proposed**) · **Frontend pair:** F12 · **Target window:** May onward, after B13/F13
 
-**Backend module (ADR-0017):** creates `aiplc_core.modules.admin` and `aiplc_core.modules.usage`.
+**Backend module (ADR-0017):** adds account export and the deletion workflow to `identity` (and
+the modules whose data it must remove), and a staff entry point for deletion to `admin`. Under
+ADR-0018 the `admin` module is created in B13 and `usage` in B4; this phase originally planned
+both, and its admin endpoints and beta invitations moved to B13 (18 Dec).
 
 ## Objective
 
@@ -2196,44 +2214,53 @@ security and held within cost limits.
   workflow; secrets management.
 - Observability: Sentry (API, worker), metrics for loop pass rate and cost per run, alerts.
 - Backups with a tested restore.
-- Rate limit and quota tuning; admin controls for user limits; invitation gate for the beta.
-- Privacy: account deletion and data export; terms and privacy acceptance recorded.
+- Rate limit and quota tuning (the defaults; staff change one user's or organisation's limits in
+  the B13 console). Registration is switched to invitation-only for the beta with B13's
+  registration mode and beta invitations.
+- Privacy: account deletion and data export; terms and privacy acceptance recorded. The privacy
+  notice states that platform staff see account metadata for support, security and billing and
+  that every staff access is recorded (ADR-0018 §5). Staff can start a deletion from the console
+  through the same workflow, with a reason.
 - Email deliverability for account email (B3): a domain mailbox with SPF, DKIM and DMARC.
 - Audit-log retention policy (B3's `audit_events` holds IP addresses and user agents).
 - Security review (OWASP ASVS 5.0: re-check B3's level 2 checklist for authentication and sessions,
-  level 1 elsewhere), dependency and container scanning (Trivy),
+  level 1 elsewhere, and B13's checklist for the admin console and every `platform.py`),
+  dependency and container scanning (Trivy),
   sandbox escape tests, licence register re-check.
 - Load test of the worker pool (k6 or Locust).
-- Incident runbook.
+- Incident runbook, including the console and `aiplc-admin` procedures from B13 (suspend,
+  end sessions, pause AI and runs, grant and revoke staff roles).
 
 ## References
 
-[ADR-0010](../adr/0010-product-grade-baseline.md) · [Security policy](../../SECURITY.md)
+[ADR-0010](../adr/0010-product-grade-baseline.md) · [ADR-0018](../adr/0018-platform-administration.md) · [Security policy](../../SECURITY.md)
 
 ## Dependencies
 
-**Depends on:** B4, B5 (all product phases ideally). **Depended on by:** F12.
+**Depends on:** B4, B5, B13 (all product phases ideally). **Depended on by:** F12.
 
 ## Modules and services
 
-`apps/api`: `admin`, `account` routers; `packages/core`: `AccountDataService`, `BetaInvitationService`.
+`identity`: `AccountDataService` (export, deletion workflow), terms acceptance; `admin`: the staff
+deletion entry point (calls the same workflow).
 
 ## API work
 
-**Contract published as `admin.v1` and account data endpoints — consumed by F12.**
+**Contract published as the account data endpoints, plus one `admin.v1` addition — consumed by F12.**
+The rest of `admin.v1` (usage overview, limits, beta invitations and everything else staff use)
+is B13's ([ADR-0018](../adr/0018-platform-administration.md)).
 
-| Endpoint                                      | Purpose                                  |
-| --------------------------------------------- | ---------------------------------------- |
-| `GET /v1/me/export`                           | Export my data                           |
-| `DELETE /v1/me`                               | Request account deletion                 |
-| `POST /v1/me/terms`                           | Record terms and privacy acceptance      |
-| `GET /v1/admin/usage`                         | Usage and cost overview (admin)          |
-| `PATCH /v1/admin/users/{user_id}/limits`      | Adjust limits (admin)                    |
-| `POST /v1/admin/invitations`                  | Invite beta testers (admin)              |
+| Endpoint                                        | Purpose                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| `GET /v1/me/export`                             | Export my data                                              |
+| `DELETE /v1/me`                                 | Request account deletion                                    |
+| `POST /v1/me/terms`                             | Record terms and privacy acceptance                         |
+| `POST /v1/admin/users/{user_id}/deletion`       | Staff start the same deletion workflow (administrator, reason) |
 
 ## Database work
 
-Tables `beta_invitations` (B3 already has organisation `invitations`), `terms_acceptances`; deletion workflow (soft then hard delete).
+Table `terms_acceptances`; deletion workflow (soft then hard delete). Beta invitations and the
+registration mode are B13's.
 
 ## Background jobs and workers
 
@@ -2241,7 +2268,9 @@ Account deletion job; daily backup verification job.
 
 ## Security and authorization work
 
-Admin role; review findings fixed; no open critical issues.
+Review findings fixed, the B13 console and every `platform.py` included; no open critical
+issues. A deletion started by staff needs the administrator role, a step-up and a reason, like
+every B13 action.
 
 ## Verification-integrity considerations
 
@@ -2257,7 +2286,7 @@ Production keeps every guarantee in index §5; the staging golden path runs on e
 
 ## Frontend dependencies
 
-**F12 consumes** `admin.v1` and account data endpoints.
+**F12 consumes** the account data endpoints and the `admin.v1` deletion action.
 
 ## Integration dependencies
 
@@ -2269,7 +2298,8 @@ Hosting account and budget agreed with the team.
 2. [ ] Sentry, metrics and alerts live.
 3. [ ] Backup restore tested.
 4. [ ] Security review complete with no open critical findings.
-5. [ ] Invitation-gated beta open.
+5. [ ] Invitation-gated beta open (registration mode and beta invitations from B13).
+6. [ ] Privacy notice states what platform staff can see and that it is recorded.
 
 ## Exit criteria
 
@@ -2278,3 +2308,226 @@ Hosting account and budget agreed with the team.
 ## Deferred items
 
 - Billing and SSO (product overview: Later). Teams arrived in B3.
+
+---
+
+# B13 — Platform Administration
+
+**Status:** NOT STARTED · **Gating ADRs:** 0013, 0017, 0018 (**Proposed**) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
+
+**Backend module (ADR-0017, ADR-0018):** creates `aiplc_core.modules.admin`, the last module in
+the dependency order, and adds a `platform.py` to every module whose data staff need.
+
+**Worked before B12** (index §1): B12's security review, load test, runbook and hosting must
+cover the console, and the beta needs its suspension, session and spending controls. The number
+is 13 because phase IDs are permanent (index §12).
+
+## Objective
+
+Give the Zoralogic team (platform staff) a safe way to see what is happening across every
+organisation and to act on it: suspend abuse, end sessions after a compromise, stop AI spending,
+help a user who has lost their authenticator, and check the service is healthy. Customers' content
+stays private, every staff action is recorded, and no staff action can weaken a verification
+result.
+
+## Scope
+
+- **Spec first:** `docs/specs/admin.md` (`admin.v1`), with the permission matrix of ADR-0018 §1,
+  every endpoint, error code and audit event, written and accepted before code.
+- **Platform staff:** `platform_staff` table; roles `support` and `administrator`; granted and
+  revoked only with the `aiplc-admin` command (verified email and TOTP required); staff actions
+  never target staff accounts.
+- **Access checks** on every `/v1/admin/*` route (ADR-0018 §2): session, platform role (else
+  `404`), an MFA-verified session within 30 minutes, the role's permission; for writes a TOTP
+  step-up within 10 minutes and a reason; for platform-wide actions a typed confirmation.
+  Optional `AIPLC_ADMIN_ALLOWED_NETWORKS`. Rate limits per staff user. `user_sessions` gains
+  `mfa_verified_at`, set at MFA sign-in and at TOTP or recovery-code step-up.
+- **`platform.py` interfaces** in `identity`, `organizations`, `projects`, `runs`, `usage`,
+  `agent`, `audit` and `deployments` (and any later module the console reads), and the
+  import-linter contract that only `modules.admin` imports them.
+- **Overview:** users (total, verified, active in 7 and 30 days, suspended), organisations, projects,
+  runs today and this month by outcome, queue depth and oldest queued job, worker and sandbox
+  health, AI spend today and this month against the global budget, deployments by status.
+- **Users:** search by email prefix or id; detail (ADR-0018 §4); suspend and reactivate; end all
+  sessions; resend the verification email; send the standard password-reset email; start and
+  cancel a support-led MFA reset (ADR-0018 §6); set per-user limits.
+- **Organisations:** list and search; detail with members, roles, counts, spend and deployments;
+  suspend and reactivate; set per-organisation limits.
+- **Runs:** platform-wide list with filters (status, organisation, mode, time); metadata detail;
+  cancel a queued or running run.
+- **Usage and cost:** spend by day, organisation, provider and model; set the global monthly
+  budget; pause and resume AI calls; pause and resume new runs.
+- **Sessions:** end every session on the platform except the acting staff session.
+- **Beta gate:** registration mode `open | invitation | closed`; beta invitations (create, list,
+  revoke) checked at registration.
+- **Deployments (from B9):** read-only list of targets and deployments with status. Staff never
+  approve or deploy.
+- **Audit:** platform-wide audit search; an `admin.*` event with a reason for every staff write
+  and an `admin.viewed` event for every single-user or single-organisation view and every search.
+- **Notifications:** emails to the affected user (suspended, reactivated, sessions ended, MFA reset
+  started, completed or cancelled) and to every administrator when a role is granted or revoked.
+- **`aiplc-admin` command:** `grant-role`, `revoke-role`, `list-staff`, and break-glass
+  `suspend-user`, `reactivate-user` and `revoke-sessions` (one user or `--all`) for when the web
+  console is unavailable; all audited with the operating-system user recorded.
+- **`/v1/me`** gains `platform_role` (null for customers): an additive change to `auth.v1`.
+
+## References
+
+[ADR-0018](../adr/0018-platform-administration.md) · [ADR-0017](../adr/0017-modular-monolith-backend.md) ·
+[ADR-0013](../adr/0013-own-authentication-service.md) · [`auth.v1`](../specs/auth.md) ·
+[`organizations.v1`](../specs/organizations.md) · [session policy](../specs/session-policy.md) ·
+B3's ASVS 5.0 checklist (rows 6.4.4, 7.4.2, 7.4.5)
+
+## Dependencies
+
+**Depends on:** B3, B4 (runs, `usage`), B5 (ledger, budget, AI switch), B9 (deployments view).
+**Depended on by:** F13, B12.
+
+## Modules and services
+
+`admin`: `StaffService` (roles, `StaffActor`), `AdminAccessDep` (the four checks), `OverviewService`,
+routers, `cli.py` (`aiplc-admin`, declared in `packages/core/pyproject.toml`).
+`identity.platform`: user search and detail, suspend, reactivate, end sessions (one user, everyone),
+send verification and reset emails, `MfaResetService`, registration mode, beta invitations.
+`organizations.platform`: list, detail, suspend, reactivate. `projects.platform`: counts.
+`runs.platform`: list, metadata, cancel, run-intake switch, queue and worker health.
+`usage.platform`: limits, spend reports, budget, AI switch. `agent.platform`: round and cost
+metadata. `deployments.platform`: read-only list. `audit.platform`: search.
+
+## API work
+
+**Contract published as `admin.v1` — consumed by F13.** The spec fixes the shapes; this table is
+the plan. `S` = `support`, `A` = `administrator`; every write needs a reason and a step-up.
+
+| Endpoint                                             | Role | Purpose                                              |
+| ---------------------------------------------------- | ---- | ---------------------------------------------------- |
+| `GET /v1/admin/overview`                             | S    | Counts, health and spend against budget              |
+| `GET /v1/admin/users`                                | S    | Search users (email prefix, id, status); paginated   |
+| `GET /v1/admin/users/{user_id}`                      | S    | User detail (audited view)                           |
+| `POST /v1/admin/users/{user_id}/suspend`             | A    | Suspend; revokes every session                       |
+| `POST /v1/admin/users/{user_id}/reactivate`          | A    | Reactivate                                           |
+| `POST /v1/admin/users/{user_id}/sessions/revoke`     | S    | End all of the user's sessions                       |
+| `POST /v1/admin/users/{user_id}/verification-email`  | S    | Resend the verification email                        |
+| `POST /v1/admin/users/{user_id}/password-reset-email`| S    | Send the standard reset email                        |
+| `POST /v1/admin/users/{user_id}/mfa-reset`           | A    | Start a support-led MFA reset                        |
+| `DELETE /v1/admin/users/{user_id}/mfa-reset`         | A    | Cancel a pending MFA reset                           |
+| `PUT /v1/admin/users/{user_id}/limits`               | A    | Set or clear per-user limit overrides                |
+| `GET /v1/admin/organizations`                        | S    | List and search organisations                        |
+| `GET /v1/admin/organizations/{organization_id}`      | S    | Organisation detail (audited view)                   |
+| `POST /v1/admin/organizations/{organization_id}/suspend` | A | Suspend; cancels queued runs                       |
+| `POST /v1/admin/organizations/{organization_id}/reactivate` | A | Reactivate                                       |
+| `PUT /v1/admin/organizations/{organization_id}/limits` | A  | Set or clear per-organisation limit overrides        |
+| `GET /v1/admin/runs`                                 | S    | Platform-wide run list (metadata)                    |
+| `GET /v1/admin/runs/{run_id}`                        | S    | Run metadata (no program, spec, prompts or trace)    |
+| `POST /v1/admin/runs/{run_id}/cancel`                | A    | Cancel a queued or running run                       |
+| `GET /v1/admin/usage`                                | S    | Spend by day, organisation, provider and model       |
+| `PUT /v1/admin/usage/budget`                         | A    | Set the global monthly AI budget                     |
+| `GET /v1/admin/switches`                             | S    | AI calls and new runs: on or paused                  |
+| `PUT /v1/admin/switches/{switch}`                    | A    | Pause or resume (typed confirmation)                 |
+| `POST /v1/admin/sessions/revoke-all`                 | A    | End every session except this one (typed confirmation) |
+| `GET /v1/admin/registration`                         | S    | Registration mode                                    |
+| `PUT /v1/admin/registration`                         | A    | Set `open`, `invitation` or `closed`                 |
+| `GET /v1/admin/beta-invitations`                     | S    | List beta invitations                                |
+| `POST /v1/admin/beta-invitations`                    | A    | Invite an email address                              |
+| `DELETE /v1/admin/beta-invitations/{invitation_id}`  | A    | Revoke                                               |
+| `GET /v1/admin/deployments`                          | S    | Targets and deployments (read-only)                  |
+| `GET /v1/admin/audit`                                | S    | Search the audit log                                 |
+| `GET /v1/admin/staff`                                | S    | List staff (read-only; roles change only by command) |
+
+Error codes added (final names in the spec): `account_suspended` (403, at sign-in after a correct
+password), `organization_suspended` (403, on actions that start work), `runs_paused` and
+`ai_paused` (on starting work while a switch is paused), and a `403` asking for a fresh TOTP in
+the console. Missing reasons and wrong confirmations are `422 validation_error`.
+
+## Database work
+
+`platform_staff` (admin); `users.suspended_at`, `users.suspension_reason`,
+`user_sessions.mfa_verified_at`, `mfa_reset_requests`, `beta_invitations` and the registration
+mode (identity); `organizations.suspended_at`, `organizations.suspension_reason`
+(organizations); the run-intake switch (runs). `usage_limits`, the budget and the AI switch
+already exist from B4 and B5. Every migration is reversible and every new cross-module foreign key
+is listed in its owner's `models.py` docstring with its `ON DELETE` behaviour (ADR-0017 rule 5).
+
+## Background jobs and workers
+
+- `complete_mfa_reset`: runs when a reset's 24-hour waiting period ends, unless cancelled.
+- Notification emails through the existing outbox (ADR-0015), after the transaction commits.
+- Switches and registration mode are cached per process for at most 30 seconds.
+
+## Security and authorization work
+
+- The four access checks on every admin route; `404` for customers on every `/v1/admin/*` path.
+- The permission matrix enforced in `platform.py` (the `StaffActor`), not only in routers.
+- No endpoint changes platform roles; staff cannot act on staff accounts.
+- Response schemas carry metadata only (ADR-0018 §4).
+- An ASVS 5.0 checklist for the console: 6.4.4, 7.4.2 (disable), 7.4.5, 8.2.1, 8.3.1, 8.4.1
+  (staff routes are the only cross-tenant path, all audited), 8.4.2 (L3, partly: MFA-bound
+  sessions, step-up, reasons, audit, optional network check; no device posture), 16.3.2, 16.3.3.
+
+## Verification-integrity considerations
+
+Staff powers stop at the edge of verification (index §5):
+
+- No admin route changes a run's outcome, assertion results, report, trace, provenance or the
+  safety rules, and completed runs stay immutable (database trigger from B4).
+- A run cancelled by staff ends `cancelled`, never `passed`; the audit event names the staff
+  member and the reason.
+- Staff never approve a program or deploy (ADR-0009 on-site approval stands).
+- Pausing AI calls ends agent runs the same clean way as an exhausted budget.
+
+## Testing requirements
+
+| Level       | Requirement                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Unit        | Permission matrix (every action × `support`, `administrator`, customer); `StaffActor` checks; MFA reset state machine; switch cache expiry |
+| Integration | Suspend → every session revoked, sign-in `403 account_suspended`, no reset email; reactivate; organisation suspend → new run `403`, queued runs cancelled; pause AI → running agent run ends cleanly, next start refused; pause runs; end everyone's sessions; MFA reset start → link → password → wait → reset applied, and cancel; limits override takes effect on the next run; registration modes and beta invitations |
+| Security    | Every `/v1/admin/*` route answers `404` to a signed-in customer (parametrised route sweep); `403` without an MFA-verified session and without step-up for writes; staff cannot target staff; no route changes roles; a schema test fails if an admin response gains a content field (source, spec, prompt, log, trace); every write route writes exactly one `admin.*` event with a reason; detail views and searches write `admin.viewed`; rate limits; network allowlist when set |
+| Integrity   | Staff cancel ends `cancelled`; no admin route alters a completed run or a report (route sweep)  |
+| CLI         | Grant refused without verified email or TOTP; grant, revoke and break-glass commands audited    |
+| Contract    | `openapi.json` and generated client include `admin.v1`; spec examples validate                   |
+
+## Frontend dependencies
+
+**F13 consumes** `admin.v1` and `platform_role` in `/v1/me`.
+
+## Integration dependencies
+
+Seed data: the development seed grants `administrator` to a seed user with a TOTP secret printed
+only in development, plus a `support` user, a suspended user and a suspended organisation, so F13
+needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in with TOTP).
+
+## Definition of Done
+
+1. [ ] ADR-0018 accepted; `docs/specs/admin.md` accepted before the code that depends on it.
+2. [ ] `admin` module and the `platform.py` interfaces in place; the import-linter contract is
+   shown to fail on a deliberate bad import.
+3. [ ] Every `admin.v1` endpoint implemented with the permission matrix tested.
+4. [ ] Access checks (404, MFA-verified session, step-up, reason, typed confirmation) tested.
+5. [ ] Suspension, session ending, MFA reset, limits, switches, registration mode and beta
+   invitations work end to end, with their emails.
+6. [ ] Every staff write and view audited; the metadata-only schema test passes.
+7. [ ] `aiplc-admin` works and is documented in the development guide.
+8. [ ] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
+9. [ ] Seed data and the staff Playwright fixture exist.
+10. [ ] Architecture overview, glossary and CHANGELOG updated.
+
+## Exit criteria
+
+- The beta minimum works from the console and from the command line: suspend and reactivate,
+  end sessions (one user and everyone), pause AI and runs, the overview and the audit view.
+- B12 can open the invitation-gated beta.
+
+## Deferred items
+
+- **Candidate:** consented, time-limited support access to one project (the customer grants it,
+  every read audited).
+- **Candidate:** the console on its own origin (ADR-0018 option 3) if the customer base or a
+  security review calls for it.
+- **Candidate:** two-person approval for platform-wide actions.
+- **Candidate:** a maintenance banner shown to all users; email announcements (needs consent).
+- **Candidate:** organisation owners see staff actions on their organisation in their own audit
+  view.
+- **Candidate:** alerts on unusual staff activity (with B12 observability).
+- **Candidate:** CSV export of admin lists; product analytics beyond counts.
+- **B12:** staff-initiated account deletion through the deletion workflow.
+- Billing administration (product overview: Later).

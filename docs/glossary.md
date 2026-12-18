@@ -33,4 +33,8 @@
 | **CODESYS** | Widely used IEC 61131-3 development environment, used here to check exported programs import cleanly. |
 | **SBR** | Sequencing batch reactor: a treatment process that fills, aerates, settles and decants in one tank in a timed cycle. |
 | **Turbidity** | Cloudiness of water, measured in NTU; used on the rig to decide when settling is complete. |
+| **Organisation admin** | A customer with the `admin` role inside their own organisation (`organizations.v1`). Manages that organisation only. |
+| **Platform staff** | The Zoralogic team members who operate the product, with a platform role (`support` or `administrator`) granted from the server's command line ([ADR-0018](adr/0018-platform-administration.md)). Not the same as an organisation admin. |
+| **Admin console** | The staff-only screens under `/admin` (F13) and the `admin.v1` API (B13). Shows metadata across every organisation, never customer content. |
+| **Suspension** | A staff action that blocks an account (every session ended, sign-in refused) or an organisation (no new work started in it) until reactivated. |
 | **HMI** | Human-machine interface; ISA-101 describes high-performance HMI design principles used in this project's UI. |

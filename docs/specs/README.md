@@ -22,6 +22,7 @@ these documents.
 | `ladder-model.md` + `schemas/ladder.schema.json` | Ladder elements, addressing, naming rules | Agent, compiler, renderer | B6 | Planned |
 | `benchmark.md` | Task format, scoring rules, reporting | Evaluation | B7 | Planned |
 | `deploy-protocol.md` + `schemas/target-profile.schema.json` | Target profiles, deploy request, approval, audit record | API, worker, web | B9 | Planned |
+| `admin.md` + `apps/api/openapi.json` | `admin.v1`: platform staff roles and access checks, overview, users, organisations, runs, usage, switches, beta gate, audit ([ADR-0018](../adr/0018-platform-administration.md)) | Web (F13), API | B13 | Planned |
 
 ## Writing a spec
 

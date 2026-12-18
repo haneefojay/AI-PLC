@@ -7,7 +7,7 @@
 
 ## How to Use This Roadmap
 
-This is the frontend execution tracker. Phase IDs (`F0`–`F12`) are permanent and paired with the
+This is the frontend execution tracker. Phase IDs (`F0`–`F13`) are permanent and paired with the
 backend phases of the same number (index §3). Work `Fn` after `Bn`, one phase per work session.
 
 ### Rules
@@ -48,6 +48,7 @@ One Next.js 16 application (`apps/web`, App Router):
 /benchmark                 → benchmark results (F7, F11)
 /targets, /deployments     → hardware targets and deployment (F9)
 /settings                  → account, usage and limits (F3, F12)
+/admin                     → platform administration console, staff only (F13, ADR-0018)
 /workbench                 → development-only component workbench (F0)
 ```
 
@@ -81,6 +82,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
+| F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | NOT STARTED |
 
 ---
 
@@ -1405,7 +1407,11 @@ B11 results published.
 
 # F12 — Beta Readiness
 
-**Status:** NOT STARTED · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward
+**Status:** NOT STARTED · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward, after F13
+
+The admin screens planned here moved to F13 (18 Dec, [ADR-0018](../adr/0018-platform-administration.md)).
+F12 keeps the customer side of beta readiness, and its accessibility and performance audits cover
+the F13 console too.
 
 ## Objective
 
@@ -1418,33 +1424,32 @@ about limits and privacy.
 - Performance budgets (largest contentful paint, bundle size per route); Monaco and charts lazy.
 - First-run onboarding (short guided tour of describe → verify → report).
 - Usage and limits screen; terms and privacy acceptance; account export and deletion.
-- Admin screens: usage overview, user limits, invitations.
 - Error tracking (Sentry) in the browser; browser support matrix tested.
 
 ## References
 
-`admin.v1`, account data endpoints (B12) · [`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md)
+Account data endpoints and the `admin.v1` deletion action (B12) · [`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md)
 
 ## Backend dependencies
 
-**Consumes `admin.v1` and account data endpoints** from B12.
+**Consumes the account data endpoints** from B12, and the `admin.v1` deletion action for the
+deletion button added to F13's user detail.
 
 ## Screens, routes and components
 
 | Route             | Screen                                  |
 | ----------------- | --------------------------------------- |
 | `/settings`       | Usage, limits, data export, deletion    |
-| `/admin`          | Usage overview, limits, invitations     |
 | Onboarding tour   | First-run guidance                      |
 
 ## State management and data fetching
 
-Standard queries; admin routes behind the admin role (server-enforced).
+Standard queries.
 
 ## API calls
 
-`GET /v1/me/export` · `DELETE /v1/me` · `POST /v1/me/terms` · `GET /v1/admin/usage` ·
-`PATCH /v1/admin/users/{id}/limits` · `POST /v1/admin/invitations`
+`GET /v1/me/export` · `DELETE /v1/me` · `POST /v1/me/terms` ·
+`POST /v1/admin/users/{user_id}/deletion` (a button on F13's user detail)
 
 ## Live-run and real-time considerations
 
@@ -1460,17 +1465,17 @@ Full audit; every finding fixed or recorded.
 | ------------- | ------------------------------------------------------------- |
 | Accessibility | Automated (axe) on every route plus manual keyboard pass      |
 | Performance   | Budgets checked in CI                                          |
-| E2E           | Onboarding, export, deletion, admin flows                     |
+| E2E           | Onboarding, export, deletion (by the user and by staff)       |
 
 ## Integration dependencies
 
-B12 hosting and admin APIs.
+B12 hosting and account data APIs; F13's console in place.
 
 ## Definition of Done
 
 1. [ ] Accessibility audit complete with no open AA failures.
 2. [ ] Performance budgets met.
-3. [ ] Onboarding, usage, privacy and admin screens complete.
+3. [ ] Onboarding, usage and privacy screens complete; staff deletion added to F13's user detail.
 4. [ ] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
@@ -1480,3 +1485,130 @@ B12 hosting and admin APIs.
 ## Deferred items
 
 - Teams, billing and SSO screens (product overview: Later).
+
+---
+
+# F13 — Platform Administration Console
+
+**Status:** NOT STARTED · **Backend pair:** B13 · **Can start before backend:** design and layout only · **Target window:** May, after B13 and **before F12**
+
+## Objective
+
+A console for platform staff that shows the state of the whole product at a glance and lets them
+act on it safely: every action states what it does, asks for a reason, confirms the staff
+member's identity and leaves a record. It is visibly separate from the customer screens, so
+nobody mistakes one for the other.
+
+## Scope
+
+- **Design first.** A "F13 in detail" section in `docs/design/spec.md` with mockups (overview,
+  user detail, organisation detail, the action dialogs), approved before code, following the
+  `ai-plc-ui` workflow. The console reuses the design system; it is dense and data-first, like the
+  run workspace, not a marketing dashboard.
+- **Entry and guard.** An "Admin console" link in the account menu only when `/v1/me` has a
+  `platform_role`. `/admin` and everything below it render the app's not-found screen for anyone
+  the API answers `404` (customers), so the console's existence is not shown. The admin route
+  group is code-split, so customers never download it.
+- **Console frame.** A persistent banner ("Admin console · <role>"), its own navigation, and a
+  clear way back to the product. The banner stays visible in both themes and at 1024 px.
+- **MFA verification.** When the API asks for a fresh TOTP (ADR-0018 §2), a dialog asks for the
+  code (or a recovery code) and retries, like F3's step-up dialog; the reauthentication time left
+  is shown in the banner.
+- **Action dialogs.** Every write opens a dialog that says what will happen and to whom, requires a
+  reason, runs the step-up when the API asks, and for platform-wide actions requires typing the
+  action's name. Buttons the role cannot use are not shown to `support`; the server decides
+  anyway (rule 4).
+- **Screens:** overview, users (search, detail, actions), organisations (list, detail, actions),
+  runs (list, metadata detail, cancel), usage and cost (charts by day, organisation, provider and
+  model; budget), platform controls (AI and run switches, end every session, registration mode),
+  beta invitations, deployments (read-only), audit log (filters), staff (read-only list).
+- **Metadata only.** No screen shows program source, specifications, prompts, agent logs or
+  traces; a run's detail links to nothing inside the customer's project.
+
+## References
+
+`admin.v1` (B13) · [ADR-0018](../adr/0018-platform-administration.md) ·
+[`ai-plc-ui`](../../.claude/skills/ai-plc-ui/SKILL.md) · [design spec](../design/spec.md)
+
+## Backend dependencies
+
+**Consumes `admin.v1`** and `platform_role` in `/v1/me` from B13.
+
+## Screens, routes and components
+
+| Route                              | Screen                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `/admin`                           | Overview: counts, health, spend against budget, switch states          |
+| `/admin/users`                     | Search and list users                                                  |
+| `/admin/users/[id]`                | Detail: profile metadata, memberships, sessions, limits, usage, recent audit; actions |
+| `/admin/organizations`             | List and search organisations                                          |
+| `/admin/organizations/[id]`        | Detail: members, counts, spend, deployments; actions                   |
+| `/admin/runs`                      | Platform-wide run list with filters; metadata drawer; cancel           |
+| `/admin/usage`                     | Spend charts and the global budget                                     |
+| `/admin/platform`                  | Switches (AI calls, new runs), end every session, registration mode    |
+| `/admin/beta`                      | Beta invitations                                                       |
+| `/admin/deployments`               | Targets and deployments (read-only)                                    |
+| `/admin/audit`                     | Audit log search                                                       |
+| `/admin/staff`                     | Staff list (read-only; roles change by command)                        |
+
+Components: `AdminFrame` (banner, navigation), `StaffActionDialog` (summary, reason, typed
+confirmation, step-up), `MfaVerifyDialog`, `StatusChip` (active, suspended, paused), `MetricTile`,
+`UsageChart`, `AuditTable`, `FilterBar`.
+
+## State management and data fetching
+
+TanStack Query with keys under `admin`; lists paginated with the API's cursors; mutations
+invalidate the affected detail and the overview. Nothing admin is persisted in browser storage;
+sign-out clears the cache as in F3 (`auth.md` §12.2). Polling for the overview's health tiles
+(30 s) only while the tab is visible.
+
+## API calls
+
+Every `admin.v1` endpoint in B13's table; `GET /v1/me` for `platform_role`;
+`POST /v1/auth/reauthenticate` with a code for MFA verification and step-up.
+
+## Live-run and real-time considerations
+
+No WebSocket: the run list refreshes on an interval while visible and on demand. Cancelling a run
+shows its new state when the API confirms it, never optimistically.
+
+## Accessibility and `ai-plc-ui` checks
+
+Dialogs trap focus and restore it; the reason field is labelled and its error announced; status
+chips never rely on colour alone; tables have headers and keyboard row actions; charts have a
+table alternative. Checked at 1440 px and 1024 px in both themes.
+
+## Testing requirements
+
+| Level     | Requirement                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| Unit      | Action dialog (reason required, typed confirmation, step-up retry); role-based visibility; filter state |
+| Component | Every screen's loading, empty, error and denied states                                           |
+| E2E (live) | Staff fixture signs in with TOTP; customer gets not-found on `/admin`; `support` cannot see administrator actions and is refused if forced; suspend a user → that user's open session is signed out on its next request; pause AI → an agent run cannot start; end everyone's sessions; audit view shows each action with its reason; no content fields on any admin page |
+| Accessibility | axe on every admin route; keyboard pass through each action dialog                          |
+
+## Integration dependencies
+
+B13 seed data (staff users with development TOTP secrets, suspended samples) and the staff
+Playwright fixture.
+
+## Definition of Done
+
+1. [ ] Design section and mockups approved before code.
+2. [ ] Every route in the table exists, reachable only by staff; customers see not-found.
+3. [ ] Every action goes through `StaffActionDialog` with reason, step-up and, where needed,
+   typed confirmation.
+4. [ ] Loading, empty, error, denied and disconnected states on every data view.
+5. [ ] No page shows customer content.
+6. [ ] `ai-plc-ui` checklist passes; checked at 1440 px and 1024 px.
+7. [ ] Unit, component and live end-to-end tests pass.
+
+## Exit criteria
+
+- P13 integration-complete: the beta minimum (ADR-0018 §7) works from the console against the
+  real API.
+
+## Deferred items
+
+- **Candidate:** a maintenance banner editor; consented support access screens; CSV export of
+  lists; saved audit searches. See B13's Deferred items for the backend side.
