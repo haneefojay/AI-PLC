@@ -4,13 +4,14 @@ import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 import { ApiStatus } from "./api-status";
+import { HeaderSession } from "./header-session";
 
 export interface AppHeaderProps {
   /** Breadcrumb for the current context (project ▸ program), filled from F3. */
   breadcrumb?: ReactNode;
 }
 
-/** The 40 px application header: product, context, live status and theme. */
+/** The 40 px application header: product, context, live status, theme and the session. */
 export function AppHeader({ breadcrumb }: AppHeaderProps) {
   return (
     <header className="flex h-10 shrink-0 items-center gap-3 border-b border-border bg-panel px-3">
@@ -29,6 +30,7 @@ export function AppHeader({ breadcrumb }: AppHeaderProps) {
       <div className="ml-auto flex items-center gap-1">
         <ApiStatus />
         <ThemeToggle />
+        <HeaderSession />
       </div>
     </header>
   );

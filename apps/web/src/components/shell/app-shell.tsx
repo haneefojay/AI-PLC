@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppHeader, type AppHeaderProps } from "./app-header";
 import { NavRail } from "./nav-rail";
+import { VerifyEmailBanner } from "./verify-email-banner";
 
 export const MAIN_CONTENT_ID = "main-content";
 
@@ -25,6 +26,7 @@ export function AppShell({ children, breadcrumb, statusBar }: AppShellProps) {
         Skip to main content
       </a>
       <AppHeader breadcrumb={breadcrumb} />
+      <VerifyEmailBanner />
       <div className="flex min-h-0 flex-1">
         <NavRail />
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex min-w-0 flex-1 flex-col">

@@ -633,8 +633,8 @@ secondary links. One primary button per form, full width.
 - **After forgot-password**: "If an account uses this address, a reset link is on its way. It is
   valid for 30 minutes." whatever the answer.
 - The MFA step keeps the email visible as text, and "Start again" returns to step 1. An expired
-  challenge (`401` on step 2 after 5 minutes) returns to step 1 with "The sign-in attempt expired.
-  Enter your password again."
+  challenge (`401` on step 2 after 5 minutes or five wrong codes) shows the API's own message
+  ("The sign-in has expired. Sign in again.") above the field, with "Start again" below.
 
 ### 12.4 Token pages
 
@@ -704,7 +704,7 @@ for <name>" opening: Rename, Archive (or Restore). "Load more" appears when `nex
 
 The project's shell until F4 adds the workspace. Breadcrumb "Projects / <name>". A header block:
 name (`text-headline-lg`), **Archived** badge (`warning`, archive icon) when archived, description,
-"Created <date> by <name or 'a member'> · Updated <relative>", and the actions Rename, Edit
+"Created <date> (by you, when you created it) · Updated <relative>", and the actions Rename, Edit
 description, Archive or Restore. An archived project is read-only: the edit actions are not
 offered, and a banner says "Archived projects are read-only. Restore it to edit."
 
