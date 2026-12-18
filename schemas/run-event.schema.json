@@ -7,12 +7,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "seq",
-        "ts",
-        "status"
-      ],
+      "required": ["type", "seq", "ts", "status"],
       "properties": {
         "type": {
           "const": "stage_changed"
@@ -41,13 +36,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "seq",
-        "ts",
-        "level",
-        "message"
-      ],
+      "required": ["type", "seq", "ts", "level", "message"],
       "properties": {
         "type": {
           "const": "log"
@@ -59,11 +48,7 @@
           "$ref": "#/$defs/ts"
         },
         "level": {
-          "enum": [
-            "info",
-            "warning",
-            "error"
-          ]
+          "enum": ["info", "warning", "error"]
         },
         "message": {
           "type": "string",
@@ -127,29 +112,17 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name",
-              "kind",
-              "type"
-            ],
+            "required": ["name", "kind", "type"],
             "properties": {
               "name": {
                 "type": "string",
                 "minLength": 1
               },
               "kind": {
-                "enum": [
-                  "input",
-                  "output",
-                  "state"
-                ]
+                "enum": ["input", "output", "state"]
               },
               "type": {
-                "enum": [
-                  "BOOL",
-                  "INT",
-                  "REAL"
-                ]
+                "enum": ["BOOL", "INT", "REAL"]
               }
             }
           }
@@ -159,14 +132,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "seq",
-        "ts",
-        "scenario",
-        "t_ms",
-        "values"
-      ],
+      "required": ["type", "seq", "ts", "scenario", "t_ms", "values"],
       "properties": {
         "type": {
           "const": "io_sample"
@@ -193,10 +159,7 @@
           "additionalProperties": {
             "type": "array",
             "items": {
-              "type": [
-                "boolean",
-                "number"
-              ]
+              "type": ["boolean", "number"]
             }
           }
         }
@@ -205,17 +168,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "seq",
-        "ts",
-        "scenario",
-        "id",
-        "fixed",
-        "status",
-        "checks",
-        "failures"
-      ],
+      "required": ["type", "seq", "ts", "scenario", "id", "fixed", "status", "checks", "failures"],
       "properties": {
         "type": {
           "const": "assertion_result"
@@ -237,10 +190,7 @@
           "type": "boolean"
         },
         "status": {
-          "enum": [
-            "passed",
-            "failed"
-          ]
+          "enum": ["passed", "failed"]
         },
         "checks": {
           "type": "integer",
@@ -251,11 +201,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "start_ms",
-              "end_ms",
-              "message"
-            ],
+            "required": ["start_ms", "end_ms", "message"],
             "properties": {
               "start_ms": {
                 "type": "integer",
@@ -276,13 +222,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "seq",
-        "ts",
-        "scenario",
-        "outcome"
-      ],
+      "required": ["type", "seq", "ts", "scenario", "outcome"],
       "properties": {
         "type": {
           "const": "scenario_finished"
@@ -297,23 +237,14 @@
           "$ref": "#/$defs/scenarioId"
         },
         "outcome": {
-          "enum": [
-            "passed",
-            "failed"
-          ]
+          "enum": ["passed", "failed"]
         }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "seq",
-        "ts",
-        "status",
-        "failure_category"
-      ],
+      "required": ["type", "seq", "ts", "status", "failure_category"],
       "properties": {
         "type": {
           "const": "completed"
@@ -325,13 +256,7 @@
           "$ref": "#/$defs/ts"
         },
         "status": {
-          "enum": [
-            "passed",
-            "failed",
-            "cancelled",
-            "timed_out",
-            "error"
-          ]
+          "enum": ["passed", "failed", "cancelled", "timed_out", "error"]
         },
         "failure_category": {
           "oneOf": [

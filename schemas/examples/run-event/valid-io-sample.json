@@ -3,21 +3,9 @@
   "seq": 5,
   "ts": "2026-12-18T15:00:01.120Z",
   "scenario": "normal",
-  "t_ms": [
-    0,
-    100,
-    200
-  ],
+  "t_ms": [0, 100, 200],
   "values": {
-    "START_PB": [
-      false,
-      false,
-      true
-    ],
-    "LEVEL": [
-      0,
-      120,
-      240
-    ]
+    "START_PB": [false, false, true],
+    "LEVEL": [0, 120, 240]
   }
 }

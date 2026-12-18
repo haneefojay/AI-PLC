@@ -53,12 +53,7 @@
         "program": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "source",
-            "sha256",
-            "compiler",
-            "files"
-          ],
+          "required": ["source", "sha256", "compiler", "files"],
           "properties": {
             "source": {
               "type": "string",
@@ -71,10 +66,7 @@
             "compiler": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "name",
-                "version"
-              ],
+              "required": ["name", "version"],
               "properties": {
                 "name": {
                   "type": "string"
@@ -96,13 +88,7 @@
         "runtime": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "url",
-            "username",
-            "password",
-            "ca_pem",
-            "image"
-          ],
+          "required": ["url", "username", "password", "ca_pem", "image"],
           "properties": {
             "url": {
               "type": "string"
@@ -132,10 +118,7 @@
         "live": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "sample_every_steps",
-            "chunk_ms"
-          ],
+          "required": ["sample_every_steps", "chunk_ms"],
           "properties": {
             "sample_every_steps": {
               "type": "integer",
@@ -152,10 +135,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "v"
-      ],
+      "required": ["type", "v"],
       "properties": {
         "type": {
           "const": "stop"
@@ -168,11 +148,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "v",
-        "runtime_version"
-      ],
+      "required": ["type", "v", "runtime_version"],
       "properties": {
         "type": {
           "const": "ready"
@@ -236,29 +212,17 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name",
-              "kind",
-              "type"
-            ],
+            "required": ["name", "kind", "type"],
             "properties": {
               "name": {
                 "type": "string",
                 "minLength": 1
               },
               "kind": {
-                "enum": [
-                  "input",
-                  "output",
-                  "state"
-                ]
+                "enum": ["input", "output", "state"]
               },
               "type": {
-                "enum": [
-                  "BOOL",
-                  "INT",
-                  "REAL"
-                ]
+                "enum": ["BOOL", "INT", "REAL"]
               }
             }
           }
@@ -268,13 +232,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "v",
-        "scenario",
-        "t_ms",
-        "values"
-      ],
+      "required": ["type", "v", "scenario", "t_ms", "values"],
       "properties": {
         "type": {
           "const": "samples"
@@ -298,10 +256,7 @@
           "additionalProperties": {
             "type": "array",
             "items": {
-              "type": [
-                "boolean",
-                "number"
-              ]
+              "type": ["boolean", "number"]
             }
           }
         }
@@ -310,13 +265,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "v",
-        "scenario",
-        "index",
-        "data"
-      ],
+      "required": ["type", "v", "scenario", "index", "data"],
       "properties": {
         "type": {
           "const": "trace_chunk"
@@ -341,14 +290,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "v",
-        "scenario",
-        "chunks",
-        "bytes",
-        "sha256"
-      ],
+      "required": ["type", "v", "scenario", "chunks", "bytes", "sha256"],
       "properties": {
         "type": {
           "const": "trace_end"
@@ -376,13 +318,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "v",
-        "code",
-        "message",
-        "scenario"
-      ],
+      "required": ["type", "v", "code", "message", "scenario"],
       "properties": {
         "type": {
           "const": "error"
@@ -418,10 +354,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "v"
-      ],
+      "required": ["type", "v"],
       "properties": {
         "type": {
           "const": "done"
