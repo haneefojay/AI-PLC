@@ -69,8 +69,9 @@ version instead of creating a duplicate (a double-clicked Save).
 
 ```text
 queued ─► compiling ─► simulating ─► evaluating ─► passed | failed
-   │          │            │              │
-   └──────────┴────────────┴──────────────┴──► cancelled | timed_out | error
+   │          │  └─► failed (compile_error)       │
+   │          │            │                       │
+   └──────────┴────────────┴───────────────────────┴──► cancelled | timed_out | error
 ```
 
 | Status | Meaning |
@@ -85,8 +86,12 @@ queued ─► compiling ─► simulating ─► evaluating ─► passed | fail
 | `timed_out` | It reached its time limit. |
 | `error` | The product could not finish the verification (sandbox, runtime, worker or trace problem). Nothing is concluded about the program. |
 
-**Allowed transitions** are exactly the arrows above, plus `queued → cancelled` directly. A
-terminal status never changes. The service enforces this and a database trigger rejects any
+**Allowed transitions** are exactly the arrows above: `compiling → failed` only with
+`compile_error`, and `evaluating → failed` only with `assertions_failed`. A queued run can end
+`cancelled` (a member), `timed_out` or `error` (maintenance) without ever being claimed. A
+terminal status never changes. A run ending `passed`, or `failed` / `assertions_failed`, must
+have every planned scenario and its trace stored; `passed` needs every scenario passed and
+`failed` at least one failed. The service enforces this and a database trigger rejects any
 other transition, and any update of a finished run except archival fields.
 
 **No false pass.** Only the evaluator's stored results can produce `passed`. Cancel, timeout, a

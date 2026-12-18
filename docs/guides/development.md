@@ -8,7 +8,7 @@
 | [uv](https://docs.astral.sh/uv/) | latest | Python dependencies and virtual environment |
 | Node.js | 22+ | |
 | [pnpm](https://pnpm.io/) | 10+ | `corepack enable` installs the pinned version |
-| Docker | with Compose v2 | Postgres, Redis, Mailpit, the compiler sandbox and the PLC runtime |
+| Docker | with Compose v2 | Postgres, Redis, Mailpit, the compiler sandbox, the run sandbox and the PLC runtime |
 | make | optional | every target maps to a command below |
 
 8 GB of RAM is enough: run the web app and API on the host and only the data services in
@@ -36,9 +36,9 @@ cp .env.example .env                                        # set POSTGRES_PASSW
 ```sh
 make services                             # Postgres 5432, Redis 6379, Mailpit 1025 (inbox on 8025)
 make migrate                              # apply database migrations (Alembic)
-make seed                                 # optional: demo user, organisations, projects
+make seed                                 # optional: demo user, organisations, projects, runs
 make api                                  # API on http://localhost:8000 (docs at /docs)
-make worker                               # worker: sends account emails
+make worker                               # both workers: account emails and verification runs
 pnpm dev:web                              # web app on http://localhost:3000
 ```
 
@@ -54,7 +54,9 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
   `AIPLC_SESSION_COOKIE_SECURE=false` is needed over plain http. `AIPLC_SECRETS_KEY` may stay
   empty in development (a fixed development key is used, with a warning); production requires it.
 - **Seed.** `make seed` prints the demo user's password once (or uses `AIPLC_SEED_PASSWORD`)
-  and the link of a pending invitation. Running it again changes nothing.
+  and the link of a pending invitation, and queues two verification runs in the "Motor
+  start/stop" project (the golden program and a known-bad one). The run worker executes them
+  for real: one ends `passed`, the other `failed`. Running it again changes nothing.
 - **Compiles need a session.** Sign in (the seed user, or an account you register and verify
   through Mailpit) before using the playground. The anonymous development flag was removed in F3.
 
@@ -81,6 +83,30 @@ make plc-down
   through `host.docker.internal`; set `AIPLC_IT_PLANT_HOST` if your Docker host maps it
   differently.
 
+### Verification runs (run worker and sandbox)
+
+Runs (`POST /v1/runs`) are executed by the run worker, the only process that uses Docker for
+them ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)). Each run gets its own sandbox
+pair: the `aiplc/sandbox` driver (plant simulator) and the pinned OpenPLC runtime, with no
+network but loopback. The compose runtime above is not used by runs.
+
+```sh
+make compiler-image sandbox-image         # once per version; pull the runtime with make plc-up
+make worker                               # job worker and run worker together
+make run-worker                           # or the run worker alone
+make integration-runs                     # runs on real containers (about 25 minutes)
+```
+
+- One run at a time per run worker; `AIPLC_RUN_WORKER_PROCESSES` sets how many. A run pair
+  needs about 900 MB with the compiler, so keep one on an 8 GB laptop.
+- Quotas: `AIPLC_RUNS_CONCURRENT_LIMIT` (default 1) and `AIPLC_RUNS_DAILY_LIMIT` (default 50)
+  per user; per-user and per-organisation overrides live in `usage_limits`.
+- The run worker refuses to start unless the run stream's idle timeout
+  (`AIPLC_RUN_IDLE_TIMEOUT_SECONDS`, default the cap plus 300 s) exceeds
+  `AIPLC_RUN_TIME_LIMIT_MAX_SECONDS`.
+- Sandbox containers are labelled `io.zoralogic.run`; `docker ps --filter label=io.zoralogic.run`
+  shows them, and the run worker's maintenance removes any whose run has finished.
+
 ## Checks
 
 | What | Command |
@@ -92,6 +118,7 @@ make plc-down
 | Python tests | `uv run pytest` (needs Postgres and Redis: `make services`; integration tests are deselected) |
 | Migrations match the models | `cd packages/core && uv run alembic check` |
 | Docker integration tests | `make integration` (needs `make compiler-image` and `make plc-up`) |
+| Run sandbox integration tests | `make integration-runs` (needs `make services`, `make compiler-image sandbox-image` and the runtime image) |
 | Web lint, types, tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` |
 | Web production build | `pnpm build` |
 | Format everything | `make format` |
@@ -154,6 +181,9 @@ For a new module `<name>`:
 | `403 forbidden` "did not come from a trusted origin" | Use the web app's origin, or add yours to `AIPLC_TRUSTED_ORIGINS` |
 | Signed in, but the next request answers `401` over http | Set `AIPLC_SESSION_COOKIE_SECURE=false` locally (browsers drop Secure cookies on http) |
 | No email arrives in Mailpit | Run `make worker`; check `AIPLC_SMTP_HOST`/`AIPLC_SMTP_PORT` |
+| A run stays `queued` | Start the run worker (`make worker` or `make run-worker`); its log says why it refused to start |
+| A run ends `error` / `sandbox_error` | `make sandbox-image`, pull the runtime image, and check Docker; the run's `log` events and the worker log give the reason |
+| `429 rate_limited` with `quota_exceeded` on `POST /v1/runs` | The concurrent or daily run quota: wait for the active run, or raise `AIPLC_RUNS_CONCURRENT_LIMIT` / `AIPLC_RUNS_DAILY_LIMIT` locally |
 | Live end-to-end tests answer `429 rate_limited` after several local runs | Registration (10 an hour) and sign-in (30 per 10 minutes) are limited per IP (auth spec §9). Wait, or clear the local counters: `docker compose exec redis sh -c "redis-cli --scan --pattern 'aiplc:rl:*' \| xargs -r redis-cli del"` |
 | `/ready` answers `503` | Its `details` name the failing check: start Postgres or Redis |
 | `.claude/skills/fastapi` is a broken link | Run `uv sync --all-packages`, then the `library-skills` command above |

@@ -49,7 +49,7 @@ services:
           memory: 192m
     restart: unless-stopped
 
-  # Local SMTP catcher (B3): the worker sends account emails here in development.
+  # Local SMTP catcher (B3): the job worker sends account emails here in development.
   # Inbox UI and API: http://127.0.0.1:8025. Nothing leaves the machine.
   mailpit:
     image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
@@ -74,8 +74,9 @@ services:
   # OpenPLC Runtime v4, pinned by tag and digest (ADR-0003). Run ./scripts/plc-dev-certs.sh
   # first: the runtime serves that certificate and the adapter verifies it. The REST port is
   # published on loopback only; the runtime's own Modbus server is not published. It reaches
-  # plants on the host (the test plant, later the simulator) through host.docker.internal.
-  # Per-run network isolation for verification runs arrives with the B4 sandbox (ADR-0016).
+  # plants on the host (the test plant, the B2 reference suites) through host.docker.internal.
+  # Verification runs do not use this container: the run worker starts its own sandbox pair
+  # per run with no network (ADR-0016; make sandbox-image, make worker).
   openplc-runtime:
     profiles: ["plc"]
     image: ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:01190a7eb7409c4ac874d9cc91b469c85c7de94f2fa53aadf3ba403111849095
