@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The backend is restructured as a modular monolith (ADR-0017), with no change in behaviour: the
+  OpenAPI document, the database schema, job names and settings are unchanged.
+  - **Kernel and modules.** Shared infrastructure lives in `aiplc_core.kernel`. Each feature is
+    a module under `aiplc_core.modules` (`audit`, `identity`, `organizations`, `projects`,
+    `plants`, `toolchain`) and owns its routes, schemas, services, tables and email templates
+    behind a public `__init__`.
+  - **Thin apps.** The API and the worker only assemble the kernel and the modules.
+  - **Hooks.** Identity reaches organisations through hooks wired at build time, so the old
+    import cycle between them is gone.
+  - **Engines.** `aiplc_plc`, `aiplc_simulator`, `aiplc_ladder` and `aiplc_agent` no longer depend
+    on `aiplc-core`. They raise their own errors, which the toolchain and plants modules map to
+    the same API errors as before. The `aiplc-sim` entry point now lives in the plants module,
+    with the same command name and behaviour.
+  - **Enforcement.** import-linter checks five contracts in `make check` and CI: the kernel stays
+    below the modules, modules depend only downwards, projects, plants and toolchain stay
+    independent, module internals are private, and the engines stay framework-free.
+  - **Tests.** Tests mirror the new layout.
 - ADR-0017 accepted: the backend becomes a modular monolith (a kernel for shared infrastructure,
   one module per feature owning its routes, schemas, logic, tables, jobs and templates, boundaries
   enforced by import-linter). The restructure is planned in the backend roadmap and must finish

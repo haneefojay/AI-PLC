@@ -1025,8 +1025,9 @@ metadata. The existing revision file is not edited.
 
 Template names stay exactly as they are today (`verify_email`, `invitation` …), so send keys and
 queued payloads keep their format. The kernel renderer loads from a registry of template folders
-that each module registers when it is built (a Jinja `ChoiceLoader` of `PackageLoader`s, with the
-kernel's shared layouts available to all). A duplicate template name across modules fails at start-up.
+that each module registers when it is imported (its `__init__.py` imports its `emails.py`, as it
+imports its `models.py`; a Jinja `ChoiceLoader` of `PackageLoader`s, with the kernel's shared
+layouts available to all). A duplicate template name across modules fails at start-up.
 
 ### Tests
 
@@ -1177,6 +1178,8 @@ deliberate bad import on a scratch commit that is then dropped) so we know it bi
 
 **Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure complete) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
+**Backend module (ADR-0017):** creates `aiplc_core.modules.runs`, the first module allowed to use `projects`, `plants` and `toolchain` together.
+
 ## Objective
 
 Execute verification runs as queued jobs in isolated sandboxes, stream their progress live, and
@@ -1315,6 +1318,8 @@ Docker on the worker host; Redis; B1 images; B2 reference plants.
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
 
 **Status:** NOT STARTED · **Gating ADRs:** 0006, 0008 (**Proposed**: level 1 needs acceptance), 0012 · **Frontend pair:** F5 · **Target window:** 5–14 Feb
+
+**Backend module (ADR-0017):** creates `aiplc_core.modules.agent`, wrapping the `aiplc_agent` engine.
 
 ## Objective
 
@@ -1644,6 +1649,8 @@ AI budget available for benchmark runs; the wastewater design draft.
 
 **Status:** NOT STARTED · **Gating ADRs:** — · **Frontend pair:** F8 · **Target window:** March
 
+**Backend module (ADR-0017):** creates `aiplc_core.modules.exports`.
+
 ## Objective
 
 Let verified programs leave the product in vendor-neutral formats that real engineering tools
@@ -1730,6 +1737,8 @@ A Windows machine with CODESYS for the manual import test.
 # B9 — Hardware Targets & Deployment
 
 **Status:** NOT STARTED · **Gating ADRs:** 0004, 0009, 0011 · **Frontend pair:** F9 · **Target window:** March–April
+
+**Backend module (ADR-0017):** creates `aiplc_core.modules.deployments`.
 
 ## Objective
 
@@ -1841,6 +1850,8 @@ Rig built (H2), firmware (H3), laptop OS confirmed for the USB serial link.
 
 **Status:** NOT STARTED · **Gating ADRs:** 0008 (level 2 must be accepted) · **Frontend pair:** F10 · **Target window:** April
 
+**Backend module (ADR-0017):** changes `aiplc_core.modules.plants` (composed plants).
+
 ## Objective
 
 Give processes without a reference plant closed-loop verification, using plants composed from the
@@ -1933,6 +1944,8 @@ None beyond B7.
 
 **Status:** NOT STARTED · **Gating ADRs:** 0012 · **Frontend pair:** F11 · **Target window:** April–May
 
+**Backend module (ADR-0017):** creates `aiplc_core.modules.evaluation`.
+
 ## Objective
 
 Produce the results chapter's main evidence: a reproducible benchmark comparing the agent with and
@@ -2016,6 +2029,8 @@ AI budget for the sweep (agreed with the team).
 # B12 — Beta Hardening & Operations
 
 **Status:** NOT STARTED · **Gating ADRs:** 0010 · **Frontend pair:** F12 · **Target window:** May onward
+
+**Backend module (ADR-0017):** creates `aiplc_core.modules.admin` and `aiplc_core.modules.usage`.
 
 ## Objective
 

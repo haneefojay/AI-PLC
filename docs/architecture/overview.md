@@ -119,7 +119,8 @@ flowchart TB
   dependencies). `Kernel` (`kernel/app.py`) holds the long-lived resources of one process. The
   kernel never imports a module.
 - **Modules** (`aiplc_core.modules.<name>`): each owns its routes, schemas, logic, tables, jobs and
-  email templates. Its `__init__.py` is the only public interface. Modules depend on each other in
+  email templates. Its `__init__.py` is the only public interface; importing it registers the
+  module's tables and email templates. Modules depend on each other in
   one direction only: `audit` → `identity` → `organizations` → `projects`; `plants` and
   `toolchain` use `identity` and their engine. Where a lower module must call a higher one
   (registration creates the personal organisation), the lower one defines a protocol in
@@ -128,8 +129,10 @@ flowchart TB
   each module's routers; `apps/worker` builds the same kernel and modules and registers the jobs.
   Neither holds business logic.
 - **Engines** (`aiplc_plc`, `aiplc_simulator`, `aiplc_ladder`, `aiplc_agent`) import no FastAPI,
-  SQLAlchemy or `aiplc_core`; the module that wraps an engine translates its errors into the API's
-  error codes.
+  SQLAlchemy or `aiplc_core`, and read no settings. They raise their own errors (`PlcError`,
+  `SimulatorError`); the module that wraps an engine maps each one to its API error. The plants
+  module also turns the settings into the simulator's `ReferenceToolchain` and owns the `aiplc-sim`
+  entry point.
 - **Migrations** stay in `aiplc_core/migrations` (one history for the whole database); `env.py`
   imports `aiplc_core.modules`, which registers every module's tables.
 

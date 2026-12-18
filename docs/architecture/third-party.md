@@ -27,8 +27,9 @@ licence review before the public beta (B12), and before B9 ships anything to a u
 | cryptography | `>=50,<52` | Apache-2.0 or BSD-3-Clause | API and worker: AES-GCM for TOTP secrets and queued email payloads | No |
 | psycopg 3 | `>=3.3.10,<4` | LGPL-3.0-only | API and worker: Postgres driver, used unmodified as a library | No |
 | SQLAlchemy, Alembic | `>=2.1.10,<2.2`, `>=1.20.1,<2` | MIT | API and worker: database access and migrations ([ADR-0014](../adr/0014-sqlalchemy-and-alembic.md)) | No |
-| Common-password list | NCSC "100k most used passwords" via SecLists (`Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`, SHA-256 `c2e56968…c576e0`), NFKC-normalised, case-folded, 8+ characters kept | MIT (SecLists) | API: password blocklist, `aiplc_core/identity/data/common-passwords.txt.gz` | Yes, inside our package (attribution kept here) |
+| Common-password list | NCSC "100k most used passwords" via SecLists (`Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`, SHA-256 `c2e56968…c576e0`), NFKC-normalised, case-folded, 8+ characters kept | MIT (SecLists) | API: password blocklist, `aiplc_core/modules/identity/data/common-passwords.txt.gz` | Yes, inside our package (attribution kept here) |
 | Mailpit | Docker image pinned in `compose.yaml` | MIT | Local development only: SMTP catcher | No |
+| import-linter | `==2.18` (dev dependency only) | BSD-2-Clause | Development and CI: enforces the backend module boundaries ([ADR-0017](../adr/0017-modular-monolith-backend.md)) | No |
 
 STruC++'s licence is **GPL-3.0-only**, as its `package.json` and SPDX headers state. ADR-0003
 says "or later"; the B1 spike corrected it (`docs/spikes/b1-openplc-v4.md`).

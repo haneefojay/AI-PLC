@@ -122,7 +122,9 @@ For a new module `<name>`:
 1. Record where it sits in the dependency order (the ADR that introduces it, or the phase's
    implementation notes). It may use only modules listed before it.
 2. Create `packages/core/src/aiplc_core/modules/<name>/` with only the files it needs:
-   `__init__.py` (the public interface, and it imports its own `models.py`), `module.py`
+   `__init__.py` (the public interface; it imports its own `models.py` and `emails.py`, which
+   register its tables and email templates), `emails.py` (a template enum passed to
+   `register_templates`), `module.py`
    (`build(kernel, <upstream modules>) -> <Name>Module`), `api.py` (routers, no business logic),
    `schemas.py` (Pydantic API models), `service.py` or `services/`, `models.py` (the tables it owns;
    its docstring lists every foreign key to another module's table with its `ON DELETE`),

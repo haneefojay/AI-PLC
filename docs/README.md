@@ -3,7 +3,7 @@
 | Section | What it covers |
 | --- | --- |
 | [Product overview](product/overview.md) | Problem, users, scope, success criteria and safety position |
-| [Architecture overview](architecture/overview.md) | System context, containers, the verification loop, data flow and security model |
+| [Architecture overview](architecture/overview.md) | System context, containers, the verification loop, data flow, security model and the backend structure (kernel and modules, ADR-0017) |
 | [Third-party components](architecture/third-party.md) | Pinned external components, their licences and what they ask of us |
 | [Spikes](spikes/) | Time-boxed experiments and their evidence (for example B1: driving OpenPLC Runtime v4) |
 | [Architecture decision records](adr/README.md) | Why the main technical choices were made, one decision per record |
@@ -12,7 +12,7 @@
 | [Frontend roadmap](roadmaps/frontend-roadmap.md) | Frontend phases `F0`–`F12`: screens, state, API calls, accessibility, tests, Definition of Done |
 | [Interface design](design/spec.md) | Approved workspace layout, F1 editor and playground: mockups, states, shortcuts, focus order |
 | [Specifications](specs/README.md) | Contracts written before the code that depends on them |
-| [Development guide](guides/development.md) | Setting up, running and testing the project locally |
+| [Development guide](guides/development.md) | Setting up, running and testing the project locally; adding a backend module |
 | [Glossary](glossary.md) | PLC, automation and project terms |
 
 ## Conventions
