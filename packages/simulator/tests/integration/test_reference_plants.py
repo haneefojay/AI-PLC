@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from aiplc_core.kernel.config import Settings
+from aiplc_core.modules.plants import reference_toolchain
 from aiplc_simulator.compare import compare_traces
 from aiplc_simulator.reference import (
     SuiteResult,
@@ -34,7 +35,7 @@ PLANT_IDS = [plant.id for plant in REGISTRY.plants() if plant.spec.reference is 
 
 @pytest.fixture
 async def scenario_runner() -> AsyncIterator[ScenarioRunner]:
-    async with open_scenario_runner(Settings()) as runner:
+    async with open_scenario_runner(reference_toolchain(Settings())) as runner:
         yield runner
 
 

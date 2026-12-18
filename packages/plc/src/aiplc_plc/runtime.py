@@ -17,9 +17,9 @@ from types import TracebackType
 from typing import Any, Protocol, Self
 
 import httpx2
+import structlog
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from aiplc_core.kernel.logging import get_logger
 from aiplc_plc.errors import (
     RuntimeBuildError,
     RuntimeCommandError,
@@ -27,7 +27,7 @@ from aiplc_plc.errors import (
     RuntimeUploadError,
 )
 
-log = get_logger("aiplc.plc.runtime")
+log: structlog.stdlib.BoundLogger = structlog.get_logger("aiplc.plc.runtime")
 
 # Tokens live 15 minutes on the runtime; log in again well before that.
 TOKEN_REFRESH_SECONDS = 12 * 60

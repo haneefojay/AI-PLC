@@ -14,12 +14,12 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+import structlog
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from aiplc_core.kernel.logging import get_logger
 from aiplc_plc.errors import CompilerCrashedError
 
-log = get_logger("aiplc.plc.diagnostics")
+log: structlog.stdlib.BoundLogger = structlog.get_logger("aiplc.plc.diagnostics")
 
 Severity = Literal["error", "warning", "info"]
 

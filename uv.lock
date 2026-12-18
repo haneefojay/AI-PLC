@@ -208,12 +208,6 @@ wheels = [
 name = "aiplc-agent"
 version = "0.1.0"
 source = { editable = "packages/agent" }
-dependencies = [
-    { name = "aiplc-core" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "aiplc-core", editable = "packages/core" }]
 
 [[package]]
 name = "aiplc-api"
@@ -239,6 +233,8 @@ name = "aiplc-core"
 version = "0.1.0"
 source = { editable = "packages/core" }
 dependencies = [
+    { name = "aiplc-plc" },
+    { name = "aiplc-simulator" },
     { name = "alembic" },
     { name = "cryptography" },
     { name = "fastapi" },
@@ -258,6 +254,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiplc-plc", editable = "packages/plc" },
+    { name = "aiplc-simulator", editable = "packages/simulator" },
     { name = "alembic", specifier = ">=1.20.1,<2" },
     { name = "cryptography", specifier = ">=50,<52" },
     { name = "fastapi", specifier = ">=0.115" },
@@ -279,28 +277,22 @@ requires-dist = [
 name = "aiplc-ladder"
 version = "0.1.0"
 source = { editable = "packages/ladder" }
-dependencies = [
-    { name = "aiplc-core" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "aiplc-core", editable = "packages/core" }]
 
 [[package]]
 name = "aiplc-plc"
 version = "0.1.0"
 source = { editable = "packages/plc" }
 dependencies = [
-    { name = "aiplc-core" },
     { name = "httpx2" },
     { name = "pydantic" },
+    { name = "structlog" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "aiplc-core", editable = "packages/core" },
     { name = "httpx2", specifier = ">=2.18" },
     { name = "pydantic", specifier = ">=2.10" },
+    { name = "structlog", specifier = ">=24.4" },
 ]
 
 [[package]]
@@ -308,18 +300,18 @@ name = "aiplc-simulator"
 version = "0.3.0"
 source = { editable = "packages/simulator" }
 dependencies = [
-    { name = "aiplc-core" },
     { name = "aiplc-plc" },
     { name = "jsonschema" },
     { name = "pyyaml" },
+    { name = "structlog" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "aiplc-core", editable = "packages/core" },
     { name = "aiplc-plc", editable = "packages/plc" },
     { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "pyyaml", specifier = ">=6.0.5" },
+    { name = "structlog", specifier = ">=24.4" },
 ]
 
 [[package]]

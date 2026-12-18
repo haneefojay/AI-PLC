@@ -18,6 +18,7 @@ from aiplc_core.kernel.http.errors import ErrorResponse
 from aiplc_core.kernel.logging import get_logger
 from aiplc_core.kernel.ratelimit import Window
 from aiplc_core.modules.identity import OptionalUserDep
+from aiplc_core.modules.toolchain import toolchain_errors
 from aiplc_plc import pins
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.diagnostics import Diagnostic
@@ -131,7 +132,8 @@ def compile_source(body: CompileRequest, compiler: CompilerDep) -> CompileResult
 
     Returns 200 whether or not the program compiled: compile errors are the result.
     """
-    result = compiler.compile(body.source)
+    with toolchain_errors():
+        result = compiler.compile(body.source)
     log.info(
         "compile_finished",
         ok=result.ok,

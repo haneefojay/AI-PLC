@@ -96,6 +96,13 @@ type = "forbidden"
 source_modules = ["aiplc_core.kernel"]
 forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
 
+[[tool.importlinter.contracts]]
+id = "engines-framework-free"
+name = "5. The engines import no application code, web framework or database layer"
+type = "forbidden"
+source_modules = ["aiplc_plc", "aiplc_simulator", "aiplc_ladder", "aiplc_agent"]
+forbidden_modules = ["aiplc_core", "aiplc_api", "aiplc_worker", "fastapi", "sqlalchemy"]
+
 # --- Pytest -------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["apps", "packages"]

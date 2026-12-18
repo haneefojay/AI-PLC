@@ -15,9 +15,9 @@ import uuid
 from dataclasses import dataclass
 from typing import Protocol
 
-from aiplc_core.kernel.logging import get_logger
+import structlog
 
-log = get_logger("aiplc.plc.sandbox")
+log: structlog.stdlib.BoundLogger = structlog.get_logger("aiplc.plc.sandbox")
 
 SCRATCH_DIR = "/work"
 SANDBOX_USER = "10001:10001"

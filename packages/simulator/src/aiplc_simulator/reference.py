@@ -13,7 +13,6 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from aiplc_core.kernel.config import Settings
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.runtime import OpenPlcV4Adapter, tls_verification
 from aiplc_plc.sandbox import DockerContainerRunner
@@ -25,27 +24,42 @@ from aiplc_simulator.runner import RunnerConfig, ScenarioRunner
 from aiplc_simulator.trace import Trace
 
 
+@dataclass(frozen=True)
+class ReferenceToolchain:
+    """Where reference runs compile and run programs: the compiler image and the PLC runtime.
+
+    The application builds this from its configuration; the simulator reads no settings itself.
+    """
+
+    docker_binary: str
+    compiler_image: str
+    compile_timeout_seconds: float
+    compile_test_timeout_seconds: float
+    runtime_url: str
+    runtime_username: str
+    runtime_password: str
+    runtime_image: str
+    runtime_ca_file: Path | None
+    runtime_tls_verify: bool
+
+
 @asynccontextmanager
 async def open_scenario_runner(
-    settings: Settings, config: RunnerConfig | None = None
+    toolchain: ReferenceToolchain, config: RunnerConfig | None = None
 ) -> AsyncGenerator[ScenarioRunner]:
-    """A runner wired to the configured compiler image and runtime (``.env``)."""
-    if settings.plc_runtime_password is None:
-        raise RuntimeError("AIPLC_PLC_RUNTIME_PASSWORD is not set (see .env.example)")
+    """A runner wired to the given compiler image and runtime."""
     compiler = CompilerService(
-        DockerContainerRunner(settings.docker_binary),
-        image=settings.compiler_image,
-        timeout_seconds=settings.compile_timeout_seconds,
-        test_timeout_seconds=settings.compile_test_timeout_seconds,
+        DockerContainerRunner(toolchain.docker_binary),
+        image=toolchain.compiler_image,
+        timeout_seconds=toolchain.compile_timeout_seconds,
+        test_timeout_seconds=toolchain.compile_test_timeout_seconds,
     )
     adapter = OpenPlcV4Adapter(
-        settings.plc_runtime_url,
-        username=settings.plc_runtime_username,
-        password=settings.plc_runtime_password.get_secret_value(),
-        image=settings.plc_runtime_image,
-        verify=tls_verification(
-            settings.plc_runtime_ca_file, verify=settings.plc_runtime_tls_verify
-        ),
+        toolchain.runtime_url,
+        username=toolchain.runtime_username,
+        password=toolchain.runtime_password,
+        image=toolchain.runtime_image,
+        verify=tls_verification(toolchain.runtime_ca_file, verify=toolchain.runtime_tls_verify),
     )
     async with adapter:
         yield ScenarioRunner(compiler, adapter, config)

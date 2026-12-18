@@ -1,12 +1,26 @@
-"""Errors raised by the simulator. They extend :class:`aiplc_core.kernel.errors.AppError`."""
+"""Errors raised by the simulator. All extend :class:`SimulatorError`.
+
+They carry no HTTP status or API error code: the application maps each one to its API error where
+it calls the simulator (ADR-0017). Messages are safe to show to users.
+"""
 
 from __future__ import annotations
 
-from aiplc_core.kernel.errors import AppError, BadRequestError, ErrorCode, NotFoundError
+from typing import Any
+
 from aiplc_plc.diagnostics import Diagnostic
 
 
-class ProgramDoesNotCompileError(BadRequestError):
+class SimulatorError(Exception):
+    """Base for simulator errors. ``message`` is safe to show to users; ``details`` are too."""
+
+    def __init__(self, message: str, *, details: list[dict[str, Any]] | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = details
+
+
+class ProgramDoesNotCompileError(SimulatorError):
     """The program has compile errors, so it cannot run. ``diagnostics`` holds them."""
 
     def __init__(self, diagnostics: list[Diagnostic]) -> None:
@@ -17,11 +31,9 @@ class ProgramDoesNotCompileError(BadRequestError):
         self.diagnostics = diagnostics
 
 
-class PlantNotPolledError(AppError):
+class PlantNotPolledError(SimulatorError):
     """The PLC never polled the plant, so the run cannot be judged. Never a pass."""
 
-    code = ErrorCode.SERVICE_UNAVAILABLE
 
-
-class PlantNotFoundError(NotFoundError):
+class PlantNotFoundError(SimulatorError):
     """No plant, scenario or reference trace with that id."""

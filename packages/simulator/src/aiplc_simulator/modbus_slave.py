@@ -22,9 +22,9 @@ from enum import IntEnum
 from types import TracebackType
 from typing import Self
 
-from aiplc_core.kernel.logging import get_logger
+import structlog
 
-log = get_logger("aiplc.simulator.modbus")
+log: structlog.stdlib.BoundLogger = structlog.get_logger("aiplc.simulator.modbus")
 
 MBAP_HEADER = struct.Struct(">HHHB")  # transaction id, protocol id, length, unit id
 MAX_READ_BITS = 2000

@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from aiplc_core.kernel.http.errors import ErrorResponse
+from aiplc_core.modules.plants import simulator_errors
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.model import PlantSpec
 from aiplc_simulator.registry import PlantRegistry
@@ -108,7 +109,9 @@ def applied_safety_rules(plant: Plant) -> list[AppliedSafetyRule]:
 @router.get("")
 def list_plants(registry: RegistryDep) -> PlantList:
     """The reference plant catalogue."""
-    return PlantList(items=[_summary(plant) for plant in registry.plants()])
+    with simulator_errors():
+        plants = registry.plants()
+    return PlantList(items=[_summary(plant) for plant in plants])
 
 
 @router.get(
@@ -126,7 +129,8 @@ def get_plant(
 
     The ETag is the version hash: a client holding that version gets 304.
     """
-    plant = registry.get(plant_id)
+    with simulator_errors():
+        plant = registry.get(plant_id)
     etag = f'"{plant.version}"'
     if if_none_match is not None and etag in {tag.strip() for tag in if_none_match.split(",")}:
         return Response(status_code=304, headers={"ETag": etag})
@@ -143,4 +147,5 @@ def get_reference_trace(
     scenario: Annotated[str, Query(description="A scenario id of the plant.")],
 ) -> Trace:
     """The golden program's committed trace for one scenario (`trace.v1`)."""
-    return registry.reference_trace(plant_id, scenario)
+    with simulator_errors():
+        return registry.reference_trace(plant_id, scenario)

@@ -5,10 +5,10 @@ description = "Plant simulation engine, component library and Modbus link."
 requires-python = ">=3.12"
 readme = "README.md"
 dependencies = [
-  "aiplc-core",
   "aiplc-plc",
   "jsonschema>=4.26.0",
   "pyyaml>=6.0.5",
+  "structlog>=24.4",
 ]
 
 [build-system]
@@ -17,6 +17,3 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 aiplc-plc = { workspace = true }
-
-[project.scripts]
-aiplc-sim = "aiplc_simulator.cli:main"
