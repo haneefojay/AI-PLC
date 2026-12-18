@@ -7,8 +7,8 @@ import json
 from typing import Any
 
 import pytest
-from jsonschema import Draft202012Validator
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 from starlette.websockets import WebSocketDisconnect
 
 from ...conftest import ORIGIN
@@ -126,7 +126,8 @@ def test_the_live_view_ends_equal_to_the_stored_report(runs_harness: Runs) -> No
         json.loads((REPO / "schemas" / "run-event.schema.json").read_text(encoding="utf-8"))
     )
     for frame in frames:
-        validator.validate(frame)
+        errors = list(validator.iter_errors(frame))  # pyright: ignore[reportUnknownMemberType]
+        assert not errors, [e.message for e in errors]
 
 
 @pytest.mark.parametrize("after", [0, 2])

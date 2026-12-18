@@ -141,18 +141,17 @@ def test_drafts_are_private_to_their_user_and_organisation(runs_harness: Runs) -
 
     # Another organisation (and Ada's personal one, while it is not active) gets 404.
     mallory = harness.user("mallory@example.com")
-    for method, kwargs in (
-        ("GET", {}),
-        ("PUT", {"json": {"source": "x", "revision": 0}}),
-        ("DELETE", {"params": {"revision": 1}}),
+    for response in (
+        mallory.get(draft_path(project_id)),
+        mallory.put(draft_path(project_id), json={"source": "x", "revision": 0}),
+        mallory.delete(draft_path(project_id), params={"revision": 1}),
     ):
-        response = mallory.request(method, draft_path(project_id), **kwargs)
-        assert response.status_code == 404, f"{method} answered {response.status_code}"
+        assert response.status_code == 404, (
+            f"{response.request.method} answered {response.status_code}"
+        )
 
 
-def test_a_members_drafts_go_when_they_leave_or_are_removed(
-    runs_harness: Runs, db: Engine
-) -> None:
+def test_a_members_drafts_go_when_they_leave_or_are_removed(runs_harness: Runs, db: Engine) -> None:
     harness = runs_harness.harness
     ada = harness.user("ada@example.com")
     team = create_team(ada)
