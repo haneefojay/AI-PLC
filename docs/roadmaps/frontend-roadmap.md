@@ -73,7 +73,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
-| F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
+| F4  | Run Workspace (manual verification)           | B4           | Layout only                        | IN PROGRESS |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
@@ -764,7 +764,7 @@ B3 API, worker and Mailpit running; B3 seed data.
 
 # F4 — Run Workspace (manual verification)
 
-**Status:** NOT STARTED · **Backend pair:** B4 · **Can start before backend:** pane layout only · **Target window:** 2–8 Feb
+**Status:** IN PROGRESS (started 18 Dec on `feature/f4-run-workspace`) · **Backend pair:** B4 · **Can start before backend:** pane layout only · **Target window:** 2–8 Feb
 
 ## Objective
 
