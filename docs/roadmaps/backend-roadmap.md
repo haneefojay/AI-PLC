@@ -1600,6 +1600,8 @@ then code, tests on both sides. Recorded also in F4's Implementation notes.
   `aiplc_simulator.engine.signal_header`, the engine that writes the stored trace, and ends the run
   `error` / `trace_invalid` if the driver's announced list differs. The sandbox protocol and image
   are unchanged.
+- **`POST /v1/runs` documents its `202` body** as `RunOut` (`response_model`); it was untyped in
+  OpenAPI because the route returns `Any` for idempotent replays. No behaviour change.
 - **Contracts.** OpenAPI and `@aiplc/ts-contracts` regenerated; the generator now also writes
   `src/run-events.d.ts` from `schemas/run-event.schema.json` (`json-schema-to-typescript`, pinned)
   under the same drift check.

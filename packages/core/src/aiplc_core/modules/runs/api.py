@@ -250,6 +250,8 @@ def _check_key(key: str) -> None:
 @router.post(
     "/runs",
     status_code=status.HTTP_202_ACCEPTED,
+    # Documents the 202 body; an idempotent replay returns the stored body as a JSONResponse.
+    response_model=RunOut,
     responses=responses_for(401, 403, 404, 409, 422, 429),
 )
 async def create_run(
