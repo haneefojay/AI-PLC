@@ -1,6 +1,6 @@
 # `run-events.v1`: live progress of a run over WebSocket
 
-- **Version:** 1 · **Status:** Accepted (2026-12-18) · **Phase:** B4 · **Consumed by:** web (F4)
+- **Version:** 1 · **Status:** Accepted (2026-12-18; signal header fields added in F4) · **Phase:** B4 · **Consumed by:** web (F4)
 - **Related:** [`runs.v1`](runs.md) · [`trace.v1`](trace-format.md) ·
   [API conventions](api-conventions.md) §8
 - **Source of truth for shapes:** [`schemas/run-event.schema.json`](../../schemas/run-event.schema.json)
@@ -63,7 +63,7 @@ never stored.
 | --- | --- | --- |
 | `stage_changed` | `status` (a `runs.v1` status) | Every status change, the terminal one included |
 | `log` | `level` (`info`, `warning`, `error`), `message` | Human-readable progress ("Compiled with strucpp 1.0.0 in 1.1 s"); never internals |
-| `scenario_started` | `scenario`, `index` (0-based), `total`, `faults`, `duration_ms`, `step_ms`, `signals` (`name`, `kind`, `type` in trace order) | Before each scenario runs |
+| `scenario_started` | `scenario`, `index` (0-based), `total`, `faults`, `duration_ms`, `step_ms`, `signals` (`name`, `kind`, `type`, and from F4 `source`, `iec_location`, `unit`, `faulted`, `actual_signal`, in trace order) | Before each scenario runs |
 | `io_sample` | `scenario`, `t_ms` (list), `values` (object: signal name → list, one value per `t_ms`) | About every 500 ms while a scenario runs |
 | `assertion_result` | `scenario`, `id`, `fixed`, `status`, `checks`, `failures` (as in `trace.v1`) | For every result, after the worker judges the scenario's stored trace |
 | `scenario_finished` | `scenario`, `outcome` (`passed`, `failed`) | After a scenario's results are judged |
@@ -74,13 +74,20 @@ decimated to at most 10 samples per second (every second sample at the reference
 50 ms step). It is for drawing, not judging: assertions are evaluated on the full stored trace.
 New optional fields and new event types may be added; clients ignore what they do not know.
 
+**Signal header (added in F4, 2026-12-18).** `scenario_started.signals[]` carries the same header
+fields as the scenario's `trace.v1` signals (`source`, `iec_location`, `unit`, `faulted`,
+`actual_signal`, [`trace-format.md`](trace-format.md) §3 and §7), so a live view draws the same
+rows, addresses, units, fault marks and "should have read" lines as the stored trace without
+working anything out from the plant's bindings. They are optional in the schema (additive to
+`run-events.v1`); the B4 worker from this change always sends them.
+
 ## 5. Example
 
 ```json
 {"type": "stage_changed", "seq": 1, "ts": "2026-12-18T15:00:01.120Z", "status": "compiling"}
 {"type": "log", "seq": 2, "ts": "2026-12-18T15:00:02.310Z", "level": "info", "message": "Compiled with strucpp 1.0.0 in 1.2 s."}
 {"type": "stage_changed", "seq": 3, "ts": "2026-12-18T15:00:02.320Z", "status": "simulating"}
-{"type": "scenario_started", "seq": 4, "ts": "…", "scenario": "normal", "index": 0, "total": 3, "faults": [], "duration_ms": 20000, "step_ms": 50, "signals": [{"name": "START_PB", "kind": "input", "type": "BOOL"}]}
+{"type": "scenario_started", "seq": 4, "ts": "…", "scenario": "normal", "index": 0, "total": 3, "faults": [], "duration_ms": 20000, "step_ms": 50, "signals": [{"name": "START_PB", "kind": "input", "type": "BOOL", "source": "operator", "iec_location": "%IX0.0", "unit": null, "faulted": false, "actual_signal": null}]}
 {"type": "io_sample", "seq": 5, "ts": "…", "scenario": "normal", "t_ms": [0, 100, 200, 300, 400], "values": {"START_PB": [false, false, false, false, false]}}
 {"type": "assertion_result", "seq": 60, "ts": "…", "scenario": "normal", "id": "SR-ESTOP", "fixed": true, "status": "passed", "checks": 0, "failures": []}
 {"type": "scenario_finished", "seq": 61, "ts": "…", "scenario": "normal", "outcome": "passed"}

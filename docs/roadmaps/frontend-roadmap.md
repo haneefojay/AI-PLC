@@ -773,8 +773,12 @@ it live, and read a report the engineer can trust.
 
 ## Scope
 
-- Project workspace layout per `ai-plc-ui` §5.1: resizable panes (project and program left,
-  editor centre, plant and trace right, run log bottom), keyboard shortcuts.
+- Project workspace layout per the interface design §3 and §13 (decided 17 Dec, confirmed at the
+  start of F4 on 18 Dec): resizable panes (program and plant I/O left, editor centre with the
+  evidence dock below it holding assertions, trace and plant, problems and the run log; runs
+  right, where F5 puts the agent), a run bar on top, keyboard shortcuts.
+- Program drafts (added 18 Dec): a server draft per user and project (`runs.v1` §1a), Autosave on
+  by default, a local recovery copy in IndexedDB, conflicts shown side by side.
 - Program versions: save, list, open, diff (read-only).
 - Run: choose plant, start (idempotency key per click), cancel; queue position and stage timeline.
 - Live view: `useRunEvents` WebSocket hook with reconnect and replay by sequence number; live
@@ -786,7 +790,7 @@ it live, and read a report the engineer can trust.
 
 ## References
 
-[Interface design §3–§5](../design/spec.md) (approved; mockup `docs/design/mockups/workspace.html`) · [`ai-plc-ui` §5.1, §5.5, §5.7](../../.claude/skills/ai-plc-ui/SKILL.md) · `runs.v1`, `run-events.v1` (B4) · [Index §5](./roadmap-index.md)
+[Interface design §3–§5, §13](../design/spec.md) (approved; mockup `docs/design/mockups/workspace.html`) · [`ai-plc-ui` §5.1, §5.5, §5.7](../../.claude/skills/ai-plc-ui/SKILL.md) · `runs.v1`, `run-events.v1` (B4) · [Index §5](./roadmap-index.md)
 
 ## Backend dependencies
 
@@ -875,6 +879,10 @@ I/O specification, and watch the agent generate, verify and repair the program.
 - Agent run view: rounds list (program version, compile result, failing assertions), diff between
   rounds, live tool activity, final explanation; outcome with verification level.
 - Usage and budget display; clear message when a run stops on budget or round cap.
+- The right pane becomes the Agent pane. **Run history moves behind the Agent pane header's "Run
+  history" button** (a view switch inside the right pane, as the workspace mockup shows; decided
+  18 Dec at the start of F4). The run bar F4 built stays; the workflow stages are added on its
+  left and its main action stays at the right end.
 
 ## References
 

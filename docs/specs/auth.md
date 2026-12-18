@@ -286,10 +286,24 @@ any call answers `401`, and in every other open tab of the app, told through a `
 | --- | --- |
 | The TanStack Query cache (every server response held in memory) | The theme choice (`zoralogic-theme`) |
 | The playground's documents and scratch drafts (`zoralogic-playground`, user content) | UI flags with no user content (`zoralogic-compile-when-paused`) |
-| A pending invitation token in `sessionStorage` | |
+| A pending invitation token in `sessionStorage` | The Autosave choice (`zoralogic-autosave`, no user content) |
+| The workspace's local recovery copies of program drafts (IndexedDB `zoralogic-drafts`, user content; F4) | |
 
-If the playground has unsaved scratch work, the app asks before signing out. A test checks that,
-after sign-out, `localStorage` holds only the kept keys.
+If the playground has unsaved scratch work, the app asks before signing out. If a workspace draft
+exists only in this browser (Autosave off, or not yet saved to the server), the app asks too:
+"Sign out and discard changes that are only in this browser?", Cancel focused first.
+
+**Session expiry keeps recovery copies (F4).** When a call answers `401` because the session
+expired or was revoked (not a sign-out), the TanStack Query cache, playground drafts and the
+invitation token are cleared as above, but the workspace's local draft copies are **kept**, each
+tagged with its user id and project id. After the next sign-in, the workspace offers a copy back
+only to the same user ("Changes from your last session were not saved. Restore them?") and never
+shows it to anyone else. Copies older than 7 days are deleted when the app starts. Server drafts
+([`runs.v1`](runs.md) §1a) are unaffected by either path: they belong to the account.
+
+A test checks that, after sign-out, `localStorage` holds only the kept keys and IndexedDB holds no
+draft copy. Another open tab that hears the sign-out over the `BroadcastChannel` clears the same
+way (it does not ask again: the tab that signed out asked).
 
 **No `Clear-Site-Data`.** The header clears whole storage types (it would take the theme with the
 drafts), and every API response already carries `Cache-Control: no-store`, so the HTTP cache holds

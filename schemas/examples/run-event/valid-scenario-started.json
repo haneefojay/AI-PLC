@@ -1,0 +1,52 @@
+{
+  "type": "scenario_started",
+  "seq": 4,
+  "ts": "2026-12-18T15:00:02.400Z",
+  "scenario": "stuck-high-switch",
+  "index": 1,
+  "total": 4,
+  "faults": ["stuck-high-switch"],
+  "duration_ms": 20000,
+  "step_ms": 50,
+  "signals": [
+    {
+      "name": "START_PB",
+      "kind": "input",
+      "type": "BOOL",
+      "source": "operator",
+      "iec_location": "%IX0.0",
+      "unit": null,
+      "faulted": false,
+      "actual_signal": null
+    },
+    {
+      "name": "LS_HIGH",
+      "kind": "input",
+      "type": "BOOL",
+      "source": "plant",
+      "iec_location": "%IX0.3",
+      "unit": null,
+      "faulted": true,
+      "actual_signal": "LSH.active"
+    },
+    {
+      "name": "PUMP_RUN",
+      "kind": "output",
+      "type": "BOOL",
+      "source": "plc",
+      "iec_location": "%QX0.0",
+      "unit": null,
+      "faulted": false,
+      "actual_signal": null
+    },
+    {
+      "name": "T1.level",
+      "kind": "state",
+      "type": "REAL",
+      "source": "plant",
+      "iec_location": null,
+      "unit": "%",
+      "faulted": false
+    }
+  ]
+}

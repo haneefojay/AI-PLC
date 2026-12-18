@@ -702,7 +702,7 @@ for <name>" opening: Rename, Archive (or Restore). "Load more" appears when `nex
 
 ### 12.7 `/projects/[id]`
 
-The project's shell until F4 adds the workspace. Breadcrumb "Projects / <name>". A header block:
+The project's shell until F4 adds the workspace (replaced in F4 by §13; the not-found screen below stays). Breadcrumb "Projects / <name>". A header block:
 name (`text-headline-lg`), **Archived** badge (`warning`, archive icon) when archived, description,
 "Created <date> (by you, when you created it) · Updated <relative>", and the actions Rename, Edit
 description, Archive or Restore. An archived project is read-only: the edit actions are not
@@ -790,3 +790,291 @@ Works on the active organisation. Title "<organisation>" with its kind ("Persona
 
 Usage numbers (B4/B5), project deletion (Candidate), Google sign-in and passkeys (Deferred), a
 "shared computer" sign-in option (session policy Candidate), project tabs before their phases.
+
+## 13. F4 in detail: the run workspace (manual verification)
+
+**Status:** Draft for approval (18 Dec). Written before the screens from the existing tokens and
+components only, like §12; no new mockup. Everything here traces to the F4 roadmap scope,
+[`runs.md`](../specs/runs.md) (including §1a, program drafts, added for F4),
+[`run-events.md`](../specs/run-events.md), [`auth.md`](../specs/auth.md) §12 and the decisions
+Haneef took on 18 Dec at the start of F4:
+
+| Question | Decision (18 Dec) |
+| --- | --- |
+| Layout | The §3 shape. The 17 Dec decisions (§10: spec left, agent right, plant beside the trace in the dock) supersede the roadmap's F4 scope line and `ai-plc-ui` §5.1, both corrected |
+| Right pane in F4 | **Runs** (the current run and the history). In F5 it becomes the Agent pane and the history moves behind its header's "Run history" button, as the workspace mockup shows |
+| Top bar in F4 | A **run bar**, not the stage bar: Run is the main action at the right end and Stop run takes its place while a run is active. F5 adds the workflow stages on its left without moving it |
+| Run route | The workspace with the run pinned. Opening a run never overwrites the editor draft; leaving it returns to the draft |
+| Run with unsaved edits | Run saves the editor as a version (the API reuses the latest when the hash is the same), then starts the run on it |
+| Drafts | A server draft per user and project (`runs.v1` §1a) with Autosave (on by default), a local recovery copy in IndexedDB, and the unsaved-changes warning as the last guard |
+
+### 13.1 Shape in F4
+
+```text
+┌ Header 40: Zoralogic  Projects / Motor start/stop ▾          Runs today 3 of 50 · API · theme · user ┐
+├Rail┬ Run bar 44 ────────────────────────────────────────────────────────────────────────────────────┤
+│    │ Plant [Motor start/stop ▾]  ✓Queued › ✓Compiling › ◉Simulating 2 of 3 › ○Evaluating › ○Result  01:12 / 03:40  [Stop run] │
+│    ├ Program 264 ─────┬ Editor (flex) ───────────────────────────────┬ Runs 384 ────────────────────┤
+│    │ Programs         │ ST │ Changes · v3 ▾ · Draft label · Saved 10:14 │ Current run                  │
+│    │  v3 · v2 · v1    │ ──────────────────────────────────────────── │  v4 · Motor start/stop       │
+│    │ Plant I/O        │ StEditor                                     │  scenarios with their state  │
+│    │  inputs/outputs  ├ Evidence dock 236–300 ────────────────────────┤ History                     │
+│    │ Assertions       │ Assertions │ Trace & plant │ Problems │ Run log │  outcome · vN · plant · time │
+├────┴──────────────────┴──────────────────────────────────────────────┴──────────────────────────────┤
+│ Status bar 24: connection · live run · run state · cursor · ST · size · compiler · runtime · plant (level) │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Pane sizes are §4's (the Runs pane takes the Agent pane's widths). The left pane is titled
+**Program**, not Spec: there is no I/O spec until F5, so it shows what F4 has: the program's
+versions, and the chosen plant's I/O and assertions from `plants.v1`. In F5 the spec tree takes its
+place above them.
+
+**Project actions.** The overview page of F3 goes; its actions move to a menu on the project's name
+in the breadcrumb (`ghost` button with a chevron): Rename, Edit description, Archive or Restore,
+and "About this project" (a dialog with the description and dates). An **archived** project opens
+read-only: a 32 px `warning` banner "Archived projects are read-only. Restore it to edit or run.",
+the editor in read-only mode, no Run, no Save; history, reports and traces stay readable. The
+not-found screen of §12.7 is kept for `/projects/[id]` and every route below it.
+
+### 13.2 Run bar (44 px)
+
+Left to right: **Plant** select · `StageTimeline` · elapsed · the main action at the right end.
+
+- **Plant select** lists the reference plants (`GET /v1/plants`). Default: the plant of the
+  project's latest run, else none ("Choose a plant", and Run disabled with that reason). The choice
+  is remembered per project in this browser (a UI preference). Disabled while a run is active.
+- **`StageTimeline`**: `Queued › Compiling › Simulating › Evaluating › Result`, an ordered list
+  (`<ol aria-label="Run stages">`), one step per `runs.v1` status before the outcome:
+
+  | Step state | Mark | Text |
+  | --- | --- | --- |
+  | Done | `fg` check | stage name |
+  | Current | 2 px `primary` ring, spinner (static under reduced motion) | stage name plus detail: "position 2" (queued), "scenario 2 of 3" (simulating) |
+  | Not reached | hollow circle, `fg-muted` | stage name |
+  | Skipped | dash, `fg-muted` | "Simulating · not reached" when compilation failed |
+  | Result | the outcome badge (§13.7) | "Passed", "Failed", "Cancelled", "Timed out", "Could not verify" |
+
+  With no run to show, the timeline reads "No run yet" in `fg-muted`. On the run route it shows the
+  pinned run; in the workspace, the active run, else the latest.
+- **Elapsed**: `01:12 / 03:40` (mono, tabular): time since `started_at` against
+  `time_limit_seconds`; while queued, time since `created_at`.
+- **Main action**, always at the right end:
+
+  | Situation | Button |
+  | --- | --- |
+  | Ready | **Run** (primary, play icon). Tooltip: "Save the editor as a version and verify it against Motor start/stop (Ctrl Shift Enter)" |
+  | Run requested (saving, posting) | "Starting…" disabled with spinner: one click is one run (idempotency key per click) |
+  | Run active | **Stop run** (`outline`, square icon), tooltip "Stop this run (Ctrl .)" |
+  | Stop requested | "Stopping…" disabled: the worker stops at its next step (`cancel_requested_at`) |
+  | Not offered | Archived project: no button. Read-only run route of another version: Run still verifies the **draft**, with that wording |
+  | Disabled, with the reason as visible text beside it and in the tooltip | No plant: "Choose a plant" · email not verified: "Verify your email to start runs" (links to the banner's resend) · concurrent limit: "A run is already active" · daily limit: "Daily limit reached · next run at 01:00" (`resets_at` in local time) · offline: "Offline" · editor empty: "Write a program first" |
+
+  A `429` from `POST /v1/runs` shows the same reason from its `details` (`concurrent_runs` or
+  `daily_runs`) and a `warning` toast; nothing is counted (`runs.md` §5). `403 email_not_verified`
+  shows the verify reason. A compile is not required before Run: a program that does not compile
+  ends `failed` / `compile_error` and its diagnostics appear in the report and the Problems tab.
+
+### 13.3 Program pane (left)
+
+Three groups, each with a count and collapsible (one tab stop, arrows inside):
+
+- **Programs**: the project's versions, newest first (`GET …/programs`, Load more): `v3`, label
+  (or "No label"), relative time, the first 8 hex of the hash (mono). Marks: "open" on the version
+  shown in the editor, "draft from v3" on the draft's base. Selecting a version opens it read-only
+  in the centre with "Open v2 to edit". If the draft has changes that are in no version, opening
+  another version for editing asks: "Replace your draft with v2? Your draft has changes that are
+  not saved as a version." with **Cancel** (initial focus), "Save draft as v5, then open v2" and
+  "Replace draft". Empty: "No versions yet. Save or run your program to create v1."
+- **Plant I/O**: the chosen plant's I/O from `plants.v1`, as in the plant view's I/O table: inputs,
+  outputs, analog, each row a `TagChip` (tag and IEC address). Outputs that are on at the trace
+  cursor are energised ("on"); a signal with an injected fault in the shown scenario shows the
+  triangle and "fault". No plant chosen: "Choose a plant in the run bar to see its I/O."
+- **Assertions**: the plant's assertions, then its fixed safety rules (lock icon and "Safety rule:
+  fixed"; never editable, never hidden). Each row shows the result of the run on screen: circle-check
+  "Passed", octagon "Failed in 1 of 3", hollow circle "Not run". Selecting a row opens the dock's
+  Assertions tab on it (§13.6).
+- Foot: "Plant: Motor start/stop · reference plant (level 3)" with the verification level of
+  `runs.md` §6.
+
+### 13.4 Editor (centre)
+
+The F1 `StEditor` with the workspace toolbar (36 px), left to right: file name (`<project>.st`,
+and "edited" when the editor differs from the draft's base version) · mode **ST | Changes**
+(`Alt Shift 1` / `2`) · in Changes, "against v3 ▾" (any version) · **`DraftLabel`** (always) ·
+**sync state** · compile badge · **Save version** (`Ctrl S`) · **Compile** (`Ctrl B`) · overflow.
+
+**Sync state** (a `StatusBadge`, text always):
+
+| State | Tone | Text |
+| --- | --- | --- |
+| Same as a version | neutral | "Saved as v3" |
+| Saved to the server draft | neutral | "Draft saved 10:14" |
+| Saving | neutral, busy | "Saving draft…" |
+| Autosave off, or not yet sent | warning | "Only in this browser" |
+| Offline | warning | "Offline · kept in this browser" |
+| Conflict | danger | "Draft changed elsewhere" (opens §13.5's dialog) |
+| Save refused (`413`, `409` archived) | danger | the API's message |
+
+**Save version** opens a small popover: optional label (≤ 120 characters, counter after 100), Save.
+The API returns the existing version when the source is unchanged; the toast then says "Already
+saved as v3". **Overflow menu**: Autosave (checkbox, also in Settings), Discard draft (back to the
+base version; `alertdialog`, Cancel focused), Open a `.st` file (F1's file reader, into the draft),
+Keyboard shortcuts.
+
+**Empty project.** The editor is empty and editable, with F1's empty-state text adapted: "Write
+Structured Text, paste it or drop a `.st` file. Run verifies it against the plant you choose." No
+example programs are offered in a project.
+
+**Compile** behaves as in §6 (on demand and when paused, latest result wins); results go to the
+Problems tab. Compiling is a check for the engineer; a run compiles again in its sandbox.
+
+### 13.5 Drafts in the browser
+
+- **Loading.** The editor opens, in order: the server draft; else the latest version; else empty.
+  If this browser holds a newer local copy than the server draft (for example after a crash with
+  Autosave on but the last change not sent), a banner above the code says "This browser has changes
+  from 10:41 that were not saved to your draft." with **Compare**, **Restore** and **Discard**.
+- **Autosave on** (default): about 1 s after typing stops, the editor `PUT`s the draft with the
+  revision it last saw. One request at a time; a newer edit waits for it.
+- **Autosave off**: nothing leaves the browser until Save version or Run. The sync state says "Only
+  in this browser".
+- **Local copy**: every change is written to IndexedDB under the user and project, whatever the
+  setting, so a crash, a power cut or a dismissed warning loses nothing.
+- **Conflict** (`409` with the server's copy): autosave pauses and a `dialog` "Your draft changed in
+  another tab or device" shows the Changes view between the other copy (saved at 10:12) and yours,
+  with "Use the other copy" and "Keep mine" (saves yours over it with the new revision), and Close
+  (initial focus; the badge stays "Draft changed elsewhere" until resolved). Nothing is overwritten
+  without this choice.
+- **Leaving** the page with changes that are only in this browser triggers the browser's
+  unsaved-changes warning (`beforeunload`). Sign-out asks first (`auth.md` §12.2); session expiry
+  keeps the local copy for the same user for 7 days.
+
+### 13.6 Evidence dock (bottom)
+
+The §5.5 dock with four tabs (one tab stop, arrows inside; `Esc` returns to the editor). The header's
+right side names what is shown: "Run of v4 · 10:14 · scenario stuck-high-switch ▾" (the scenario
+select lists the run's scenarios). With no run yet, the dock shows the plant's assertions as "Not
+run" and "Run the program to check these assertions and record a trace."
+
+- **Assertions** (count in `danger` when any failed): ID, plain-language rule, result over the run
+  ("Passed in 3 of 3", "Failed in 1 of 3", "Not run"), checks. Safety rules carry the lock. Selecting
+  a row lists its result per scenario below the table, each failure as "stuck-high-switch · 14.25 s
+  to 20.00 s · <message>" with **Show in trace**, which opens Trace & plant on that scenario with
+  the cursor at the window's start and the window in view. While the run is live, rows fill in as
+  `assertion_result` events arrive; rows not judged yet say "Pending" (neutral, hollow circle). Side
+  panel (≥ 1280 px): verification level, scenarios and faults covered, a short provenance
+  (program version and hash, compiler, runtime) and **Open report**.
+- **Trace & plant**: F2's `TraceViewer`, `PlaybackControls` and `PlantView` for one scenario. While
+  that scenario runs, the trace is the live one (`io_sample` chunks, "Follow live" on); once the
+  run has finished, the stored trace (`GET …/trace?scenario=`) replaces it, so what is judged is what
+  is shown. Scenarios not reached: "This scenario was not run." A trace that fails to load: inline
+  `ErrorState` with Retry.
+- **Problems**: the editor's compile result (§5.4). On the run route, for a run that ended
+  `compile_error`, the run's own diagnostics with "From the run of v4" in the header.
+- **Run log**: `log` events (time, level icon and word, message), newest at the bottom, virtualised;
+  it follows new lines unless the engineer has scrolled up ("Jump to latest"). `stage_changed`,
+  `scenario_started` and `scenario_finished` appear as quiet separator rows.
+
+### 13.7 Outcomes and the report
+
+`VerificationReport` renders `GET /v1/runs/{id}/report` and nothing else: no number in it comes
+from the live stream. It takes a report and callbacks, not a route, so F7's `/reports/[run]`
+reuses it unchanged. It is semantic HTML (headings, lists, a description list), so it reads and
+copies as plain text.
+
+| Status / category | Badge | Headline |
+| --- | --- | --- |
+| `passed` | success, circle-check, "Passed" | "Every assertion and safety rule passed in all 3 scenarios against Motor start/stop (reference plant, level 3)." |
+| `failed` / `assertions_failed` | danger, octagon, "Failed" | "1 assertion failed in 1 of 3 scenarios." then the failures first |
+| `failed` / `compile_error` | danger, octagon, "Did not compile" | "The program did not compile. No scenario was run." with the diagnostics |
+| `cancelled` | warning, triangle, "Cancelled" | "Stopped before it finished. Nothing is concluded about the program." |
+| `timed_out` | warning, triangle, "Timed out" | "Reached its 03:40 limit. Nothing is concluded about the program." |
+| `error` | warning, triangle, "Could not verify" | "Zoralogic could not finish this verification. Nothing is concluded about the program." with the report's `error.message` |
+
+Only `passed` ever uses the success tone; a run that did not pass never shows a green summary.
+Then, in order: the **draft label**; a summary line (scenarios passed and not run, checks,
+assertions failed); per scenario (plant order): name, description, faults (triangle + fault id),
+outcome, and its assertions (icon, status word, ID, rule, checks, each failure window with its
+message and **Show in trace**), safety rules last with the lock; **Provenance**: program version and
+full hash, plant and version hash, seed, compiler, runtime and image, simulator, sandbox image,
+worker, timing, created, started and finished times, and each scenario's trace hash; hashes in mono
+with a Copy button.
+
+### 13.8 Runs pane (right, 384 px)
+
+Header "Runs" with usage ("3 of 50 today"; `warning` at 0 left with the reset time).
+
+- **Current run** (while one is active): program version, plant, the scenario list with each
+  scenario's state (Pending, Running with spinner, Passed, Failed, Not run), queue position while
+  queued.
+- **History** (`GET …/runs`, newest first, Load more): one row per run: outcome badge (§13.7 words,
+  or the live status with spinner), "v4 · Motor start/stop", relative time (absolute on hover),
+  duration, "1 failed" when assertions failed. A filter "Only this version" uses `?program_id=`.
+  Selecting a row opens the run route. Empty: "No runs yet. Run verifies your program against the
+  plant you choose."
+- 1024 px: the pane is an overlay sheet opened from a "Runs" button at the left of the run bar's
+  main action; the Program pane collapses to its group icons.
+
+### 13.9 Run route: `/projects/[id]/runs/[run]`
+
+The same workspace with the run pinned: the run bar, the dock and the Program pane's assertions show
+this run. The centre has two tabs (`Alt Shift 1` / `2`):
+
+- **Report** (default once finished): `VerificationReport`. While the run is live: "The report is
+  written when the run finishes." above the live scenario list.
+- **Program v4**: the verified version, read-only, with "v4 · sha256 9f2c41d0…" in the toolbar and a
+  banner "This is the version this run verified." with **Back to your draft**.
+
+Breadcrumb: "Projects / Motor start/stop ▾ / Run of v4, 10:14". **Back to your draft** (and the
+project's name in the breadcrumb) returns to `/projects/[id]` with the draft exactly as it was; the
+draft is never replaced by opening a run. Unknown or another organisation's run: `EmptyState` "Run
+not found" with the §12.7 text and "Back to the project".
+
+**Phone (< 768 px), read-only:** one column: run header (outcome or live stage, plant, version,
+times), the stage list vertically, then the report. No editor, dock, trace or Run; a line says
+"Open on a larger screen to see traces and edit the program." The workspace route on a phone shows
+the project name and its run history only.
+
+### 13.10 Live connection
+
+`useRunEvents` opens `WS /api/v1/runs/{id}/events?after_seq=n` for a run that is not finished, and
+reconnects with backoff (1, 2, 4, 8, capped at 15 s) from the last `seq` it processed. The status bar
+shows "Live" (`ConnectionIndicator`): connecting, connected (neutral), reconnecting (warning, "Live
+updates paused · the run continues on the server"), offline (danger). Events are merged by `seq`; a
+duplicate is dropped. A close with `1000` or a `completed` event re-reads the run and its report.
+A run that finished while the page was disconnected shows its stored report as soon as the page
+reconnects. `4404` shows "Run not found"; `4401` runs the expired-session flow (§12.1).
+
+### 13.11 Status bar
+
+Connection to the API · Live (while a run is open) · run state ("Simulating 2 of 3", "Passed
+10:15") · cursor (`Ln 36, Col 25`) · Structured Text · size against 64 KiB · compiler version ·
+runtime version · plant and level.
+
+### 13.12 Keyboard and announcements
+
+| Keys | Action |
+| --- | --- |
+| `Ctrl Shift Enter` | Run (inside the editor too, where it replaces Monaco's "insert line above"); `Ctrl Enter` stays free for F5's composer |
+| `Ctrl .` (`⌘ .`, the macOS cancel key) | Stop run (replaces Monaco's quick fix, which the ST editor does not use) |
+| `Ctrl S` | Save version |
+| `Ctrl B`, `F7` | Compile |
+| `Alt Shift 1` / `2` | ST / Changes; on the run route, Report / Program (matched by key code, so macOS layouts work) |
+| `F6` / `Shift F6` | Next / previous pane: run bar → program pane → editor → dock → runs pane |
+
+Polite announcements: "Run queued, position 2", "Compiling", "Simulating scenario 2 of 3:
+stuck-high-switch", "Run passed: 3 of 3 scenarios". Assertive, once: "Run failed: A2, the tank never
+overflows, in stuck-high-switch". Connection changes are announced by `ConnectionIndicator`.
+
+### 13.13 Usage in the header and Settings
+
+Header: "Runs today 3 of 50" (`GET /v1/me/usage`; tooltip: active runs and the reset time; `warning`
+when none are left). `/settings` → Usage: runs used today, remaining, the concurrent limit and when
+the count resets; Autosave on or off with one line on what it does.
+
+### 13.14 What F4 does not show
+
+The I/O spec, the agent and the workflow stages (F5); the ladder view (F6); comparing two runs
+(Candidate); exports (F8); choosing a seed (runs use seed 0, shown in provenance; Candidate);
+deleting programs, drafts' history or runs (Candidates).
