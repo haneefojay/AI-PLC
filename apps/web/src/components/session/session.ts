@@ -66,15 +66,25 @@ export function useSignOut() {
     } catch {
       // Offline or failed: the local state is cleared anyway; the session ends at its timeout.
     }
+    handlingUnauthorized = true; // leaving: a late 401 must not redirect elsewhere
     clearClientState(queryClient);
     broadcastSession({ type: "signed-out" });
     navigation.assign(SIGN_IN_PATH);
   }, [queryClient]);
 }
 
-/** Follows sign-in and sign-out in the app's other tabs. */
+/**
+ * Follows sign-in and sign-out in the app's other tabs, and treats a protected page whose
+ * `GET /v1/me` says "signed out" as an expired session (the proxy only saw a stale cookie).
+ */
 export function SessionEvents() {
   const queryClient = useQueryClient();
+  const signedOut = useMe().data === null;
+  useEffect(() => {
+    // window.location, not usePathname: this sits outside any Suspense boundary. A later
+    // client navigation is covered by the 401 its own requests get.
+    if (signedOut && isProtectedPath(window.location.pathname)) handleUnauthorized(queryClient);
+  }, [signedOut, queryClient]);
   useEffect(
     () =>
       subscribeSession((message) => {

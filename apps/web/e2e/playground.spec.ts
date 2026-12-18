@@ -8,6 +8,7 @@ import timeout from "./fixtures/compile/timeout.json";
 import tooLarge from "./fixtures/compile/too-large.json";
 import unavailable from "./fixtures/compile/unavailable.json";
 import warning from "./fixtures/compile/warning.json";
+import { mockSignedIn } from "./fixtures/session";
 import toolchainInfo from "./fixtures/toolchain-info.json";
 
 // Every compile state of the playground (design spec §6), driven by responses recorded from the
@@ -26,6 +27,7 @@ type Reply = Result | Failure | ((route: Route) => Promise<void>);
 /** Answer the API from fixtures; compile replies are used in order, the last one repeats. */
 async function mockApi(page: Page, replies: Reply[]) {
   const compiled: string[] = [];
+  await mockSignedIn(page); // the playground needs a session (F3)
   await page.route("**/health", (route) =>
     route.fulfill({ json: { status: "ok", version: "0.1.0" } }),
   );

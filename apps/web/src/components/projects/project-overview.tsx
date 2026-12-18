@@ -99,6 +99,7 @@ export function ProjectNotFound() {
     <EmptyState
       icon={FileQuestionIcon}
       title="Project not found"
+      titleAs="h1"
       description="It does not exist, or it belongs to an organisation you are not working in. If it is in another of your organisations, switch to it first."
       action={
         <Button variant="outline" asChild>
