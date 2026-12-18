@@ -71,7 +71,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F0  | Frontend Foundation & Design System           | B0           | Design system yes; client after B0 | COMPLETE    |
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
-| F3  | Authentication & Projects Workspace           | B3           | No                                 | NOT STARTED |
+| F3  | Authentication & Projects Workspace           | B3           | No                                 | IN PROGRESS |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | NOT STARTED |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
@@ -558,7 +558,7 @@ B2's seed plants and reference traces.
 
 # F3 — Authentication & Projects Workspace
 
-**Status:** NOT STARTED · **Backend pair:** B3 · **Can start before backend:** no · **Target window:** 24–28 Jan
+**Status:** IN PROGRESS · **Backend pair:** B3 · **Can start before backend:** no · **Target window:** 24–28 Jan
 
 ## Objective
 
