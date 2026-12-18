@@ -10,7 +10,8 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import aiplc_core.db.models  # pyright: ignore[reportUnusedImport] - registers the tables
-import aiplc_core.kernel.mail.models  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
+import aiplc_core.kernel.mail.models  # pyright: ignore[reportUnusedImport] - registers the tables
+import aiplc_core.modules.audit  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
 from aiplc_core.kernel.config import get_settings
 from aiplc_core.kernel.db.base import Base
 

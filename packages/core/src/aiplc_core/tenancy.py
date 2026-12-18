@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aiplc_core.authz import Action, membership_for, require
 from aiplc_core.db.models import Invitation, Membership, Organization, Role, User, UserSession
 from aiplc_core.identity.accounts import normalize_email
-from aiplc_core.identity.audit import AuditType, record
+from aiplc_core.identity.audit_types import AuditType
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.crypto import SecretBox, hash_token, new_token
 from aiplc_core.kernel.db.base import utcnow
@@ -32,6 +32,7 @@ from aiplc_core.kernel.mail.outbox import Template, queue_email
 from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
 from aiplc_core.kernel.ratelimit import RateLimiter, Window
 from aiplc_core.kernel.uow import UnitOfWork
+from aiplc_core.modules.audit import record
 
 INVITATION_LIFETIME = timedelta(days=7)
 INVITE_ACTOR = Window(limit=30, seconds=3600)

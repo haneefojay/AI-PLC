@@ -19,10 +19,11 @@ from aiplc_api.security import (
     set_mfa_cookie,
     set_session_cookie,
 )
-from aiplc_core.identity.audit import AuditType, record
+from aiplc_core.identity.audit_types import AuditType
 from aiplc_core.kernel.errors import ConflictError, InvalidCredentialsError, NotFoundError
 from aiplc_core.kernel.http.deps import DbDep, MetaDep, SettingsDep, UowDep
 from aiplc_core.kernel.http.errors import responses_for
+from aiplc_core.modules.audit import record
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 

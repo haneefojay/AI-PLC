@@ -30,7 +30,7 @@ from aiplc_core.db.models import (
     UserSession,
 )
 from aiplc_core.identity import tokens
-from aiplc_core.identity.audit import AuditType, record
+from aiplc_core.identity.audit_types import AuditType
 from aiplc_core.identity.mfa import MfaService
 from aiplc_core.identity.passwords import PasswordHasher, check_password
 from aiplc_core.identity.sessions import IssuedSession, SessionService
@@ -48,6 +48,7 @@ from aiplc_core.kernel.logging import get_logger
 from aiplc_core.kernel.mail.outbox import Template, queue_email
 from aiplc_core.kernel.ratelimit import Backoff, RateLimiter, Window
 from aiplc_core.kernel.uow import UnitOfWork
+from aiplc_core.modules.audit import record
 
 log = get_logger("aiplc.identity.accounts")
 
