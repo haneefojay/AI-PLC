@@ -53,7 +53,7 @@ notes** are added when the phase closes.
 | B1  | PLC Toolchain & Runtime Adapter           | 0003, 0004                     | F1            | COMPLETE    |
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
-| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | NOT STARTED |
+| B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | IN PROGRESS |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | NOT STARTED |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
@@ -1326,7 +1326,7 @@ of ADR-0017 is unchanged (correction note in the ADR). What changed:
 
 # B4 — Run Orchestration & Sandbox
 
-**Status:** NOT STARTED · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (to write), 0017 (restructure merged, PR #10), 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
+**Status:** IN PROGRESS (started 18 Dec on `feature/b4-run-orchestration`) · **Gating ADRs:** 0007, 0010, 0015 (accepted in B3), 0016 (decided 18 Dec, written first in this phase), 0017 (restructure merged, PR #10), 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F4 · **Target window:** 26 Jan – 3 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.runs`, the first module allowed to use `projects`, `plants` and `toolchain` together.
 It also creates `aiplc_core.modules.usage` (limits and counters; ADR-0018), which `runs` calls; `usage` depends only on `audit` and the kernel.

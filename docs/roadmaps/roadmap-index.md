@@ -90,6 +90,7 @@ tools follow the same steps by hand.
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
 | Backend structure | **COMPLETE**: merged to `main` (PR #10) (18 Dec): kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
 | `F3`              | **COMPLETE**: merged to `main` (PR #11) (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
+| `B4`              | **IN PROGRESS** on `feature/b4-run-orchestration` (18 Dec; ADR-0016 decided: per-run sandbox pair with no network, traces in Postgres, own run queue and run worker) |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
