@@ -560,7 +560,7 @@ B2's seed plants and reference traces.
 
 # F3 — Authentication & Projects Workspace
 
-**Status:** COMPLETE (`feature/f3-auth-projects-workspace`, 18 Dec) · **Backend pair:** B3 · **Can start before backend:** no · **Target window:** 24–28 Jan
+**Status:** COMPLETE: merged to `main` (PR #11, 18 Dec) · **Backend pair:** B3 · **Can start before backend:** no · **Target window:** 24–28 Jan
 
 ## Objective
 

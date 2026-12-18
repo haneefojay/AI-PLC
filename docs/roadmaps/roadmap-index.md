@@ -89,7 +89,7 @@ tools follow the same steps by hand.
 | `F2`              | **COMPLETE**: merged to `main` by fast-forward (17 Dec; P2 passes against the real API, live test in CI; `trace.v1` gained `actual_signal`, recorded under B2) |
 | `B3`              | **COMPLETE**: merged to `main` (PR #9) (17 Dec; own auth service per ADR-0013, `auth.v1`, `organizations.v1`, `projects.v1`; Taskiq worker; ASVS 5.0 checklist recorded, MFA optional as a documented deviation) |
 | Backend structure | **COMPLETE**: merged to `main` (PR #10) (18 Dec): kernel plus six modules per ADR-0017, engines framework-free, 10 import-linter contracts. No behaviour change: `openapi.json` identical, same tests, live smoke passed ([backend roadmap](./backend-roadmap.md#modular-backend-restructure-between-b3-and-b4)) |
-| `F3`              | **COMPLETE** on `feature/f3-auth-projects-workspace` (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
+| `F3`              | **COMPLETE**: merged to `main` (PR #11) (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
 | Platform administration | **Planned** 18 Dec: [ADR-0018](../adr/0018-platform-administration.md) **Proposed**; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; the `usage` module moves into B4 if accepted |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
@@ -378,13 +378,14 @@ reference plant, hardware deployment, and the §5 matrix.
    `feature/b2-simulation-engine`, `feature/b3-accounts-auth`, `feature/f0-design-system`,
    `feature/f1-st-editor`, `feature/f2-plant-trace-viewer`, `docs/adr-0017-modular-backend`,
    `docs/cross-boundary-rule`, `docs/interface-design`, `docs/source-of-truth-order`,
-   `chore/rename-zoralogic`, `chore/start-phase-command` and `refactor/modular-backend`. Merge or
+   `chore/rename-zoralogic`, `chore/start-phase-command`, `refactor/modular-backend`,
+   `feature/f3-auth-projects-workspace` and `docs/platform-admin`. Merge or
    close the open Dependabot pull requests rather than deleting their branches.
 2. **Backend restructure (ADR-0017) is merged** (PR #10, 18 Dec). New backend work is a module
    under `aiplc_core.modules`. Results and Candidates are in the backend roadmap's "Modular
    backend restructure" implementation notes; B4 must read them first. Local development needs
    `make services` (Postgres, Redis, Mailpit), `make migrate`, then `make api` and `make worker`.
-3. **F3 is complete** on `feature/f3-auth-projects-workspace` (18 Dec): review and merge it.
+3. **F3 is merged** (PR #11, 18 Dec).
    Live end-to-end tests now need the worker, Mailpit and `make seed` with
    `AIPLC_SEED_PASSWORD`; the auth fixture for later phases is `apps/web/e2e/fixtures/auth.ts`.
    **Next phase: B4** (Run Orchestration & Sandbox), in a new session; ADR-0016 must be written
