@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- New landing page at `/`, replacing the placeholder: a short hero ("PLC code, verified before
+  it runs.") with an illustrated, looping walkthrough of a verification run, a comparison with
+  code from a chat tool, five steps, what you get, the tools it works with, an FAQ that carries
+  the safety position, and a closing call to action. Get started goes to `/sign-up`, the plants
+  link to `/plants`, and signed-in users still go to `/projects`
+  ([design spec §12.2](docs/design/spec.md), [MASTER.md §12](apps/web/design-system/MASTER.md)).
+  The product mark moved to `components/brand/zoralogic-mark.tsx` so the header and the landing
+  page share it.
 - The FastAPI skill is mandatory for all backend work (`AGENTS.md` Part 3, `/start-phase`, backend
   roadmap rule 6). A session start hook installs it when the link is broken, so cloud and local
   sessions both have it, and `make check` and CI fail when it is missing

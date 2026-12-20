@@ -239,6 +239,16 @@
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
   --ease-pane: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Landing walkthrough only (MASTER.md §12): content that appears between steps fades in. */
+  --animate-fade-in: fade-in 400ms cubic-bezier(0, 0, 0.2, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
 }
 
 @layer base {

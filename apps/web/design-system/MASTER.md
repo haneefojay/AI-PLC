@@ -256,3 +256,22 @@ Light, dark and system, stored in `localStorage` under `zoralogic-theme`. An inl
 - Mona Sans, Commissioner and Red Hat Mono from the design agent (kept Atkinson for legibility of
   tags and addresses).
 - 80 ms motion and Title Case labels from the design agent (see §5 and §7).
+
+## 12. Landing page (added 20 Dec 2026)
+
+The public landing page (`/`, design spec §12.2) is the one place that departs from the dense
+workspace style, approved by Haneef on 20 Dec 2026. Everything else in this document still applies
+there: the same tokens, fonts, logo, colour meanings, focus ring and voice, and no shadows or
+gradients. What it adds, for the landing page only:
+
+- **Type.** A display scale above `text-headline-lg`: the hero headline up to 96 px (800, tight
+  tracking) and section headings up to 58 px. Body text 15–21 px.
+- **Space.** Sections are 120 px apart vertically, in a 1200 px column.
+- **Shape.** Rounder corners: 14–18 px on cards, 24–28 px on the walkthrough frame and the
+  closing block, and pill-shaped (`rounded-full`) links that act as buttons. The 4/6/8 px radii in
+  §4 stay the rule inside the app.
+- **Motion.** The run walkthrough advances on its own and fades new content in (`animate-fade-in`,
+  400 ms). It starts paused on its last step with `prefers-reduced-motion`, and has play/pause and
+  step controls.
+- **Hover.** Links and buttons in the header, footer and calls to action turn `primary` on hover.
+
