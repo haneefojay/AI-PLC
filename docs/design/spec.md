@@ -904,6 +904,10 @@ and "edited" when the editor differs from the draft's base version) · mode **ST
 (`Alt Shift 1` / `2`) · in Changes, "against v3 ▾" (any version) · **`DraftLabel`** (always) ·
 **sync state** · compile badge · **Save version** (`Ctrl S`) · **Compile** (`Ctrl B`) · overflow.
 
+When the centre pane is narrow the toolbar gives way in this order: button words (icons keep
+their names and tooltips), then the compile badge, then the file name is cut short. The draft label,
+the sync state and the overflow menu always stay.
+
 **Sync state** (a `StatusBadge`, text always):
 
 | State | Tone | Text |
@@ -958,7 +962,9 @@ select lists the run's scenarios). With no run yet, the dock shows the plant's a
 run" and "Run the program to check these assertions and record a trace."
 
 - **Assertions** (count in `danger` when any failed): ID, plain-language rule, result over the run
-  ("Passed in 3 of 3", "Failed in 1 of 3", "Not run"), checks. Safety rules carry the lock. Selecting
+  ("Passed in 3 of 3", "Failed in 1 of 3", "Not run"), checks. An assertion that passed with **0
+  checks** says **"Not triggered"** (dashed circle, neutral; §11), never a green pass: its condition
+  never came up, so it proved nothing. Safety rules carry the lock. Selecting
   a row lists its result per scenario below the table, each failure as "stuck-high-switch · 14.25 s
   to 20.00 s · <message>" with **Show in trace**, which opens Trace & plant on that scenario with
   the cursor at the window's start and the window in view. While the run is live, rows fill in as
@@ -985,16 +991,16 @@ copies as plain text.
 
 | Status / category | Badge | Headline |
 | --- | --- | --- |
-| `passed` | success, circle-check, "Passed" | "Every assertion and safety rule passed in all 3 scenarios against Motor start/stop (reference plant, level 3)." |
-| `failed` / `assertions_failed` | danger, octagon, "Failed" | "1 assertion failed in 1 of 3 scenarios." then the failures first |
+| `passed` | success, circle-check, "Passed" | "Every assertion and safety rule passed in all 3 scenarios against Motor start/stop (reference plant, level 3)." and, when a rule had no check in any scenario, "A6 was never triggered, so it was not exercised." |
+| `failed` / `assertions_failed` | danger, octagon, "Failed" | "2 assertions failed in 3 of 3 scenarios." (distinct rules, as the dock counts them) then the failures first |
 | `failed` / `compile_error` | danger, octagon, "Did not compile" | "The program did not compile. No scenario was run." with the diagnostics |
 | `cancelled` | warning, triangle, "Cancelled" | "Stopped before it finished. Nothing is concluded about the program." |
 | `timed_out` | warning, triangle, "Timed out" | "Reached its 03:40 limit. Nothing is concluded about the program." |
 | `error` | warning, triangle, "Could not verify" | "Zoralogic could not finish this verification. Nothing is concluded about the program." with the report's `error.message` |
 
 Only `passed` ever uses the success tone; a run that did not pass never shows a green summary.
-Then, in order: the **draft label**; a summary line (scenarios passed and not run, checks,
-assertions failed); per scenario (plant order): name, description, faults (triangle + fault id),
+Then, in order: the **draft label**; a summary line (scenarios passed and not run, checks, failed
+results, where one rule failing in two scenarios is two results); per scenario (plant order): name, description, faults (triangle + fault id),
 outcome, and its assertions (icon, status word, ID, rule, checks, each failure window with its
 message and **Show in trace**), safety rules last with the lock; **Provenance**: program version and
 full hash, plant and version hash, seed, compiler, runtime and image, simulator, sandbox image,
@@ -1010,7 +1016,7 @@ Header "Runs" with usage ("3 of 50 today"; `warning` at 0 left with the reset ti
   queued.
 - **History** (`GET …/runs`, newest first, Load more): one row per run: outcome badge (§13.7 words,
   or the live status with spinner), "v4 · Motor start/stop", relative time (absolute on hover),
-  duration, "1 failed" when assertions failed. A filter "Only this version" uses `?program_id=`.
+  duration, "assertions failed" when that is why it failed. A filter "Only this version" uses `?program_id=`.
   Selecting a row opens the run route. Empty: "No runs yet. Run verifies your program against the
   plant you choose."
 - 1024 px: the pane is an overlay sheet opened from a "Runs" button at the left of the run bar's
@@ -1034,7 +1040,13 @@ not found" with the §12.7 text and "Back to the project".
 **Phone (< 768 px), read-only:** one column: run header (outcome or live stage, plant, version,
 times), the stage list vertically, then the report. No editor, dock, trace or Run; a line says
 "Open on a larger screen to see traces and edit the program." The workspace route on a phone shows
-the project name and its run history only.
+the project name and its run history only. The header keeps the breadcrumb, the connection and the
+account menu; usage and the API version give way.
+
+**Leaving and returning.** Next.js keeps a page that was left mounted but hidden, and shows it again
+on return. The editor starts afresh, and the draft is one object per user and project shared by both
+routes: text not sent yet (Autosave off) is still there on return, and is what **Run your draft**
+runs from the run route.
 
 ### 13.10 Live connection
 

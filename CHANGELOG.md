@@ -12,6 +12,22 @@ All notable changes to this project are documented here. The format follows
   roadmap rule 6). A session start hook installs it when the link is broken, so cloud and local
   sessions both have it, and `make check` and CI fail when it is missing
   (`scripts/check-fastapi-skill.sh`).
+- Phase F4 closed: the run workspace. A project opens as a workspace where an engineer writes or
+  pastes Structured Text, verifies it against a reference plant with injected faults, watches the run
+  live and reads its report ([interface design §13](docs/design/spec.md)).
+  - **Workspace.** Programs, plant I/O and assertions on the left; the editor over the evidence dock
+    (assertions, trace and plant, problems, run log) in the centre; runs on the right. Panes resize
+    by keyboard. Phones get read-only run status and reports. Rename and archive moved to the
+    breadcrumb menu, replacing the project overview page.
+  - **Runs.** Run saves unsaved edits as a version first; Stop takes its place while running. Live
+    progress survives a lost connection, and a finished run shows only stored results.
+  - **Report.** Outcome, every assertion with its failing window and "Show in trace", safety rules,
+    provenance and the draft label. A rule that never came up says "Not triggered", not passed.
+  - **Drafts.** Private server drafts with revisions, Autosave (on by default), and a recovery copy
+    in the browser. A draft changed in another tab is never overwritten without a choice.
+  - **Usage** in the header and Settings.
+  - **Fixed:** leaving a page with the editor and coming back crashed it, in the playground too.
+  - **Tests and CI.** New job `runs-browser` drives real runs from a browser.
 - Phase B4 closed: verification runs of hand-written Structured Text, queued, sandboxed,
   streamed live and stored with provenance ([ADR-0016](docs/adr/0016-run-sandbox-and-trace-storage.md),
   [`runs.v1`](docs/specs/runs.md), [`run-events.v1`](docs/specs/run-events.md)).

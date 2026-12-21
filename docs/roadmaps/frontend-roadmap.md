@@ -73,7 +73,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
-| F4  | Run Workspace (manual verification)           | B4           | Layout only                        | IN PROGRESS |
+| F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
@@ -764,7 +764,7 @@ B3 API, worker and Mailpit running; B3 seed data.
 
 # F4 — Run Workspace (manual verification)
 
-**Status:** IN PROGRESS (started 18 Dec on `feature/f4-run-workspace`) · **Backend pair:** B4 · **Can start before backend:** pane layout only · **Target window:** 2–8 Feb
+**Status:** COMPLETE (`feature/f4-run-workspace`, 18–21 Dec) · **Backend pair:** B4 · **Can start before backend:** pane layout only · **Target window:** 2–8 Feb
 
 ## Objective
 
@@ -844,12 +844,12 @@ B4 seed project; worker running locally.
 
 ## Definition of Done
 
-1. [ ] Workspace layout with programs, editor, runs.
-2. [ ] Runs start, stream live, cancel and complete with the report.
-3. [ ] Reconnect replays correctly; final view equals the stored report.
-4. [ ] All outcomes and states designed; draft label always present.
-5. [ ] Index §5 rows for P4 verified from the UI where they have a UI surface.
-6. [ ] `ai-plc-ui` checklist passes.
+1. [x] Workspace layout with programs, editor, runs.
+2. [x] Runs start, stream live, cancel and complete with the report.
+3. [x] Reconnect replays correctly; final view equals the stored report.
+4. [x] All outcomes and states designed; draft label always present.
+5. [x] Index §5 rows for P4 verified from the UI where they have a UI surface.
+6. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -858,6 +858,68 @@ B4 seed project; worker running locally.
 ## Deferred items
 
 - Side-by-side comparison of two runs (candidate).
+- Draft history (candidate).
+- **Type sizes dropped by `cn()` (candidate).** `tailwind-merge` does not know the custom type
+  tokens, so it reads `text-label-md` as a colour: given a size and a colour it keeps only the last.
+  About 39 places across the app pass both. F4 fixed only its own `ResultMark`. The cure is one
+  `extendTailwindMerge` call in `lib/utils.ts`, but it changes text on finished screens, so it
+  needs its own visual check.
+- **Hydration warning in `HeaderSession` (candidate).** The development server logs a mismatch on
+  signed-in pages, `/projects` included; nothing is visibly wrong. Cause not investigated.
+
+## Implementation notes (F4)
+
+**Decided with Haneef, 18 Dec.** The §3 layout with the 17 Dec pane sides (the scope line and
+`ai-plc-ui` §5.1 were corrected); Run at the right end of the bar, Stop in the same place; a run
+opens beside the draft and never replaces it; Run saves unsaved edits first; drafts in three layers.
+In F5 the run history moves behind the Agent pane header's "Run history" button (F5 scope).
+
+**Where things are.** `components/run/`: `workspace.tsx` (both routes), `run-bar.tsx`,
+`stage-timeline.tsx`, `program-pane.tsx`, `evidence-dock.tsx`, `trace-panel.tsx`, `runs-pane.tsx`,
+`verification-report.tsx` (takes a report and callbacks, ready for F7), `phone-views.tsx`.
+`run-view.ts` and `assertion-results.ts` hold the rules without React. `/projects/[id]` is now the
+workspace; rename, description and archive moved to the breadcrumb menu and the F3 overview page is
+gone.
+
+**Live events.** `useRunEvents` applies events once, by `seq`, and reconnects from the last one. On
+the final event the run, report and trace are read again, so the finished view shows stored results
+only. The WebSocket goes through the web app's `/api` rewrite.
+
+**Drafts.** `DraftSync` (no React) does autosave, revisions and conflicts; `draft-registry.ts` keeps
+one per user and project, because the workspace and the run route edit the same draft. The IndexedDB
+copy is written on every change. Sign-out asks first, then clears; an expired session keeps the copy
+for the same user for 7 days.
+
+**Found and fixed on the way.**
+
+- Returning to a page with the editor crashed the whole page ("InstantiationService has been
+  disposed"): Next.js hides and re-shows a left page, while `@monaco-editor/react` reuses an editor
+  it has disposed. `StEditor` now mounts a new one. **The playground had the same crash since the
+  editor was built (F1)**; both have a regression test.
+- A rule judged 0 times was shown as a green pass. It now says "Not triggered" in the dock and the
+  report, and a passed report names it.
+- The report was requested before the run had finished and got `409`.
+- The page closed the live stream on the final stage, before `completed` arrived, so usage and
+  history were not read again. An account limited to one run at a time could not run again until it
+  reloaded. A final status now comes only from the stored run. The live spec found this; the mocked
+  spec now sends events in the worker's order.
+- A cancelled run listed faults as "covered" though no scenario ran. Only scenarios that ran count.
+- `signInAsSeedUser` (live test fixture) reused a session cookie that an organisation switch had
+  replaced, so specs failed depending on their order.
+
+**Cross-side work** (recorded under B4): the draft table and endpoints, the full signal header in
+`scenario_started`, and a typed `202` body for `POST /v1/runs`.
+
+**Tests.** Unit and component tests for event merging, drafts, the run bar and every report outcome;
+`e2e/workspace.spec.ts` against a mocked API with recorded reports; `e2e/runs.live.spec.ts` against
+the real worker and sandbox pairs: golden passes after a dropped connection and the page matches the
+stored report, known-bad fails naming A2, Stop cancels, another account gets not-found, two tabs
+share one draft. The new CI job `runs-browser` runs it (`AIPLC_RUN_WORKER=1`).
+
+**P4 rows with a screen (index §5).** Known-bad and golden, provenance, no false pass, tenant
+isolation and replay: the live spec. Duplicate submission, limits, draft label and offline: the
+mocked spec. Safety rules appear locked and have no edit control. Limits, sandbox isolation and
+worker loss have no screen and stay covered by B4's suites.
 
 ---
 
