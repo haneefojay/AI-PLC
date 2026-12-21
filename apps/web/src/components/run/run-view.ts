@@ -12,10 +12,10 @@ import type { LiveRun } from "./live-run";
 export function mergeLive(run: Run, live: LiveRun): Run {
   if (isTerminal(run.status)) return run;
   const done = live.scenarios.filter((s) => s.state === "passed" || s.state === "failed").length;
-  const status = live.status ?? run.status;
   return {
     ...run,
-    status: live.completed ? run.status : status,
+    status: live.status ?? run.status,
+    failure_category: live.completed ? live.failureCategory : run.failure_category,
     scenarios_done: Math.max(run.scenarios_done, done),
     scenarios_total: run.scenarios_total || live.scenarios[0]?.total || 0,
     current_scenario: live.scenarios.find((s) => s.state === "running")?.id ?? run.current_scenario,

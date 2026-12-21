@@ -224,7 +224,9 @@ function ScenarioSection({
         <p className="text-body-sm text-fg-muted">{scenario.description}</p>
         {scenario.faults.length ? (
           <p className="flex flex-wrap items-center gap-1.5 text-body-sm">
-            <span className="text-fg-muted">Faults injected:</span>
+            <span className="text-fg-muted">
+              {scenario.outcome === "not_run" ? "Faults not injected:" : "Faults injected:"}
+            </span>
             {scenario.faults.map((fault) => (
               <span key={fault} className="inline-flex items-center gap-1 font-mono text-code-sm">
                 <TriangleAlertIcon aria-hidden="true" className="size-3 text-warning-text" />

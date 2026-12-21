@@ -86,3 +86,9 @@ export function resultWords(
   if (!summary.passedIn.length) return { status: "not_triggered", words: "Not triggered" };
   return { status: "passed", words: `Passed in ${summary.passedIn.length} of ${total}` };
 }
+
+/** The faults a run really injected: a scenario that was not run covered nothing. */
+export function faultsCovered(report: RunReport): string[] {
+  const run = report.scenarios.filter((s) => s.outcome !== "not_run");
+  return [...new Set(run.flatMap((s) => s.faults))];
+}

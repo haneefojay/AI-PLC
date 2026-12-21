@@ -17,7 +17,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/lib/use-media-query";
 
-import { resultWords, type AssertionResults } from "./assertion-results";
+import { faultsCovered, resultWords, type AssertionResults } from "./assertion-results";
 import { ResultMark } from "./result-mark";
 import { shortSha } from "./outcome";
 import { levelWords, type TraceTarget } from "./verification-report";
@@ -267,7 +267,7 @@ function AssertionsTab({
           </p>
           <p>
             <span className="text-fg-muted">Faults covered: </span>
-            {[...new Set(report.scenarios.flatMap((s) => s.faults))].join(", ") || "none"}
+            {faultsCovered(report).join(", ") || "none"}
           </p>
           <p>
             <span className="text-fg-muted">Program: </span>v{report.program.version} ·{" "}
