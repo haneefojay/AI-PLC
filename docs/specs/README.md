@@ -9,9 +9,9 @@ these documents.
 | [Product overview](../product/overview.md) | Users, scope, success criteria | Everyone | B0 | Done |
 | [`plant-format.md`](plant-format.md) + `schemas/plant.schema.json` | Plant definition: I/O map, components, interlocks, operator scenarios, faults, assertion language, layout hints | Simulator, API, web, benchmark, agent | B2 | Accepted |
 | [`trace-format.md`](trace-format.md) + `schemas/trace.schema.json` | Simulation trace format, provenance and trace equivalence | Simulator, API, web | B2 | Accepted |
-| `agent-tools.md` | Each agent tool's inputs, outputs and errors | Agent, worker | B5 | Planned |
+| [agent-tools.md](agent-tools.md) | Each agent tool's inputs, outputs and errors | Agent, worker | B5 | In review |
 | [`safety-rules.md`](safety-rules.md) | Rules every program must obey, as fixed assertions (E-stop budget, actuator scope) | Agent, simulator | B2 | Accepted |
-| `io-spec.md` + `schemas/io-spec.schema.json` | The structured I/O specification confirmed by the user | Agent, web, API | B5 | Planned |
+| [io-spec.md](io-spec.md) + `schemas/io-spec.schema.json` | The structured I/O specification confirmed by the user | Agent, web, API | B5 | In review |
 | [`api-conventions.md`](api-conventions.md) + `apps/api/openapi.json` | Error envelope, request ids, idempotency, pagination; REST and WebSocket contracts | Web, API | B0 | Accepted |
 | [`toolchain.md`](toolchain.md) + `apps/api/openapi.json` | `toolchain.v1`: compile ST and return compiler diagnostics; pinned toolchain versions | Web (F1), API | B1 | Accepted |
 | [`plants.md`](plants.md) + `apps/api/openapi.json` | `plants.v1`: reference plant catalogue, definitions with the fixed safety rules applied, golden `trace.v1` traces | Web (F2), API | B2 | Accepted |

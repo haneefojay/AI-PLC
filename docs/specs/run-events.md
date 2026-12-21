@@ -93,3 +93,9 @@ working anything out from the plant's bindings. They are optional in the schema 
 {"type": "scenario_finished", "seq": 61, "ts": "…", "scenario": "normal", "outcome": "passed"}
 {"type": "completed", "seq": 190, "ts": "…", "status": "passed", "failure_category": null}
 ```
+
+## 6. Agent progress (B5)
+
+The same stored sequence and replay rules apply across all rounds. Each of
+`round_started`, `program_updated` (program_id), `tool_call` and `tool_result`
+(tool name) includes a 1-based round number. Only the final decision emits completed.

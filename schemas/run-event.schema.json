@@ -298,10 +298,109 @@
                 "trace_invalid",
                 "worker_lost",
                 "worker_shutdown",
-                "internal"
+                "internal",
+                "provider_error",
+                "budget_exhausted",
+                "ai_paused"
               ]
             }
           ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "ts", "round"],
+      "properties": {
+        "type": {
+          "const": "round_started"
+        },
+        "seq": {
+          "$ref": "#/$defs/seq"
+        },
+        "ts": {
+          "$ref": "#/$defs/ts"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "ts", "round", "program_id"],
+      "properties": {
+        "type": {
+          "const": "program_updated"
+        },
+        "seq": {
+          "$ref": "#/$defs/seq"
+        },
+        "ts": {
+          "$ref": "#/$defs/ts"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "program_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "ts", "round", "tool"],
+      "properties": {
+        "type": {
+          "const": "tool_call"
+        },
+        "seq": {
+          "$ref": "#/$defs/seq"
+        },
+        "ts": {
+          "$ref": "#/$defs/ts"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "ts", "round", "tool"],
+      "properties": {
+        "type": {
+          "const": "tool_result"
+        },
+        "seq": {
+          "$ref": "#/$defs/seq"
+        },
+        "ts": {
+          "$ref": "#/$defs/ts"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }
