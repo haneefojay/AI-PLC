@@ -8,6 +8,7 @@ Redis like the rest of the API tests. Every test ends with no sandbox container 
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Iterator
 from contextlib import AbstractContextManager
@@ -35,6 +36,8 @@ def sandbox_config(settings: Settings) -> runs.SandboxConfig:
         driver_memory_mb=settings.sandbox_driver_memory_mb,
         runtime_memory_mb=settings.sandbox_runtime_memory_mb,
         cpus=settings.sandbox_cpus,
+        # VFS copies a full image per container on some cloud hosts.
+        start_timeout_seconds=float(os.getenv("AIPLC_TEST_SANDBOX_START_SECONDS", "30")),
     )
 
 

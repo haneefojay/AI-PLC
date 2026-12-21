@@ -21,12 +21,12 @@ WORKDIR /opt/aiplc-strucpp
 ADD --checksum=sha256:${STRUCPP_SHA256} \
     https://github.com/Autonomy-Logic/STruCpp/releases/download/v${STRUCPP_VERSION}/strucpp-${STRUCPP_VERSION}.tgz \
     ./strucpp-${STRUCPP_VERSION}.tgz
-COPY package.json package-lock.json ./
+COPY --chmod=0644 package.json package-lock.json ./
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi \
     && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && rm strucpp-${STRUCPP_VERSION}.tgz
-COPY driver.mjs ./
+COPY --chmod=0644 driver.mjs ./
 
 FROM ${NODE_IMAGE}
 ARG STRUCPP_VERSION=1.0.0
