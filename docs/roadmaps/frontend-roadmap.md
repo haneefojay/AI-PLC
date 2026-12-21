@@ -859,6 +859,46 @@ B4 seed project; worker running locally.
 
 - Side-by-side comparison of two runs (candidate).
 
+## Implementation notes (2026-12-21, workspace layout fix before F4 resumes)
+
+Done on `fix/workspace-layout-panels`, branched from `feature/f4-run-workspace` at `ec722f7`, to be
+merged into the F4 branch. Asked for by the developer while F4 is paused: layout fixes only, no F4
+screen work. F4 builds its screens on top of this.
+
+- **`WorkspaceLayout` (`apps/web/src/components/shell/workspace-layout.tsx`)** now has the §3
+  shape: Program pane left, the centre column (editor over the evidence dock), Runs pane right
+  at full height. Slots: `left`, `centre`, `right`, `bottom`, and `narrow` (the read-only view
+  below 1024 px; without it a note says to open a larger screen). `labels` names the panes for
+  buttons and separators (defaults Program, Runs, Evidence; F5 passes `right: "Agent"`).
+- **Sizes** are design spec §4 in pixels (`WORKSPACE_PANE_SIZES` in `use-workspace-layout.ts`):
+  side panes keep their pixel width when the window changes, the centre takes the rest (minimum
+  480), the dock opens at 236 and stops at 60 % of the centre. The dock's open minimum is 120,
+  which the spec did not give. The 300 px dock during verification is F4's to set.
+- **Collapse.** A `WorkspacePane` with `pane="left" | "right" | "bottom"` gets a collapse button
+  with its shortcut in the tooltip. `Ctrl Shift 1` / `2` / `3` toggle the left pane, the dock and
+  the right pane (Ctrl on macOS too, matched by key code, ignored inside dialogs; Monaco's
+  default keybindings use none of them). The dock collapses to its 33 px header bar, so put a
+  `WorkspacePane pane="bottom"` (or a 32 px header of the same shape) in the `bottom` slot.
+  `useWorkspacePanels()` gives `collapsed`, `toggle`, `collapse`, `expand`, `labels` and `ids`
+  for buttons elsewhere, such as the run bar's "Runs" button at 1024 px (§13.8). The shortcuts
+  sheet for the workspace (§7) is F4's to add, with these three rows.
+- **Narrow windows.** Opening one side pane where both do not fit folds the other; a window that
+  narrows below the three minimums folds the right pane. With nothing saved, the right pane starts
+  collapsed below 1280 px. The 1024 px overlay sheet and the icon-only Program pane of §4 and §13.8
+  are F4's, built on these collapse states. Below 1024 px the panes are hidden, not unmounted, if
+  they were shown before, so the editor keeps its state.
+- **Saved layout.** `localStorage` key `zoralogic-workspace-layout` (added to
+  `KEPT_LOCAL_STORAGE_KEYS`): sizes and collapsed state, version 1, values clamped to the limits on
+  read. User changes are saved; collapses the layout makes by itself are not.
+- **Not changed.** The playground keeps its own panes. Keyboard and pointer resizing are the
+  library's (`react-resizable-panels` 4.27); on a separator, the library also moves focus between
+  separators with `F6`, which F4 should reconcile with the §13.12 pane order.
+- **Tests.** `use-workspace-layout.test.ts` (sizes, saved layout, shortcuts) and
+  `workspace-layout.test.tsx` (sizes resolved by a small flex model in jsdom, collapse, focus,
+  saving, narrow windows). Not checked in a real browser: Playwright's Chromium could not be
+  downloaded in the session that built this, so the workbench sample
+  (`/workbench`, "Workspace layout") is the place to check it at 1440 and 1024 px.
+
 ---
 
 # F5 — Describe, Confirm Spec & Agent Runs

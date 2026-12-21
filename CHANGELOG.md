@@ -134,6 +134,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Workspace layout ready for F4 and later phases (`WorkspaceLayout`, design spec §4, §7 and
+  §13.1). The dock now sits under the editor and the right pane runs full height. Panes use the
+  spec's pixel sizes (side panes 264 and 384 px, 232 and 344 at 1360 px and below, with their
+  minimums and maximums; centre at least 480; dock 236, up to 60 % of the centre), so the side
+  panes keep their width on a wide monitor. Each pane collapses with its header button,
+  `Ctrl Shift 1` / `2` / `3` or by dragging its separator; sizes and collapsed state are saved in
+  this browser (`zoralogic-workspace-layout`, kept after sign-out). Below 1024 px the workspace
+  shows a read-only view the screen provides, or a note to open a larger screen.
+  `useWorkspacePanels()` lets other buttons open or close a pane, and the component workbench
+  shows the layout with sample panes. The design spec now says the workspace needs a keyboard and
+  a mouse or trackpad; touch is not supported for now.
 - Postgres schema with SQLAlchemy 2 and Alembic (ADR-0014), and `make migrate` and `make seed`.
 - The worker runs Taskiq on Redis Streams behind `JobQueue` (ADR-0015) and sends account email
   idempotently, with retries and a dead-letter stream.

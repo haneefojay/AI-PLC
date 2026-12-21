@@ -4,6 +4,7 @@ import {
   clearPlaygroundStorage,
   PLAYGROUND_STORAGE_KEY,
 } from "@/components/playground/playground-store";
+import { WORKSPACE_LAYOUT_STORAGE_KEY } from "@/components/shell/use-workspace-layout";
 
 /**
  * What the browser keeps of a signed-in user, and what sign-out clears (docs/specs/auth.md
@@ -22,6 +23,7 @@ export const KEPT_LOCAL_STORAGE_KEYS = [
   "zoralogic-theme",
   "zoralogic-compile-when-paused",
   "zoralogic-autosave",
+  WORKSPACE_LAYOUT_STORAGE_KEY,
 ] as const;
 
 /** localStorage keys that hold user content and are removed on sign-out. */
