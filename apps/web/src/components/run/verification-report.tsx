@@ -18,6 +18,8 @@ import { formatDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 import { formatClock, OutcomeBadge } from "./outcome";
+import { judgedStatus, resultsFromReport } from "./assertion-results";
+import { ResultMark } from "./result-mark";
 
 /** What "Show in trace" opens: a scenario with the cursor at the failure window's start. */
 export interface TraceTarget {
@@ -40,7 +42,7 @@ const LEVEL_WORDS: Record<string, string> = {
   reference_plant: "reference plant, level 3",
 };
 
-function levelWords(level: string): string {
+export function levelWords(level: string): string {
   return LEVEL_WORDS[level] ?? level.replace(/_/g, " ");
 }
 
@@ -48,18 +50,35 @@ function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** " A6 was never triggered, so it was not exercised.": said beside a pass, never hidden. */
+function notTriggeredWords(report: RunReport): string {
+  const ids = [...resultsFromReport(report)]
+    .filter(([, r]) => !r.passedIn.length && !r.failedIn.length)
+    .map(([id]) => id);
+  if (!ids.length) return "";
+  return ids.length === 1
+    ? ` ${ids[0]} was never triggered, so it was not exercised.`
+    : ` ${ids.join(", ")} were never triggered, so they were not exercised.`;
+}
+
 /** The headline under the badge (design spec §13.7). */
 export function reportHeadline(report: RunReport, timeLimitSeconds?: number): string {
   const { summary, plant } = report;
   switch (report.status) {
     case "passed":
-      return `Every assertion and safety rule passed in all ${plural(summary.scenarios_total, "scenario")} against ${plant.name} (${levelWords(report.verification_level)}).`;
+      return `Every assertion and safety rule passed in all ${plural(summary.scenarios_total, "scenario")} against ${plant.name} (${levelWords(report.verification_level)}).${notTriggeredWords(report)}`;
     case "failed": {
       if (report.failure_category === "compile_error") {
         return "The program did not compile. No scenario was run.";
       }
       const failedScenarios = report.scenarios.filter((s) => s.outcome === "failed").length;
-      return `${plural(summary.assertions_failed, "assertion")} failed in ${failedScenarios} of ${plural(summary.scenarios_total, "scenario")}.`;
+      // Distinct rules: the report's own count is per scenario (one rule failing in two is two).
+      const failedRules = new Set(
+        report.scenarios.flatMap((s) =>
+          s.assertions.filter((a) => a.status === "failed").map((a) => a.id),
+        ),
+      ).size;
+      return `${plural(failedRules, "assertion")} failed in ${failedScenarios} of ${plural(summary.scenarios_total, "scenario")}.`;
     }
     case "cancelled":
       return "Stopped before it finished. Nothing is concluded about the program.";
@@ -120,7 +139,7 @@ export function VerificationReport({
           passed
           {summary.scenarios_not_run ? `, ${summary.scenarios_not_run} not run` : ""} of{" "}
           {summary.scenarios_total} · {plural(summary.assertions_checked, "check")} ·{" "}
-          {plural(summary.assertions_failed, "assertion")} failed
+          {plural(summary.assertions_failed, "failed result")}
         </p>
       </header>
 
@@ -251,6 +270,8 @@ function ScenarioOutcome({ outcome }: { outcome: ReportScenario["outcome"] }) {
   );
 }
 
+const RESULT_WORDS = { passed: "Passed", failed: "Failed", not_triggered: "Not triggered" };
+
 function AssertionRow({
   scenario,
   assertion,
@@ -260,25 +281,17 @@ function AssertionRow({
   assertion: ReportAssertion;
   onShowInTrace?: (target: TraceTarget) => void;
 }) {
-  const failed = assertion.status === "failed";
-  const Icon = failed ? OctagonXIcon : CircleCheckIcon;
+  const status = judgedStatus(assertion);
   return (
-    <li className="flex flex-col gap-1" data-status={assertion.status}>
-      <div className="flex items-start gap-2">
-        <Icon
-          aria-hidden="true"
-          className={cn(
-            "mt-0.5 size-3.5 shrink-0",
-            failed ? "text-danger-text" : "text-success-text",
-          )}
+    <li className="flex flex-col gap-1" data-status={status}>
+      <div className="flex flex-wrap items-start gap-x-2 sm:flex-nowrap">
+        <ResultMark
+          status={status}
+          words={RESULT_WORDS[status]}
+          className="text-label-md sm:w-28"
         />
-        <span
-          className={cn("w-14 shrink-0 text-label-md", failed ? "text-danger-text" : "text-fg")}
-        >
-          {failed ? "Failed" : "Passed"}
-        </span>
         <span className="shrink-0 font-mono text-code-md text-fg">{assertion.id}</span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
           {assertion.fixed ? (
             <span className="mr-1 inline-flex items-center gap-1 text-label-sm text-fg-muted">
               <LockIcon aria-hidden="true" className="size-3" />
@@ -287,12 +300,12 @@ function AssertionRow({
           ) : null}
           {assertion.text}
         </span>
-        <span className="shrink-0 text-body-sm text-fg-muted tabular-nums">
+        <span className="ml-auto shrink-0 text-body-sm text-fg-muted tabular-nums">
           {plural(assertion.checks, "check")}
         </span>
       </div>
       {assertion.failures.length ? (
-        <ul className="ml-[5.5rem] flex flex-col gap-1">
+        <ul className="ml-4 sm:ml-[7.5rem] flex flex-col gap-1">
           {assertion.failures.map((failure, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2 text-body-sm">
               <span className="font-mono text-code-sm tabular-nums">

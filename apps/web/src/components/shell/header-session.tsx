@@ -98,9 +98,11 @@ function OrganizationSwitcher() {
             aria-label={`Organisation: ${active?.organization.name ?? "none"}. Switch organisation`}
           >
             <BuildingIcon aria-hidden="true" className="text-fg-muted" />
-            <span className="truncate">{active?.organization.name ?? "No organisation"}</span>
+            <span className="truncate max-md:sr-only">
+              {active?.organization.name ?? "No organisation"}
+            </span>
             {active ? (
-              <Badge variant="outline" className="font-normal">
+              <Badge variant="outline" className="font-normal max-md:hidden">
                 {active.organization.personal ? "Personal" : ROLE_LABELS[active.role]}
               </Badge>
             ) : null}

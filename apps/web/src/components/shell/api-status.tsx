@@ -10,17 +10,20 @@ import { isApiError } from "@/lib/api/errors";
 export function ApiStatus() {
   const { data, error, isPending, isRefetching, isError } = useQuery(healthQuery);
 
-  if (isPending) return <ConnectionIndicator status="connecting" subject="API" />;
+  if (isPending) return <ConnectionIndicator status="connecting" subject="API" compact />;
   if (isError) {
     const offline = isApiError(error) && error.code === "network_error";
     return (
       <ConnectionIndicator
         status={isRefetching ? "reconnecting" : "offline"}
         subject="API"
+        compact
         label={isRefetching ? undefined : offline ? "Offline" : "Unavailable"}
         detail={isApiError(error) ? error.message : undefined}
       />
     );
   }
-  return <ConnectionIndicator status="connected" subject="API" detail={`API ${data.version}`} />;
+  return (
+    <ConnectionIndicator status="connected" subject="API" compact detail={`API ${data.version}`} />
+  );
 }

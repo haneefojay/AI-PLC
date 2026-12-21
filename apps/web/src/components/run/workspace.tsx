@@ -273,7 +273,7 @@ function Workspace({
   const terminal = storedRun ? isTerminal(storedRun.status) : true;
   const events = useRunEvents(storedRun, { enabled: !!storedRun && (!terminal || runId !== null) });
   const run = storedRun ? mergeLive(storedRun, events.live) : null;
-  const reportQ = useQuery({ ...reportQuery(shownId ?? ""), enabled: !!shownId && terminal });
+  const reportQ = useQuery({ ...reportQuery(shownId ?? ""), enabled: !!storedRun && terminal });
   const report = reportQ.data;
 
   // Plant: the run's on the run route; else this browser's choice, else the latest run's.
@@ -912,7 +912,6 @@ function Workspace({
             source={traceSource}
             initialMs={seek?.ms}
             cursor={cursor}
-            leading={scenarioSelect}
           />
         ) : (
           <p className="p-3 text-body-md text-fg-muted">

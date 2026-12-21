@@ -1,7 +1,7 @@
 "use client";
 
 import type { PlantDetail, RunReport } from "@aiplc/ts-contracts";
-import { CircleCheckIcon, CircleIcon, LockIcon, OctagonXIcon } from "lucide-react";
+import { LockIcon, OctagonXIcon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { cn } from "@/lib/utils";
 
 import { resultWords, type AssertionResults } from "./assertion-results";
+import { ResultMark } from "./result-mark";
 import { shortSha } from "./outcome";
-import type { TraceTarget } from "./verification-report";
+import { levelWords, type TraceTarget } from "./verification-report";
 
 export type DockTab = "assertions" | "trace" | "problems" | "log";
 
@@ -165,12 +165,6 @@ function AssertionsTab({
               const result = results
                 ? resultWords(summary, scenariosTotal, live)
                 : { status: "not_run" as const, words: "Not run" };
-              const Icon =
-                result.status === "passed"
-                  ? CircleCheckIcon
-                  : result.status === "failed"
-                    ? OctagonXIcon
-                    : CircleIcon;
               const isSelected = row.id === selectedAssertion;
               return (
                 <TableRow
@@ -198,18 +192,7 @@ function AssertionsTab({
                     {row.text}
                   </TableCell>
                   <TableCell>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 whitespace-nowrap text-label-md",
-                        result.status === "passed" && "text-success-text",
-                        result.status === "failed" && "text-danger-text",
-                        (result.status === "pending" || result.status === "not_run") &&
-                          "text-fg-muted",
-                      )}
-                    >
-                      <Icon aria-hidden="true" className="size-3.5" />
-                      {result.words}
-                    </span>
+                    <ResultMark {...result} className="text-label-md" />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {summary ? summary.checks : "—"}
@@ -253,8 +236,11 @@ function AssertionsTab({
                     ))
                   ) : (
                     <li key={scenario} className="flex items-center gap-2">
-                      <CircleCheckIcon aria-hidden="true" className="size-3.5 text-success-text" />
-                      <span className="font-mono">{scenario}</span>· Passed
+                      <span className="font-mono">{scenario}</span>·
+                      <ResultMark
+                        status={r.status}
+                        words={r.status === "not_triggered" ? "Not triggered" : "Passed"}
+                      />
                     </li>
                   ),
                 )}
@@ -271,7 +257,8 @@ function AssertionsTab({
           className="flex w-64 shrink-0 flex-col gap-2 overflow-auto border-l border-border px-3 py-2 text-body-sm"
         >
           <p>
-            <span className="text-fg-muted">Level: </span>reference plant, level 3
+            <span className="text-fg-muted">Level: </span>
+            {levelWords(report.verification_level)}
           </p>
           <p>
             <span className="text-fg-muted">Scenarios: </span>

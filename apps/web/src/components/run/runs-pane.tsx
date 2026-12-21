@@ -160,7 +160,14 @@ function ScenarioMark({ state }: { state: ScenarioRunState }) {
   }
 }
 
-function History({ projectId, programId, selectedRunId, versionOf, plantName }: RunsPaneProps) {
+function History({
+  projectId,
+  programId,
+  selectedRunId,
+  versionOf,
+  plantName,
+  current,
+}: RunsPaneProps) {
   const [onlyThis, setOnlyThis] = useState(false);
   const filter = onlyThis ? programId : null;
   const query = useInfiniteQuery(runListQuery(projectId, filter));
@@ -207,7 +214,9 @@ function History({ projectId, programId, selectedRunId, versionOf, plantName }: 
         />
       ) : (
         <ul className="flex flex-col">
-          {items.map((run) => {
+          {items.map((item) => {
+            // The live run is newer than the list it was fetched in.
+            const run = current?.id === item.id ? current : item;
             const version = versionOf(run.program_id);
             const failedNote =
               run.status === "failed" && run.failure_category === "assertions_failed";

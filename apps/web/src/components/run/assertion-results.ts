@@ -2,13 +2,27 @@ import type { RunReport } from "@aiplc/ts-contracts";
 
 import type { LiveRun } from "./live-run";
 
+/** What a judged assertion shows in one scenario. */
+export type JudgedStatus = "passed" | "failed" | "not_triggered";
+export type ResultStatus = JudgedStatus | "pending" | "not_run";
+
+export const NOT_TRIGGERED_DETAIL = "The rule's trigger never happened, so it was not exercised.";
+
+/** A pass with 0 checks shows nothing about the program, so it is never displayed as a pass. */
+export function judgedStatus(a: { status: "passed" | "failed"; checks: number }): JudgedStatus {
+  if (a.status === "failed") return "failed";
+  return a.checks === 0 ? "not_triggered" : "passed";
+}
+
 /** One assertion's result over a run's scenarios (design spec §13.3, §13.6). */
 export interface AssertionSummary {
   passedIn: string[];
   failedIn: string[];
+  /** Judged with 0 checks: the trigger never happened, so nothing was shown (design spec §11). */
+  notTriggeredIn: string[];
   checks: number;
-  /** Per scenario: its failure windows (empty when it passed). */
-  byScenario: Map<string, { status: "passed" | "failed"; failures: FailureWindow[] }>;
+  /** Per scenario: its result and failure windows (empty unless it failed). */
+  byScenario: Map<string, { status: JudgedStatus; failures: FailureWindow[] }>;
 }
 
 export interface FailureWindow {
@@ -24,15 +38,19 @@ function add(
   scenario: string,
   a: { id: string; status: "passed" | "failed"; checks: number; failures: FailureWindow[] },
 ) {
-  const summary = results.get(a.id) ?? {
+  const summary: AssertionSummary = results.get(a.id) ?? {
     passedIn: [],
     failedIn: [],
+    notTriggeredIn: [],
     checks: 0,
     byScenario: new Map(),
   };
-  (a.status === "failed" ? summary.failedIn : summary.passedIn).push(scenario);
+  const status = judgedStatus(a);
+  if (status === "failed") summary.failedIn.push(scenario);
+  else if (status === "passed") summary.passedIn.push(scenario);
+  else summary.notTriggeredIn.push(scenario);
   summary.checks += a.checks;
-  summary.byScenario.set(scenario, { status: a.status, failures: a.failures });
+  summary.byScenario.set(scenario, { status, failures: a.failures });
   results.set(a.id, summary);
 }
 
@@ -52,18 +70,19 @@ export function resultsFromLive(live: LiveRun): AssertionResults {
   return results;
 }
 
-/** "Passed in 3 of 3", "Failed in 1 of 3", "Pending", "Not run". */
+/** "Passed in 3 of 3", "Failed in 1 of 3", "Not triggered", "Pending", "Not run". */
 export function resultWords(
   summary: AssertionSummary | undefined,
   scenariosTotal: number,
   live: boolean,
-): { status: "passed" | "failed" | "pending" | "not_run"; words: string } {
+): { status: ResultStatus; words: string } {
   if (!summary)
     return live ? { status: "pending", words: "Pending" } : { status: "not_run", words: "Not run" };
-  const judged = summary.passedIn.length + summary.failedIn.length;
+  const judged = summary.byScenario.size;
   const total = Math.max(scenariosTotal, judged);
   if (summary.failedIn.length) {
     return { status: "failed", words: `Failed in ${summary.failedIn.length} of ${total}` };
   }
+  if (!summary.passedIn.length) return { status: "not_triggered", words: "Not triggered" };
   return { status: "passed", words: `Passed in ${summary.passedIn.length} of ${total}` };
 }

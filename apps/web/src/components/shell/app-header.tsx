@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
+import { cn } from "@/lib/utils";
+
 import { ApiStatus } from "./api-status";
 import { HeaderSession } from "./header-session";
 import { HeaderUsage } from "./header-usage";
@@ -18,7 +20,7 @@ export function AppHeader({ breadcrumb }: AppHeaderProps) {
     <header className="flex h-10 shrink-0 items-center gap-3 border-b border-border bg-panel px-3">
       <Link href="/" className="flex items-center gap-2 rounded-sm text-headline-md text-fg">
         <ZoralogicMark />
-        Zoralogic
+        <span className={cn(breadcrumb && "max-md:sr-only")}>Zoralogic</span>
       </Link>
       {breadcrumb ? (
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-body-md">
@@ -28,7 +30,7 @@ export function AppHeader({ breadcrumb }: AppHeaderProps) {
           {breadcrumb}
         </nav>
       ) : null}
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <HeaderUsage />
         <ApiStatus />
         <ThemeToggle />

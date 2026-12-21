@@ -13,10 +13,13 @@ export function Crumbs({
 }) {
   return (
     <>
-      <Link href="/projects" className="text-fg-muted underline-offset-2 hover:underline">
+      <Link
+        href="/projects"
+        className="text-fg-muted underline-offset-2 hover:underline max-md:sr-only"
+      >
         Projects
       </Link>
-      <span aria-hidden="true" className="text-fg-muted">
+      <span aria-hidden="true" className="text-fg-muted max-md:hidden">
         /
       </span>
       {project ? (
@@ -29,7 +32,7 @@ export function Crumbs({
           <span aria-hidden="true" className="text-fg-muted">
             /
           </span>
-          <span aria-current="page" className="truncate text-fg">
+          <span aria-current="page" className="min-w-0 truncate text-fg">
             {runLabel}
           </span>
         </>

@@ -33,8 +33,6 @@ export interface TracePanelProps {
   /** Start with the cursor here (Show in trace). */
   initialMs?: number;
   cursor: CursorStore;
-  /** The scenario select, before the playback buttons. */
-  leading?: React.ReactNode;
 }
 
 /** F2's trace viewer, playback controls and plant view for one scenario of a run. */
@@ -43,11 +41,6 @@ export function TracePanel(props: TracePanelProps) {
   if (source.kind === "none") {
     return (
       <div className="flex h-full flex-col">
-        {props.leading ? (
-          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2">
-            {props.leading}
-          </div>
-        ) : null}
         <p className="p-3 text-body-md text-fg-muted">{source.message}</p>
       </div>
     );
@@ -91,7 +84,6 @@ function TraceLoaded({
   store,
   initialMs,
   cursor,
-  leading,
 }: TracePanelProps & { store: TraceStore }) {
   const def = detail.definition;
   const plant = useMemo(() => plantModel(def), [def]);
@@ -116,7 +108,7 @@ function TraceLoaded({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PlaybackControls playback={playback} snapshot={snapshot} leading={leading} />
+      <PlaybackControls playback={playback} snapshot={snapshot} />
       <div className="flex min-h-0 flex-1 items-stretch border-t border-border">
         <section
           aria-label="Plant"

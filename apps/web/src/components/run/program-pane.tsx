@@ -9,12 +9,9 @@ import type {
 import {
   ChevronDownIcon,
   ChevronRightIcon,
-  CircleCheckIcon,
-  CircleIcon,
   FileCode2Icon,
   ListChecksIcon,
   LockIcon,
-  OctagonXIcon,
   PlugIcon,
   TriangleAlertIcon,
 } from "lucide-react";
@@ -28,6 +25,7 @@ import { formatDateTime, relativeTime, useNowMinute } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 import { resultWords, type AssertionResults } from "./assertion-results";
+import { ResultMark } from "./result-mark";
 import { shortSha } from "./outcome";
 
 export interface ProgramPaneProps {
@@ -322,12 +320,6 @@ function Assertions({ plant, results, live, scenariosTotal, onSelectAssertion }:
         const result = results
           ? resultWords(results.get(row.id), scenariosTotal, live)
           : { status: "not_run" as const, words: "Not run" };
-        const Icon =
-          result.status === "passed"
-            ? CircleCheckIcon
-            : result.status === "failed"
-              ? OctagonXIcon
-              : CircleIcon;
         return (
           <li key={row.id}>
             <button
@@ -345,17 +337,7 @@ function Assertions({ plant, results, live, scenariosTotal, onSelectAssertion }:
                     Safety rule: fixed
                   </span>
                 ) : null}
-                <span
-                  className={cn(
-                    "ml-auto flex shrink-0 items-center gap-1 text-label-sm",
-                    result.status === "passed" && "text-success-text",
-                    result.status === "failed" && "text-danger-text",
-                    (result.status === "pending" || result.status === "not_run") && "text-fg-muted",
-                  )}
-                >
-                  <Icon aria-hidden="true" className="size-3" />
-                  {result.words}
-                </span>
+                <ResultMark {...result} className="ml-auto text-label-sm" />
               </span>
               <span className="line-clamp-2 text-body-sm text-fg-muted">{row.text}</span>
             </button>

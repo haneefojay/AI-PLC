@@ -108,7 +108,12 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
       aria-label="Editor"
       className="@container/toolbar flex h-9 shrink-0 items-center gap-2 border-b border-border bg-panel px-2"
     >
-      <span className="shrink-0 font-mono text-code-md text-fg">{props.fileName}</span>
+      <span
+        title={props.fileName}
+        className="min-w-12 shrink truncate font-mono text-code-md text-fg"
+      >
+        {props.fileName}
+      </span>
       {props.edited ? (
         <span className="shrink-0 text-body-sm text-fg-muted @max-[720px]/toolbar:hidden">
           edited
@@ -161,19 +166,23 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
         </Select>
       ) : null}
       <DraftLabel className="shrink-0" />
-      {/* The sync and compile badges give way first when the editor is narrow: a badge that does
-          not fit wraps onto a hidden line rather than being cut. Both states are also in the
-          status bar or the sync menu, so nothing is lost. */}
-      <div className="flex h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden">
+      {/* When the editor is narrow the buttons lose their words first, then the compile badge
+          drops out whole (the status bar shows the same state), then the file name is cut. The
+          draft label, the sync state and the menu always stay (design spec §13.4). */}
+      <span className="max-w-72 min-w-24 shrink-0 truncate" title={props.sync.label}>
         {props.onSyncClick ? (
-          <button type="button" onClick={props.onSyncClick} className="shrink-0 rounded-sm">
+          <button type="button" onClick={props.onSyncClick} className="rounded-sm">
             <StatusBadge tone={props.sync.tone} label={props.sync.label} busy={props.sync.busy} />
           </button>
         ) : (
-          <span role="status" className="shrink-0">
+          <span role="status">
             <StatusBadge tone={props.sync.tone} label={props.sync.label} busy={props.sync.busy} />
           </span>
         )}
+      </span>
+      <div className="flex h-6 min-w-0 flex-1 flex-wrap items-center overflow-hidden">
+        {/* A zero-width first item: a badge that does not fit wraps to the hidden second line. */}
+        <span aria-hidden="true" className="h-6 w-px" />
         {props.compileBadge ? (
           <StatusBadge
             tone={props.compileBadge.tone}
@@ -202,7 +211,7 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
                     ) : (
                       <PlayIcon aria-hidden="true" />
                     )}
-                    <span className="@max-[720px]/toolbar:sr-only">
+                    <span className="@max-[880px]/toolbar:sr-only">
                       {props.compiling ? "Compiling" : "Compile"}
                     </span>
                   </Button>
@@ -236,13 +245,14 @@ function SaveVersion({ canSave, saving, onSaveVersion }: WorkspaceToolbarProps) 
           variant="outline"
           disabled={!canSave || saving}
           aria-keyshortcuts="Control+S"
+          title="Save the editor as a version (Ctrl S)"
         >
           {saving ? (
             <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
           ) : (
             <SaveIcon aria-hidden="true" />
           )}
-          <span className="@max-[720px]/toolbar:sr-only">Save version</span>
+          <span className="@max-[880px]/toolbar:sr-only">Save version</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72">
