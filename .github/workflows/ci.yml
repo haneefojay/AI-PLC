@@ -163,6 +163,66 @@ jobs:
         if: failure()
         run: docker ps -a --filter label=io.zoralogic.run
 
+  runs-browser:
+    # Roadmap F4: write, run, stop and reconnect from a browser, against the API, the run worker
+    # and real sandbox pairs. Runs are real time: about ten minutes with the image builds.
+    name: Run workspace end-to-end (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @aiplc/web exec playwright install --with-deps chromium
+      - name: Throwaway secrets for this run
+        run: |
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          POSTGRES_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)"
+          echo "AIPLC_DATABASE_URL=postgresql+psycopg://aiplc:${POSTGRES_PASSWORD}@localhost:5432/aiplc" >> "$GITHUB_ENV"
+      - name: Start Postgres, Redis and Mailpit
+        run: docker compose up -d --wait postgres redis mailpit
+      - name: Build the compiler and sandbox images, pull the pinned runtime
+        run: |
+          make compiler-image sandbox-image
+          docker pull "$(uv run python -c 'from aiplc_core.kernel.config import Settings; print(Settings().plc_runtime_image)')"
+      - name: Migrate, and start both workers and the API
+        working-directory: apps/api
+        env:
+          AIPLC_TRUSTED_ORIGINS: '["http://localhost:3100"]'
+        # The venv's tools, not `uv run`: see the integration job.
+        run: |
+          (cd "$GITHUB_WORKSPACE/packages/core" && "$GITHUB_WORKSPACE/.venv/bin/alembic" upgrade head)
+          nohup "$GITHUB_WORKSPACE/.venv/bin/python" -m aiplc_worker > "$RUNNER_TEMP/worker.log" 2>&1 &
+          nohup "$GITHUB_WORKSPACE/.venv/bin/python" -m aiplc_worker runs > "$RUNNER_TEMP/runs.log" 2>&1 &
+          nohup "$GITHUB_WORKSPACE/.venv/bin/fastapi" run --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:8000/ready && exit 0
+            sleep 1
+          done
+          echo "The API did not start"; exit 1
+      - name: Run workspace in the browser against real runs
+        env:
+          AIPLC_API_URL: http://localhost:8000
+          AIPLC_MAILPIT_URL: http://localhost:8025
+          AIPLC_RUN_WORKER: "1"
+        run: pnpm --filter @aiplc/web exec playwright test runs.live
+      - name: API and worker logs
+        if: failure()
+        run: tail -n 300 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/worker.log" "$RUNNER_TEMP/runs.log" || true
+      - name: Sandbox containers left behind
+        if: failure()
+        run: docker ps -a --filter label=io.zoralogic.run
+
   web:
     name: Web (lint, types, tests, build)
     runs-on: ubuntu-latest
