@@ -106,10 +106,10 @@ MOTOR AT %QX0.0 : BOOL;
 END_VAR
 MOTOR := (START OR MOTOR) AND NOT ESTOP;
 END_PROGRAM
-CONFIGURATION Config
-RESOURCE Res ON PLC
-TASK MainTask(INTERVAL := T#20ms, PRIORITY := 0);
-PROGRAM Main WITH MainTask : conveyor;
+CONFIGURATION Config0
+RESOURCE Res0 ON PLC
+TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);
+PROGRAM main_inst WITH main_task : conveyor;
 END_RESOURCE
 END_CONFIGURATION"""
             explanation = "START latches the conveyor until emergency stop."
