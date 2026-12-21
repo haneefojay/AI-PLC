@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import type { LocalDraftCopy } from "@/lib/drafts/local-drafts";
 
+import { forgetDraftSyncs, sharedDraftSync } from "./draft-registry";
 import { AUTOSAVE_DELAY_MS, DraftSync, type DraftApi, RETRY_DELAY_MS } from "./draft-sync";
 
 const V1 = { id: "v1", source: "PROGRAM Main\nEND_PROGRAM\n" };
@@ -356,5 +357,38 @@ describe("DraftSync versions and discarding", () => {
     expect(server.draft).toBeNull();
     expect(sync.getSnapshot()).toMatchObject({ source: V1.source, revision: 0 });
     expect(sync.getSnapshot().sync.kind).toBe("saved");
+  });
+});
+
+describe("DraftSync when its page is left", () => {
+  it("sends a waiting edit at once with Autosave on", async () => {
+    const sync = make();
+    await sync.load(V1);
+    sync.setSource("A");
+    sync.leave();
+    await vi.waitFor(() => expect(server.puts.map((p) => p.source)).toEqual(["A"]));
+    await vi.waitFor(() => expect(sync.hasEdits()).toBe(false));
+  });
+
+  it("keeps the edit here, unsent, with Autosave off", async () => {
+    const sync = make({ autosave: false });
+    await sync.load(V1);
+    expect(sync.hasEdits()).toBe(false);
+    sync.setSource("A");
+    sync.leave();
+    expect(server.puts).toEqual([]);
+    expect(sync.hasEdits()).toBe(true);
+    expect(sync.getSnapshot().source).toBe("A");
+  });
+
+  it("is shared per user and project until the session ends", () => {
+    const create = vi.fn(() => make());
+    const first = sharedDraftSync("ada", "p1", create);
+    expect(sharedDraftSync("ada", "p1", create)).toBe(first);
+    expect(sharedDraftSync("ben", "p1", create)).not.toBe(first);
+    expect(sharedDraftSync("ada", "p2", create)).not.toBe(first);
+    forgetDraftSyncs();
+    expect(sharedDraftSync("ada", "p1", create)).not.toBe(first);
+    forgetDraftSyncs();
   });
 });

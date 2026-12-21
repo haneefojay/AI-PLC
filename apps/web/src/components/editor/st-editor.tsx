@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -129,6 +130,18 @@ export function StEditor({
   const [attempt, setAttempt] = useState(0);
   const [codeEditor, setEditor] = useState<CodeEditor | null>(null);
   const [diffCodeEditor, setDiffEditor] = useState<DiffCodeEditor | null>(null);
+  /** Bumped when the page is left: Next keeps it, hidden, and shows it again on return, but
+   * @monaco-editor/react has disposed its editor by then and would reuse it. A new key mounts a
+   * new one. */
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(
+    () => () => {
+      setEditor(null);
+      setDiffEditor(null);
+      setVisit((n) => n + 1);
+    },
+    [],
+  );
   /** Bumped when the editor switches model (another `path`), so decorations are reapplied. */
   const [modelVersion, setModelVersion] = useState(0);
   const { resolvedTheme } = useTheme();
@@ -340,6 +353,7 @@ export function StEditor({
   } else if (mode === "diff") {
     body = (
       <DiffView
+        key={visit}
         base={diffBase}
         value={value}
         themeName={themeName}
@@ -355,6 +369,7 @@ export function StEditor({
   } else {
     body = (
       <Editor
+        key={visit}
         value={value}
         path={path}
         language={ST_LANGUAGE_ID}

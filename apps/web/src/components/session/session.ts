@@ -4,6 +4,7 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useCallback, useEffect } from "react";
 
 import { meKey, meQuery, signOutRequest } from "@/lib/api/auth";
+import { forgetDraftSyncs } from "@/components/run/draft-registry";
 import { clearLocalCopies, purgeOldLocalCopies } from "@/lib/drafts/local-drafts";
 import { isProtectedPath, SIGN_IN_PATH, signInUrl } from "@/lib/session/routes";
 
@@ -39,11 +40,13 @@ export function handleUnauthorized(queryClient: QueryClient): void {
   if (handlingUnauthorized) return;
   const path = window.location.pathname;
   if (!isProtectedPath(path)) {
+    forgetDraftSyncs();
     clearClientState(queryClient);
     queryClient.setQueryData(meKey, null);
     return;
   }
   handlingUnauthorized = true;
+  forgetDraftSyncs();
   clearClientState(queryClient);
   void signOutRequest()
     .catch(() => {})
@@ -68,6 +71,7 @@ export function useSignOut() {
       // Offline or failed: the local state is cleared anyway; the session ends at its timeout.
     }
     handlingUnauthorized = true; // leaving: a late 401 must not redirect elsewhere
+    forgetDraftSyncs();
     clearClientState(queryClient);
     await clearLocalCopies(); // sign-out only: an expired session keeps them (auth.md §12.2)
     broadcastSession({ type: "signed-out" });
@@ -98,6 +102,7 @@ export function SessionEvents() {
           void queryClient.invalidateQueries({ queryKey: meKey });
           return;
         }
+        forgetDraftSyncs();
         clearClientState(queryClient);
         void clearLocalCopies(); // the tab that signed out asked first
         if (isProtectedPath(window.location.pathname)) {
