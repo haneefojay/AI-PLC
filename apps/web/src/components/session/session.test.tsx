@@ -29,6 +29,10 @@ function seedStorage() {
   localStorage.setItem("zoralogic-compile-when-paused", "true");
   localStorage.setItem("zoralogic-autosave", "false");
   localStorage.setItem(
+    "zoralogic-workspace-layout",
+    JSON.stringify({ version: 1, left: { size: 264, collapsed: true } }),
+  );
+  localStorage.setItem(
     "zoralogic-playground",
     JSON.stringify({ open: { kind: "scratch" }, scratch: { id: "s", source: "PROGRAM p" } }),
   );

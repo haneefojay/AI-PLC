@@ -859,6 +859,8 @@ B4 seed project; worker running locally.
 
 - Side-by-side comparison of two runs (candidate).
 - Draft history (candidate).
+- Program pane as a column of group icons at 1024 px (open, design spec §4). The pane collapses to
+  nothing instead, with a "Program" button in the run bar. Needs a decision: build it or drop it.
 
 ## Implementation notes (F4)
 
@@ -899,7 +901,6 @@ for the same user for 7 days.
 - A cancelled run listed faults as "covered" though no scenario ran. Only scenarios that ran count.
 - `signInAsSeedUser` (live test fixture) reused a session cookie that an organisation switch had
   replaced, so specs failed depending on their order.
-
 - **Text sizes were lost across the app.** `tailwind-merge` did not know the type scale and took
   `text-label-md` for a colour, so `cn()` kept only the last of a size and a colour. Most buttons
   and badges, table headers and tabs showed 13 px body text instead of the sizes in MASTER.md, and
@@ -908,6 +909,25 @@ for the same user for 7 days.
 - **Hydration mismatch in the header**, in production too. `GET /v1/me` could answer before a part
   of the page had hydrated, which then no longer matched the server's "loading". `useMe` now says
   "loading" until its part is hydrated. `e2e/hydration.spec.ts` checks eight pages.
+
+**Merged with the layout fix (21 Dec).** `WorkspaceLayout` is the one from
+`fix/workspace-layout-panels` (notes below), and the F4 screens sit on it:
+
+- The run bar is its `top` slot, so buttons there can open a collapsed pane (`WorkspacePaneOpener`).
+- F4's overlay sheet is kept where the three panes do not fit (about 1046 px and below). It replaces
+  folding the Program pane when Runs opens. Above that width Runs opens beside the editor.
+- `F6` lives in the layout (`workspace-focus.ts`) and is taken before the resize library sees it: the
+  library's own `F6` jumps between separators. The old handler also looked panes up in the whole
+  document, which holds a hidden copy of the page left before.
+- The read-only view now covers every width below 1024 px, not only phones.
+- The dock is 236 px, and 300 while a run is active or open.
+- Compile results are announced from outside the dock, whose content is inert while collapsed.
+- The workspace has its own shortcuts sheet; it used to show the playground's.
+- Found in the browser check and fixed: the run's outcome was cut off in the run bar at 1024 px, and
+  the editor toolbar and the dock's bar did not fit in a centre narrower than about 640 px.
+
+Checked in Chromium against the real API at 1440, 1280, 1200, 1100, 1024, 900 and 390 px; 1440,
+1024, 900 and 390 in light and dark.
 
 **Cross-side work** (recorded under B4): the draft table and endpoints, the full signal header in
 `scenario_started`, and a typed `202` body for `POST /v1/runs`.
@@ -922,6 +942,41 @@ share one draft. The new CI job `runs-browser` runs it (`AIPLC_RUN_WORKER=1`).
 isolation and replay: the live spec. Duplicate submission, limits, draft label and offline: the
 mocked spec. Safety rules appear locked and have no edit control. Limits, sandbox isolation and
 worker loss have no screen and stay covered by B4's suites.
+
+## Implementation notes (2026-12-21, workspace layout fix)
+
+Done on `fix/workspace-layout-panels`, branched from `feature/f4-run-workspace` at `ec722f7`, and
+since merged into the F4 branch; what the merge changed is in the F4 notes above. Asked for by the developer while F4 is paused: layout fixes only, no F4
+screen work. F4 builds its screens on top of this.
+
+- **`WorkspaceLayout` (`apps/web/src/components/shell/workspace-layout.tsx`)** now has the §3
+  shape: Program pane left, the centre column (editor over the evidence dock), Runs pane right
+  at full height. Slots: `left`, `centre`, `right`, `bottom`, and `narrow` (the read-only view
+  below 1024 px; without it a note says to open a larger screen). `labels` names the panes for
+  buttons and separators (defaults Program, Runs, Evidence; F5 passes `right: "Agent"`).
+- **Sizes** are design spec §4 in pixels (`WORKSPACE_PANE_SIZES` in `use-workspace-layout.ts`):
+  side panes keep their pixel width when the window changes, the centre takes the rest (minimum
+  480), the dock opens at 236 and stops at 60 % of the centre. The dock's open minimum is 120,
+  which the spec did not give.
+- **Collapse.** A `WorkspacePane` with `pane="left" | "right" | "bottom"` gets a collapse button
+  with its shortcut in the tooltip. `Ctrl Shift 1` / `2` / `3` toggle the left pane, the dock and
+  the right pane (Ctrl on macOS too, matched by key code, ignored inside dialogs; Monaco's
+  default keybindings use none of them). The dock collapses to its 33 px header bar, so put a
+  `WorkspacePane pane="bottom"` (or a 32 px header of the same shape) in the `bottom` slot.
+  `useWorkspacePanels()` gives `collapsed`, `toggle`, `collapse`, `expand`, `labels` and `ids`
+  for buttons elsewhere, such as the run bar's "Runs" button (§13.8).
+- **Narrow windows.** With nothing saved, the right pane starts collapsed below 1280 px. Below
+  1024 px the panes are hidden, not unmounted, if
+  they were shown before, so the editor keeps its state.
+- **Saved layout.** `localStorage` key `zoralogic-workspace-layout` (added to
+  `KEPT_LOCAL_STORAGE_KEYS`): sizes and collapsed state, version 1, values clamped to the limits on
+  read. User changes are saved; collapses the layout makes by itself are not.
+- **Not changed.** The playground keeps its own panes. Keyboard and pointer resizing are the
+  library's (`react-resizable-panels` 4.27).
+- **Tests.** `use-workspace-layout.test.ts` (sizes, saved layout, shortcuts) and
+  `workspace-layout.test.tsx` (sizes resolved by a small flex model in jsdom, collapse, focus,
+  saving, narrow windows, `F6`); in a real browser, `e2e/workspace.spec.ts`. The component workbench
+  (`/workbench`, "Workspace layout") shows the layout with sample panes.
 
 ---
 

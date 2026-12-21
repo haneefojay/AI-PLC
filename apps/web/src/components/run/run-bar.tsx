@@ -47,7 +47,9 @@ export interface RunBarProps {
   plantLocked: boolean;
   run: RunBarRun | null;
   action: RunAction;
-  /** Before the main action: the Runs pane toggle at tablet width. */
+  /** At the start: opens the Program pane while it is collapsed. */
+  start?: ReactNode;
+  /** Before the main action: opens the Runs pane while it is collapsed. */
   beforeAction?: ReactNode;
 }
 
@@ -59,6 +61,7 @@ export function RunBar({
   plantLocked,
   run,
   action,
+  start,
   beforeAction,
 }: RunBarProps) {
   return (
@@ -69,6 +72,7 @@ export function RunBar({
       data-slot="run-bar"
       className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-panel px-3"
     >
+      {start}
       <div className="flex shrink-0 items-center gap-2">
         <label htmlFor="run-plant" className="text-label-md text-fg-muted">
           Plant

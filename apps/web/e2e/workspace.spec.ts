@@ -196,10 +196,13 @@ async function typeAtStart(page: Page, text: string) {
   await page.keyboard.type(text);
 }
 
-/** Nothing is cut off sideways: not the page, the run bar or the editor toolbar. */
+/** Nothing is cut off sideways: not the page, the run bar, the editor toolbar or a pane's bar. */
 async function expectNoSidewaysOverflow(page: Page) {
   const over = await page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll('[role="toolbar"]')]
+    [
+      document.documentElement,
+      ...document.querySelectorAll('[role="toolbar"], [data-workspace-pane-header]'),
+    ]
       .filter((el) => el.scrollWidth > el.clientWidth + 1)
       .map((el) => el.getAttribute("aria-label") ?? el.tagName),
   );
@@ -394,7 +397,7 @@ test("a new project is ready to write in, and says what Run needs", async ({ pag
   await expect(page.getByText("No runs yet")).toBeVisible();
 });
 
-for (const width of [1440, 1024]) {
+for (const width of [1440, 1100, 1024]) {
   test(`nothing is cut off at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await mockWorkspace(page);
@@ -403,6 +406,17 @@ for (const width of [1440, 1024]) {
     await expect(page.getByText("Draft — requires engineer review")).toBeVisible();
     await expect(page.getByRole("button", { name: "Save version" })).toBeInViewport();
     await expectNoSidewaysOverflow(page);
+    // The outcome shows whole in the run bar, however narrow.
+    const outcome = page.getByRole("list", { name: "Run stages" }).getByText("Failed");
+    await expect(outcome).toBeInViewport({ ratio: 1 });
+    if (width < 1280) {
+      await page.getByRole("button", { name: "Runs", exact: true }).click();
+      await expect(page.getByRole("button", { name: /the Runs pane$/ })).toBeVisible();
+      await expectNoSidewaysOverflow(page);
+      await page.getByRole("button", { name: "Changes" }).click();
+      await expect(page.getByRole("combobox", { name: "Compare against" })).toBeVisible();
+      await expectNoSidewaysOverflow(page);
+    }
   });
 }
 
@@ -415,4 +429,159 @@ test("a phone gets the read-only report", async ({ page }) => {
   await expect(page.locator(".monaco-editor")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Run/ })).toHaveCount(0);
   await expectNoSidewaysOverflow(page);
+});
+
+// --- the panes (design spec §4, §7) ------------------------------------------------------------
+
+/** The region that holds focus, among the page's visible ones. */
+const focusedRegion = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.activeElement
+        ?.closest("[data-workspace-region]")
+        ?.getAttribute("data-workspace-region") ?? null,
+  );
+
+const paneWidth = async (page: Page, id: string) =>
+  Math.round((await page.locator(`#${id}:visible`).boundingBox())?.width ?? 0);
+
+test("F6 goes round the panes, from the code and from a separator too", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspace(page);
+  await open(page);
+  await editor(page).locator(".view-lines").click();
+  const order: (string | null)[] = [];
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press("F6");
+    order.push(await focusedRegion(page));
+  }
+  expect(order).toEqual(["bottom", "right", "top", "left", "editor"]);
+  // Back in the editor, focus is in the code again.
+  await page.keyboard.type("(* typed *)");
+  await expect(editor(page)).toContainText("(* typed *)");
+  await page.keyboard.press("Shift+F6");
+  expect(await focusedRegion(page)).toBe("left");
+
+  await page.getByRole("separator", { name: "Resize the Program pane" }).focus();
+  await page.keyboard.press("F6");
+  expect(await focusedRegion(page)).toBe("editor");
+  await page.getByRole("separator", { name: "Resize the Runs pane" }).focus();
+  await page.keyboard.press("Shift+F6");
+  expect(await focusedRegion(page)).toBe("bottom");
+});
+
+test("F6 still works after a run was opened and left", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspace(page);
+  await open(page);
+  await expect(editor(page).locator(".view-lines")).toBeVisible();
+  await page.getByRole("link", { name: /Failed/ }).click();
+  await expect(page.getByRole("heading", { name: "Verification report" })).toBeVisible();
+  const order: (string | null)[] = [];
+  await page.getByRole("separator", { name: "Resize the Runs pane" }).focus();
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press("F6");
+    order.push(await focusedRegion(page));
+  }
+  expect(order).toEqual(["right", "top", "left", "editor", "bottom"]);
+});
+
+test("Ctrl Shift 1, 2 and 3 fold the panes, and the layout is kept", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspace(page);
+  await open(page);
+  await editor(page).locator(".view-lines").click();
+  expect(await paneWidth(page, "workspace-left")).toBe(264);
+  expect(await paneWidth(page, "workspace-right")).toBe(384);
+  await page.keyboard.press("Control+Shift+Digit1");
+  await page.keyboard.press("Control+Shift+Digit2");
+  await page.keyboard.press("Control+Shift+Digit3");
+  await expect(page.getByRole("button", { name: "Expand the Evidence pane" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Program", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Runs", exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Expand the Evidence pane" })).toBeVisible();
+  // A tab of the folded dock opens it; the bar's button brings the pane back with focus in it.
+  await page.getByRole("tab", { name: "Run log" }).click();
+  await expect(page.getByRole("button", { name: "Collapse the Evidence pane" })).toBeVisible();
+  await page.getByRole("button", { name: "Program", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Collapse the Program pane" })).toBeFocused();
+  expect(await paneWidth(page, "workspace-left")).toBe(264);
+});
+
+test("a pane folded on a run's page is folded on return to the draft", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspace(page);
+  await open(page);
+  await expect(editor(page).locator(".view-lines")).toBeVisible();
+  await page.getByRole("link", { name: /Failed/ }).click();
+  await expect(page.getByRole("heading", { name: "Verification report" })).toBeVisible();
+  await page.keyboard.press("Control+Shift+Digit1");
+  await expect(page.getByRole("button", { name: "Program", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(editor(page).locator(".view-lines")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Program", exact: true })).toBeVisible();
+});
+
+test("Show in trace opens a folded dock", async ({ page }) => {
+  await mockWorkspace(page);
+  await open(page, `/runs/${failedRun.id}`);
+  await page.getByRole("button", { name: "Collapse the Evidence pane" }).click();
+  await page.getByRole("button", { name: "Show in trace" }).first().click();
+  await expect(page.getByRole("region", { name: "Plant" })).toContainText("at 2.00 s");
+  await expect(page.getByRole("button", { name: "Collapse the Evidence pane" })).toBeVisible();
+});
+
+test("at 1024 px the runs open as a sheet over the editor", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await mockWorkspace(page);
+  await open(page);
+  await expect(editor(page).locator(".view-lines")).toBeVisible();
+  const runs = page.getByRole("button", { name: "Runs", exact: true });
+  await runs.click();
+  const sheet = page.getByRole("dialog", { name: "Runs" });
+  await expect(sheet.getByText("History")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Collapse the Program pane" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(runs).toBeFocused();
+});
+
+test("a window made narrow is read-only, and keeps the editor for when it is wide again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await mockWorkspace(page);
+  await open(page);
+  await typeAtStart(page, "(* kept *) ");
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(page.getByText(/Open on a larger screen/)).toBeVisible();
+  await expect(editor(page)).toBeHidden();
+  await expect(runButton(page)).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
+  await expectNoSidewaysOverflow(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(editor(page)).toContainText("(* kept *)");
+  await editor(page).locator(".view-lines").click();
+  // The editor was never torn down: its undo history is there too.
+  await expect(async () => {
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editor(page)).not.toContainText("(* kept *)", { timeout: 100 });
+  }).toPass();
+  expect(await paneWidth(page, "workspace-right")).toBe(384);
+  expect(api.calls.runs).toHaveLength(0);
+});
+
+test("the shortcuts sheet lists the workspace's shortcuts", async ({ page }) => {
+  await mockWorkspace(page);
+  await open(page);
+  await expect(editor(page).locator(".view-lines")).toBeVisible();
+  await page.getByRole("heading", { name: "Program", exact: true }).click();
+  await page.keyboard.press("?");
+  const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  for (const action of ["the Program pane", "the evidence dock", "the Runs pane"]) {
+    await expect(sheet.getByRole("cell", { name: `Collapse or expand ${action}` })).toBeVisible();
+  }
+  await expect(sheet.getByRole("row", { name: /the evidence dock/ })).toContainText("CtrlShift2");
 });

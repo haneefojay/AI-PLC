@@ -82,6 +82,7 @@ import { ApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
 import { SymbolGallery, TracePlaybackSample } from "./plant-trace-samples";
+import { WorkspaceLayoutSample } from "./workspace-layout-sample";
 
 /* Wastewater reference plant I/O (ai-plc-ui §6). */
 const IO = [
@@ -599,6 +600,13 @@ export function Workbench() {
         description="Recorded stuck-switch trace: digital and analog rows, energised outputs, fault band, the dashed should-have-read line and a sample failure window, on one clock with the plant."
       >
         <TracePlaybackSample />
+      </Section>
+
+      <Section
+        title="Workspace layout"
+        description="Program, editor with the evidence dock under it, and runs: pixel sizes from design spec §4, collapse with the pane buttons or Ctrl Shift 1, 2 and 3, sizes saved in this browser. Below 1024 px the narrow view shows instead."
+      >
+        <WorkspaceLayoutSample />
       </Section>
 
       <Section title="Run log" description="Scroll area with monospace timestamps.">

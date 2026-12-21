@@ -4,6 +4,7 @@ import type { PlantDetail, RunReport } from "@aiplc/ts-contracts";
 import { LockIcon, OctagonXIcon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
+import { useWorkspacePanels, WorkspacePaneToggle } from "@/components/shell/workspace-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,11 +55,17 @@ export function EvidenceDock({ problemsTabRef, ...props }: EvidenceDockProps) {
   const failed = props.results
     ? [...props.results.values()].filter((r) => r.failedIn.length).length
     : 0;
+  const panels = useWorkspacePanels();
+  // Collapsed, only the bar shows: the content leaves the tab order, and a tab opens the dock.
+  const collapsed = panels?.collapsed.bottom ?? false;
   return (
     <Tabs
       value={props.tab}
-      onValueChange={(value) => props.onTabChange(value as DockTab)}
-      className="flex h-full min-h-0 flex-col gap-0 bg-panel"
+      onValueChange={(value) => {
+        props.onTabChange(value as DockTab);
+        panels?.expand("bottom");
+      }}
+      className="@container/dock flex h-full min-h-0 flex-col gap-0 bg-panel"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();
@@ -66,7 +73,10 @@ export function EvidenceDock({ problemsTabRef, ...props }: EvidenceDockProps) {
         }
       }}
     >
-      <div className="flex h-8 shrink-0 items-end gap-2 border-b border-border px-2">
+      <div
+        data-workspace-pane-header=""
+        className="flex h-8 shrink-0 items-end gap-2 border-b border-border px-2 @max-[620px]/dock:gap-1"
+      >
         <TabsList variant="line" aria-label="Evidence" className="h-8 border-b-0">
           <TabsTrigger
             value="assertions"
@@ -88,28 +98,33 @@ export function EvidenceDock({ problemsTabRef, ...props }: EvidenceDockProps) {
           </TabsTrigger>
           <TabsTrigger value="log">Run log</TabsTrigger>
         </TabsList>
-        {props.runLabel ? (
-          <div className="ml-auto flex h-8 items-center gap-2 text-body-sm text-fg-muted">
-            <span>{props.runLabel}</span>
-            {props.scenarioSelect}
-          </div>
-        ) : null}
+        <div className="ml-auto flex h-8 min-w-0 items-center gap-2 text-body-sm text-fg-muted">
+          {props.runLabel ? (
+            <>
+              {/* With little room the scenario matters more than the run: the run bar shows that. */}
+              <span className="truncate @max-[620px]/dock:sr-only">{props.runLabel}</span>
+              {props.scenarioSelect}
+            </>
+          ) : null}
+          <WorkspacePaneToggle pane="bottom" />
+        </div>
       </div>
-      <TabsContent value="assertions" className="min-h-0 overflow-hidden">
+      <TabsContent value="assertions" inert={collapsed} className="min-h-0 overflow-hidden">
         <AssertionsTab {...props} />
       </TabsContent>
-      <TabsContent value="trace" className="min-h-0 overflow-hidden">
+      <TabsContent value="trace" inert={collapsed} className="min-h-0 overflow-hidden">
         {props.trace}
       </TabsContent>
-      {/* Problems stays mounted so its live region keeps announcing results. */}
+      {/* Problems stays mounted: it keeps its scroll position and selected row. */}
       <TabsContent
         value="problems"
         forceMount
+        inert={collapsed}
         className="min-h-0 overflow-auto data-[state=inactive]:hidden"
       >
         {props.problems}
       </TabsContent>
-      <TabsContent value="log" className="min-h-0 overflow-hidden">
+      <TabsContent value="log" inert={collapsed} className="min-h-0 overflow-hidden">
         {props.log}
       </TabsContent>
     </Tabs>

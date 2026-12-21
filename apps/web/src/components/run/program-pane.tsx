@@ -20,6 +20,7 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ErrorState } from "@/components/domain/error-state";
 import { TagChip } from "@/components/domain/tag-chip";
 import { Button } from "@/components/ui/button";
+import { WorkspacePaneToggle } from "@/components/shell/workspace-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime, relativeTime, useNowMinute } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -68,6 +69,9 @@ export function ProgramPane(props: ProgramPaneProps) {
         <h2 id="program-pane-title" className="text-title-sm">
           Program
         </h2>
+        <div className="ml-auto flex">
+          <WorkspacePaneToggle pane="left" />
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <Group title="Programs" icon={FileCode2Icon} count={props.versions.items.length || null}>

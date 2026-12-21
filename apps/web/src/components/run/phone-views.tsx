@@ -1,7 +1,7 @@
 "use client";
 
-import type { Project } from "@aiplc/ts-contracts";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import type { Project, Run, RunReport } from "@aiplc/ts-contracts";
+import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { MonitorIcon } from "lucide-react";
 import Link from "next/link";
 
@@ -42,101 +42,131 @@ function LargerScreenNote() {
   );
 }
 
-/** `/projects/[id]` on a phone: the project's name and its run history (design spec §13.9). */
+type Names = ReturnType<typeof useNames>;
+
+/** A project in a window too narrow for the workspace: its name and run history (§13.9). */
+export function NarrowProject({ project, plantName, versionOf }: { project: Project } & Names) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+      <h1 className="px-3 pt-3 pb-1 text-headline-md">{project.name}</h1>
+      <LargerScreenNote />
+      <RunsPane
+        projectId={project.id}
+        current={null}
+        live={EMPTY_LIVE_RUN}
+        scenarios={[]}
+        programId={null}
+        versionOf={versionOf}
+        plantName={plantName}
+        usage={undefined}
+      />
+    </div>
+  );
+}
+
+export interface NarrowRunProps extends Names {
+  project: Project;
+  /** The run with its live events merged; null while it loads. */
+  run: Run | null;
+  error: Error | null;
+  onRetry: () => void;
+  report: Pick<UseQueryResult<RunReport>, "data" | "isError" | "error" | "refetch">;
+}
+
+/** A run in a window too narrow for the workspace: read-only, one column (§13.9). */
+export function NarrowRun({ project, run, report, ...props }: NarrowRunProps) {
+  const terminal = run ? isTerminal(run.status) : false;
+  const version = run ? props.versionOf(run.program_id) : undefined;
+  const runLabel = `Run of ${version ? `v${version}` : "the program"}`;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+      {props.error ? (
+        <div className="p-3">
+          <ErrorState title="Could not load the run" error={props.error} onRetry={props.onRetry} />
+        </div>
+      ) : !run ? (
+        <div className="flex flex-col gap-2 p-3" aria-busy="true" aria-label="Loading the run">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : (
+        <>
+          <header className="flex flex-col gap-1 border-b border-border px-3 py-3">
+            <h1 className="flex items-center gap-2 text-headline-md">
+              {runLabel}
+              {terminal ? (
+                <OutcomeBadge status={run.status} failureCategory={run.failure_category} />
+              ) : null}
+            </h1>
+            <p className="text-body-sm text-fg-muted">
+              {props.plantName(run.plant_id)} · started {formatDateTime(run.created_at)}
+              {run.finished_at ? ` · finished ${formatDateTime(run.finished_at)}` : ""}
+            </p>
+          </header>
+          <LargerScreenNote />
+          <div className="border-b border-border px-3 py-3">
+            <StageTimeline run={run} vertical />
+          </div>
+          {report.data ? (
+            <VerificationReport report={report.data} timeLimitSeconds={run.time_limit_seconds} />
+          ) : terminal && report.isError ? (
+            <div className="p-3">
+              <ErrorState
+                title="Could not load the report"
+                error={report.error}
+                onRetry={() => void report.refetch()}
+              />
+            </div>
+          ) : (
+            <p className="p-3 text-body-md text-fg-muted">
+              The report is written when the run finishes.
+            </p>
+          )}
+          <p className="px-3 pb-4">
+            <Link
+              href={`/projects/${project.id}`}
+              className="text-body-md text-primary underline-offset-2 hover:underline"
+            >
+              Back to the project
+            </Link>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** `/projects/[id]` opened in a narrow window or on a phone. */
 export function PhoneProject({ project }: { project: Project }) {
-  const { plantName, versionOf } = useNames(project.id);
+  const names = useNames(project.id);
   return (
     <AppShell breadcrumb={<Crumbs project={project} runLabel={null} />}>
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-        <h1 className="px-3 pt-3 pb-1 text-headline-md">{project.name}</h1>
-        <LargerScreenNote />
-        <RunsPane
-          projectId={project.id}
-          current={null}
-          live={EMPTY_LIVE_RUN}
-          scenarios={[]}
-          programId={null}
-          versionOf={versionOf}
-          plantName={plantName}
-          usage={undefined}
-        />
-      </div>
+      <NarrowProject project={project} {...names} />
     </AppShell>
   );
 }
 
-/** `/projects/[id]/runs/[run]` on a phone: read-only, one column (design spec §13.9). */
+/** `/projects/[id]/runs/[run]` opened in a narrow window or on a phone. */
 export function PhoneRun({ project, runId }: { project: Project; runId: string }) {
-  const { plantName, versionOf } = useNames(project.id);
+  const names = useNames(project.id);
   const runQ = useQuery(runQuery(runId));
   const stored = runQ.data ?? null;
   const terminal = stored ? isTerminal(stored.status) : false;
   const events = useRunEvents(stored, { enabled: !!stored && !terminal });
   const run = stored ? mergeLive(stored, events.live) : null;
   const reportQ = useQuery({ ...reportQuery(runId), enabled: !!stored && terminal });
-  const version = run ? versionOf(run.program_id) : undefined;
-  const runLabel = run ? `Run of ${version ? `v${version}` : "the program"}` : null;
-
+  const version = run ? names.versionOf(run.program_id) : undefined;
+  const runLabel = run ? `Run of ${version ? `v${version}` : "the program"}` : "Run";
   return (
-    <AppShell breadcrumb={<Crumbs project={project} runLabel={runLabel ?? "Run"} />}>
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-        {runQ.isError ? (
-          <div className="p-3">
-            <ErrorState
-              title="Could not load the run"
-              error={runQ.error}
-              onRetry={() => void runQ.refetch()}
-            />
-          </div>
-        ) : !run ? (
-          <div className="flex flex-col gap-2 p-3" aria-busy="true" aria-label="Loading the run">
-            <Skeleton className="h-6 w-48" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        ) : (
-          <>
-            <header className="flex flex-col gap-1 border-b border-border px-3 py-3">
-              <h1 className="flex items-center gap-2 text-headline-md">
-                {runLabel}
-                {terminal ? (
-                  <OutcomeBadge status={run.status} failureCategory={run.failure_category} />
-                ) : null}
-              </h1>
-              <p className="text-body-sm text-fg-muted">
-                {plantName(run.plant_id)} · started {formatDateTime(run.created_at)}
-                {run.finished_at ? ` · finished ${formatDateTime(run.finished_at)}` : ""}
-              </p>
-            </header>
-            <LargerScreenNote />
-            <div className="border-b border-border px-3 py-3">
-              <StageTimeline run={run} vertical />
-            </div>
-            {reportQ.data ? (
-              <VerificationReport report={reportQ.data} timeLimitSeconds={run.time_limit_seconds} />
-            ) : terminal && reportQ.isError ? (
-              <div className="p-3">
-                <ErrorState
-                  title="Could not load the report"
-                  error={reportQ.error}
-                  onRetry={() => void reportQ.refetch()}
-                />
-              </div>
-            ) : (
-              <p className="p-3 text-body-md text-fg-muted">
-                The report is written when the run finishes.
-              </p>
-            )}
-            <p className="px-3 pb-4">
-              <Link
-                href={`/projects/${project.id}`}
-                className="text-body-md text-primary underline-offset-2 hover:underline"
-              >
-                Back to the project
-              </Link>
-            </p>
-          </>
-        )}
-      </div>
+    <AppShell breadcrumb={<Crumbs project={project} runLabel={runLabel} />}>
+      <NarrowRun
+        project={project}
+        run={run}
+        error={runQ.error}
+        onRetry={() => void runQ.refetch()}
+        report={reportQ}
+        {...names}
+      />
     </AppShell>
   );
 }

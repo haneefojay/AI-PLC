@@ -99,129 +99,141 @@ export interface WorkspaceToolbarProps {
   onShowShortcuts: () => void;
 }
 
-/** The workspace editor toolbar, 36 px (design spec §13.4). */
+/**
+ * The workspace editor toolbar, 36 px (design spec §13.4). With both side panes open in a small
+ * window the editor can be as narrow as 480 px: the toolbar then takes a second row.
+ */
 export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
   const { view, onViewChange, readOnly } = props;
   return (
     <div
       role="toolbar"
       aria-label="Editor"
-      className="@container/toolbar flex h-9 shrink-0 items-center gap-2 border-b border-border bg-panel px-2"
+      className="@container/toolbar shrink-0 border-b border-border bg-panel"
     >
-      <span
-        title={props.fileName}
-        className="min-w-12 shrink truncate font-mono text-code-md text-fg"
-      >
-        {props.fileName}
-      </span>
-      {props.edited ? (
-        <span className="shrink-0 text-body-sm text-fg-muted @max-[720px]/toolbar:hidden">
-          edited
-        </span>
-      ) : null}
-      {readOnly ? (
-        <Badge variant="outline">
-          <LockIcon aria-hidden="true" />
-          Read-only
-        </Badge>
-      ) : null}
       <div
-        role="group"
-        aria-label="View"
-        className="flex shrink-0 items-center rounded-sm border border-border bg-sunken p-0.5"
+        className={cn(
+          "flex min-h-9 items-center gap-2 px-2",
+          view === "diff"
+            ? "@max-[750px]/toolbar:flex-wrap @max-[750px]/toolbar:gap-y-1 @max-[750px]/toolbar:py-1"
+            : "@max-[640px]/toolbar:flex-wrap @max-[640px]/toolbar:gap-y-1 @max-[640px]/toolbar:py-1",
+        )}
       >
-        {(
-          [
-            ["edit", "ST"],
-            ["diff", "Changes"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={view === value}
-            aria-keyshortcuts={value === "edit" ? "Alt+Shift+1" : "Alt+Shift+2"}
-            onClick={() => onViewChange(value)}
-            className={cn(
-              "h-6 rounded-sm border border-transparent px-2 text-label-md text-fg-muted hover:text-fg",
-              view === value && "border-border bg-panel text-fg",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {view === "diff" && props.versions.length ? (
-        <Select value={props.diffAgainst ?? ""} onValueChange={props.onDiffAgainstChange}>
-          <SelectTrigger size="sm" aria-label="Compare against" className="h-6 shrink-0">
-            <SelectValue placeholder="against…" />
-          </SelectTrigger>
-          <SelectContent>
-            {props.versions.map((v) => (
-              <SelectItem key={v.id} value={v.id}>
-                against v{v.version}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : null}
-      <DraftLabel className="shrink-0" />
-      {/* When the editor is narrow the buttons lose their words first, then the compile badge
+        <span
+          title={props.fileName}
+          className="max-w-60 min-w-12 shrink truncate @max-[640px]/toolbar:max-w-28 font-mono text-code-md text-fg"
+        >
+          {props.fileName}
+        </span>
+        {props.edited ? (
+          <span className="shrink-0 text-body-sm text-fg-muted @max-[720px]/toolbar:hidden">
+            edited
+          </span>
+        ) : null}
+        {readOnly ? (
+          <Badge variant="outline">
+            <LockIcon aria-hidden="true" />
+            Read-only
+          </Badge>
+        ) : null}
+        <div
+          role="group"
+          aria-label="View"
+          className="flex shrink-0 items-center rounded-sm border border-border bg-sunken p-0.5"
+        >
+          {(
+            [
+              ["edit", "ST"],
+              ["diff", "Changes"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view === value}
+              aria-keyshortcuts={value === "edit" ? "Alt+Shift+1" : "Alt+Shift+2"}
+              onClick={() => onViewChange(value)}
+              className={cn(
+                "h-6 rounded-sm border border-transparent px-2 text-label-md text-fg-muted hover:text-fg",
+                view === value && "border-border bg-panel text-fg",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {view === "diff" && props.versions.length ? (
+          <Select value={props.diffAgainst ?? ""} onValueChange={props.onDiffAgainstChange}>
+            <SelectTrigger size="sm" aria-label="Compare against" className="h-6 shrink-0">
+              <SelectValue placeholder="against…" />
+            </SelectTrigger>
+            <SelectContent>
+              {props.versions.map((v) => (
+                <SelectItem key={v.id} value={v.id}>
+                  against v{v.version}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+        <DraftLabel className="shrink-0" />
+        {/* When the editor is narrow the buttons lose their words first, then the compile badge
           drops out whole (the status bar shows the same state), then the file name is cut. The
           draft label, the sync state and the menu always stay (design spec §13.4). */}
-      <span className="max-w-72 min-w-24 shrink-0 truncate" title={props.sync.label}>
-        {props.onSyncClick ? (
-          <button type="button" onClick={props.onSyncClick} className="rounded-sm">
-            <StatusBadge tone={props.sync.tone} label={props.sync.label} busy={props.sync.busy} />
-          </button>
-        ) : (
-          <span role="status">
-            <StatusBadge tone={props.sync.tone} label={props.sync.label} busy={props.sync.busy} />
-          </span>
-        )}
-      </span>
-      <div className="flex h-6 min-w-0 flex-1 flex-wrap items-center overflow-hidden">
-        {/* A zero-width first item: a badge that does not fit wraps to the hidden second line. */}
-        <span aria-hidden="true" className="h-6 w-px" />
-        {props.compileBadge ? (
-          <StatusBadge
-            tone={props.compileBadge.tone}
-            label={props.compileBadge.label}
-            busy={props.compileBadge.busy}
-            className="shrink-0"
-          />
-        ) : null}
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {readOnly ? null : (
-          <>
-            <SaveVersion {...props} />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span tabIndex={props.canCompile ? -1 : 0} className="inline-flex rounded-sm">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={props.onCompile}
-                    disabled={!props.canCompile}
-                    aria-keyshortcuts="Control+B F7"
-                  >
-                    {props.compiling ? (
-                      <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
-                    ) : (
-                      <PlayIcon aria-hidden="true" />
-                    )}
-                    <span className="@max-[880px]/toolbar:sr-only">
-                      {props.compiling ? "Compiling" : "Compile"}
-                    </span>
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Check that it compiles (Ctrl B or F7)</TooltipContent>
-            </Tooltip>
-          </>
-        )}
-        <MoreMenu {...props} />
+        <span className="max-w-72 min-w-24 shrink truncate" title={props.sync.label}>
+          {props.onSyncClick ? (
+            <button type="button" onClick={props.onSyncClick} className="rounded-sm">
+              <StatusBadge tone={props.sync.tone} label={props.sync.label} busy={props.sync.busy} />
+            </button>
+          ) : (
+            <span role="status">
+              <StatusBadge tone={props.sync.tone} label={props.sync.label} busy={props.sync.busy} />
+            </span>
+          )}
+        </span>
+        <div className="flex h-6 min-w-0 flex-1 flex-wrap items-center overflow-hidden">
+          {/* A zero-width first item: a badge that does not fit wraps to the hidden second line. */}
+          <span aria-hidden="true" className="h-6 w-px" />
+          {props.compileBadge ? (
+            <StatusBadge
+              tone={props.compileBadge.tone}
+              label={props.compileBadge.label}
+              busy={props.compileBadge.busy}
+              className="shrink-0"
+            />
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {readOnly ? null : (
+            <>
+              <SaveVersion {...props} />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={props.canCompile ? -1 : 0} className="inline-flex rounded-sm">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={props.onCompile}
+                      disabled={!props.canCompile}
+                      aria-keyshortcuts="Control+B F7"
+                    >
+                      {props.compiling ? (
+                        <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+                      ) : (
+                        <PlayIcon aria-hidden="true" />
+                      )}
+                      <span className="@max-[880px]/toolbar:sr-only">
+                        {props.compiling ? "Compiling" : "Compile"}
+                      </span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Check that it compiles (Ctrl B or F7)</TooltipContent>
+              </Tooltip>
+            </>
+          )}
+          <MoreMenu {...props} />
+        </div>
       </div>
     </div>
   );

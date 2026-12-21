@@ -14,7 +14,6 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
-import { usePanelRef } from "react-resizable-panels";
 import { toast } from "sonner";
 
 import {
@@ -25,7 +24,7 @@ import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
 import { countDiagnostics } from "@/components/editor/diagnostics";
 import { formatKiB } from "@/components/editor/format";
-import { ProblemsList } from "@/components/editor/problems-list";
+import { CompileAnnouncement, ProblemsList } from "@/components/editor/problems-list";
 import {
   EditorSkeleton,
   StEditor,
@@ -35,12 +34,17 @@ import {
 import { useCompile } from "@/components/editor/use-compile";
 import { statusBarCompile, toolbarBadge } from "@/components/playground/compile-summary";
 import { readProgramFile } from "@/components/playground/open-file";
-import { ShortcutsDialog } from "@/components/playground/shortcuts-dialog";
+import { ShortcutsDialog, WORKSPACE_SHORTCUTS } from "@/components/playground/shortcuts-dialog";
 import { ProjectNotFound } from "@/components/projects/project-not-found";
 import { useMe } from "@/components/session/session";
 import { AppShell } from "@/components/shell/app-shell";
 import { StatusBar, StatusBarItem } from "@/components/shell/status-bar";
-import { WorkspaceLayout } from "@/components/shell/workspace-layout";
+import { WORKSPACE_WIDE_ENOUGH_QUERY } from "@/components/shell/use-workspace-layout";
+import {
+  WorkspaceLayout,
+  WorkspacePaneOpener,
+  type WorkspacePanels,
+} from "@/components/shell/workspace-layout";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -88,7 +92,7 @@ import { DraftConflictDialog } from "./draft-conflict-dialog";
 import { EvidenceDock, type DockTab } from "./evidence-dock";
 import { EMPTY_LIVE_RUN } from "./live-run";
 import { shortSha } from "./outcome";
-import { PhoneProject, PhoneRun } from "./phone-views";
+import { NarrowProject, NarrowRun, PhoneProject, PhoneRun } from "./phone-views";
 import { ProgramPane } from "./program-pane";
 import { RunBar, type RunAction } from "./run-bar";
 import { RunLog } from "./run-log";
@@ -107,8 +111,6 @@ import { useRunControl } from "./use-run-control";
 import { useRunEvents } from "./use-run-events";
 import { VerificationReport, type TraceTarget } from "./verification-report";
 import { syncBadge, WorkspaceToolbar, type EditorView } from "./workspace-toolbar";
-
-const PHONE = "(max-width: 767px)";
 
 function isNotFound(error: unknown): boolean {
   return isApiError(error) && (error.code === "not_found" || error.code === "validation_error");
@@ -137,8 +139,12 @@ export function ProjectWorkspace({
 }) {
   const query = useQuery(projectQuery(projectId));
   const me = useMe().data;
-  const phone = useMediaQuery(PHONE);
+  const wide = useMediaQuery(WORKSPACE_WIDE_ENOUGH_QUERY);
   const project = query.data;
+  // Below 1024 px a read-only view. Once the workspace was shown it stays mounted and shows that
+  // view itself, so the editor keeps its state when the window is made narrow and wide again.
+  const [workspaceShown, setWorkspaceShown] = useState(false);
+  if (wide && project && me && !workspaceShown) setWorkspaceShown(true);
 
   if (query.isError && !project) {
     return (
@@ -174,7 +180,7 @@ export function ProjectWorkspace({
       </AppShell>
     );
   }
-  if (phone) {
+  if (!wide && !workspaceShown) {
     return runId ? (
       <PhoneRun project={project} runId={runId} />
     ) : (
@@ -327,14 +333,13 @@ function Workspace({
   const problemsRef = useRef<HTMLDivElement>(null);
   const problemsTabRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const leftPanelRef = usePanelRef();
-  const dockPanelRef = usePanelRef();
+  const panelsRef = useRef<WorkspacePanels>(null);
+  const wide = useMediaQuery(WORKSPACE_WIDE_ENOUGH_QUERY);
   const [cursorAt, setCursorAt] = useState<CursorPosition | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [replaceWith, setReplaceWith] = useState<ProgramVersionSummary | null>(null);
   const [savingVersion, setSavingVersion] = useState(false);
-  const [rightOpen, setRightOpen] = useState(false);
   const [recoveryCompare, setRecoveryCompare] = useState(false);
   const [conflictOpen, setConflictOpen] = useState(false);
   const conflict = snap.sync.kind === "conflict" ? snap.sync : null;
@@ -385,7 +390,7 @@ function Workspace({
     setScenarioChoice({ run: run?.id ?? null, id: target.scenario });
     setSeek((prev) => ({ ms: target.startMs, nonce: (prev?.nonce ?? 0) + 1 }));
     setDockTab("trace");
-    if (dockPanelRef.current?.isCollapsed()) dockPanelRef.current.expand();
+    panelsRef.current?.expand("bottom");
   };
 
   let traceSource: TraceSource;
@@ -499,13 +504,14 @@ function Workspace({
 
   const focusProblems = () => {
     setDockTab("problems");
+    panelsRef.current?.expand("bottom");
     requestAnimationFrame(() => (problemsRef.current ?? problemsTabRef.current)?.focus());
   };
 
   // --- keyboard (design spec §13.12) --------------------------------------------------------------
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || !wide) return; // the narrow view is read-only
     const inEditor = event.target instanceof Element && event.target.closest(".monaco-editor");
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.shiftKey && event.key === "Enter" && !inEditor) {
@@ -534,9 +540,6 @@ function Workspace({
       const first = event.code === "Digit1";
       if (runId) setCentreTab(first ? "report" : "program");
       else setView(first ? "edit" : "diff");
-    } else if (event.key === "F6") {
-      event.preventDefault();
-      cyclePanes(event.shiftKey ? -1 : 1);
     } else if (
       event.key === "?" &&
       !mod &&
@@ -567,7 +570,11 @@ function Workspace({
   const scenarioSelect =
     run && runMatchesPlant && scenarioIds.length ? (
       <Select value={scenario ?? ""} onValueChange={(id) => setScenarioChoice({ run: run.id, id })}>
-        <SelectTrigger size="sm" aria-label="Scenario" className="h-6 font-mono text-code-sm">
+        <SelectTrigger
+          size="sm"
+          aria-label="Scenario"
+          className="h-6 min-w-0 shrink font-mono text-code-sm"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -606,6 +613,7 @@ function Workspace({
         onSelectProblem={(d) => editorRef.current?.revealPosition(d.line ?? null, d.column)}
         onRetry={compile.compile}
         listRef={problemsRef}
+        announce={false}
       />
     );
 
@@ -615,34 +623,32 @@ function Workspace({
     : undefined;
 
   const left = (
-    <div data-pane="program" className="h-full" tabIndex={-1}>
-      <ProgramPane
-        versions={{
-          items: versions,
-          pending: programs.isPending,
-          error: programs.error,
-          hasMore: programs.hasNextPage,
-          loadingMore: programs.isFetchingNextPage,
-          onLoadMore: () => void programs.fetchNextPage(),
-          onRetry: () => void programs.refetch(),
-        }}
-        openVersionId={runId ? (storedRun?.program_id ?? null) : viewingId}
-        draftBaseId={snap.baseProgramId}
-        onSelectVersion={openVersion}
-        plant={plantId ? plant : null}
-        plantError={plantQ.error}
-        results={results}
-        live={active}
-        scenariosTotal={scenariosTotal}
-        onSelectAssertion={(id) => {
-          setSelectedAssertion(id);
-          setDockTab("assertions");
-          if (dockPanelRef.current?.isCollapsed()) dockPanelRef.current.expand();
-        }}
-        valueAt={valueAt}
-        faulted={traceCursor.faulted}
-      />
-    </div>
+    <ProgramPane
+      versions={{
+        items: versions,
+        pending: programs.isPending,
+        error: programs.error,
+        hasMore: programs.hasNextPage,
+        loadingMore: programs.isFetchingNextPage,
+        onLoadMore: () => void programs.fetchNextPage(),
+        onRetry: () => void programs.refetch(),
+      }}
+      openVersionId={runId ? (storedRun?.program_id ?? null) : viewingId}
+      draftBaseId={snap.baseProgramId}
+      onSelectVersion={openVersion}
+      plant={plantId ? plant : null}
+      plantError={plantQ.error}
+      results={results}
+      live={active}
+      scenariosTotal={scenariosTotal}
+      onSelectAssertion={(id) => {
+        setSelectedAssertion(id);
+        setDockTab("assertions");
+        panelsRef.current?.expand("bottom");
+      }}
+      valueAt={valueAt}
+      faulted={traceCursor.faulted}
+    />
   );
 
   const editorBanner = archived ? (
@@ -936,19 +942,17 @@ function Workspace({
   );
 
   const right = (
-    <div data-pane="runs" className="h-full" tabIndex={-1}>
-      <RunsPane
-        projectId={projectId}
-        current={active ? run : null}
-        live={active ? events.live : EMPTY_LIVE_RUN}
-        scenarios={plant?.definition.scenarios ?? []}
-        selectedRunId={runId}
-        programId={snap.baseProgramId}
-        versionOf={versionOf}
-        plantName={plantName}
-        usage={usage.data}
-      />
-    </div>
+    <RunsPane
+      projectId={projectId}
+      current={active ? run : null}
+      live={active ? events.live : EMPTY_LIVE_RUN}
+      scenarios={plant?.definition.scenarios ?? []}
+      selectedRunId={runId}
+      programId={snap.baseProgramId}
+      versionOf={versionOf}
+      plantName={plantName}
+      usage={usage.data}
+    />
   );
 
   const liveStatus: ConnectionStatus | null = !active
@@ -1042,66 +1046,63 @@ function Workspace({
   return (
     <AppShell
       breadcrumb={<Crumbs project={project} runLabel={runId ? runLabel : null} />}
-      statusBar={statusBar}
+      statusBar={wide ? statusBar : undefined}
     >
-      <h1 className="sr-only">
-        {project.name}
-        {runId && runLabel ? `: ${runLabel}` : ""}
-      </h1>
+      {wide ? (
+        <h1 className="sr-only">
+          {project.name}
+          {runId && runLabel ? `: ${runLabel}` : ""}
+        </h1>
+      ) : null}
       <div aria-live="polite" className="sr-only">
         {polite}
       </div>
       <div aria-live="assertive" className="sr-only">
         {assertive}
       </div>
-      <div data-pane="run-bar" tabIndex={-1}>
-        <RunBar
-          plants={plants.data?.items ?? null}
-          plantId={plantId}
-          onPlantChange={
-            runId
-              ? undefined
-              : (id) => {
-                  setChosenPlant(id);
-                  writePlant(projectId, id);
-                  control.clearRefused();
-                }
-          }
-          plantLocked={active || !!runId || archived}
-          run={runMatchesPlant || runId ? run : null}
-          action={action}
-          beforeAction={
-            <Button
-              variant="outline"
-              size="sm"
-              className="min-[1200px]:hidden"
-              aria-expanded={rightOpen}
-              onClick={() => setRightOpen(!rightOpen)}
-            >
-              <HistoryIcon aria-hidden="true" />
-              Runs
-            </Button>
-          }
-        />
-      </div>
+      <CompileAnnouncement outcome={compile.outcome} />
       <WorkspaceLayout
+        panelsRef={panelsRef}
+        verifying={active || runId !== null}
+        top={
+          <RunBar
+            plants={plants.data?.items ?? null}
+            plantId={plantId}
+            onPlantChange={
+              runId
+                ? undefined
+                : (id) => {
+                    setChosenPlant(id);
+                    writePlant(projectId, id);
+                    control.clearRefused();
+                  }
+            }
+            plantLocked={active || !!runId || archived}
+            run={runMatchesPlant || runId ? run : null}
+            action={action}
+            start={<WorkspacePaneOpener pane="left" />}
+            beforeAction={<WorkspacePaneOpener pane="right" icon={HistoryIcon} />}
+          />
+        }
         left={left}
-        centre={
-          <div data-pane="editor" className="h-full" tabIndex={-1}>
-            {centre}
-          </div>
-        }
-        dock={
-          <div data-pane="dock" className="h-full" tabIndex={-1}>
-            {dock}
-          </div>
-        }
+        centre={centre}
+        bottom={dock}
         right={right}
-        rightTitle="Runs"
-        rightOpen={rightOpen}
-        onRightOpenChange={setRightOpen}
-        leftPanelRef={leftPanelRef}
-        dockPanelRef={dockPanelRef}
+        narrow={
+          runId ? (
+            <NarrowRun
+              project={project}
+              run={storedRun ? run : null}
+              error={runQ.error}
+              onRetry={() => void runQ.refetch()}
+              report={reportQ}
+              plantName={plantName}
+              versionOf={versionOf}
+            />
+          ) : (
+            <NarrowProject project={project} plantName={plantName} versionOf={versionOf} />
+          )
+        }
       />
 
       <input
@@ -1123,7 +1124,12 @@ function Workspace({
           draft.sync.setSource(opened.source);
         }}
       />
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        shortcuts={WORKSPACE_SHORTCUTS}
+        place="workspace"
+      />
       <DraftConflictDialog
         open={conflictOpen && conflict !== null}
         theirs={conflict?.theirs ?? null}
@@ -1282,20 +1288,4 @@ export function fileStem(name: string): string {
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "") || "program"
   );
-}
-
-/** F6 / Shift F6: run bar → program pane → editor → dock → runs pane (design spec §13.12). */
-function cyclePanes(step: 1 | -1) {
-  const order = ["run-bar", "program", "editor", "dock", "runs"];
-  const panes = order
-    .map((name) => document.querySelector<HTMLElement>(`[data-pane="${name}"]`))
-    .filter((el): el is HTMLElement => el !== null && el.offsetParent !== null);
-  if (!panes.length) return;
-  const at = panes.findIndex((p) => p.contains(document.activeElement));
-  const next = panes[(at + step + panes.length) % panes.length];
-  const target =
-    next.querySelector<HTMLElement>(
-      '[aria-current="true"], [tabindex="0"], button:not([disabled]), textarea, a[href], input:not([type=hidden])',
-    ) ?? next;
-  target.focus();
 }

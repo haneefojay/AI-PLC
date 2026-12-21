@@ -15,6 +15,7 @@ import { useState } from "react";
 
 import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
+import { WorkspacePaneToggle } from "@/components/shell/workspace-layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isTerminal, runListQuery } from "@/lib/api/runs";
@@ -70,18 +71,21 @@ export function RunsPane(props: RunsPaneProps) {
         <h2 id="runs-pane-title" className="text-title-sm">
           Runs
         </h2>
-        {runs ? (
-          <span
-            className={cn(
-              "ml-auto flex items-center gap-1 text-body-sm",
-              none ? "text-warning-text" : "text-fg-muted",
-            )}
-          >
-            {none ? <TriangleAlertIcon aria-hidden="true" className="size-3.5" /> : null}
-            {runs.used_today} of {runs.daily_limit} today
-            {none ? ` · next at ${formatTime(runs.resets_at)}` : ""}
-          </span>
-        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          {runs ? (
+            <span
+              className={cn(
+                "flex items-center gap-1 text-body-sm",
+                none ? "text-warning-text" : "text-fg-muted",
+              )}
+            >
+              {none ? <TriangleAlertIcon aria-hidden="true" className="size-3.5" /> : null}
+              {runs.used_today} of {runs.daily_limit} today
+              {none ? ` · next at ${formatTime(runs.resets_at)}` : ""}
+            </span>
+          ) : null}
+          <WorkspacePaneToggle pane="right" />
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {props.current ? <CurrentRun {...props} current={props.current} /> : null}

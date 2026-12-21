@@ -114,6 +114,38 @@ panes from F0 (`WorkspaceLayout`).
 bar), and the spec pane collapses to its tree icons. Phone: read-only run status, reports and
 approval history only (`ai-plc-ui` §2).
 
+**Built in `WorkspaceLayout` (21 Dec 2026).** The F0 layout frame now follows this table, in the
+§3 shape (the dock under the centre column only, the right pane at full height):
+
+- **Pixel sizes.** The side panes open at the 1440 or ≤ 1360 width, keep their width in pixels
+  when the window grows or shrinks, and stop at their minimum and maximum; the centre takes the
+  rest and never goes below 480. The dock opens at 236, stops at 60 % of the centre column, and
+  has an open minimum of 120 (not in the table above; it keeps a few rows visible). It grows to
+  300 when a run starts and opens at 300 on a run's page, unless the engineer has set its height.
+- **Collapse.** Each pane collapses fully (the side panes to 0, the dock to its 33 px bar, which
+  is the 32 px pane header and its border) with the button in its header, the keyboard (§7), or
+  by dragging its separator past the minimum. Focus inside a pane that collapses moves to the
+  centre; a collapsed pane's content leaves the tab order. While a side pane is collapsed, a
+  button with its name in the run bar ("Program", "Runs") opens it and moves focus into it. A tab
+  of the collapsed dock opens the dock.
+- **Overlay sheet.** Where the three minimums do not fit side by side (a window of about 1046 px
+  or less, so 1024), the right pane is a 344 px sheet over the centre. It starts closed, opens from
+  "Runs" in the run bar or with `Ctrl Shift 3`, and closes with `Esc`, its close button or the same
+  shortcut. In a window with room again the pane returns to its place. The Program pane stays 232
+  wide at 1024; collapsing it to its group icons is not built (open item in the F4 roadmap notes).
+- **Saved per browser.** Pane sizes and collapsed state are kept in `localStorage`
+  (`zoralogic-workspace-layout`, a UI preference that stays after sign-out, like the theme). What
+  the user does is saved; what the layout does by itself is not: with nothing saved, the right
+  pane starts collapsed below 1280 px, where the three minimums do not fit beside the rail, and
+  that does not change what a wide monitor opens with.
+- **Below 1024 px** the workspace shows the screen's read-only view instead of the panes (§13.9
+  for runs); 768 to 1023 px gets the same view as a phone. A workspace that was open stays mounted
+  behind it, so the editor keeps its text and undo history when the window is wide again.
+- **Input.** The workspace needs a keyboard and a mouse or trackpad. On a tablet that means an
+  attached keyboard and pointer; touch is not supported for the editor, separators, trace or
+  plant view for now. When touch support comes, it belongs to those components, not to the
+  layout.
+
 ## 5. Components and their states
 
 ### 5.1 StageBar (new)
@@ -303,6 +335,7 @@ nothing. Examples are fixtures shipped with the web app; they open read-only.
 | `F8` / `Shift F8` | Editor | Next / previous problem |
 | `Ctrl Shift M` | Anywhere in the editor column | Focus the problems list |
 | `F6` / `Shift F6` | Workspace | Move focus to the next / previous pane: stage bar → spec → program → evidence → agent |
+| `Ctrl Shift 1` / `2` / `3` | Workspace | Collapse or expand the left pane / the evidence dock / the right pane (Ctrl on macOS too: `⌘ Shift 3` and `4` are the system's screenshot keys) |
 | `Alt Shift 1` / `2` / `3` | Program pane | ST / Changes / Ladder (from F6) |
 | `Ctrl G` | Editor | Go to line |
 | `Ctrl Space` | Editor | Snippets and completion (snippets in F1; tag completion deferred) |
@@ -906,7 +939,8 @@ and "edited" when the editor differs from the draft's base version) · mode **ST
 
 When the centre pane is narrow the toolbar gives way in this order: button words (icons keep
 their names and tooltips), then the compile badge, then the file name is cut short. The draft label,
-the sync state and the overflow menu always stay.
+the sync state and the overflow menu always stay. Below 640 px (750 in Changes) the toolbar takes a
+second row; the centre can be as narrow as 480 with both side panes open.
 
 **Sync state** (a `StatusBadge`, text always):
 
@@ -1020,7 +1054,7 @@ Header "Runs" with usage ("3 of 50 today"; `warning` at 0 left with the reset ti
   Selecting a row opens the run route. Empty: "No runs yet. Run verifies your program against the
   plant you choose."
 - 1024 px: the pane is an overlay sheet opened from a "Runs" button at the left of the run bar's
-  main action; the Program pane collapses to its group icons.
+  main action (§4). From about 1046 to 1279 px it starts collapsed and opens beside the editor.
 
 ### 13.9 Run route: `/projects/[id]/runs/[run]`
 
@@ -1037,7 +1071,7 @@ project's name in the breadcrumb) returns to `/projects/[id]` with the draft exa
 draft is never replaced by opening a run. Unknown or another organisation's run: `EmptyState` "Run
 not found" with the §12.7 text and "Back to the project".
 
-**Phone (< 768 px), read-only:** one column: run header (outcome or live stage, plant, version,
+**Phone and any window below 1024 px, read-only:** one column: run header (outcome or live stage, plant, version,
 times), the stage list vertically, then the report. No editor, dock, trace or Run; a line says
 "Open on a larger screen to see traces and edit the program." The workspace route on a phone shows
 the project name and its run history only. The header keeps the breadcrumb, the connection and the
@@ -1073,7 +1107,8 @@ runtime version · plant and level.
 | `Ctrl S` | Save version |
 | `Ctrl B`, `F7` | Compile |
 | `Alt Shift 1` / `2` | ST / Changes; on the run route, Report / Program (matched by key code, so macOS layouts work) |
-| `F6` / `Shift F6` | Next / previous pane: run bar → program pane → editor → dock → runs pane |
+| `F6` / `Shift F6` | Next / previous pane: run bar → program pane → editor → dock → runs pane. Focus returns to where it last was in the pane, first time in the editor to the code. From a separator it goes to the pane beside it. Collapsed side panes are skipped; dialogs and menus keep the key |
+| `Ctrl Shift 1` / `2` / `3` | Collapse or expand the Program pane / the evidence dock / the Runs pane (§4, matched by key code) |
 
 Polite announcements: "Run queued, position 2", "Compiling", "Simulating scenario 2 of 3:
 stuck-high-switch", "Run passed: 3 of 3 scenarios". Assertive, once: "Run failed: A2, the tank never

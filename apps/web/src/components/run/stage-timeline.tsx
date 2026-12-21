@@ -135,7 +135,14 @@ export function StageTimeline({
           )}
         </li>
       ))}
-      <li className="flex shrink-0 items-center" data-state={finished ? "done" : "pending"}>
+      {/* In a narrow run bar the steps scroll under the outcome, which stays in view. */}
+      <li
+        className={cn(
+          "flex shrink-0 items-center",
+          finished && !vertical && "sticky right-0 bg-panel pl-1",
+        )}
+        data-state={finished ? "done" : "pending"}
+      >
         {finished ? (
           <OutcomeBadge status={run.status} failureCategory={run.failure_category} />
         ) : (
