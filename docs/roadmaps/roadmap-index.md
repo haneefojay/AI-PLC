@@ -219,7 +219,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | ---- | --- | -------- | ------ | ------ |
 | Toolchain | [ADR-0003](../adr/0003-strucpp-and-openplc-runtime.md) | STruC++ + OpenPLC Runtime v4 behind adapters | Accepted, validated in B1 | B1 onward |
 | Toolchain | [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) | Plants as Modbus slaves polled by the PLC | Accepted (B1) | B2 |
-| Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Proposed** | B5 (level 1), B10 (level 2) |
+| Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Accepted for level 1, proposed for level 2** | B5 (level 1), B10 (level 2) |
 | Accounts | [ADR-0013](../adr/0013-own-authentication-service.md) | Own authentication service in the API (no managed provider) | Accepted (B3) | B3 |
 | Accounts | [ADR-0014](../adr/0014-sqlalchemy-and-alembic.md) | SQLAlchemy 2 + Alembic | Accepted (B3) | B3 |
 | Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |

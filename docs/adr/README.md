@@ -12,7 +12,7 @@ for a new record and add it to the table.
 | [0005](0005-ladder-model-as-generation-target.md) | Generate a ladder model and compile it to Structured Text deterministically | Proposed |
 | [0006](0006-own-agent-loop-over-provider-sdks.md) | Write our own agent loop over the providers' SDKs instead of an agent framework | Accepted |
 | [0007](0007-redis-job-queue-and-separate-worker.md) | Use a Redis job queue and a separate worker from the start | Accepted |
-| [0008](0008-verification-levels-for-general-processes.md) | Verify arbitrary processes at three levels | Proposed |
+| [0008](0008-verification-levels-for-general-processes.md) | Verify arbitrary processes at three levels | Accepted for level 1, proposed for level 2 |
 | [0009](0009-deploy-through-runtime-adapter.md) | Deploy through the runtime adapter with on-site approval; defer the remote bridge | Accepted |
 | [0010](0010-product-grade-baseline.md) | Build a product-grade baseline from the start | Accepted (authentication bullet superseded by 0013) |
 | [0011](0011-hardwired-emergency-stop-on-reference-rig.md) | Hardwire the emergency stop on the reference rig | Accepted |
