@@ -1,10 +1,10 @@
-import { BanIcon, ClockIcon, type LucideIcon } from "lucide-react";
+import { ClockIcon, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 import { StatusBadge, type StatusTone } from "./status-badge";
 
-/** Run outcomes (runs.v1 arrives in B4; names follow the roadmap's run lifecycle). */
+/** Run outcomes for a program verdict (runs.v1 statuses plus the not-yet-run states). */
 export type VerificationOutcome =
   "passed" | "failed" | "error" | "timed_out" | "cancelled" | "running" | "queued" | "not_verified";
 
@@ -23,10 +23,11 @@ const OUTCOMES: Record<
 > = {
   passed: { tone: "success", label: "Verified" },
   failed: { tone: "danger", label: "Failed" },
-  // The run itself broke (sandbox, worker): abnormal, but says nothing about the logic.
-  error: { tone: "warning", label: "Run error" },
+  // The run itself broke (sandbox, worker): abnormal, but says nothing about the logic. Words
+  // and tones follow design spec §13.7: nothing is concluded, so amber, never neutral or green.
+  error: { tone: "warning", label: "Could not verify" },
   timed_out: { tone: "warning", label: "Timed out" },
-  cancelled: { tone: "neutral", label: "Cancelled", icon: BanIcon },
+  cancelled: { tone: "warning", label: "Cancelled" },
   running: { tone: "neutral", label: "Verifying", busy: true },
   queued: { tone: "neutral", label: "Queued", icon: ClockIcon },
   not_verified: { tone: "warning", label: "Not verified" },

@@ -230,6 +230,13 @@ export class DraftSync {
     this.refreshSync();
   }
 
+  /** The text of the draft's base version, once loaded (Discard returns to it). */
+  knowBaseSource(programId: string, source: string): void {
+    if (this.snapshot.baseProgramId !== programId) return;
+    this.baseSource = source;
+    if (this.snapshot.revision === 0 && this.committedBase === programId) this.committed = source;
+  }
+
   /** Send the draft now, whatever the setting (before a run, on Save version). */
   async flush(): Promise<void> {
     this.clearTimer();

@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 import { ApiStatus } from "./api-status";
 import { HeaderSession } from "./header-session";
+import { HeaderUsage } from "./header-usage";
 
 export interface AppHeaderProps {
   /** Breadcrumb for the current context (project ▸ program), filled from F3. */
@@ -28,6 +29,7 @@ export function AppHeader({ breadcrumb }: AppHeaderProps) {
         </nav>
       ) : null}
       <div className="ml-auto flex items-center gap-1">
+        <HeaderUsage />
         <ApiStatus />
         <ThemeToggle />
         <HeaderSession />
