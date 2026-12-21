@@ -859,6 +859,11 @@ B4 seed project; worker running locally.
 
 - Side-by-side comparison of two runs (candidate).
 
+## Implementation notes (2026-12-21)
+
+B5 extended run-events.v1 during F4. The live reducer retains sequence continuity across
+agent events and clears obsolete evidence when a new round starts. Manual runs are unchanged.
+
 ---
 
 # F5 — Describe, Confirm Spec & Agent Runs

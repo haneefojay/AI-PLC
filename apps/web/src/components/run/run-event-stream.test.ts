@@ -53,6 +53,19 @@ function script(): RunEvent[] {
 }
 
 describe("mergeEvents", () => {
+  it("clears earlier evidence between agent rounds without losing sequence", () => {
+    const events = script().slice(0, -1);
+    const seq = events.length + 1;
+    const { state, gap } = mergeEvents(EMPTY_LIVE_RUN, [
+      ...events,
+      { type: "round_started", ts: TS, seq, round: 2 },
+    ]);
+    expect(gap).toBe(false);
+    expect(state.lastSeq).toBe(seq);
+    expect(state.assertions.size).toBe(0);
+    expect(state.scenarios).toEqual([]);
+  });
+
   it("applies events in seq order and builds the live view", () => {
     const { state, applied, gap } = mergeEvents(EMPTY_LIVE_RUN, script());
     expect(gap).toBe(false);

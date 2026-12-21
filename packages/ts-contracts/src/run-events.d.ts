@@ -119,7 +119,37 @@ export type RunEventRunEventsV1 =
             | "worker_lost"
             | "worker_shutdown"
             | "internal"
+            | "provider_error"
+            | "budget_exhausted"
+            | "ai_paused"
           );
+    }
+  | {
+      type: "round_started";
+      seq: Seq;
+      ts: Ts;
+      round: number;
+    }
+  | {
+      type: "program_updated";
+      seq: Seq;
+      ts: Ts;
+      round: number;
+      program_id: string;
+    }
+  | {
+      type: "tool_call";
+      seq: Seq;
+      ts: Ts;
+      round: number;
+      tool: string;
+    }
+  | {
+      type: "tool_result";
+      seq: Seq;
+      ts: Ts;
+      round: number;
+      tool: string;
     };
 export type Seq = number;
 export type Ts = string;

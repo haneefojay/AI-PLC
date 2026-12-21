@@ -114,6 +114,12 @@ export function mergeEvents(state: LiveRun, events: readonly IncomingEvent[]): M
 function apply(state: LiveRun, event: RunEvent): LiveRun {
   const base = { ...state, lastSeq: event.seq };
   switch (event.type) {
+    case "round_started":
+      return { ...base, scenarios: [], assertions: new Map() };
+    case "tool_call":
+    case "tool_result":
+    case "program_updated":
+      return base;
     case "stage_changed":
       return {
         ...base,
@@ -204,6 +210,10 @@ export type Frame =
   | { kind: "ignored" };
 
 const KNOWN: ReadonlySet<string> = new Set([
+  "round_started",
+  "tool_call",
+  "tool_result",
+  "program_updated",
   "stage_changed",
   "log",
   "scenario_started",

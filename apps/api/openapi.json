@@ -3862,7 +3862,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RunCreate"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RunCreate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AgentRunCreate"
+                  }
+                ],
+                "title": "Body"
               }
             }
           }
@@ -4404,6 +4412,800 @@
         }
       }
     },
+    "/v1/projects/{project_id}/spec": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Read Spec",
+        "operationId": "read_spec_v1_projects__project_id__spec_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Edit Spec",
+        "operationId": "edit_spec_v1_projects__project_id__spec_patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/spec/confirm": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Confirm Spec",
+        "operationId": "confirm_spec_v1_projects__project_id__spec_confirm_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Revision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/spec/messages": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Send Message",
+        "operationId": "send_message_v1_projects__project_id__spec_messages_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Send"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/Event"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/rounds": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Rounds",
+        "operationId": "rounds_v1_runs__run_id__rounds_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attempt"
+                  },
+                  "title": "Response Rounds V1 Runs  Run Id  Rounds Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/explanation": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Explanation",
+        "operationId": "explanation_v1_runs__run_id__explanation_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": "Response Explanation V1 Runs  Run Id  Explanation Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/agent-log": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Agent Log",
+        "operationId": "agent_log_v1_runs__run_id__agent_log_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "title": "Response Agent Log V1 Runs  Run Id  Agent Log Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/usage": {
       "get": {
         "tags": [
@@ -4520,6 +5322,47 @@
           "organization_id"
         ],
         "title": "ActiveOrganization"
+      },
+      "AgentRunCreate": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "agent",
+            "title": "Mode"
+          },
+          "spec_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Spec Version Id"
+          },
+          "plant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Id"
+          },
+          "seed": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "spec_version_id"
+        ],
+        "title": "AgentRunCreate"
       },
       "AppliedSafetyRule": {
         "properties": {
@@ -4646,6 +5489,52 @@
           "expression"
         ],
         "title": "AssertionSpec"
+      },
+      "Attempt": {
+        "properties": {
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "program_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Program Id"
+          },
+          "compile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compile"
+          },
+          "failures": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Failures"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "round",
+          "program_id",
+          "compile",
+          "failures",
+          "selected"
+        ],
+        "title": "Attempt"
       },
       "CodeRequest": {
         "properties": {
@@ -4980,6 +5869,25 @@
         ],
         "title": "DriveBind"
       },
+      "Edit": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/IOSpec"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "draft"
+        ],
+        "title": "Edit"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -5092,6 +6000,57 @@
         ],
         "title": "EstopFault"
       },
+      "Event": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "delta",
+              "done",
+              "error"
+            ],
+            "title": "Type"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "Event"
+      },
       "FailureCategory": {
         "type": "string",
         "enum": [
@@ -5105,7 +6064,10 @@
           "trace_invalid",
           "worker_lost",
           "worker_shutdown",
-          "internal"
+          "internal",
+          "provider_error",
+          "ai_paused",
+          "budget_exhausted"
         ],
         "title": "FailureCategory"
       },
@@ -5155,6 +6117,415 @@
           "version"
         ],
         "title": "HealthResponse"
+      },
+      "IOSpec": {
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "io": {
+            "items": {
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "INT"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "address": {
+                        "maximum": 31.0
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "role"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "type": {
+                        "const": "BOOL"
+                      },
+                      "direction": {
+                        "const": "input"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "active"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "role"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "class"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "direction": {
+                        "const": "output"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "unit"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "scale"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "type": {
+                        "const": "INT"
+                      }
+                    }
+                  }
+                }
+              ],
+              "properties": {
+                "tag": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+                },
+                "type": {
+                  "enum": [
+                    "BOOL",
+                    "INT"
+                  ]
+                },
+                "direction": {
+                  "enum": [
+                    "input",
+                    "output"
+                  ]
+                },
+                "address": {
+                  "type": "integer",
+                  "maximum": 63.0,
+                  "minimum": 0.0
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                "role": {
+                  "enum": [
+                    "estop"
+                  ]
+                },
+                "active": {
+                  "enum": [
+                    "high",
+                    "low"
+                  ]
+                },
+                "class": {
+                  "enum": [
+                    "actuator",
+                    "indicator"
+                  ]
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "minLength": 1
+                },
+                "scale": {
+                  "properties": {
+                    "raw_min": {
+                      "type": "integer",
+                      "maximum": 32767.0,
+                      "minimum": 0.0
+                    },
+                    "raw_max": {
+                      "type": "integer",
+                      "maximum": 32767.0,
+                      "minimum": 0.0
+                    },
+                    "eng_min": {
+                      "type": "number"
+                    },
+                    "eng_max": {
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "raw_min",
+                    "raw_max",
+                    "eng_min",
+                    "eng_max"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "tag",
+                "type",
+                "direction",
+                "address",
+                "description"
+              ]
+            },
+            "type": "array",
+            "maxItems": 192,
+            "minItems": 1
+          },
+          "interlocks": {
+            "items": {
+              "properties": {
+                "outputs": {
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+                  },
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "uniqueItems": true
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "outputs",
+                "reason"
+              ]
+            },
+            "type": "array",
+            "maxItems": 16
+          },
+          "scenarios": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 48,
+                  "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "minLength": 1
+                },
+                "duration_s": {
+                  "type": "number",
+                  "maximum": 120.0,
+                  "minimum": 5.0
+                },
+                "faults": {
+                  "items": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  },
+                  "type": "array",
+                  "maxItems": 8,
+                  "uniqueItems": true
+                },
+                "actions": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "at_s": {
+                            "type": "number",
+                            "maximum": 120.0,
+                            "minimum": 0.0
+                          },
+                          "press": {
+                            "type": "string",
+                            "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+                          },
+                          "hold_s": {
+                            "type": "number",
+                            "maximum": 60.0,
+                            "minimum": 0.05
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "at_s",
+                          "press"
+                        ]
+                      },
+                      {
+                        "properties": {
+                          "at_s": {
+                            "type": "number",
+                            "maximum": 120.0,
+                            "minimum": 0.0
+                          },
+                          "set": {
+                            "type": "string",
+                            "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+                          },
+                          "value": {
+                            "type": [
+                              "boolean",
+                              "integer"
+                            ],
+                            "maximum": 32767.0,
+                            "minimum": 0.0
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "at_s",
+                          "set",
+                          "value"
+                        ]
+                      }
+                    ]
+                  },
+                  "type": "array",
+                  "maxItems": 64
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "description",
+                "duration_s"
+              ]
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1
+          },
+          "assertions": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^A[0-9]{1,3}$"
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                "expression": {
+                  "type": "string",
+                  "maxLength": 400,
+                  "minLength": 1
+                },
+                "scenarios": {
+                  "items": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  },
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "text",
+                "expression"
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1
+          },
+          "timers": {
+            "items": {
+              "type": "string",
+              "maxLength": 400,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 0
+          },
+          "steps": {
+            "items": {
+              "type": "string",
+              "maxLength": 400,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1
+          },
+          "assumptions": {
+            "items": {
+              "type": "string",
+              "maxLength": 400,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 0
+          },
+          "open_questions": {
+            "items": {
+              "type": "string",
+              "maxLength": 400,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "io",
+          "interlocks",
+          "scenarios",
+          "assertions",
+          "timers",
+          "steps",
+          "assumptions",
+          "open_questions"
+        ],
+        "title": "io-spec.v1"
       },
       "Interlock": {
         "properties": {
@@ -6414,7 +7785,8 @@
       "ProgramOrigin": {
         "type": "string",
         "enum": [
-          "manual"
+          "manual",
+          "agent"
         ],
         "title": "ProgramOrigin"
       },
@@ -7249,6 +8621,21 @@
         ],
         "title": "ReportSummary"
       },
+      "Revision": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "Revision"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -7284,7 +8671,9 @@
             "title": "Plant Id"
           },
           "mode": {
-            "$ref": "#/components/schemas/RunMode",
+            "type": "string",
+            "const": "manual",
+            "title": "Mode",
             "default": "manual"
           },
           "seed": {
@@ -7306,7 +8695,8 @@
       "RunMode": {
         "type": "string",
         "enum": [
-          "manual"
+          "manual",
+          "agent"
         ],
         "title": "RunMode"
       },
@@ -7327,13 +8717,44 @@
             "format": "uuid",
             "title": "Project Id"
           },
-          "program_id": {
+          "spec_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Version Id"
+          },
+          "verification_level": {
             "type": "string",
-            "format": "uuid",
+            "title": "Verification Level",
+            "default": "reference_plant"
+          },
+          "program_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Program Id"
           },
           "program_sha256": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Program Sha256"
           },
           "plant_id": {
@@ -7533,7 +8954,10 @@
           },
           "verification_level": {
             "type": "string",
-            "const": "reference_plant",
+            "enum": [
+              "reference_plant",
+              "specification"
+            ],
             "title": "Verification Level"
           },
           "draft_label": {
@@ -7542,7 +8966,14 @@
             "title": "Draft Label"
           },
           "program": {
-            "$ref": "#/components/schemas/ReportProgram"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportProgram"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plant": {
             "$ref": "#/components/schemas/ReportPlant"
@@ -7823,6 +9254,29 @@
         ],
         "title": "ScenarioSummary"
       },
+      "Send": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "message"
+        ],
+        "title": "Send"
+      },
       "SensorFailureFault": {
         "properties": {
           "id": {
@@ -8019,6 +9473,48 @@
           "status"
         ],
         "title": "SignInResponse"
+      },
+      "State": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IOSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "draft",
+          "messages",
+          "versions"
+        ],
+        "title": "State"
       },
       "StuckSensorFault": {
         "properties": {
@@ -8564,15 +10060,41 @@
         ],
         "title": "TraceTiming"
       },
-      "UsageOut": {
+      "Turn": {
         "properties": {
-          "runs": {
-            "$ref": "#/components/schemas/RunsUsage"
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
         "required": [
-          "runs"
+          "role",
+          "text"
+        ],
+        "title": "Turn"
+      },
+      "UsageOut": {
+        "properties": {
+          "runs": {
+            "$ref": "#/components/schemas/RunsUsage"
+          },
+          "ai": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Ai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "ai"
         ],
         "title": "UsageOut"
       },
@@ -8678,6 +10200,24 @@
           "bind"
         ],
         "title": "ValveSpec"
+      },
+      "Version": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/IOSpec"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "spec"
+        ],
+        "title": "Version"
       }
     }
   }
