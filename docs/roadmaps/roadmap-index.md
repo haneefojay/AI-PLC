@@ -92,6 +92,7 @@ tools follow the same steps by hand.
 | `F3`              | **COMPLETE**: merged to `main` (PR #11) (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
 | `B4`              | **COMPLETE** on `feature/b4-run-orchestration` (18 Dec; ADR-0016 accepted; `runs.v1` and `run-events.v1` published; every P4 row of §5 tested, the real-pair suite in the new `runs-integration` CI job; `usage` module created; laptop measurements still to record) |
 | `F4`              | **IN PROGRESS** on `feature/f4-run-workspace` (started 18 Dec; B4 merged, PR #12) |
+| `B5`              | **IN PROGRESS** on `feature/b5-agent-verification` (21 Dec, started before F4 finished, ADR-0008 level 1 accepted) |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |

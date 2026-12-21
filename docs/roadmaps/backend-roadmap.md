@@ -55,7 +55,7 @@ notes** are added when the phase closes.
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
-| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | NOT STARTED |
+| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | IN PROGRESS |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
@@ -1625,7 +1625,7 @@ then code, tests on both sides. Recorded also in F4's Implementation notes.
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
 
-**Status:** NOT STARTED · **Gating ADRs:** 0006, 0008 (**Proposed**: level 1 needs acceptance), 0012, 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
+**Status:** IN PROGRESS · **Gating ADRs:** 0006, 0008 (accepted for level 1), 0012, 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.agent`, wrapping the `aiplc_agent` engine.
 With ADR-0018 it also extends `aiplc_core.modules.usage` with the ledger, the global budget and
@@ -1742,7 +1742,7 @@ API keys for development (Haneef); budget caps configured before first use.
 
 ## Definition of Done
 
-1. [ ] ADR-0008 accepted (level 1 at least).
+1. [x] ADR-0008 accepted (level 1 at least).
 2. [ ] `io-spec.md`, `agent-tools.md` and the schema written and reviewed.
 3. [ ] Both provider adapters pass the same fixture suite; switching is a setting.
 4. [ ] Spec conversation, editing and confirmation work; confirmed specs are immutable.
@@ -1755,6 +1755,17 @@ API keys for development (Haneef); budget caps configured before first use.
 
 - F5 runs the full describe-to-verified flow.
 - B7's benchmark can drive the loop and the baseline mode.
+
+## Implementation notes (2026-12-21)
+
+At the developer's request, B5 preparation started before F4 was complete so API contract
+work could proceed in parallel with the run workspace. The starting point was
+`feature/f4-run-workspace` at `ec722f7`. ADR-0008 level 1 was approved on 21 Dec.
+
+The first planned step is to write and review the B5 API contracts before any code.
+Cover `io-spec.v1` and `agent.v1` in `docs/specs/io-spec.md`, `schemas/io-spec.schema.json`
+and `docs/specs/agent-tools.md`, and specify the extensions to `runs.v1` and `run-events.v1`
+for F5 while preserving F4's manual runs.
 
 ## Deferred items
 
@@ -2241,7 +2252,7 @@ None beyond B7.
 
 ## Definition of Done
 
-1. [ ] ADR-0008 accepted for level 2.
+1. [x] ADR-0008 accepted for level 2.
 2. [ ] Component library v2 and composition validator implemented.
 3. [ ] Reference-plant equivalence passes.
 4. [ ] Agent proposal and user confirmation work; level-2 runs reported correctly.
