@@ -23,6 +23,7 @@ from aiplc_core.kernel.http.errors import ERROR_RESPONSES
 from aiplc_core.kernel.jobs import TaskiqJobQueue
 from aiplc_core.kernel.logging import configure_logging
 from aiplc_core.modules import (
+    agent,
     build_modules,
     identity,
     organizations,
@@ -50,6 +51,7 @@ def build_api_router() -> APIRouter:
     router.include_router(plants.router)
     router.include_router(runs.programs_router)
     router.include_router(runs.router)
+    router.include_router(agent.router)
     router.include_router(runs.usage_router)
     router.include_router(runs.events_router)
     return router

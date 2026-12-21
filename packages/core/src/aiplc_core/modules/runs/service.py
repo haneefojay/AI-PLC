@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.db.base import utcnow
@@ -28,6 +28,7 @@ from aiplc_core.modules.projects import ProjectService
 from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.audit import AuditType
 from aiplc_core.modules.runs.events import EventType, Outbox
+from aiplc_core.modules.runs.hooks import AgentHooks
 from aiplc_core.modules.runs.limits import time_limit_seconds
 from aiplc_core.modules.runs.models import (
     ACTIVE,
@@ -37,6 +38,7 @@ from aiplc_core.modules.runs.models import (
     TRANSITIONS,
     FailureCategory,
     Run,
+    RunEvent,
     RunMode,
     RunStatus,
 )
@@ -95,6 +97,7 @@ class RunService:
         self._projects = projects
         self._plants = plants
         self._usage = usage
+        self.agent: AgentHooks | None = None
         self._cap = time_limit_cap_seconds
 
     # --- reads ----------------------------------------------------------------------------
@@ -106,6 +109,14 @@ class RunService:
         if run is None:
             raise NotFoundError(NOT_FOUND)
         return run
+
+    async def tool_activity(self, db: AsyncSession, run: Run) -> list[dict[str, Any]]:
+        rows = await db.scalars(
+            select(RunEvent)
+            .where(RunEvent.run_id == run.id, RunEvent.type.in_(("tool_call", "tool_result")))
+            .order_by(RunEvent.seq)
+        )
+        return [events.envelope(row) for row in rows]
 
     async def get_any(self, db: AsyncSession, run_id: uuid.UUID) -> Run | None:
         """For the worker and maintenance, which act on runs, not for a member."""
@@ -185,18 +196,33 @@ class RunService:
         *,
         organization_id: uuid.UUID,
         user_id: uuid.UUID,
-        program_id: uuid.UUID,
-        plant_id: str,
+        program_id: uuid.UUID | None,
+        plant_id: str | None,
+        spec_version_id: uuid.UUID | None = None,
         seed: int,
         mode: RunMode = RunMode.MANUAL,
     ) -> Run:
         db = uow.session
-        program = await self._programs.get(db, organization_id, program_id)
-        project = await self._projects.get(db, organization_id, program.project_id)
+        if mode == RunMode.AGENT and self.agent and spec_version_id:
+            project_id, plant = await self.agent.prepare(
+                db, organization_id, spec_version_id, plant_id
+            )
+            program_id = None
+            digest = None
+        elif mode == RunMode.MANUAL and program_id and plant_id and spec_version_id is None:
+            program = await self._programs.get(db, organization_id, program_id)
+            project_id = program.project_id
+            digest = program.sha256
+            with simulator_errors():
+                plant = self._plants.get(plant_id)
+        else:
+            raise ConflictError("Invalid run inputs.")
+        project = await self._projects.get(db, organization_id, project_id)
         if project.archived_at is not None:
             raise ConflictError(ARCHIVED)
-        with simulator_errors():
-            plant = self._plants.get(plant_id)
+        plan = plan_for(plant)
+        if plant_id is None:
+            plan["bench"] = plant.document
 
         # One creation at a time per user, so the concurrent limit cannot be raced past.
         await db.execute(
@@ -207,22 +233,26 @@ class RunService:
         now = utcnow()
         run = Run(
             organization_id=organization_id,
-            project_id=program.project_id,
-            program_id=program.id,
-            program_sha256=program.sha256,
+            project_id=project_id,
+            spec_version_id=spec_version_id,
+            verification_level="specification" if plant_id is None else "reference_plant",
+            program_id=program_id,
+            program_sha256=digest,
             plant_id=plant.id,
             plant_version=plant.version,
             mode=mode.value,
             status=RunStatus.QUEUED.value,
             seed=seed,
-            time_limit_seconds=time_limit_seconds(plant, cap_seconds=self._cap),
+            time_limit_seconds=self._cap
+            if spec_version_id
+            else time_limit_seconds(plant, cap_seconds=self._cap),
             scenarios_total=len(plant.spec.scenarios),
             scenarios_done=0,
             last_event_seq=0,
             attempt=0,
-            plan=plan_for(plant),
+            plan=plan,
             provenance={
-                "program_sha256": program.sha256,
+                "program_sha256": digest,
                 "plant_version": plant.version,
                 "seed": seed,
             },
@@ -238,7 +268,7 @@ class RunService:
             meta,
             actor_user_id=user_id,
             organization_id=organization_id,
-            details={"run_id": str(run.id), "program_sha256": program.sha256, "plant": plant.id},
+            details={"run_id": str(run.id), "program_sha256": digest, "plant": plant.id},
         )
         uow.enqueue_after_commit(EXECUTE_JOB, {"run_id": str(run.id)})
         return run
@@ -382,6 +412,8 @@ class RunService:
         """Move a running run one step forward (never to a terminal status). False if it has
         moved on meanwhile (finished, or a cancel was requested)."""
         sources = [s for s, targets in TRANSITIONS.items() if to in targets and s in RUNNING]
+        if to == RunStatus.COMPILING:
+            sources = [RunStatus.SIMULATING]
         if to.terminal or not sources:
             raise ValueError(f"advance() cannot move a run to {to}")
         seq = await db.scalar(
@@ -389,6 +421,7 @@ class RunService:
             .where(Run.id == run_id)
             .where(Run.worker_id == worker_id)
             .where(Run.status.in_(_values(sources)))
+            .where(Run.mode == "agent" if to == RunStatus.COMPILING else true())
             .where(Run.cancel_requested_at.is_(None))
             .values(status=to.value, last_event_seq=Run.last_event_seq + 1, **(values or {}))
             .returning(Run.last_event_seq)

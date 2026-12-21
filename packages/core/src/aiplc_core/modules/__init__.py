@@ -15,6 +15,7 @@ from aiplc_core.kernel.app import Kernel, register_kernel_jobs
 from aiplc_core.kernel.config import Settings, get_settings
 from aiplc_core.kernel.jobs import TaskiqJobQueue
 from aiplc_core.modules import (
+    agent,
     audit,
     identity,
     organizations,
@@ -27,6 +28,7 @@ from aiplc_core.modules import (
 
 __all__ = [
     "Modules",
+    "agent",
     "audit",
     "build_modules",
     "identity",
@@ -49,12 +51,20 @@ class Modules:
     plants: plants.PlantsModule
     usage: usage.UsageModule
     runs: runs.RunsModule
+    agent: agent.AgentService
 
 
 def build_modules(kernel: Kernel) -> Modules:
     projects_module = projects.build(kernel)
     plants_module = plants.build(kernel)
     usage_module = usage.build(kernel)
+    run_module = runs.build(
+        kernel, projects=projects_module, plants=plants_module, usage=usage_module
+    )
+    agent_module = agent.AgentService(
+        kernel, projects_module.projects, plants_module.registry, run_module
+    )
+    run_module.runs.agent = agent_module
     return Modules(
         identity=identity.build(
             kernel,
@@ -66,7 +76,8 @@ def build_modules(kernel: Kernel) -> Modules:
         toolchain=toolchain.build(kernel),
         plants=plants_module,
         usage=usage_module,
-        runs=runs.build(kernel, projects=projects_module, plants=plants_module, usage=usage_module),
+        runs=run_module,
+        agent=agent_module,
     )
 
 

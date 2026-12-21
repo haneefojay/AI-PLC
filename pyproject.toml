@@ -101,6 +101,7 @@ id = "module-layers"
 name = "2. Modules depend only downwards: runs, projects, organizations, plants | toolchain | usage, identity, audit"
 type = "layers"
 layers = [
+  "aiplc_core.modules.agent",
   "aiplc_core.modules.runs",
   "aiplc_core.modules.projects",
   "aiplc_core.modules.organizations",
@@ -130,6 +131,7 @@ forbidden_modules = [
   "aiplc_core.modules.projects",
   "aiplc_core.modules.plants",
   "aiplc_core.modules.toolchain",
+  "aiplc_core.modules.agent",
   "aiplc_core.modules.runs",
 ]
 
@@ -216,3 +218,10 @@ addopts = "-ra --strict-markers --import-mode=importlib -m \"not integration\""
 markers = [
   "integration: needs Docker services (OpenPLC runtime, Postgres, Redis)",
 ]
+
+[[tool.importlinter.contracts]]
+id = "private-agent"
+name = "Only agent imports its internals"
+type = "protected"
+protected_modules = ["aiplc_core.modules.agent.*"]
+allowed_importers = ["aiplc_core.modules.agent"]

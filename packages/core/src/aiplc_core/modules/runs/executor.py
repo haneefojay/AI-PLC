@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from aiplc_core.kernel.logging import get_logger
 from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.events import EventType, Outbox
+from aiplc_core.modules.runs.hooks import AgentStopError
 from aiplc_core.modules.runs.limits import (
     LIVE_CHUNK_MS,
     MAX_TRACE_BYTES,
@@ -47,6 +48,7 @@ from aiplc_core.modules.runs.limits import (
 from aiplc_core.modules.runs.models import (
     AssertionResultRow,
     FailureCategory,
+    ProgramOrigin,
     Run,
     RunScenario,
     RunStatus,
@@ -73,7 +75,7 @@ from aiplc_simulator.driver.protocol import (
 )
 from aiplc_simulator.engine import signal_header
 from aiplc_simulator.evaluation import judge
-from aiplc_simulator.loader import Plant
+from aiplc_simulator.loader import Plant, load_plant_document
 from aiplc_simulator.registry import PlantRegistry
 from aiplc_simulator.safety import estop_budget_ms
 from aiplc_simulator.trace import Trace, canonical_json, canonical_sha256
@@ -98,6 +100,9 @@ MESSAGES: dict[FailureCategory, str] = {
     FailureCategory.TRACE_INVALID: "A recorded trace failed its integrity checks.",
     FailureCategory.WORKER_LOST: "The run worker stopped responding during the run.",
     FailureCategory.WORKER_SHUTDOWN: "The run worker shut down during the run.",
+    FailureCategory.PROVIDER_ERROR: "The model could not return a valid response.",
+    FailureCategory.BUDGET_EXHAUSTED: "AI budget exhausted.",
+    FailureCategory.AI_PAUSED: "AI calls are paused.",
     FailureCategory.INTERNAL: "Something went wrong on our side.",
 }
 
@@ -247,7 +252,10 @@ class RunExecutor:
         pair: Any = None
         try:
             async with asyncio.timeout(run.time_limit_seconds):
-                pair = await self._execute(run, progress)
+                if run.mode == "agent":
+                    await self._agent(run)
+                else:
+                    pair = await self._execute(run, progress)
         except TimeoutError:
             await self._end(
                 run, progress, RunEnded(RunStatus.TIMED_OUT, FailureCategory.TIME_LIMIT)
@@ -312,16 +320,179 @@ class RunExecutor:
 
     # --- the run ------------------------------------------------------------------------------
 
-    async def _execute(self, run: Run, progress: _Progress) -> Any:
+    def _plant(self, run: Run) -> Plant:
+        if run.verification_level == "specification":
+            return load_plant_document(run.plan["bench"])
+        return self._plants.get(run.plant_id)
+
+    async def _agent(self, run: Run) -> None:
+        agent = self._runs.agent
+        user = run.created_by_user_id
+        if agent is None or user is None:
+            raise _error(FailureCategory.INTERNAL)
+        plant = self._plant(run)
+        if plant.version != run.plant_version:
+            raise _error(FailureCategory.INTERNAL)
+        worker = self._config.worker_id
+        feedback: dict[str, Any] = {}
+        best: tuple[int, uuid.UUID, str, dict[str, Any], _Progress] | None = None
+        for number in range(1, 6):
+            await self._raise_if_cancelled(run.id)
+            await self._emit(run.id, (EventType.ROUND_STARTED, {"round": number}))
+
+            async def activity(kind: EventType, name: str, n: int = number) -> None:
+                await self._emit(run.id, (kind, {"round": n, "tool": name}))
+
+            await activity(EventType.TOOL_CALL, "get_scenario")
+            await activity(EventType.TOOL_RESULT, "get_scenario")
+            try:
+                source, explanation = await agent.generate(run, number, feedback)
+            except AgentStopError as exc:
+                raise _error(FailureCategory(str(exc))) from None
+            await self._raise_if_cancelled(run.id)
+            progress = _Progress()
+            async with self._sessions.begin() as db:
+                version, _ = await self._programs.save(
+                    db,
+                    run.organization_id,
+                    run.project_id,
+                    source=source,
+                    label="Draft — requires engineer review",
+                    created_by=user,
+                    origin=ProgramOrigin.AGENT,
+                )
+                run.program_id = version.id
+                run.program_sha256 = version.sha256
+                await agent.record(db, run, number, version.id, explanation)
+                await self._runs.update_progress(
+                    db,
+                    run.id,
+                    worker_id=worker,
+                    program_id=version.id,
+                    program_sha256=version.sha256,
+                    scenarios_done=0,
+                    compile_result=None,
+                    provenance={**run.provenance, "program_sha256": version.sha256},
+                )
+            await self._emit(
+                run.id,
+                (EventType.PROGRAM_UPDATED, {"round": number, "program_id": str(version.id)}),
+            )
+
+            await activity(EventType.TOOL_CALL, "compile_program")
+            try:
+                pair = await self._execute(run, progress, round_number=number)
+            except RunEnded as exc:
+                if exc.category != FailureCategory.COMPILE_ERROR:
+                    raise
+                await activity(EventType.TOOL_RESULT, "compile_program")
+            else:
+                await asyncio.shield(self._teardown(pair))
+                self._pair = None
+                await activity(EventType.TOOL_RESULT, "run_simulation")
+                await activity(EventType.TOOL_CALL, "check_assertions")
+                await activity(EventType.TOOL_RESULT, "check_assertions")
+            await self._raise_if_cancelled(run.id)
+            failures = [
+                {
+                    "scenario": j.scenario,
+                    "id": r.id,
+                    "failures": [f.model_dump(mode="json") for f in r.failures[:3]],
+                }
+                for j in progress.judged
+                for r in j.trace.assertions
+                if r.status == "failed"
+            ]
+            async with self._sessions.begin() as db:
+                current = await self._runs.get_any(db, run.id)
+                if not current or not current.compile_result:
+                    raise _error(FailureCategory.INTERNAL)
+                record = current.compile_result
+                result = {"compile": record, "failures": failures}
+                selected = await agent.evaluate(db, run, number, result)
+            score = len(failures) if record["ok"] else 10**9
+            if best is None or score < best[0]:
+                best = (score, version.id, version.sha256, record, progress)
+            if selected is None:
+                feedback = {"source": source, **result, "evidence": self._failure_windows(progress)}
+                if record["ok"]:
+                    await self._move(run.id, RunStatus.COMPILING)
+                continue
+            _, program_id, digest, chosen, evidence = best
+            if chosen["ok"] and not record["ok"]:
+                await self._move(run.id, RunStatus.SIMULATING)
+            provenance = {
+                **current.provenance,
+                "program_sha256": digest,
+                "selected_round": selected,
+                "stop_reason": "round_cap" if best[0] else "passed",
+            }
+            async with self._sessions.begin() as db:
+                await self._runs.update_progress(
+                    db,
+                    run.id,
+                    worker_id=worker,
+                    program_id=program_id,
+                    program_sha256=digest,
+                    compile_result=chosen,
+                    provenance=provenance,
+                    scenarios_done=len(evidence.judged),
+                )
+            if not chosen["ok"]:
+                raise RunEnded(RunStatus.FAILED, FailureCategory.COMPILE_ERROR)
+            await self._store(run, plant, evidence)
+            return
+        raise _error(FailureCategory.INTERNAL)
+
+    @staticmethod
+    def _failure_windows(progress: _Progress) -> list[dict[str, Any]]:
+        """A bounded slice of samples around each first failure, never raw trace archives."""
+        windows: list[dict[str, Any]] = []
+        for judged in progress.judged:
+            trace = judged.trace
+            for result in trace.assertions:
+                if not result.failures:
+                    continue
+                start = max(0, result.failures[0].start_ms // trace.step_ms - 2)
+                windows.append(
+                    {
+                        "id": result.id,
+                        "scenario": judged.scenario,
+                        "t_ms": trace.t_ms[start : start + 6],
+                        "values": {s.name: s.values[start : start + 6] for s in trace.signals[:24]},
+                    }
+                )
+                if len(windows) == 4:
+                    return windows
+        return windows
+
+    async def _move(self, run_id: uuid.UUID, status: RunStatus) -> None:
+        if not await self._tx(
+            lambda db, outbox: self._runs.advance(
+                db, outbox, run_id, status, worker_id=self._config.worker_id
+            )
+        ):
+            await self._raise_if_cancelled(run_id)
+            raise _error(FailureCategory.INTERNAL)
+
+    async def _execute(self, run: Run, progress: _Progress, round_number: int = 0) -> Any:
+        if run.program_id is None:
+            raise _error(FailureCategory.INTERNAL)
         worker = self._config.worker_id
         async with self._sessions() as db:
             program = await self._programs.get_any(db, run.program_id)
             source = program.source
-        plant = self._plants.get(run.plant_id)
+        plant = self._plant(run)
         if plant.version != run.plant_version or plant.document is None:
             raise _error(FailureCategory.INTERNAL, "the plant changed since the run was created")
 
         compiled = await self._compile_step(run, source)
+        if round_number:
+            await self._emit(
+                run.id,
+                (EventType.TOOL_RESULT, {"round": round_number, "tool": "compile_program"}),
+                (EventType.TOOL_CALL, {"round": round_number, "tool": "run_simulation"}),
+            )
         await self._raise_if_cancelled(run.id)
 
         if not await self._tx(
@@ -345,7 +516,8 @@ class RunExecutor:
             # Hand the pair to the caller's ``finally`` through the exception path.
             await asyncio.shield(self._teardown(pair))
             raise
-        await self._store(run, plant, progress)
+        if not round_number:
+            await self._store(run, plant, progress)
         return pair
 
     async def _compile_step(self, run: Run, source: str) -> CompiledProgram:
@@ -733,7 +905,7 @@ class RunExecutor:
             category=ended.category.value,
             detail=ended.detail[:300],
         )
-        plant = self._plants.get(run.plant_id)
+        plant = self._plant(run)
 
         async def work(db: AsyncSession, outbox: Outbox) -> bool:
             if ended.status is not RunStatus.FAILED:

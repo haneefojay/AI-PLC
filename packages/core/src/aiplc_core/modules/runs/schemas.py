@@ -78,7 +78,14 @@ class ProgramDraftEnvelope(BaseModel):
 class RunCreate(_In):
     program_id: uuid.UUID
     plant_id: str = Field(min_length=1, max_length=64)
-    mode: RunMode = RunMode.MANUAL
+    mode: Literal["manual"] = "manual"
+    seed: int = Field(default=0, ge=0, le=2_147_483_647)
+
+
+class AgentRunCreate(_In):
+    mode: Literal["agent"]
+    spec_version_id: uuid.UUID
+    plant_id: str | None = Field(default=None, min_length=1, max_length=64)
     seed: int = Field(default=0, ge=0, le=2_147_483_647)
 
 
@@ -86,8 +93,10 @@ class RunOut(BaseModel):
     id: uuid.UUID
     organization_id: uuid.UUID
     project_id: uuid.UUID
-    program_id: uuid.UUID
-    program_sha256: str
+    spec_version_id: uuid.UUID | None = None
+    verification_level: str = "reference_plant"
+    program_id: uuid.UUID | None
+    program_sha256: str | None
     plant_id: str
     plant_version: str
     mode: RunMode
@@ -174,9 +183,9 @@ class RunReport(BaseModel):
     run_id: uuid.UUID
     status: RunStatus
     failure_category: FailureCategory | None
-    verification_level: Literal["reference_plant"]
+    verification_level: Literal["reference_plant", "specification"]
     draft_label: Literal["Draft — requires engineer review"]
-    program: ReportProgram
+    program: ReportProgram | None
     plant: ReportPlant
     summary: ReportSummary
     compile: ReportCompile
@@ -206,3 +215,4 @@ class RunsUsage(BaseModel):
 
 class UsageOut(BaseModel):
     runs: RunsUsage
+    ai: dict[str, float]
