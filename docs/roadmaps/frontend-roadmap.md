@@ -859,13 +859,6 @@ B4 seed project; worker running locally.
 
 - Side-by-side comparison of two runs (candidate).
 - Draft history (candidate).
-- **Type sizes dropped by `cn()` (candidate).** `tailwind-merge` does not know the custom type
-  tokens, so it reads `text-label-md` as a colour: given a size and a colour it keeps only the last.
-  About 39 places across the app pass both. F4 fixed only its own `ResultMark`. The cure is one
-  `extendTailwindMerge` call in `lib/utils.ts`, but it changes text on finished screens, so it
-  needs its own visual check.
-- **Hydration warning in `HeaderSession` (candidate).** The development server logs a mismatch on
-  signed-in pages, `/projects` included; nothing is visibly wrong. Cause not investigated.
 
 ## Implementation notes (F4)
 
@@ -906,6 +899,15 @@ for the same user for 7 days.
 - A cancelled run listed faults as "covered" though no scenario ran. Only scenarios that ran count.
 - `signInAsSeedUser` (live test fixture) reused a session cookie that an organisation switch had
   replaced, so specs failed depending on their order.
+
+- **Text sizes were lost across the app.** `tailwind-merge` did not know the type scale and took
+  `text-label-md` for a colour, so `cn()` kept only the last of a size and a colour. Most buttons
+  and badges, table headers and tabs showed 13 px body text instead of the sizes in MASTER.md, and
+  the smallest buttons lost their colour. `lib/utils.ts` now lists the scale, and a test fails when
+  a size in `globals.css` is missing there. Screenshots from F0 to F3 show the old sizes.
+- **Hydration mismatch in the header**, in production too. `GET /v1/me` could answer before a part
+  of the page had hydrated, which then no longer matched the server's "loading". `useMe` now says
+  "loading" until its part is hydrated. `e2e/hydration.spec.ts` checks eight pages.
 
 **Cross-side work** (recorded under B4): the draft table and endpoints, the full signal header in
 `scenario_started`, and a typed `202` body for `POST /v1/runs`.

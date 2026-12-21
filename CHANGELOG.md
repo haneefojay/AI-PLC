@@ -27,6 +27,8 @@ All notable changes to this project are documented here. The format follows
     in the browser. A draft changed in another tab is never overwritten without a choice.
   - **Usage** in the header and Settings.
   - **Fixed:** leaving a page with the editor and coming back crashed it, in the playground too.
+  - **Fixed:** buttons, badges, table headers and tabs use the text sizes of the design system on
+    every screen; the header no longer makes React redraw the page when it loads.
   - **Tests and CI.** New job `runs-browser` drives real runs from a browser.
 - Phase B4 closed: verification runs of hand-written Structured Text, queued, sandboxed,
   streamed live and stored with provenance ([ADR-0016](docs/adr/0016-run-sandbox-and-trace-storage.md),
