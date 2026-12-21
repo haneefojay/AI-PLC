@@ -77,6 +77,12 @@ def no_leaked_containers() -> Iterator[None]:
 
 
 def open_real_runs(db: Engine, settings: Settings) -> AbstractContextManager[RealRuns]:
+    # The compiler timeout also covers Docker image copying. Use the existing
+    # bounded test timeout on slow hosts, without changing production settings.
+    if "AIPLC_TEST_SANDBOX_START_SECONDS" in os.environ:
+        settings = settings.model_copy(
+            update={"compile_timeout_seconds": settings.compile_test_timeout_seconds}
+        )
     sandboxes = runs.SandboxManager(sandbox_config(settings))
     config = runs.ExecutorConfig(
         worker_id="integration-worker",

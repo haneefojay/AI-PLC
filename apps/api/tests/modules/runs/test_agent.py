@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -100,8 +101,8 @@ def test_budget_and_retry(runs_harness: Runs, limit: int, monkeypatch: pytest.Mo
     s.ai_model = "test"
     s.anthropic_api_key = SecretStr("fake-secret")
     s.ai_global_monthly_budget_usd = limit
-    s.ai_input_usd_per_million = 2
-    s.ai_output_usd_per_million = 3
+    s.ai_input_usd_per_million = Decimal(2)
+    s.ai_output_usd_per_million = Decimal(3)
     s.ai_round_cap = 1
     calls: list[str] = []
 
@@ -135,8 +136,8 @@ def test_call_guards(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, blocke
     s.anthropic_api_key = SecretStr("do-not-log")
     s.ai_global_monthly_budget_usd = 10
     s.ai_monthly_budget_usd = 0 if blocked == "user" else 10
-    s.ai_input_usd_per_million = 1
-    s.ai_output_usd_per_million = 2
+    s.ai_input_usd_per_million = Decimal(1)
+    s.ai_output_usd_per_million = Decimal(2)
     if blocked == "paused":
         with r.harness.db.begin() as conn:
             conn.execute(
@@ -165,3 +166,61 @@ def test_call_guards(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, blocke
     assert len(calls) == (3 if blocked == "provider" else 0)
     assert "do-not-log" not in report.text
     assert "do-not-log" not in c.get(f"/v1/runs/{run}/agent-log").text
+
+
+def test_spec_prices(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch) -> None:
+    r = runs_harness
+    settings = r.harness.settings
+    settings.ai_model = "generator"
+    settings.ai_spec_model = "conversation"
+    settings.anthropic_api_key = SecretStr("fixture")
+    settings.ai_global_monthly_budget_usd = 10
+    settings.ai_spec_input_usd_per_million = Decimal("0.25")
+    settings.ai_spec_output_usd_per_million = Decimal("1.25")
+
+    async def ask(provider: str, key: str, model: str, *args: Any) -> providers.Completion:
+        assert model == "conversation"
+        return providers.Completion('{"text":"Start?","draft":null}', 7, 2)
+
+    monkeypatch.setattr(providers, "complete", ask)
+    c = r.harness.user("pricing@example.com")
+    path = f"/v1/projects/{r.project(c)}/spec/messages"
+    response = c.post(path, json={"revision": 0, "message": "Start the motor."})
+    assert '"done"' in response.text
+    assert c.get("/v1/me/usage").json()["ai"]["used_usd"] == 0.000005
+
+
+def test_cancel_during_provider_failure(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import threading
+
+    r = runs_harness
+    settings = r.harness.settings
+    settings.ai_model = "generator"
+    settings.anthropic_api_key = SecretStr("fixture")
+    settings.ai_global_monthly_budget_usd = 10
+    settings.ai_input_usd_per_million = Decimal("0.25")
+    settings.ai_output_usd_per_million = Decimal("1.25")
+    started, release = threading.Event(), threading.Event()
+    attempts: list[int] = []
+
+    async def fail(*args: Any) -> providers.Completion:
+        attempts.append(1)
+        started.set()
+        await asyncio.to_thread(release.wait, 30)
+        raise TimeoutError
+
+    monkeypatch.setattr(providers, "complete", fail)
+    c = r.harness.user("cancel@example.com")
+    run = new_run(r, c)
+    future = r.start_execute(run)
+    try:
+        assert started.wait(30)
+        assert c.post(f"/v1/runs/{run}/cancel").status_code == 202
+    finally:
+        release.set()
+    future.result(timeout=30)
+    assert c.get(f"/v1/runs/{run}").json()["status"] == "cancelled"
+    assert attempts == [1]

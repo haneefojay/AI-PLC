@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -20,7 +21,7 @@ class BudgetError(Exception):
 
 
 def micros(amount: float) -> int:
-    return int(amount * 1_000_000)
+    return int(Decimal(str(amount)) * 1_000_000)
 
 
 async def spent(db: AsyncSession, user: uuid.UUID | None) -> int:

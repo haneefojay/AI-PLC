@@ -171,6 +171,7 @@ class _Judged:
 class _Progress:
     judged: list[_Judged] = field(default_factory=list[_Judged])
     runtime_version: str | None = None
+    round_number: int = 0
 
 
 @dataclass(frozen=True)
@@ -348,9 +349,10 @@ class RunExecutor:
             try:
                 source, explanation = await agent.generate(run, number, feedback)
             except AgentStopError as exc:
+                await self._raise_if_cancelled(run.id)
                 raise _error(FailureCategory(str(exc))) from None
             await self._raise_if_cancelled(run.id)
-            progress = _Progress()
+            progress = _Progress(round_number=number)
             async with self._sessions.begin() as db:
                 version, _ = await self._programs.save(
                     db,
@@ -381,7 +383,7 @@ class RunExecutor:
 
             await activity(EventType.TOOL_CALL, "compile_program")
             try:
-                pair = await self._execute(run, progress, round_number=number)
+                pair = await self._execute(run, progress)
             except RunEnded as exc:
                 if exc.category != FailureCategory.COMPILE_ERROR:
                     raise
@@ -475,7 +477,8 @@ class RunExecutor:
             await self._raise_if_cancelled(run_id)
             raise _error(FailureCategory.INTERNAL)
 
-    async def _execute(self, run: Run, progress: _Progress, round_number: int = 0) -> Any:
+    async def _execute(self, run: Run, progress: _Progress) -> Any:
+        round_number = progress.round_number
         if run.program_id is None:
             raise _error(FailureCategory.INTERNAL)
         worker = self._config.worker_id
@@ -686,6 +689,15 @@ class RunExecutor:
                     await events.append(db, outbox, run.id, [(EventType.SCENARIO_STARTED, data)])
 
                 await self._tx(started)
+                if progress.round_number:
+                    for _ in plant.spec.scenario(message.scenario).faults:
+                        await self._emit(
+                            run.id,
+                            (
+                                EventType.TOOL_CALL,
+                                {"round": progress.round_number, "tool": "inject_fault"},
+                            ),
+                        )
             elif isinstance(message, SamplesChunk):
                 if message.scenario != current:
                     raise _error(FailureCategory.TRACE_INVALID, "samples for another scenario")
@@ -704,6 +716,16 @@ class RunExecutor:
                 judged = self._check_trace(
                     run, plant, message, "".join(chunks), len(progress.judged)
                 )
+                if progress.round_number:
+                    # Only acknowledge the scheduled faults after checking the trace.
+                    for _ in judged.trace.faults:
+                        await self._emit(
+                            run.id,
+                            (
+                                EventType.TOOL_RESULT,
+                                {"round": progress.round_number, "tool": "inject_fault"},
+                            ),
+                        )
                 progress.judged.append(judged)
                 current, chunks = None, []
                 await self._publish_results(run, judged)

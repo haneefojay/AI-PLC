@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -77,8 +78,10 @@ class Settings(BaseSettings):
     ai_baseline: bool = False
     ai_fake: bool = False
     ai_global_monthly_budget_usd: float = Field(default=0, ge=0, allow_inf_nan=False)
-    ai_input_usd_per_million: int = Field(default=0, ge=0)
-    ai_output_usd_per_million: int = Field(default=0, ge=0)
+    ai_input_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
+    ai_spec_input_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
+    ai_output_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
+    ai_spec_output_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
     ai_round_cap: int = Field(default=5, ge=1, le=5)
     ai_spec_model: str | None = None
     ai_provider: AIProvider = AIProvider.ANTHROPIC

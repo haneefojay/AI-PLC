@@ -33,6 +33,10 @@ def test_verify_confirmed_spec(real_runs: RealRuns, plant: str | None) -> None:
     assert report["verification_level"] == ("reference_plant" if plant else "specification")
     assert report["status"] == "passed", report
     assert all(any(a["fixed"] for a in s["assertions"]) for s in report["scenarios"])
+    tools = client.get(f"/v1/runs/{run}/agent-log").json()["tools"]
+    scheduled = [t for t in tools if t["tool"] == "inject_fault"]
+    assert bool(scheduled) == bool(plant)
+    assert sum(t["type"] == "tool_result" for t in scheduled) * 2 == len(scheduled)
 
 
 @pytest.mark.skipif(

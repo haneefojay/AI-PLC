@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import math
 import uuid
 from typing import Any
 
@@ -129,11 +130,21 @@ END_CONFIGURATION"""
         model = "scripted" if fake else (s.ai_spec_model if conversation else None) or s.ai_model
         key = s.openai_api_key if provider == "openai" else s.anthropic_api_key
         ip, op = s.ai_input_usd_per_million, s.ai_output_usd_per_million
+        if conversation and model != s.ai_model:
+            ip, op = s.ai_spec_input_usd_per_million, s.ai_spec_output_usd_per_million
         if not model or (not fake and (not key or not key.get_secret_value() or not ip or not op)):
             raise AgentStopError("provider_error")
         limit = 3000 if conversation else 6000
-        maximum = 0 if fake else (len((engine.PROMPT + payload).encode()) + 4096) * ip + limit * op
+        maximum = (
+            0
+            if fake
+            else math.ceil((len((engine.PROMPT + payload).encode()) + 4096) * ip + limit * op)
+        )
         for attempt in range(3):
+            if run is not None and attempt:
+                async with self.kernel.session_factory() as db:
+                    if await self.runs.runs.cancel_requested(db, run):
+                        raise AgentStopError("cancelled")
             try:
                 ref = await self.budget.reserve(
                     user=user,
@@ -162,7 +173,10 @@ END_CONFIGURATION"""
                     await asyncio.sleep(2**attempt)
                     continue
             await self.budget.settle(
-                ref, answer.inputs, answer.outputs, answer.inputs * ip + answer.outputs * op
+                ref,
+                answer.inputs,
+                answer.outputs,
+                math.ceil(answer.inputs * ip + answer.outputs * op),
             )
             return answer.text
         raise AgentStopError("provider_error")

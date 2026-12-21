@@ -19,11 +19,17 @@ See [io-spec.v1](../../docs/specs/io-spec.md), [agent.v1](../../docs/specs/agent
 and [runs.v1](../../docs/specs/runs.md). A pass applies only to the named checks and
 verification level. Every program still requires engineer review.
 
+On Docker VFS hosts that copy entire images at startup, set
+`AIPLC_TEST_SANDBOX_START_SECONDS=300 AIPLC_COMPILE_TEST_TIMEOUT_SECONDS=240`
+for the integration test command. This allows more time for test container startup.
+The runtime scan interval and safety deadlines stay the same.
+
 ## Provider smoke
 
 Keep keys in the server environment. Configure the provider, model and its matching
 key, and explicitly set input and output prices, per-user monthly cap and global cap
-as documented in `.env.example`. The first reservation seeds the database's global
+as documented in `.env.example`. A distinct conversation model needs its own
+input and output rates. Charges round up to the nearest millionth of a dollar. The first reservation seeds the database's global
 limit. Subsequent settings changes do not overwrite it. The switch lives in
 `usage_budget.paused`. Before each retry the guard checks it again and reserves
 against both monthly ceilings. An uncertain charge stays reserved for the month.
