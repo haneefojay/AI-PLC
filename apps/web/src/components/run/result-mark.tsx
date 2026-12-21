@@ -1,5 +1,7 @@
 import { CircleCheckIcon, CircleDashedIcon, CircleIcon, OctagonXIcon } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
 import { NOT_TRIGGERED_DETAIL, type ResultStatus } from "./assertion-results";
 
 const MARKS: Record<ResultStatus, { icon: typeof CircleIcon; className: string }> = {
@@ -25,9 +27,7 @@ export function ResultMark({
     <span
       data-status={status}
       title={status === "not_triggered" ? NOT_TRIGGERED_DETAIL : undefined}
-      // Joined, not merged: cn() takes the type tokens (text-label-md) for colours and would drop
-      // the tone.
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap ${tone} ${className ?? ""}`}
+      className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap", tone, className)}
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       {words}
