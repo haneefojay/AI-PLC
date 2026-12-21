@@ -74,9 +74,16 @@ class Settings(BaseSettings):
     # Render emails but do not connect to SMTP (tests).
     mail_suppress_send: bool = False
 
+    ai_baseline: bool = False
+    ai_fake: bool = False
+    ai_global_monthly_budget_usd: float = Field(default=0, ge=0, allow_inf_nan=False)
+    ai_input_usd_per_million: int = Field(default=0, ge=0)
+    ai_output_usd_per_million: int = Field(default=0, ge=0)
+    ai_round_cap: int = Field(default=5, ge=1, le=5)
+    ai_spec_model: str | None = None
     ai_provider: AIProvider = AIProvider.ANTHROPIC
     ai_model: str | None = None
-    ai_monthly_budget_usd: float = Field(default=10.0, ge=0)
+    ai_monthly_budget_usd: float = Field(default=10.0, ge=0, allow_inf_nan=False)
 
     # Provider keys use the providers' conventional variable names (no prefix).
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
@@ -110,7 +117,7 @@ class Settings(BaseSettings):
     runs_concurrent_limit: int = Field(default=1, ge=1, le=100)
     runs_daily_limit: int = Field(default=50, ge=1, le=100_000)
     # Cap on any run's wall-clock limit; the run stream's reclaim timeout must exceed it.
-    run_time_limit_max_seconds: int = Field(default=900, ge=60, le=3 * 3600)
+    run_time_limit_max_seconds: int = Field(default=3600, ge=60, le=3 * 3600)
     # Reclaim (idle) timeout of the run stream. Unset: the cap plus a 5-minute margin.
     run_idle_timeout_seconds: int | None = Field(default=None, ge=120)
     # Run worker processes per server (`make run-worker`); each runs one run at a time.

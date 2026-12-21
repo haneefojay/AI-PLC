@@ -3,6 +3,7 @@
 """
 
 from aiplc_core.modules.usage import models  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the tables
+from aiplc_core.modules.usage.budget import BudgetError, BudgetGuard
 from aiplc_core.modules.usage.module import UsageModule, build
 from aiplc_core.modules.usage.service import (
     Consumed,
@@ -14,6 +15,8 @@ from aiplc_core.modules.usage.service import (
 )
 
 __all__ = [
+    "BudgetError",
+    "BudgetGuard",
     "Consumed",
     "LimitScope",
     "UsageKey",

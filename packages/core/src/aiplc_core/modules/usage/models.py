@@ -9,10 +9,10 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, Index, Integer, String
+from sqlalchemy import BigInteger, CheckConstraint, Date, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from aiplc_core.kernel.db.base import Base, IdMixin, TimestampMixin
+from aiplc_core.kernel.db.base import Base, IdMixin, TimestampMixin, utcnow
 
 
 class UsageLimit(IdMixin, TimestampMixin, Base):
@@ -41,3 +41,31 @@ class UsageCounter(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     count: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime | None]
+
+
+class Budget(Base):
+    """Single persisted switch and UTC monthly ceiling, in millionths of USD."""
+
+    __tablename__ = "usage_budget"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    limit_usd_micros: Mapped[int] = mapped_column(BigInteger)
+    paused: Mapped[bool]
+
+
+class Charge(IdMixin, Base):
+    """Usage keeps subject identifiers without cascading deletes, like usage_limits."""
+
+    __tablename__ = "usage_ledger"
+    __table_args__ = (Index("ix_usage_month_user", "month", "user_id"),)
+    month: Mapped[date]
+    organization_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID]
+    run_id: Mapped[uuid.UUID | None]
+    conversation_id: Mapped[uuid.UUID | None]
+    provider: Mapped[str]
+    model: Mapped[str]
+    reserved: Mapped[int] = mapped_column(BigInteger)
+    cost: Mapped[int | None] = mapped_column(BigInteger)
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
