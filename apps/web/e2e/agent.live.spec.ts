@@ -171,6 +171,17 @@ test("without a plant the agent repairs a failing program, at level 1", async ()
     .getByRole("group", { name: "Centre view" })
     .getByRole("button", { name: "Program" })
     .click();
+  // It opens on its ladder (F6); the ST is one click away.
+  await expect(
+    page
+      .getByRole("group", { name: /^Ladder of agent_program, v2/ })
+      .getByRole("button", { name: /^ESTOP, normally closed/ })
+      .first(),
+  ).toBeVisible();
+  await page
+    .getByRole("group", { name: "View" })
+    .getByRole("button", { name: "ST", exact: true })
+    .click();
   await expect(page.locator(".monaco-editor").first()).toContainText("AND NOT ESTOP");
 
   await round(page, 2).getByRole("button", { name: "Review changes of round 2" }).click();
