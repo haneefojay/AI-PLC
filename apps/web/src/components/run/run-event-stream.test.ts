@@ -256,6 +256,22 @@ describe("RunEventStream", () => {
     );
   });
 
+  it("keeps the internal values of a ladder run beside its trace", () => {
+    const s = stream();
+    s.start();
+    sockets[0].open();
+    const events = script();
+    const started = events.findIndex((event) => event.type === "scenario_started");
+    for (const event of events.slice(0, started + 1)) sockets[0].send(event);
+    const log = s.getSnapshot().internals.get("normal");
+    const at = { ts: TS, seq: events[started].seq + 1 };
+    const values = { "T1.Q": [false, true], "T1.ET": [0, 100] };
+    sockets[0].send({ ...at, type: "internal_sample", scenario: "normal", t_ms: [4, 104], values });
+    expect(log?.getSnapshot().t).toEqual([4, 104]);
+    expect(log?.getSnapshot().columns.get("T1.ET")).toEqual([0, 100]);
+    expect(s.getSnapshot().live.lastSeq).toBe(at.seq);
+  });
+
   it("receives a run end to end and reports completion once", () => {
     const onCompleted = vi.fn();
     const s = stream({ onCompleted });

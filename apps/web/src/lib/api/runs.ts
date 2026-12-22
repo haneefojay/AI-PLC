@@ -2,6 +2,7 @@ import type { ProgramDraft, Run, RunReport, RunStatus } from "@aiplc/ts-contract
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
+import { isApiError } from "./errors";
 
 /**
  * `runs.v1` (docs/specs/runs.md): program versions and drafts, runs, reports, traces and usage.
@@ -190,6 +191,27 @@ export function runTraceQuery(runId: string, scenario: string) {
           signal,
         }),
       ),
+    staleTime: Infinity,
+  });
+}
+
+/** A ladder's internal values in a finished run; null when none were recorded (display only). */
+export function runInternalsQuery(runId: string, scenario: string) {
+  return queryOptions({
+    queryKey: [...runsKey, "internal-values", runId, scenario] as const,
+    queryFn: async ({ signal }) => {
+      try {
+        return await unwrap(
+          api.GET("/v1/runs/{run_id}/internal-values", {
+            params: { path: { run_id: runId }, query: { scenario } },
+            signal,
+          }),
+        );
+      } catch (error) {
+        if (isApiError(error) && error.status === 404) return null;
+        throw error;
+      }
+    },
     staleTime: Infinity,
   });
 }

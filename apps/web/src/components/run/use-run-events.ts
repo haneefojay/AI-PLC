@@ -15,6 +15,7 @@ const IDLE: RunStreamSnapshot = {
   connection: "closed",
   traces: new Map(),
   brokenTraces: new Set(),
+  internals: new Map(),
 };
 
 const subscribeNothing = () => () => {};
