@@ -129,6 +129,10 @@ down. It never returns secrets or hostnames.
 | Compile wall clock    | 10 s, then the container is killed | `AIPLC_COMPILE_TIMEOUT_SECONDS` |
 | Compiles per user (per client IP under the development flag) | 30 per 60 s (sliding window) | `AIPLC_COMPILE_RATE_LIMIT`, `AIPLC_COMPILE_RATE_WINDOW_SECONDS` |
 
+The first compile on a machine is slower, because the image is still on a cold disk. The run worker
+compiles a small fixed program at startup, with a 60 s limit of its own, before it takes a run. If
+that fails, the worker logs it and starts anyway.
+
 From B3 the limit is kept in Redis, so it holds across API processes (in B1 it was held in the
 API process).
 

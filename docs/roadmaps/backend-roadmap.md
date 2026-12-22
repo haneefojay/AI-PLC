@@ -1621,6 +1621,18 @@ then code, tests on both sides. Recorded also in F4's Implementation notes.
 
 - Faster-than-real-time simulation. Multi-worker hosting (B12).
 
+## Post-completion fix (2026-12-22, cold compiler)
+
+CI on `main` failed after F4 merged: the first compile of the `runs-integration` job passed the 10 s
+limit on a fresh runner, and the other 17 tests passed. The same can happen to the first run after a
+deploy.
+
+- `CompilerService.warm_up()` compiles a small program with its own 60 s limit. The run worker calls
+  it at startup, before Taskiq takes a run; a failure is logged and the worker starts anyway. The
+  integration suites that compile call it too.
+- A compile timeout in a run keeps `error` / `internal` and gets its own message. The compile limit
+  is unchanged.
+
 ---
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop

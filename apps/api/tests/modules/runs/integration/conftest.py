@@ -19,6 +19,8 @@ from sqlalchemy.engine import Engine
 from aiplc_core.kernel.config import Settings
 from aiplc_core.modules import runs
 from aiplc_core.modules.runs.sandbox import LABEL_RUN
+from aiplc_plc.compiler import CompilerService
+from aiplc_plc.sandbox import DockerContainerRunner
 
 from ....conftest import make_settings
 from ..conftest import RunsHarness, build_runs
@@ -58,6 +60,10 @@ def _images() -> None:
                 "runtime image (`make plc-up` does).",
                 pytrace=False,
             )
+    # As the run worker does at startup: the first compile on a fresh machine can pass the limit.
+    CompilerService(
+        DockerContainerRunner(settings.docker_binary), image=settings.compiler_image
+    ).warm_up()
 
 
 @pytest.fixture(autouse=True)

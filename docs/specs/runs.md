@@ -148,6 +148,10 @@ worker crash, a lost worker, a sandbox failure or an invalid trace end the run `
 | `timed_out` | `time_limit` |
 | `error` | `sandbox_error`, `runtime_error`, `plant_not_polled`, `trace_invalid`, `worker_lost`, `worker_shutdown`, `internal` |
 
+**Compile timeout.** A compile that passes the compiler's own limit
+([toolchain.v1 §4](toolchain.md#4-limits)) ends the run `error` / `internal`, and the message says
+that the compiler did not finish in time and that nothing is concluded about the program.
+
 **Time limit.** Computed at creation from the plant (compile and sandbox start-up budgets, plus
 each scenario's duration and an upload budget per scenario) and capped by
 `AIPLC_RUN_TIME_LIMIT_MAX_SECONDS`.

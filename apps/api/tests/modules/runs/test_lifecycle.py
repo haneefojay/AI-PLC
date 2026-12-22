@@ -64,6 +64,20 @@ def test_a_run_past_its_time_limit_times_out(runs_harness: Runs) -> None:
     assert runs_harness.sandboxes.started[0].torn_down
 
 
+def test_a_compile_timeout_says_so_and_concludes_nothing(runs_harness: Runs) -> None:
+    ada = runs_harness.harness.user("ada@example.com")
+    run = runs_harness.new_run(ada, GOOD + "(* SLOW COMPILE *)")
+    runs_harness.execute(run["id"])
+    ended = ada.get(f"/v1/runs/{run['id']}").json()
+    assert (ended["status"], ended["failure_category"]) == ("error", "internal")
+    report = ada.get(f"/v1/runs/{run['id']}/report").json()
+    assert report["error"]["message"] == (
+        "The compiler did not finish in time. Nothing is concluded about the program; try again."
+    )
+    assert {s["outcome"] for s in report["scenarios"]} == {"not_run"}
+    assert runs_harness.sandboxes.started == []
+
+
 def test_a_runtime_that_never_polls_the_plant_is_an_error(runs_harness: Runs) -> None:
     runs_harness.sandboxes.poll = False
     ada = runs_harness.harness.user("ada@example.com")

@@ -2,9 +2,10 @@
 
 It consumes only the run stream (``aiplc:runs``), one run at a time with nothing prefetched,
 and is the only process that needs the Docker socket. It builds the kernel and the modules like
-the API, then a ``RunExecutor`` with the sandbox manager and the compiler. Every minute it runs
-the maintenance steps (re-enqueue stuck runs, expire lost ones, reap sandboxes). On shutdown it
-waits for the current run for the grace period, then ends it ``error`` and tears down its
+the API, then a ``RunExecutor`` with the sandbox manager and the compiler. Before it takes a run
+it compiles a small program once, so the first run does not meet a cold compiler. Every minute it
+runs the maintenance steps (re-enqueue stuck runs, expire lost ones, reap sandboxes). On shutdown
+it waits for the current run for the grace period, then ends it ``error`` and tears down its
 sandbox.
 """
 
@@ -79,9 +80,21 @@ async def _maintenance(executor: runs.RunExecutor, worker_id: str) -> None:
         await asyncio.sleep(runs.maintenance.INTERVAL_SECONDS)
 
 
+async def _warm_up_compiler() -> None:
+    """Taskiq takes no run before startup ends. A failure here never stops the worker: Docker may
+    be back by the first run, and a run that cannot compile says so itself."""
+    try:
+        duration_ms = await asyncio.to_thread(modules.toolchain.compiler.warm_up)
+    except Exception as exc:
+        log.warning("compiler.warm_up_failed", error=type(exc).__name__)
+    else:
+        log.info("compiler.warm", duration_ms=duration_ms)
+
+
 async def _startup() -> None:
     if settings.run_idle_timeout_effective_seconds <= settings.run_time_limit_max_seconds:
         raise RuntimeError("the run stream's idle timeout must exceed the run time limit cap")
+    await _warm_up_compiler()
     worker_id = _worker_id()
     executor = runs.RunExecutor(
         session_factory=kernel.session_factory,

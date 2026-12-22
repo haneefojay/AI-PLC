@@ -42,6 +42,7 @@ from aiplc_core.kernel.mail.sender import MemoryMailSender
 from aiplc_core.modules import register_jobs, runs
 from aiplc_plc.compiler import CompiledProgram, CompileResult
 from aiplc_plc.diagnostics import CompilerIdentity, Diagnostic
+from aiplc_plc.errors import CompileTimeoutError
 from aiplc_plc.runtime import BuildResult, RuntimeState, RuntimeStatus
 from aiplc_simulator.driver.main import Writer, run_job, serve
 from aiplc_simulator.driver.protocol import MAX_INBOUND_LINE, MAX_OUTBOUND_LINE, Job
@@ -83,6 +84,8 @@ def write_short_plant(directory: Path) -> None:
 
 
 def fake_compile(source: str) -> CompiledProgram | CompileResult:
+    if "SLOW COMPILE" in source:
+        raise CompileTimeoutError("Compilation did not finish within 10 seconds.")
     if "SYNTAX ERROR" in source:
         return CompileResult(
             ok=False,

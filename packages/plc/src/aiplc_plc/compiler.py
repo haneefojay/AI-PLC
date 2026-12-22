@@ -38,6 +38,26 @@ class CompileResult:
     formatted: str
 
 
+#: The first compile on a machine also loads the image from a cold disk, which can take longer than
+#: a compile is allowed to. The warm-up gets its own limit; members' compiles keep theirs.
+WARM_UP_TIMEOUT_SECONDS = 60.0
+
+WARM_UP_SOURCE = """PROGRAM warm_up
+  VAR
+    lamp AT %QX0.0 : BOOL;
+  END_VAR
+  lamp := FALSE;
+END_PROGRAM
+
+CONFIGURATION Config0
+  RESOURCE Res0 ON PLC
+    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);
+    PROGRAM main_inst WITH main_task : warm_up;
+  END_RESOURCE
+END_CONFIGURATION
+"""
+
+
 @dataclass(frozen=True)
 class CompiledProgram:
     """A program that compiled, with the files OpenPLC Runtime v4 builds from it."""
@@ -94,6 +114,17 @@ class CompilerService:
             log.error("compiler_bundle_empty")
             raise CompilerCrashedError("The compiler produced no output files.")
         return CompiledProgram(source=source, result=result, files=output.files)
+
+    def warm_up(self) -> int:
+        """Compile a fixed small program so the next compile does not pay for a cold start.
+
+        Returns how long it took in milliseconds; raises the same errors as a compile.
+        """
+        limits = SandboxLimits(timeout_seconds=WARM_UP_TIMEOUT_SECONDS)
+        output, duration_ms = self._invoke("bundle", {"source": WARM_UP_SOURCE}, limits)
+        if not self._result(output, duration_ms).ok:
+            raise CompilerCrashedError("The compiler refused the warm-up program.")
+        return duration_ms
 
     def run_tests(self, source: str, tests: str) -> TestReport:
         """Run an ST unit-test file against ``source`` with STruC++'s test runner."""

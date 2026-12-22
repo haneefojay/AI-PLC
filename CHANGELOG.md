@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The first run after a run worker starts on a fresh machine could end "Something went wrong on our
+  side", because the first compile is slow and passed the 10 s compile limit. The worker now compiles
+  a small program before it takes a run, and a compile that does time out says so.
+
 ### Changed
 
 - The FastAPI skill is mandatory for all backend work (`AGENTS.md` Part 3, `/start-phase`, backend
