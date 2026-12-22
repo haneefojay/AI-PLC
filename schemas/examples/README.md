@@ -15,3 +15,5 @@ the reason listed here (and in a YAML file's first comment line).
 | `trace/invalid-no-provenance.json` | Every trace carries its provenance |
 | `trace/invalid-outcome.json` | The outcome is `passed` or `failed`, nothing else |
 | `trace/invalid-actual-signal-not-state.json` | `actual_signal` names a component state signal (`<id>.<state>`), never a tag |
+| `io-spec/invalid-override.json` | Safety switches are forbidden |
+| `run-event/invalid-round.json` | Rounds start at one |

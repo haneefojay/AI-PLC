@@ -153,7 +153,9 @@ export class RunEventStream {
 
   private applyToTraces(events: ReturnType<typeof mergeEvents>["applied"]): void {
     for (const event of events) {
-      if (event.type === "scenario_started") {
+      if (event.type === "round_started") {
+        this.set({ traces: new Map(), brokenTraces: new Set() });
+      } else if (event.type === "scenario_started") {
         const traces = new Map(this.snapshot.traces);
         traces.set(
           event.scenario,

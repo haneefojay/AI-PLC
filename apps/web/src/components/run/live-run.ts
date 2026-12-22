@@ -35,6 +35,8 @@ export type LiveAssertion = RunEventOf<"assertion_result">;
 export interface LiveRun {
   /** The highest `seq` applied; reconnect with `after_seq` set to it. */
   lastSeq: number;
+  /** Null for manual runs and before the first round event. */
+  round: number | null;
   status: RunStatus | null;
   failureCategory: RunEventOf<"completed">["failure_category"];
   completed: boolean;
@@ -47,6 +49,7 @@ export interface LiveRun {
 
 export const EMPTY_LIVE_RUN: LiveRun = {
   lastSeq: 0,
+  round: null,
   status: null,
   failureCategory: null,
   completed: false,
@@ -114,6 +117,12 @@ export function mergeEvents(state: LiveRun, events: readonly IncomingEvent[]): M
 function apply(state: LiveRun, event: RunEvent): LiveRun {
   const base = { ...state, lastSeq: event.seq };
   switch (event.type) {
+    case "round_started":
+      return { ...base, round: event.round, scenarios: [], assertions: new Map() };
+    case "tool_call":
+    case "tool_result":
+    case "program_updated":
+      return base;
     case "stage_changed":
       return {
         ...base,
@@ -204,6 +213,10 @@ export type Frame =
   | { kind: "ignored" };
 
 const KNOWN: ReadonlySet<string> = new Set([
+  "round_started",
+  "tool_call",
+  "tool_result",
+  "program_updated",
   "stage_changed",
   "log",
   "scenario_started",

@@ -100,8 +100,10 @@ import {
   defaultScenario,
   failureAnnouncement,
   mergeLive,
+  manualPlantId,
   politeAnnouncement,
   runDisabledReason,
+  runProgramLabel,
   statusWords,
 } from "./run-view";
 import { RunsPane } from "./runs-pane";
@@ -285,9 +287,12 @@ function Workspace({
   // Plant: the run's on the run route; else this browser's choice, else the latest run's.
   const plants = useQuery(plantsQuery);
   const [chosenPlant, setChosenPlant] = useState<string | null>(() => readPlant(projectId));
-  const plantId = runId
-    ? (storedRun?.plant_id ?? null)
-    : (chosenPlant ?? latestRun?.plant_id ?? null);
+  const plantId = manualPlantId(
+    runId ? null : chosenPlant,
+    runId ? storedRun : latestRun,
+    plants.data?.items,
+  );
+  const noPlantView = !!runId && !!storedRun && !!plants.data && !plantId;
   const plantQ = useQuery({ ...plantQuery(plantId ?? ""), enabled: !!plantId });
   const plant = plantId ? plantQ.data : null;
   const plantName = (id: string) => plants.data?.items.find((p) => p.id === id)?.name ?? id;
@@ -326,7 +331,7 @@ function Workspace({
   const [centreTab, setCentreTab] = useState<"report" | "program">("report");
   const runProgramQ = useQuery({
     ...programQuery(storedRun?.program_id ?? ""),
-    enabled: !!runId && !!storedRun,
+    enabled: !!runId && !!storedRun?.program_id,
   });
 
   const editorRef = useRef<StEditorHandle>(null);
@@ -564,7 +569,7 @@ function Workspace({
   // --- pieces ---------------------------------------------------------------------------------
 
   const runLabel = run
-    ? `Run of ${versionOf(run.program_id) ? `v${versionOf(run.program_id)}` : "the program"}, ${formatTime(run.created_at)}`
+    ? `${runProgramLabel(run, versionOf, "title")}, ${formatTime(run.created_at)}`
     : null;
 
   const scenarioSelect =
@@ -588,7 +593,7 @@ function Workspace({
     ) : null;
 
   const problems =
-    runId && report?.failure_category === "compile_error" ? (
+    runId && report?.program && report.failure_category === "compile_error" ? (
       <div className="flex flex-col">
         <p className="border-b border-border px-3 py-1.5 text-body-sm text-fg-muted">
           From this run&apos;s compile of v{report.program.version}
@@ -638,6 +643,7 @@ function Workspace({
       onSelectVersion={openVersion}
       plant={plantId ? plant : null}
       plantError={plantQ.error}
+      noPlantView={noPlantView}
       results={results}
       live={active}
       scenariosTotal={scenariosTotal}
@@ -755,6 +761,7 @@ function Workspace({
   let centre: ReactNode;
   if (runId) {
     const rp = runProgramQ.data;
+    const missingProgram = storedRun && !storedRun.program_id;
     centre = (
       <Tabs
         value={centreTab}
@@ -788,7 +795,7 @@ function Workspace({
             <VerificationReport
               report={report}
               timeLimitSeconds={storedRun?.time_limit_seconds}
-              onShowInTrace={showInTrace}
+              onShowInTrace={plantId ? showInTrace : undefined}
             />
           ) : storedRun && !terminal ? (
             <div className="flex flex-col gap-2 p-4">
@@ -818,7 +825,9 @@ function Workspace({
         </TabsContent>
         <TabsContent value="program" className="flex min-h-0 flex-col">
           <Banner tone="neutral" icon={<LockIcon aria-hidden="true" />}>
-            This is the version this run verified.{" "}
+            {missingProgram
+              ? `${runProgramLabel(storedRun, versionOf, "title")}.`
+              : "This is the version this run verified."}{" "}
             <Link
               href={`/projects/${projectId}`}
               className="text-primary underline-offset-2 hover:underline"
@@ -826,7 +835,7 @@ function Workspace({
               Back to your draft
             </Link>
           </Banner>
-          {rp ? (
+          {missingProgram ? null : rp ? (
             <StEditor
               path={`program/${rp.id}`}
               value={rp.source}
@@ -896,6 +905,7 @@ function Workspace({
       onTabChange={setDockTab}
       runLabel={runMatchesPlant ? runLabel : null}
       scenarioSelect={scenarioSelect}
+      noPlantView={noPlantView}
       plant={plantId ? plant : null}
       results={results}
       live={active}
@@ -921,7 +931,9 @@ function Workspace({
           />
         ) : (
           <p className="p-3 text-body-md text-fg-muted">
-            Choose a plant in the run bar to see its trace.
+            {noPlantView
+              ? "This run has no plant trace."
+              : "Choose a plant in the run bar to see its trace."}
           </p>
         )
       }

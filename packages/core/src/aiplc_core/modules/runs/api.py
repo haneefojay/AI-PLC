@@ -28,8 +28,9 @@ from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
 from aiplc_core.modules.runs.deps import RunsDep
 from aiplc_core.modules.runs.drafts import draft_out
 from aiplc_core.modules.runs.events import Outbox
-from aiplc_core.modules.runs.models import ProgramVersion, Run
+from aiplc_core.modules.runs.models import ProgramVersion, Run, RunMode
 from aiplc_core.modules.runs.schemas import (
+    AgentRunCreate,
     ProgramCreate,
     ProgramDraftEnvelope,
     ProgramDraftOut,
@@ -44,6 +45,7 @@ from aiplc_core.modules.runs.schemas import (
     RunsUsage,
     UsageOut,
 )
+from aiplc_core.modules.usage import BudgetGuard
 
 router = APIRouter(prefix="/v1", tags=["runs"])
 programs_router = APIRouter(prefix="/v1", tags=["programs"])
@@ -78,6 +80,8 @@ def run_out(run: Run, queue_position: int | None = None) -> RunOut:
         organization_id=run.organization_id,
         project_id=run.project_id,
         program_id=run.program_id,
+        spec_version_id=run.spec_version_id,
+        verification_level=run.verification_level,
         program_sha256=run.program_sha256,
         plant_id=run.plant_id,
         plant_version=run.plant_version,
@@ -255,7 +259,7 @@ def _check_key(key: str) -> None:
     responses=responses_for(401, 403, 404, 409, 422, 429),
 )
 async def create_run(
-    body: RunCreate,
+    body: RunCreate | AgentRunCreate,
     org: CurrentOrgDep,
     module: RunsDep,
     uow: UowDep,
@@ -288,10 +292,11 @@ async def create_run(
         meta,
         organization_id=org.organization.id,
         user_id=org.user.id,
-        program_id=body.program_id,
+        program_id=body.program_id if isinstance(body, RunCreate) else None,
+        spec_version_id=body.spec_version_id if isinstance(body, AgentRunCreate) else None,
         plant_id=body.plant_id,
         seed=body.seed,
-        mode=body.mode,
+        mode=RunMode(body.mode),
     )
     positions = await module.runs.queue_positions(db, [run])
     out = run_out(run, positions.get(run.id))
@@ -401,10 +406,11 @@ async def get_trace(
 
 @usage_router.get("/usage", responses=responses_for(401))
 async def get_usage(
-    user: CurrentUserDep, org: CurrentOrgDep, module: RunsDep, db: DbDep
+    user: CurrentUserDep, org: CurrentOrgDep, module: RunsDep, db: DbDep, kernel: KernelDep
 ) -> UsageOut:
     usage = await module.runs.usage(db, user_id=user.id, organization_id=org.organization.id)
     return UsageOut(
+        ai=await BudgetGuard(kernel).summary(db, user.id),
         runs=RunsUsage(
             day=usage.day,  # pyright: ignore[reportArgumentType]
             used_today=usage.used_today,
@@ -413,5 +419,5 @@ async def get_usage(
             active=usage.active,
             concurrent_limit=usage.concurrent_limit,
             resets_at=usage.resets_at,
-        )
+        ),
     )

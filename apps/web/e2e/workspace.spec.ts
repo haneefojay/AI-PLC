@@ -21,6 +21,8 @@ const TS = "2026-12-21T10:00:00Z";
 
 interface MockOptions {
   archived?: boolean;
+  bench?: boolean;
+  exhausted?: boolean;
   /** No version and no run yet. */
   empty?: boolean;
   usage?: Record<string, unknown>;
@@ -33,6 +35,47 @@ interface MockOptions {
 async function mockWorkspace(page: Page, options: MockOptions = {}) {
   await mockSignedIn(page);
   const calls = { saves: 0, runs: [] as (string | undefined)[], puts: [] as string[], cancels: 0 };
+  const exhausted = { status: "error", failure_category: "budget_exhausted" };
+  const run = options.exhausted
+    ? {
+        ...failedRun,
+        ...exhausted,
+        mode: "agent",
+        program_id: null,
+        program_sha256: null,
+        scenarios_done: 0,
+      }
+    : options.bench
+      ? { ...failedRun, mode: "agent", plant_id: "spec-bench", verification_level: "specification" }
+      : failedRun;
+  const report = options.exhausted
+    ? {
+        ...failedReport,
+        ...exhausted,
+        program: null,
+        error: { message: "The run reached its budget." },
+        compile: { ok: false, diagnostics: [] },
+        summary: {
+          scenarios_total: 3,
+          scenarios_passed: 0,
+          scenarios_not_run: 3,
+          assertions_checked: 0,
+          assertions_failed: 0,
+        },
+        scenarios: failedReport.scenarios.map((scenario) => ({
+          ...scenario,
+          outcome: "not_run",
+          assertions: [],
+          trace_sha256: null,
+        })),
+      }
+    : options.bench
+      ? {
+          ...failedReport,
+          verification_level: "specification",
+          plant: { ...failedReport.plant, id: "spec-bench", name: "Specification bench" },
+        }
+      : failedReport;
   const versions = options.empty ? [] : [programs[1], programs[2]];
   let draft: Record<string, unknown> | null = null;
   let revision = 0;
@@ -126,7 +169,7 @@ async function mockWorkspace(page: Page, options: MockOptions = {}) {
       }
       if (at("projects", PROJECT, "runs"))
         return json({
-          items: options.empty ? [] : [...(live ? [live] : []), failedRun],
+          items: options.empty ? [] : [...(live ? [live] : []), run],
           next_cursor: null,
         });
       if (at("runs") && method === "POST") {
@@ -156,8 +199,8 @@ async function mockWorkspace(page: Page, options: MockOptions = {}) {
         return live?.finished_at
           ? json({ ...failedReport, run_id: LIVE_RUN })
           : route.fulfill(apiError(409, "conflict", "The run has not finished."));
-      if (at("runs", failedRun.id)) return json(failedRun);
-      if (at("runs", failedRun.id, "report")) return json(failedReport);
+      if (at("runs", failedRun.id)) return json(run);
+      if (at("runs", failedRun.id, "report")) return json(report);
       if (at("runs", "*", "trace")) return json(motorNormal);
       return route.fulfill(apiError(404, "not_found", "Not found."));
     },
@@ -387,6 +430,67 @@ test("an archived project is read-only", async ({ page }) => {
   await expect(page.getByText(/Archived projects are read-only/)).toBeVisible();
   await expect(runButton(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save version" })).toHaveCount(0);
+});
+
+test("budget exhaustion without a program renders history, report, dock and program tab", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspace(page, { exhausted: true });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (/^\/api\/v1\/programs\/?$/.test(new URL(request.url()).pathname))
+      requests.push(request.url());
+  });
+  await open(page);
+  await page
+    .getByRole("link", { name: /No program was generated/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "Verification report" })).toBeVisible();
+  await expect(page.getByText("The run reached its budget.")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Run summary" })).toContainText(
+    "No program was generated.",
+  );
+  await page.getByRole("tab", { name: "Program", exact: true }).click();
+  await expect(page.getByRole("tabpanel", { name: "Program" })).toContainText(
+    "No program was generated.",
+  );
+  await expect(editor(page)).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
+test("a phone shows the history and report when no program was generated", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockWorkspace(page, { exhausted: true });
+  await open(page);
+  await page
+    .getByRole("link", { name: /No program was generated/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: /No program was generated/ })).toBeVisible();
+  await expect(page.getByText("The run reached its budget.")).toBeVisible();
+  await expectNoSidewaysOverflow(page);
+});
+
+test("a specification bench is neither a manual default nor a plant to load on the run route", async ({
+  page,
+}) => {
+  await mockWorkspace(page, { bench: true });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/plants/spec-bench")) requests.push(request.url());
+  });
+  await open(page);
+  await expect(page.getByRole("link", { name: /spec-bench/ }).first()).toBeVisible();
+  await expect(page.locator("#run-plant")).toHaveText("Choose a plant");
+  await expect(runButton(page)).toBeDisabled();
+  await open(page, `/runs/${failedRun.id}`);
+  await expect(page.getByRole("heading", { name: "Verification report" })).toBeVisible();
+  await expect(page.locator("#run-plant")).toHaveText("No plant view");
+  await expect(page.getByText("This run has no plant view.").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show in trace" })).toHaveCount(0);
+  expect(requests).toEqual([]);
 });
 
 test("a new project is ready to write in, and says what Run needs", async ({ page }) => {

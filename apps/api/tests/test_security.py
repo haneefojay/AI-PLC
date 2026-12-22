@@ -17,6 +17,7 @@ import pytest
 import structlog
 from structlog.testing import capture_logs
 
+from aiplc_agent.engine import EXAMPLE
 from aiplc_api import errors
 
 from .conftest import PASSWORD, Harness
@@ -365,6 +366,13 @@ TENANT_BODIES: dict[tuple[str, str], dict[str, Any] | None] = {
     ("POST", "/v1/projects/{project_id}/programs"): {"source": "PROGRAM Main\nEND_PROGRAM\n"},
     ("GET", "/v1/projects/{project_id}/programs"): None,
     ("GET", "/v1/projects/{project_id}/runs"): None,
+    ("GET", "/v1/projects/{project_id}/spec"): None,
+    ("PATCH", "/v1/projects/{project_id}/spec"): {"revision": 0, "draft": EXAMPLE},
+    ("POST", "/v1/projects/{project_id}/spec/confirm"): {"revision": 0},
+    ("POST", "/v1/projects/{project_id}/spec/messages"): {
+        "revision": 0,
+        "message": "Start a conveyor",
+    },
     ("GET", "/v1/projects/{project_id}/program-draft"): None,
     ("PUT", "/v1/projects/{project_id}/program-draft"): {
         "source": "PROGRAM Main\nEND_PROGRAM\n",

@@ -14,7 +14,7 @@ import { formatDateTime } from "@/lib/time";
 
 import { EMPTY_LIVE_RUN } from "./live-run";
 import { OutcomeBadge } from "./outcome";
-import { mergeLive } from "./run-view";
+import { mergeLive, runProgramLabel } from "./run-view";
 import { RunsPane } from "./runs-pane";
 import { StageTimeline } from "./stage-timeline";
 import { useRunEvents } from "./use-run-events";
@@ -76,8 +76,7 @@ export interface NarrowRunProps extends Names {
 /** A run in a window too narrow for the workspace: read-only, one column (§13.9). */
 export function NarrowRun({ project, run, report, ...props }: NarrowRunProps) {
   const terminal = run ? isTerminal(run.status) : false;
-  const version = run ? props.versionOf(run.program_id) : undefined;
-  const runLabel = `Run of ${version ? `v${version}` : "the program"}`;
+  const runLabel = run ? runProgramLabel(run, props.versionOf, "title") : "Run";
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
       {props.error ? (
@@ -155,8 +154,7 @@ export function PhoneRun({ project, runId }: { project: Project; runId: string }
   const events = useRunEvents(stored, { enabled: !!stored && !terminal });
   const run = stored ? mergeLive(stored, events.live) : null;
   const reportQ = useQuery({ ...reportQuery(runId), enabled: !!stored && terminal });
-  const version = run ? names.versionOf(run.program_id) : undefined;
-  const runLabel = run ? `Run of ${version ? `v${version}` : "the program"}` : "Run";
+  const runLabel = run ? runProgramLabel(run, names.versionOf, "title") : "Run";
   return (
     <AppShell breadcrumb={<Crumbs project={project} runLabel={runLabel} />}>
       <NarrowRun

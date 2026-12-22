@@ -85,6 +85,24 @@ def test_a_finished_run_replays_everything_then_closes(runs_harness: Runs) -> No
     ]
 
 
+def test_finished_cursor_closes_without_repeating_completed(runs_harness: Runs) -> None:
+    ada = runs_harness.harness.user("cursor@example.com")
+    run = runs_harness.new_run(ada, GOOD)
+    path = f"/v1/runs/{run['id']}"
+    # A caught-up cursor on a queued run must still follow live events.
+    with connect(ada, f"{path}/events?after_seq={run['last_event_seq']}") as websocket:
+        future = runs_harness.start_execute(run["id"])
+        frames, code = receive_all(websocket)
+        future.result(timeout=30)
+    assert code == 1000 and frames[-1]["type"] == "completed"
+    final = frames[-1]["seq"]
+    for cursor in (final, final + 1):
+        with connect(ada, f"{path}/events?after_seq={cursor}") as websocket:
+            # Bound the wait even if a regression leaves the socket following Redis forever.
+            frame = websocket.portal.start_task_soon(websocket._send_rx.receive).result(timeout=5)
+            assert frame["type"] == "websocket.close" and frame["code"] == 1000
+
+
 def test_the_live_view_ends_equal_to_the_stored_report(runs_harness: Runs) -> None:
     ada = runs_harness.harness.user("ada@example.com")
     run = runs_harness.new_run(ada, BAD)

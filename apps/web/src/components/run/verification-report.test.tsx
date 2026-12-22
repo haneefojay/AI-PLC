@@ -47,6 +47,13 @@ const show = (report: RunReport, props = {}) =>
 const successMarks = (el: HTMLElement) => el.querySelectorAll('[class*="success"]').length;
 
 describe("VerificationReport", () => {
+  it("explains budget exhaustion before generation without a version or hash", () => {
+    show(unfinished({ status: "error", failure_category: "budget_exhausted", program: null }));
+    expect(screen.getByText(/^No program was generated/, { selector: "header p" })).toBeVisible();
+    expect(screen.getByText("No program was generated.")).toBeVisible();
+    expect(screen.queryByText("Program hash")).not.toBeInTheDocument();
+  });
+
   it("states a pass, its level and what was never exercised", () => {
     show(PASSED);
     expect(screen.getByText("Passed", { selector: "header *" })).toBeInTheDocument();
@@ -135,7 +142,7 @@ describe("VerificationReport", () => {
   it("lists safety rules as fixed, and the full provenance", () => {
     show(FAILED);
     expect(screen.getAllByText(/Safety rule: fixed/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(FAILED.program.sha256).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(failedReport.program.sha256).length).toBeGreaterThan(0);
     expect(screen.getAllByText(FAILED.plant.version).length).toBeGreaterThan(0);
   });
 });

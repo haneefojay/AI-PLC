@@ -134,9 +134,11 @@ export function VerificationReport({
           <DraftLabel />
         </div>
         <p className="text-body-sm text-fg-muted">
-          Program v{report.program.version} against {report.plant.name} ·{" "}
-          {levelWords(report.verification_level)} · {plural(summary.scenarios_passed, "scenario")}{" "}
-          passed
+          {report.program
+            ? `Program v${report.program.version} against`
+            : "No program was generated."}{" "}
+          {report.plant.name} · {levelWords(report.verification_level)} ·{" "}
+          {plural(summary.scenarios_passed, "scenario")} passed
           {summary.scenarios_not_run ? `, ${summary.scenarios_not_run} not run` : ""} of{" "}
           {summary.scenarios_total} · {plural(summary.assertions_checked, "check")} ·{" "}
           {plural(summary.assertions_failed, "failed result")}
@@ -348,8 +350,8 @@ function Provenance({ report }: { report: RunReport }) {
   const runtime = p.runtime as { version?: string; image?: string } | undefined;
   const timing = p.timing as Record<string, number> | undefined;
   const rows: [string, string | null, boolean][] = [
-    ["Program", `v${report.program.version}`, false],
-    ["Program hash", report.program.sha256, true],
+    ["Program", report.program ? `v${report.program.version}` : "No program was generated.", false],
+    ["Program hash", report.program?.sha256 ?? null, true],
     ["Plant", report.plant.name, false],
     ["Plant version", report.plant.version, true],
     ["Seed", p.seed !== undefined ? String(p.seed) : null, false],
@@ -378,16 +380,14 @@ function Provenance({ report }: { report: RunReport }) {
         Provenance
       </h3>
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-body-sm">
-        {rows
-          .filter(([, value]) => value !== null)
-          .map(([name, value, hash]) => (
-            <Row key={name} name={name} value={value!} hash={hash} />
-          ))}
-        {report.scenarios
-          .filter((s) => s.trace_sha256)
-          .map((s) => (
-            <Row key={s.id} name={`Trace ${s.id}`} value={s.trace_sha256!} hash />
-          ))}
+        {rows.map(([name, value, hash]) =>
+          value === null ? null : <Row key={name} name={name} value={value} hash={hash} />,
+        )}
+        {report.scenarios.map((s) =>
+          s.trace_sha256 ? (
+            <Row key={s.id} name={`Trace ${s.id}`} value={s.trace_sha256} hash />
+          ) : null,
+        )}
       </dl>
     </section>
   );

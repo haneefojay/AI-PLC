@@ -35,6 +35,10 @@ class EventType(StrEnum):
     ASSERTION_RESULT = "assertion_result"
     SCENARIO_FINISHED = "scenario_finished"
     COMPLETED = "completed"
+    ROUND_STARTED = "round_started"
+    TOOL_CALL = "tool_call"
+    TOOL_RESULT = "tool_result"
+    PROGRAM_UPDATED = "program_updated"
 
 
 def channel(run_id: uuid.UUID) -> str:

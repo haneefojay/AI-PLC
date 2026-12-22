@@ -864,6 +864,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/spec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Spec */
+        get: operations["read_spec_v1_projects__project_id__spec_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Spec */
+        patch: operations["edit_spec_v1_projects__project_id__spec_patch"];
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/spec/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Spec */
+        post: operations["confirm_spec_v1_projects__project_id__spec_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/spec/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Message */
+        post: operations["send_message_v1_projects__project_id__spec_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{run_id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rounds */
+        get: operations["rounds_v1_runs__run_id__rounds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{run_id}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Explanation */
+        get: operations["explanation_v1_runs__run_id__explanation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{run_id}/agent-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Agent Log */
+        get: operations["agent_log_v1_runs__run_id__agent_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/usage": {
         parameters: {
             query?: never;
@@ -915,6 +1018,26 @@ export interface components {
              * Format: uuid
              */
             organization_id: string;
+        };
+        /** AgentRunCreate */
+        AgentRunCreate: {
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "agent";
+            /**
+             * Spec Version Id
+             * Format: uuid
+             */
+            spec_version_id: string;
+            /** Plant Id */
+            plant_id?: string | null;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
         };
         /** AppliedSafetyRule */
         AppliedSafetyRule: {
@@ -968,6 +1091,26 @@ export interface components {
             expression: string;
             /** Scenarios */
             scenarios?: string[] | null;
+        };
+        /** Attempt */
+        Attempt: {
+            /** Round */
+            round: number;
+            /**
+             * Program Id
+             * Format: uuid
+             */
+            program_id: string;
+            /** Compile */
+            compile: {
+                [key: string]: unknown;
+            } | null;
+            /** Failures */
+            failures: {
+                [key: string]: unknown;
+            }[];
+            /** Selected */
+            selected: boolean;
         };
         /** CodeRequest */
         CodeRequest: {
@@ -1113,6 +1256,12 @@ export interface components {
             /** Feedback */
             feedback?: string | null;
         };
+        /** Edit */
+        Edit: {
+            /** Revision */
+            revision: number;
+            draft: components["schemas"]["IOSpec"];
+        };
         /** ErrorBody */
         ErrorBody: {
             code: components["schemas"]["ErrorCode"];
@@ -1155,11 +1304,25 @@ export interface components {
             /** Duration S */
             duration_s: number;
         };
+        /** Event */
+        Event: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "delta" | "done" | "error";
+            /** Text */
+            text?: string | null;
+            /** Revision */
+            revision?: number | null;
+            /** Code */
+            code?: string | null;
+        };
         /**
          * FailureCategory
          * @enum {string}
          */
-        FailureCategory: "compile_error" | "assertions_failed" | "cancelled" | "time_limit" | "sandbox_error" | "runtime_error" | "plant_not_polled" | "trace_invalid" | "worker_lost" | "worker_shutdown" | "internal";
+        FailureCategory: "compile_error" | "assertions_failed" | "cancelled" | "time_limit" | "sandbox_error" | "runtime_error" | "plant_not_polled" | "trace_invalid" | "worker_lost" | "worker_shutdown" | "internal" | "provider_error" | "ai_paused" | "budget_exhausted";
         /** FaultEvent */
         FaultEvent: {
             /** T Ms */
@@ -1181,6 +1344,63 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** io-spec.v1 */
+        IOSpec: {
+            /** @constant */
+            version: 1;
+            io: ({
+                tag: string;
+                /** @enum {unknown} */
+                type: "BOOL" | "INT";
+                /** @enum {unknown} */
+                direction: "input" | "output";
+                address: number;
+                description: string;
+                /** @enum {unknown} */
+                role?: "estop";
+                /** @enum {unknown} */
+                active?: "high" | "low";
+                /** @enum {unknown} */
+                class?: "actuator" | "indicator";
+                unit?: string;
+                scale?: {
+                    raw_min: number;
+                    raw_max: number;
+                    eng_min: number;
+                    eng_max: number;
+                };
+            } & (unknown & unknown & unknown & unknown & unknown))[];
+            interlocks: {
+                outputs: string[];
+                reason: string;
+            }[];
+            /** @description Scripted scenarios. The 16-scenario bench reserves one additional slot for each E-stop input, with at least one slot reserved. */
+            scenarios: {
+                id: string;
+                description: string;
+                duration_s: number;
+                faults?: string[];
+                actions?: ({
+                    at_s: number;
+                    press: string;
+                    hold_s?: number;
+                } | {
+                    at_s: number;
+                    set: string;
+                    value: boolean | number;
+                })[];
+            }[];
+            assertions: {
+                id: string;
+                text: string;
+                expression: string;
+                scenarios?: string[];
+            }[];
+            timers: string[];
+            steps: string[];
+            assumptions: string[];
+            open_questions: string[];
         };
         /** Interlock */
         Interlock: {
@@ -1670,7 +1890,7 @@ export interface components {
          * ProgramOrigin
          * @enum {string}
          */
-        ProgramOrigin: "manual";
+        ProgramOrigin: "manual" | "agent";
         /** ProgramPage */
         ProgramPage: {
             /** Items */
@@ -1994,6 +2214,11 @@ export interface components {
             /** Assertions Failed */
             assertions_failed: number;
         };
+        /** Revision */
+        Revision: {
+            /** Revision */
+            revision: number;
+        };
         /**
          * Role
          * @enum {string}
@@ -2012,8 +2237,12 @@ export interface components {
             program_id: string;
             /** Plant Id */
             plant_id: string;
-            /** @default manual */
-            mode: components["schemas"]["RunMode"];
+            /**
+             * Mode
+             * @default manual
+             * @constant
+             */
+            mode: "manual";
             /**
              * Seed
              * @default 0
@@ -2024,7 +2253,7 @@ export interface components {
          * RunMode
          * @enum {string}
          */
-        RunMode: "manual";
+        RunMode: "manual" | "agent";
         /** RunOut */
         RunOut: {
             /**
@@ -2042,13 +2271,17 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Spec Version Id */
+            spec_version_id?: string | null;
             /**
-             * Program Id
-             * Format: uuid
+             * Verification Level
+             * @default reference_plant
              */
-            program_id: string;
+            verification_level: string;
+            /** Program Id */
+            program_id: string | null;
             /** Program Sha256 */
-            program_sha256: string;
+            program_sha256: string | null;
             /** Plant Id */
             plant_id: string;
             /** Plant Version */
@@ -2102,15 +2335,15 @@ export interface components {
             failure_category: components["schemas"]["FailureCategory"] | null;
             /**
              * Verification Level
-             * @constant
+             * @enum {string}
              */
-            verification_level: "reference_plant";
+            verification_level: "reference_plant" | "specification";
             /**
              * Draft Label
              * @constant
              */
             draft_label: "Draft — requires engineer review";
-            program: components["schemas"]["ReportProgram"];
+            program: components["schemas"]["ReportProgram"] | null;
             plant: components["schemas"]["ReportPlant"];
             summary: components["schemas"]["ReportSummary"];
             compile: components["schemas"]["ReportCompile"];
@@ -2218,6 +2451,13 @@ export interface components {
             /** Duration S */
             duration_s: number;
         };
+        /** Send */
+        Send: {
+            /** Revision */
+            revision: number;
+            /** Message */
+            message: string;
+        };
         /** SensorFailureFault */
         SensorFailureFault: {
             /** Id */
@@ -2307,6 +2547,16 @@ export interface components {
              * @enum {string}
              */
             status: "signed_in" | "mfa_required";
+        };
+        /** State */
+        State: {
+            /** Revision */
+            revision: number;
+            draft: components["schemas"]["IOSpec"] | null;
+            /** Messages */
+            messages: components["schemas"]["Turn"][];
+            /** Versions */
+            versions: components["schemas"]["Version"][];
         };
         /** StuckSensorFault */
         StuckSensorFault: {
@@ -2546,9 +2796,20 @@ export interface components {
             /** Estop Budget Ms */
             estop_budget_ms: number;
         };
+        /** Turn */
+        Turn: {
+            /** Role */
+            role: string;
+            /** Text */
+            text: string;
+        };
         /** UsageOut */
         UsageOut: {
             runs: components["schemas"]["RunsUsage"];
+            /** Ai */
+            ai: {
+                [key: string]: number;
+            };
         };
         /** UserInfo */
         UserInfo: {
@@ -2596,6 +2857,15 @@ export interface components {
             type: "valve";
             params: components["schemas"]["ValveParams"];
             bind: components["schemas"]["CommandBind"];
+        };
+        /** Version */
+        Version: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            spec: components["schemas"]["IOSpec"];
         };
     };
     responses: never;
@@ -5714,7 +5984,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RunCreate"];
+                "application/json": components["schemas"]["RunCreate"] | components["schemas"]["AgentRunCreate"];
             };
         };
         responses: {
@@ -6097,6 +6367,619 @@ export interface operations {
             };
             /** @description Invalid input, including password rules */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_spec_v1_projects__project_id__spec_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    edit_spec_v1_projects__project_id__spec_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Edit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_spec_v1_projects__project_id__spec_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Revision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_message_v1_projects__project_id__spec_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Send"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rounds_v1_runs__run_id__rounds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"][];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    explanation_v1_runs__run_id__explanation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string | null;
+                    };
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_log_v1_runs__run_id__agent_log_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

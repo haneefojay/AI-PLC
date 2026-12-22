@@ -251,7 +251,7 @@ Global concurrency is the number of run workers (ADR-0016).
 
 | Field | Meaning |
 | --- | --- |
-| `verification_level` | `reference_plant`: the plant is a hand-built reference plant with a golden program that passes and known-bad programs that fail. Further levels arrive with B5 and B10 ([ADR-0008](../adr/0008-verification-levels-for-general-processes.md), Proposed); the field is a string so they are additive. |
+| `verification_level` | `reference_plant`: the plant is a hand-built reference plant with a golden program that passes and known-bad programs that fail. Further levels arrive with B5 and B10 ([ADR-0008](../adr/0008-verification-levels-for-general-processes.md), level 1 accepted); the field is a string so they are additive. |
 | `draft_label` | Always present, always this text. A program is a draft until an engineer approves it (B9). |
 | `compile` | `ok` and the compiler diagnostics (the shape of `toolchain.v1`). A program that does not compile ends `failed` / `compile_error` with no scenarios run. |
 | `scenarios[]` | Every required scenario and fault case of the plant, in plant order. `outcome` is `passed`, `failed` or `not_run` (when the run ended before it). `assertions` lists the plant assertions that apply to the scenario, then the fixed safety rules, exactly as in `trace.v1`; safety rules are never filtered out. |
@@ -274,5 +274,24 @@ bytes are sent as they are with `Content-Encoding: gzip`. Traces are immutable.
 
 ## 9. Out of scope
 
-Agent runs (B5), user-defined plants (B10), deleting runs or programs (Candidate), comparing two
+User-defined plants (B10), deleting runs or programs (Candidate), comparing two
 runs (F4 Candidate), staff actions on runs (B13: cancel only, never the outcome).
+
+## 10. Agent variant (B5)
+
+POST /v1/runs also accepts `{"mode":"agent","spec_version_id":"<uuid>","plant_id":"tank-fill-drain"}`.
+Omit plant_id for level 1 (`specification`, scripted inputs without physics, internal
+bench id `spec-bench`). A reference plant gives `reference_plant`. The version must
+belong to the active organisation (404). An incompatible map returns 422.
+Manual requests retain the default mode and required program and plant.
+Agent runs pin spec_version_id and verification_level. Program id and hash, and the
+report program, can be null before generation or on an early stop.
+
+The existing queue claims once. During compiling the agent generates Structured Text.
+An agent may return from simulation to compiling for repairs. Each round creates a
+draft version labelled “Draft — requires engineer review”. At most five rounds run.
+At the cap select the compiled attempt with fewest failing checks (earliest tie),
+or the first compile failure if none compiled. Report its real result with
+`provenance.stop_reason=round_cap`. A blocked call ends in error with budget_exhausted,
+ai_paused or provider_error. Never issue a verdict on missing evidence.
+See [agent.v1](agent-tools.md) for reads and [io-spec.v1](io-spec.md) for confirmation.

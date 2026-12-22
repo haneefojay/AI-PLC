@@ -11,15 +11,40 @@ import type { LiveRun } from "./live-run";
  */
 export function mergeLive(run: Run, live: LiveRun): Run {
   if (isTerminal(run.status)) return run;
+  // A stored run can still describe the previous round when the stream has moved on.
+  const inRound = live.round !== null;
   const done = live.scenarios.filter((s) => s.state === "passed" || s.state === "failed").length;
   return {
     ...run,
     status: live.status ?? run.status,
     failure_category: live.completed ? live.failureCategory : run.failure_category,
-    scenarios_done: Math.max(run.scenarios_done, done),
+    scenarios_done: inRound ? done : Math.max(run.scenarios_done, done),
     scenarios_total: run.scenarios_total || live.scenarios[0]?.total || 0,
-    current_scenario: live.scenarios.find((s) => s.state === "running")?.id ?? run.current_scenario,
+    current_scenario:
+      live.scenarios.find((s) => s.state === "running")?.id ??
+      (inRound ? null : run.current_scenario),
   };
+}
+
+export function runProgramLabel(
+  run: Run,
+  versionOf: (programId: string) => number | undefined,
+  format: "title" | "history",
+): string {
+  if (!run.program_id)
+    return isTerminal(run.status) ? "No program was generated" : "Waiting for a program";
+  const version = versionOf(run.program_id);
+  if (format === "history") return version ? `v${version}` : "Program";
+  return `Run of ${version ? `v${version}` : "the program"}`;
+}
+
+export function manualPlantId(
+  chosen: string | null,
+  latest: Run | null,
+  plants: readonly { id: string }[] | undefined,
+): string | null {
+  const candidate = chosen ?? latest?.plant_id;
+  return plants?.find((plant) => plant.id === candidate)?.id ?? null;
 }
 
 /** Why Run cannot be pressed (design spec §13.2), in the order the engineer can act on them. */

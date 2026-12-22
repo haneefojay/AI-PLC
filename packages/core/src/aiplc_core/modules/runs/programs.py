@@ -55,7 +55,7 @@ class ProgramService:
             .order_by(ProgramVersion.version.desc())
             .limit(1)
         )
-        if latest is not None and latest.sha256 == sha:
+        if origin is ProgramOrigin.MANUAL and latest is not None and latest.sha256 == sha:
             return latest, False
         version = ProgramVersion(
             organization_id=organization_id,

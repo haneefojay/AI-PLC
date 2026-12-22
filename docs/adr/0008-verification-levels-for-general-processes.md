@@ -1,6 +1,6 @@
 # ADR-0008: Verify arbitrary processes at three levels
 
-- **Status:** Proposed
+- **Status:** Accepted for level 1 (2026-12-21). Level 2 remains proposed for B10.
 - **Date:** 2026-12-17
 - **Deciders:** Ojutalayo Haneef Abiola
 
@@ -16,7 +16,7 @@ Verification runs at the highest level available for the process:
 
 1. **Specification checks (any process).** Compile, then run scripted input sequences against
    assertions derived from the confirmed I/O spec plus the fixed safety rules (emergency stop
-   drops every output, no conflicting outputs, interlocks hold, fail-safe defaults). No plant
+   drops every actuator per the fixed safety rules, no conflicting outputs, interlocks hold, fail-safe defaults). No plant
    physics.
 2. **Closed-loop simulation (composed plants).** The agent proposes a plant built from a
    library of tested components (tanks with level switches, pumps, valves, motors with run

@@ -33,9 +33,17 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     range="$local_sha --not --remotes"
   else
     range="$remote_sha..$local_sha"
+    # A merge from main brings in commits already published on origin, including
+    # GitHub's merge commits. Still check the branch's own merge and both sides
+    # of any other merge. Without origin/main, check the entire incoming range.
+    if [ "$1" = origin ] && [ "$branch" != main ] &&
+       main_sha=$(git rev-parse --verify --quiet 'refs/remotes/origin/main^{commit}'); then
+      range="$range ^$main_sha"
+    fi
   fi
   # shellcheck disable=SC2086
-  bad=$(git log --format='%h %an <%ae> / %cn <%ce>' $range | \
+  identities=$(git log --format='%h %an <%ae> / %cn <%ce>' $range) || exit 1
+  bad=$(printf '%s\n' "$identities" | \
         grep -v -F "$AUTHOR_NAME <$AUTHOR_EMAIL> / $AUTHOR_NAME <$AUTHOR_EMAIL>" || true)
   if [ -n "$bad" ]; then
     echo "pre-push: these commits are not authored and committed by the project author:" >&2
@@ -43,7 +51,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     fail=1
   fi
   # shellcheck disable=SC2086
-  if git log --format='%B' $range | grep -Eiq 'co-authored-by|claude|anthropic'; then
+  messages=$(git log --format='%B' $range) || exit 1
+  if printf '%s\n' "$messages" | grep -Eiq 'co-authored-by|claude|anthropic'; then
     echo "pre-push: a commit message carries a co-author trailer or tool attribution." >&2
     fail=1
   fi

@@ -8,7 +8,8 @@ Database triggers (migration ``0002``) back the rules the service follows:
   needs every scenario stored as passed with its trace.
 
 The foreign keys into ``organizations``, ``projects`` and ``users`` are database constraints
-only: this module reads projects through the projects module's public interface.
+only. Agent runs pin io_specs.id with ON DELETE NO ACTION.
+This module reads projects through the projects module's public interface.
 """
 
 from __future__ import annotations
@@ -39,10 +40,12 @@ from aiplc_core.kernel.db.base import Base, IdMixin, utcnow
 
 class ProgramOrigin(StrEnum):
     MANUAL = "manual"
+    AGENT = "agent"
 
 
 class RunMode(StrEnum):
     MANUAL = "manual"
+    AGENT = "agent"
 
 
 class RunStatus(StrEnum):
@@ -84,6 +87,9 @@ class FailureCategory(StrEnum):
     WORKER_LOST = "worker_lost"
     WORKER_SHUTDOWN = "worker_shutdown"
     INTERNAL = "internal"
+    PROVIDER_ERROR = "provider_error"
+    AI_PAUSED = "ai_paused"
+    BUDGET_EXHAUSTED = "budget_exhausted"
 
 
 #: The categories each terminal status allows (docs/specs/runs.md section 3).
@@ -101,6 +107,9 @@ CATEGORIES: dict[RunStatus, frozenset[FailureCategory]] = {
             FailureCategory.WORKER_LOST,
             FailureCategory.WORKER_SHUTDOWN,
             FailureCategory.INTERNAL,
+            FailureCategory.PROVIDER_ERROR,
+            FailureCategory.AI_PAUSED,
+            FailureCategory.BUDGET_EXHAUSTED,
         }
     ),
 }
@@ -213,6 +222,11 @@ class Run(IdMixin, Base):
         ),
         CheckConstraint(_check_in("status", RunStatus), name="status"),
         CheckConstraint(_check_in("mode", RunMode), name="mode"),
+        CheckConstraint(
+            "(mode='manual' AND spec_version_id IS NULL AND program_id IS NOT NULL "
+            "AND program_sha256 IS NOT NULL) OR (mode='agent' AND spec_version_id IS NOT NULL)",
+            name="inputs",
+        ),
         # COALESCE: a NULL category must not slip through ``IN (...)`` as "unknown".
         CheckConstraint(
             "COALESCE((status IN ('queued', 'compiling', 'simulating', 'evaluating', 'passed')"
@@ -221,7 +235,8 @@ class Run(IdMixin, Base):
             " OR (status = 'cancelled' AND failure_category = 'cancelled')"
             " OR (status = 'timed_out' AND failure_category = 'time_limit')"
             " OR (status = 'error' AND failure_category IN ('sandbox_error', 'runtime_error',"
-            " 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal')),"
+            " 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal',"
+            " 'provider_error', 'ai_paused', 'budget_exhausted')),"
             " false)",
             name="failure_category",
         ),
@@ -235,10 +250,14 @@ class Run(IdMixin, Base):
         ForeignKey("organizations.id", ondelete="CASCADE")
     )
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    program_id: Mapped[uuid.UUID] = mapped_column(
+    spec_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("io_specs.id", ondelete="NO ACTION")
+    )
+    verification_level: Mapped[str] = mapped_column(String(32), server_default="reference_plant")
+    program_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("program_versions.id", ondelete="CASCADE")
     )
-    program_sha256: Mapped[str] = mapped_column(String(64))
+    program_sha256: Mapped[str | None] = mapped_column(String(64))
     plant_id: Mapped[str] = mapped_column(String(64))
     plant_version: Mapped[str] = mapped_column(String(80))
     mode: Mapped[str] = mapped_column(String(16))

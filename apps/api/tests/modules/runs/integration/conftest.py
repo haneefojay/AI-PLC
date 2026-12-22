@@ -8,6 +8,7 @@ Redis like the rest of the API tests. Every test ends with no sandbox container 
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Iterator
 from contextlib import AbstractContextManager
@@ -37,6 +38,8 @@ def sandbox_config(settings: Settings) -> runs.SandboxConfig:
         driver_memory_mb=settings.sandbox_driver_memory_mb,
         runtime_memory_mb=settings.sandbox_runtime_memory_mb,
         cpus=settings.sandbox_cpus,
+        # VFS copies a full image per container on some cloud hosts.
+        start_timeout_seconds=float(os.getenv("AIPLC_TEST_SANDBOX_START_SECONDS", "30")),
     )
 
 
@@ -80,6 +83,12 @@ def no_leaked_containers() -> Iterator[None]:
 
 
 def open_real_runs(db: Engine, settings: Settings) -> AbstractContextManager[RealRuns]:
+    # The compiler timeout also covers Docker image copying. Use the existing
+    # bounded test timeout on slow hosts, without changing production settings.
+    if "AIPLC_TEST_SANDBOX_START_SECONDS" in os.environ:
+        settings = settings.model_copy(
+            update={"compile_timeout_seconds": settings.compile_test_timeout_seconds}
+        )
     sandboxes = runs.SandboxManager(sandbox_config(settings))
     config = runs.ExecutorConfig(
         worker_id="integration-worker",

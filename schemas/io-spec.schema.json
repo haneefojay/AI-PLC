@@ -1,0 +1,364 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "io-spec.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "io",
+    "interlocks",
+    "scenarios",
+    "assertions",
+    "timers",
+    "steps",
+    "assumptions",
+    "open_questions"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "io": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 192,
+      "items": {
+        "$ref": "#/$defs/ioPoint"
+      }
+    },
+    "interlocks": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["outputs", "reason"],
+        "properties": {
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/tag"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "description": "Scripted scenarios. The 16-scenario bench reserves one additional slot for each E-stop input, with at least one slot reserved.",
+      "minItems": 1,
+      "maxItems": 15,
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    },
+    "assertions": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/assertion"
+      },
+      "minItems": 1
+    },
+    "timers": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      }
+    }
+  },
+  "$defs": {
+    "ioPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tag", "type", "direction", "address", "description"],
+      "properties": {
+        "tag": {
+          "$ref": "#/$defs/tag"
+        },
+        "type": {
+          "enum": ["BOOL", "INT"]
+        },
+        "direction": {
+          "enum": ["input", "output"]
+        },
+        "address": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "role": {
+          "enum": ["estop"]
+        },
+        "active": {
+          "enum": ["high", "low"]
+        },
+        "class": {
+          "enum": ["actuator", "indicator"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "scale": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["raw_min", "raw_max", "eng_min", "eng_max"],
+          "properties": {
+            "raw_min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32767
+            },
+            "raw_max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32767
+            },
+            "eng_min": {
+              "type": "number"
+            },
+            "eng_max": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "INT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "address": {
+                "maximum": 31
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["role"]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "BOOL"
+              },
+              "direction": {
+                "const": "input"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["active"]
+          },
+          "then": {
+            "required": ["role"]
+          }
+        },
+        {
+          "if": {
+            "required": ["class"]
+          },
+          "then": {
+            "properties": {
+              "direction": {
+                "const": "output"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": ["unit"]
+              },
+              {
+                "required": ["scale"]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "INT"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "tag": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "duration_s"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/kebabId"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 120
+        },
+        "faults": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kebabId"
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["at_s", "press"],
+                "properties": {
+                  "at_s": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "press": {
+                    "$ref": "#/$defs/tag"
+                  },
+                  "hold_s": {
+                    "type": "number",
+                    "minimum": 0.05,
+                    "maximum": 60
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["at_s", "set", "value"],
+                "properties": {
+                  "at_s": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "set": {
+                    "$ref": "#/$defs/tag"
+                  },
+                  "value": {
+                    "type": ["boolean", "integer"],
+                    "minimum": 0,
+                    "maximum": 32767
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "expression"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^A[0-9]{1,3}$"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kebabId"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "kebabId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 48
+    }
+  }
+}

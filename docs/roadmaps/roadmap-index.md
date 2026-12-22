@@ -92,6 +92,7 @@ tools follow the same steps by hand.
 | `F3`              | **COMPLETE**: merged to `main` (PR #11) (18 Dec; P3 passes against the real API, worker and Mailpit, live tests in CI; anonymous compile flag removed; the API now sends its own security headers, recorded under B3) |
 | `B4`              | **COMPLETE** on `feature/b4-run-orchestration` (18 Dec; ADR-0016 accepted; `runs.v1` and `run-events.v1` published; every P4 row of §5 tested, the real-pair suite in the new `runs-integration` CI job; `usage` module created; laptop measurements still to record) |
 | `F4`              | **COMPLETE** on `feature/f4-run-workspace` (21 Dec; P4 passes from the browser against real runs, new `runs-browser` CI job; server drafts added to `runs.v1` and the live signal header to `run-events.v1`, recorded under B4) |
+| `B5`              | **IN PROGRESS** on `feature/b5-agent-verification` (21 Dec, started before F4 finished, ADR-0008 level 1 accepted) |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
@@ -219,7 +220,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | ---- | --- | -------- | ------ | ------ |
 | Toolchain | [ADR-0003](../adr/0003-strucpp-and-openplc-runtime.md) | STruC++ + OpenPLC Runtime v4 behind adapters | Accepted, validated in B1 | B1 onward |
 | Toolchain | [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) | Plants as Modbus slaves polled by the PLC | Accepted (B1) | B2 |
-| Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Proposed** | B5 (level 1), B10 (level 2) |
+| Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Accepted for level 1, proposed for level 2** | B5 (level 1), B10 (level 2) |
 | Accounts | [ADR-0013](../adr/0013-own-authentication-service.md) | Own authentication service in the API (no managed provider) | Accepted (B3) | B3 |
 | Accounts | [ADR-0014](../adr/0014-sqlalchemy-and-alembic.md) | SQLAlchemy 2 + Alembic | Accepted (B3) | B3 |
 | Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |

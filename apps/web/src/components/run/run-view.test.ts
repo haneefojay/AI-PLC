@@ -5,11 +5,12 @@ import failedReport from "../../../e2e/fixtures/runs/failed-report.json";
 import failedRun from "../../../e2e/fixtures/runs/failed-run.json";
 import passedReport from "../../../e2e/fixtures/runs/passed-report.json";
 import { faultsCovered, judgedStatus, resultsFromReport, resultWords } from "./assertion-results";
-import { EMPTY_LIVE_RUN, type LiveRun } from "./live-run";
+import { EMPTY_LIVE_RUN, type LiveRun, mergeEvents } from "./live-run";
 import {
   defaultScenario,
   failureAnnouncement,
   mergeLive,
+  manualPlantId,
   politeAnnouncement,
   runDisabledReason,
   statusWords,
@@ -49,6 +50,27 @@ const READY = {
   refused: null,
 };
 
+describe("manualPlantId", () => {
+  const plants = [{ id: "motor-start-stop" }, { id: "tank-fill-drain" }];
+  const bench: Run = {
+    ...RUN,
+    mode: "agent",
+    plant_id: "spec-bench",
+    verification_level: "specification",
+  };
+  it("keeps a latest spec-bench run out of manual plant selection", () => {
+    const plantId = manualPlantId(null, bench, plants);
+    expect(plantId).toBeNull();
+    expect(runDisabledReason({ ...READY, plantId })).toBe("Choose a plant");
+  });
+  it("only uses a browser choice or latest run from the loaded list", () => {
+    expect(manualPlantId(null, RUN, plants)).toBe("motor-start-stop");
+    expect(manualPlantId("tank-fill-drain", bench, plants)).toBe("tank-fill-drain");
+    expect(manualPlantId("missing", bench, plants)).toBeNull();
+    expect(manualPlantId(null, RUN, undefined)).toBeNull();
+  });
+});
+
 describe("runDisabledReason", () => {
   it("allows a run when nothing stands in the way", () => {
     expect(runDisabledReason(READY)).toBeNull();
@@ -81,6 +103,26 @@ describe("mergeLive", () => {
       { id: "estop-mid-run", state: "running", total: 3 },
     ],
   } as unknown as LiveRun;
+  it("starts round two at zero while a manual reconnect retains stored progress", () => {
+    const cached = active({ status: "simulating", scenarios_done: 2, current_scenario: "stale" });
+    const ts = RUN.created_at;
+    const manual = mergeEvents(EMPTY_LIVE_RUN, [
+      { type: "stage_changed", ts, seq: 1, status: "simulating" },
+    ]).state;
+    expect(mergeLive(cached, manual)).toMatchObject({
+      scenarios_done: 2,
+      current_scenario: "stale",
+    });
+    expect(statusWords(mergeLive(cached, manual))).toBe("Simulating 3 of 3");
+    const agent = mergeEvents(EMPTY_LIVE_RUN, [
+      { type: "round_started", ts, seq: 1, round: 2 },
+      { type: "stage_changed", ts, seq: 2, status: "simulating" },
+    ]).state;
+    const restarted = mergeLive({ ...cached, mode: "agent" }, agent);
+    expect(restarted).toMatchObject({ scenarios_done: 0, current_scenario: null });
+    expect(statusWords(restarted)).toBe("Simulating 1 of 3");
+  });
+
   it("shows the stream's newer stage and progress", () => {
     const run = mergeLive(active({ status: "compiling" }), live);
     expect(run).toMatchObject({

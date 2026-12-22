@@ -52,7 +52,35 @@ function script(): RunEvent[] {
   return events.map((e, i) => ({ ...e, seq: i + 1 }) as RunEvent);
 }
 
+function agentScript(): RunEvent[] {
+  const events: Unnumbered[] = [];
+  for (const round of [1, 2]) {
+    events.push(
+      { type: "round_started", ts: TS, round },
+      { type: "tool_call", ts: TS, round, tool: "verify" },
+      { type: "program_updated", ts: TS, round, program_id: `program-${round}` },
+      ...script().slice(0, -1),
+      { type: "tool_result", ts: TS, round, tool: "verify" },
+    );
+  }
+  events.push({ type: "completed", ts: TS, status: "passed", failure_category: null });
+  return events.map((event, index) => ({ ...event, seq: index + 1 }));
+}
+
 describe("mergeEvents", () => {
+  it("clears earlier evidence between agent rounds without losing sequence", () => {
+    const events = script().slice(0, -1);
+    const seq = events.length + 1;
+    const { state, gap } = mergeEvents(EMPTY_LIVE_RUN, [
+      ...events,
+      { type: "round_started", ts: TS, seq, round: 2 },
+    ]);
+    expect(gap).toBe(false);
+    expect(state.lastSeq).toBe(seq);
+    expect(state.assertions.size).toBe(0);
+    expect(state.scenarios).toEqual([]);
+  });
+
   it("applies events in seq order and builds the live view", () => {
     const { state, applied, gap } = mergeEvents(EMPTY_LIVE_RUN, script());
     expect(gap).toBe(false);
@@ -156,6 +184,77 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("RunEventStream", () => {
+  for (const [name, events] of [
+    ["manual", script()],
+    ["two-round agent", agentScript()],
+  ] as const) {
+    it(`resumes a ${name} run at every boundary with repeated events`, () => {
+      function play(cut?: number) {
+        const onCompleted = vi.fn();
+        const s = stream({ onCompleted });
+        s.start();
+        let socket = sockets[sockets.length - 1];
+        socket.open();
+        if (cut !== undefined) {
+          for (const event of events.slice(0, cut)) socket.send(event);
+          socket.serverClose(1006);
+          vi.advanceTimersByTime(BACKOFF_MS[0]);
+          if (cut < events.length) {
+            socket = sockets[sockets.length - 1];
+            expect(socket.url.endsWith(`after_seq=${cut}`)).toBe(true);
+            socket.open();
+            for (const event of events.slice(Math.max(0, cut - 1))) {
+              socket.send(event);
+              socket.send(event);
+            }
+          }
+        } else {
+          for (const event of events) socket.send(event);
+        }
+        socket.serverClose(1000);
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        const { live, traces, brokenTraces } = s.getSnapshot();
+        return {
+          live,
+          traces: Array.from(traces, ([id, store]) => [id, store.getSnapshot()]),
+          brokenTraces,
+        };
+      }
+      const once = play();
+      expect(once.live.lastSeq).toBe(events.length);
+      for (let cut = 0; cut <= events.length; cut++) {
+        expect(play(cut), `after seq ${cut}`).toEqual(once);
+      }
+    });
+  }
+
+  it("drops traces and drawing errors at a round boundary, keeping the log and sequence", () => {
+    const s = stream();
+    s.start();
+    const socket = sockets[0];
+    socket.open();
+    const events = agentScript();
+    const boundary = events.findIndex(
+      (event) => event.type === "round_started" && event.round === 2,
+    );
+    for (const event of events.slice(0, boundary)) {
+      socket.send(event.type === "io_sample" ? { ...event, values: { start: [true] } } : event);
+    }
+    const before = s.getSnapshot();
+    expect(before.traces.has("normal")).toBe(true);
+    expect(before.brokenTraces.has("normal")).toBe(true);
+    socket.send(events[boundary]);
+    const next = s.getSnapshot();
+    expect(next.traces.size).toBe(0);
+    expect(next.brokenTraces.size).toBe(0);
+    expect(next.live.log).toEqual(before.live.log);
+    expect(next.live.lastSeq).toBe(before.live.lastSeq + 1);
+    for (const event of events.slice(boundary + 1)) socket.send(event);
+    expect(s.getSnapshot().traces.get("normal")?.getSnapshot().byName.get("motor")?.values).toEqual(
+      [false, true],
+    );
+  });
+
   it("receives a run end to end and reports completion once", () => {
     const onCompleted = vi.fn();
     const s = stream({ onCompleted });

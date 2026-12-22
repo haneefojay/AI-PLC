@@ -29,7 +29,11 @@ class ReportService:
     async def build(self, db: AsyncSession, run: Run) -> dict[str, Any]:
         if not RunStatus(run.status).terminal:
             raise ConflictError(NOT_FINISHED)
-        program = await self._programs.get(db, run.organization_id, run.program_id)
+        program = (
+            await self._programs.get(db, run.organization_id, run.program_id)
+            if run.program_id
+            else None
+        )
         stored = {
             row.scenario_id: row
             for row in await db.scalars(select(RunScenario).where(RunScenario.run_id == run.id))
@@ -75,13 +79,15 @@ class ReportService:
             "run_id": str(run.id),
             "status": run.status,
             "failure_category": run.failure_category,
-            "verification_level": VERIFICATION_LEVEL,
+            "verification_level": run.verification_level,
             "draft_label": DRAFT_LABEL,
             "program": {
                 "id": str(program.id),
                 "version": program.version,
                 "sha256": program.sha256,
-            },
+            }
+            if program
+            else None,
             "plant": {
                 "id": run.plant_id,
                 "name": run.plan["plant_name"],

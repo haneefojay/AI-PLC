@@ -32,13 +32,14 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     && groupadd --system --gid 10001 sandbox \
     && useradd --system --uid 10001 --gid sandbox --no-create-home --shell /usr/sbin/nologin sandbox
 # The engines run from source; the loader finds the plant schema at <root>/schemas.
-COPY packages/plc/src /opt/aiplc/packages/plc/src
-COPY packages/simulator/src /opt/aiplc/packages/simulator/src
-COPY schemas/plant.schema.json /opt/aiplc/schemas/plant.schema.json
+COPY --chown=10001:10001 packages/plc/src /opt/aiplc/packages/plc/src
+COPY --chown=10001:10001 packages/simulator/src /opt/aiplc/packages/simulator/src
+COPY --chown=10001:10001 schemas/plant.schema.json /opt/aiplc/schemas/plant.schema.json
 ENV PYTHONPATH=/opt/aiplc/packages/plc/src:/opt/aiplc/packages/simulator/src
 LABEL org.opencontainers.image.title="aiplc-sandbox" \
       org.opencontainers.image.description="Run sandbox driver for Zoralogic" \
       io.zoralogic.sandbox.version="${SANDBOX_VERSION}"
 USER 10001:10001
+RUN test -r /opt/aiplc/schemas/plant.schema.json
 WORKDIR /tmp
 ENTRYPOINT ["python", "-m", "aiplc_simulator.driver"]
