@@ -78,6 +78,17 @@
   background-color: var(--danger);
 }
 
+/* The rung selected in the ladder (design spec §15.4): neutral, with the accent of a selection. */
+.st-editor .st-line-rung {
+  background-color: var(--sunken);
+}
+
+.st-editor .st-line-rung-bar {
+  margin-left: 4px;
+  width: 3px !important;
+  background-color: var(--primary);
+}
+
 /* Every occurrence of a selected identifier. */
 .st-editor .st-identifier-selected {
   border-radius: 2px;

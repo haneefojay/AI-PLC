@@ -49,7 +49,7 @@
   .ladder-print {
     display: block;
     page: ladder;
-    background: var(--panel);
+    background: none;
     color: var(--fg);
     print-color-adjust: exact;
   }

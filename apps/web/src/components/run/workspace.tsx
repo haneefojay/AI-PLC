@@ -10,6 +10,7 @@ import {
   FileQuestionIcon,
   LockIcon,
   RotateCcwIcon,
+  TriangleAlertIcon,
   WifiOffIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -61,7 +62,6 @@ import { formatKiB } from "@/components/editor/format";
 import { CompileAnnouncement, ProblemsList } from "@/components/editor/problems-list";
 import {
   EditorSkeleton,
-  StEditor,
   type CursorPosition,
   type StEditorHandle,
 } from "@/components/editor/st-editor";
@@ -114,6 +114,7 @@ import {
   usageQuery,
 } from "@/lib/api/runs";
 import { MAX_SOURCE_BYTES, sourceBytes, toolchainInfoQuery } from "@/lib/api/toolchain";
+import { programLadderQuery, saveLadder } from "@/lib/api/ladder";
 import { formatTime } from "@/lib/time";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useOnlineStatus } from "@/lib/use-online-status";
@@ -125,6 +126,8 @@ import { Crumbs } from "./crumbs";
 import { CursorStore, useTraceCursor } from "./cursor-store";
 import { DraftConflictDialog } from "./draft-conflict-dialog";
 import { EvidenceDock, type DockTab } from "./evidence-dock";
+import { LadderPane, LadderSkeleton, type PowerFlow } from "./ladder-pane";
+import { LadderSelectionStore } from "./ladder-selection";
 import { EMPTY_LIVE_RUN } from "./live-run";
 import { shortSha } from "./outcome";
 import { NarrowProject, NarrowRun, PhoneProject, PhoneRun, plantLabel } from "./phone-views";
@@ -141,13 +144,14 @@ import {
   runProgramLabel,
   statusWords,
 } from "./run-view";
+import { RungStEditor } from "./rung-st-editor";
 import { RunsPane } from "./runs-pane";
 import { TracePanel, type TraceSource } from "./trace-panel";
 import { useProgramDraft, useAutosave } from "./use-program-draft";
 import { useRunControl } from "./use-run-control";
 import { useRunEvents } from "./use-run-events";
 import { VerificationReport, type TraceTarget } from "./verification-report";
-import { syncBadge, WorkspaceToolbar, type EditorView } from "./workspace-toolbar";
+import { syncBadge, ViewSwitch, WorkspaceToolbar, type EditorView } from "./workspace-toolbar";
 
 function isNotFound(error: unknown): boolean {
   return isApiError(error) && (error.code === "not_found" || error.code === "validation_error");
@@ -235,6 +239,9 @@ export function ProjectWorkspace({
 }
 
 // --- plant choice, remembered per project in this browser -------------------------------------
+
+/** The tabs of the run route (design spec §13.9, §15.1). */
+type RunTab = "report" | "ladder" | "program";
 
 /** "No plant" as this browser remembers it; never a plant's id (those are kebab-case). */
 const NO_PLANT_CHOICE = "-";
@@ -442,15 +449,33 @@ function Workspace({
   };
 
   const viewingQ = useQuery({ ...programQuery(viewingId ?? ""), enabled: !!viewingId });
-  const [view, setView] = useState<EditorView>("edit");
+  // The draft's version: a ladder program opens on its ladder, until a view is chosen. The chosen
+  // view stays while the program is edited and saved, and not when another program is opened.
+  const baseKind =
+    base?.source_kind ?? versions.find((v) => v.id === snap.baseProgramId)?.source_kind;
+  const hasLadder = baseKind === "ladder" && !!snap.baseProgramId;
+  const [viewChoice, setView] = useState<EditorView | null>(null);
+  const view: EditorView =
+    viewChoice === "ladder" || viewChoice === null ? (hasLadder ? "ladder" : "edit") : viewChoice;
+  /** The view of the read-only version `id`; its ladder when it has one, unless comparing. */
+  const [versionChoice, setVersionChoice] = useState<{ id: string; view: EditorView } | null>(null);
+  const viewingLadder = viewingQ.data?.source_kind === "ladder" && !againstId;
+  const versionView: EditorView = !viewingLadder
+    ? "edit"
+    : versionChoice?.id === viewingId
+      ? versionChoice.view
+      : "ladder";
+  const ladderSelection = useMemo(() => new LadderSelectionStore(), []);
   const [diffAgainst, setDiffAgainst] = useState<string | null>(null);
   const diffId = diffAgainst ?? snap.baseProgramId ?? latestSummary?.id ?? null;
   const diffQ = useQuery({ ...programQuery(diffId ?? ""), enabled: view === "diff" && !!diffId });
-  const [centreTab, setCentreTab] = useState<"report" | "program">("report");
+  const [centreTab, setCentreTab] = useState<RunTab>("report");
   const runProgramQ = useQuery({
     ...programQuery(storedRun?.program_id ?? ""),
     enabled: !!runId && !!storedRun?.program_id,
   });
+
+  const runLadder = runProgramQ.data?.source_kind === "ladder";
 
   const editorRef = useRef<StEditorHandle>(null);
   const problemsRef = useRef<HTMLDivElement>(null);
@@ -546,6 +571,35 @@ function Workspace({
     control.clearRefused();
   };
 
+  /** The power flow of a program: only from a run of that very program (design spec §15.3). */
+  const flowOf = (programId: string): PowerFlow => {
+    if (!run) return { kind: "none", message: "Run the program to see its power flow." };
+    if (run.program_id !== programId) {
+      const other = run.program_id ? versionOf(run.program_id) : undefined;
+      return {
+        kind: "none",
+        message: other
+          ? `The last run verified v${other}, not this program.`
+          : "The last run did not verify this program.",
+      };
+    }
+    if (!runMatchesPlant)
+      return { kind: "none", message: "The last run used another plant than the one chosen." };
+    if (traceSource.kind === "none" || !scenario)
+      return {
+        kind: "none",
+        message: active ? "Waiting for the first scenario…" : "This scenario was not run.",
+      };
+    return {
+      kind: "run",
+      label: `${runProgramLabel(run, versionOf, "title")} · ${scenario}`,
+      stored: traceSource.kind === "stored" ? { runId: run.id, scenario } : null,
+    };
+  };
+  const ladderShown = runId
+    ? centreTab === "ladder"
+    : centreChoice === "program" && (viewingId ? versionView : view) === "ladder";
+
   // --- actions ----------------------------------------------------------------------------------
 
   const active = !!storedRun && !terminal;
@@ -608,7 +662,10 @@ function Workspace({
         };
   const startRun = () => {
     if (archived || control.starting || disabledReason !== null || !plantId) return;
-    void control.start(source, plantId);
+    void control.start(
+      base && !edited ? { kind: "saved", id: base.id } : { kind: "st", source },
+      plantId,
+    );
   };
   const stopRun = () => {
     if (storedRun && active && !storedRun.cancel_requested_at) void control.stop(storedRun);
@@ -631,7 +688,7 @@ function Workspace({
       disabledReason,
       onRun: startRun,
       label: runId ? "Run your draft" : "Run",
-      tooltip: `Save the editor as a version and verify it against ${plant?.definition.name ?? "the plant"} (Ctrl Shift Enter)`,
+      tooltip: `${edited ? "Save the editor as a version and verify it" : "Verify this version"} against ${plant?.definition.name ?? "the plant"} (Ctrl Shift Enter)`,
     };
 
   const saveVersion = async (label: string | null) => {
@@ -639,7 +696,14 @@ function Workspace({
     setSavingVersion(true);
     const known = new Set(versions.map((v) => v.id));
     try {
-      const version = await saveProgram(projectId, { source, label });
+      // A ladder program that is unchanged is saved with its ladder, not as its ST alone.
+      const { ladder } =
+        hasLadder && base && !edited
+          ? await queryClient.fetchQuery(programLadderQuery(base.id))
+          : { ladder: null };
+      const version = ladder
+        ? await saveLadder(projectId, ladder, label)
+        : await saveProgram(projectId, { source, label });
       await draft.sync.versionSaved({ id: version.id, source: version.source });
       await programs.refetch();
       toast(
@@ -677,6 +741,7 @@ function Workspace({
   const loadVersion = async (v: ProgramVersionSummary) => {
     const target = await fetchVersion(v.id);
     if (!target) return;
+    setView(null);
     draft.sync.loadVersion({ id: target.id, source: target.source });
     closeVersion();
   };
@@ -696,7 +761,9 @@ function Workspace({
   const keepAgentProgram = useEffectEvent((programId: string) => {
     if (runId || archived || edited) return;
     void fetchVersion(programId).then((v) => {
-      if (v) draft.sync.loadVersion({ id: v.id, source: v.source });
+      if (!v) return;
+      setView(null);
+      draft.sync.loadVersion({ id: v.id, source: v.source });
     });
   });
   const agentRunId = agentRun?.run.id ?? null;
@@ -710,10 +777,24 @@ function Workspace({
     }
   }, [agentRunId, agentProgramId, terminal]);
 
+  /** Open the draft's ST on a place. The editor is measured again once it is on screen. */
+  const revealInSt = (line: number | null, column?: number | null) => {
+    if (view === "ladder") setView("edit");
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => editorRef.current?.revealPosition(line, column)),
+    );
+  };
+
   const focusProblems = () => {
     setDockTab("problems");
     panelsRef.current?.expand("bottom");
     requestAnimationFrame(() => (problemsRef.current ?? problemsTabRef.current)?.focus());
+  };
+
+  /** Change the view of what the centre shows: the open version's, or the draft's. */
+  const showView = (next: EditorView) => {
+    if (viewingId) setVersionChoice({ id: viewingId, view: next });
+    else setView(next);
   };
 
   // --- keyboard (design spec §13.12) --------------------------------------------------------------
@@ -742,6 +823,14 @@ function Workspace({
     } else if (event.altKey && event.shiftKey && event.code === "Digit3" && !runId) {
       event.preventDefault();
       setCentreChoice("spec");
+    } else if (event.altKey && event.shiftKey && event.code === "Digit4") {
+      event.preventDefault();
+      if (runId) {
+        if (runLadder) setCentreTab("ladder");
+      } else if (viewingId ? viewingLadder : hasLadder) {
+        setCentreChoice("program");
+        showView("ladder");
+      }
     } else if (
       event.altKey &&
       event.shiftKey &&
@@ -751,7 +840,7 @@ function Workspace({
       const first = event.code === "Digit1";
       if (!runId) setCentreChoice("program");
       if (runId) setCentreTab(first ? "report" : "program");
-      else setView(first ? "edit" : "diff");
+      else if (!viewingId || first) showView(first ? "edit" : "diff");
     } else if (
       event.key === "?" &&
       !mod &&
@@ -824,7 +913,7 @@ function Workspace({
         compilerLabel={compilerLabel}
         sourceBytes={bytes}
         fileName={`${fileStem(project.name)}.st`}
-        onSelectProblem={(d) => editorRef.current?.revealPosition(d.line ?? null, d.column)}
+        onSelectProblem={(d) => revealInSt(d.line ?? null, d.column)}
         onRetry={compile.compile}
         listRef={problemsRef}
         announce={false}
@@ -916,6 +1005,14 @@ function Workspace({
     </Banner>
   ) : null;
 
+  const stEditsNotice =
+    hasLadder && base && edited && !archived ? (
+      <Banner tone="warning" icon={<TriangleAlertIcon aria-hidden="true" />}>
+        Saving or running this creates an ST version without a ladder view. Ladder version v
+        {base.version} stays in the history.
+      </Banner>
+    ) : null;
+
   const draftEditor =
     snap.status === "error" ? (
       <div className="p-4">
@@ -935,6 +1032,7 @@ function Workspace({
           readOnly={archived}
           view={view}
           onViewChange={setView}
+          hasLadder={hasLadder}
           versions={versions}
           diffAgainst={diffId}
           onDiffAgainstChange={setDiffAgainst}
@@ -954,24 +1052,61 @@ function Workspace({
           onOpenFile={() => fileInputRef.current?.click()}
           onShowShortcuts={() => setShortcutsOpen(true)}
         />
-        <StEditor
-          ref={editorRef}
-          path={`project/${projectId}/draft`}
-          value={source}
-          onChange={archived ? undefined : (value) => draft.sync.setSource(value)}
-          mode={archived ? "readonly" : view === "diff" && diffQ.data ? "diff" : "edit"}
-          diffBase={diffQ.data?.source ?? ""}
-          diagnostics={diagnostics}
-          stale={compile.stale || compile.compiling || compile.failure !== null}
-          onCompile={compile.compile}
-          onFocusProblems={focusProblems}
-          onRun={startRun}
-          onStop={stopRun}
-          onSaveVersion={() => void saveVersion(null)}
-          onCursorChange={setCursorAt}
-          ariaLabel={`Structured Text: ${project.name}${archived ? " (read-only)" : ""}`}
-          banner={editorBanner}
-        />
+        {ladderShown && view === "ladder" && !viewingId ? (
+          base ? (
+            <LadderPane
+              key={base.id}
+              projectId={projectId}
+              projectName={project.name}
+              program={base}
+              flow={flowOf(base.id)}
+              cursor={cursor}
+              selection={ladderSelection}
+              onShowInSt={(line) => revealInSt(line)}
+              banner={
+                <>
+                  {editorBanner}
+                  {edited ? (
+                    <Banner tone="warning" icon={<TriangleAlertIcon aria-hidden="true" />}>
+                      The ST has edits that this ladder does not show. This is v{base.version}.
+                    </Banner>
+                  ) : null}
+                </>
+              }
+            />
+          ) : (
+            <LadderSkeleton />
+          )
+        ) : null}
+        {/* Kept while the ladder is shown, so the editor keeps its undo history and position. */}
+        <div className="flex min-h-0 flex-1 flex-col" hidden={view === "ladder"}>
+          <RungStEditor
+            ref={editorRef}
+            path={`project/${projectId}/draft`}
+            value={source}
+            onChange={archived ? undefined : (value) => draft.sync.setSource(value)}
+            mode={archived ? "readonly" : view === "diff" && diffQ.data ? "diff" : "edit"}
+            diffBase={diffQ.data?.source ?? ""}
+            diagnostics={diagnostics}
+            stale={compile.stale || compile.compiling || compile.failure !== null}
+            onCompile={compile.compile}
+            onFocusProblems={focusProblems}
+            onRun={startRun}
+            onStop={stopRun}
+            onSaveVersion={() => void saveVersion(null)}
+            onCursorChange={setCursorAt}
+            ariaLabel={`Structured Text: ${project.name}${archived ? " (read-only)" : ""}`}
+            banner={
+              <>
+                {editorBanner}
+                {stEditsNotice}
+              </>
+            }
+            rungSelection={ladderSelection}
+            ladderId={hasLadder && base && !edited ? base.id : null}
+            shown={view !== "ladder"}
+          />
+        </div>
       </>
     );
 
@@ -982,7 +1117,7 @@ function Workspace({
     centre = (
       <Tabs
         value={centreTab}
-        onValueChange={(v) => setCentreTab(v as "report" | "program")}
+        onValueChange={(v) => setCentreTab(v as RunTab)}
         className="flex h-full min-h-0 flex-col gap-0 bg-panel"
       >
         <div className="flex h-9 shrink-0 items-end gap-2 border-b border-border px-2">
@@ -990,6 +1125,11 @@ function Workspace({
             <TabsTrigger value="report" aria-keyshortcuts="Alt+Shift+1">
               Report
             </TabsTrigger>
+            {runLadder ? (
+              <TabsTrigger value="ladder" aria-keyshortcuts="Alt+Shift+4">
+                Ladder
+              </TabsTrigger>
+            ) : null}
             <TabsTrigger value="program" aria-keyshortcuts="Alt+Shift+2">
               Program {rp ? `v${rp.version}` : ""}
             </TabsTrigger>
@@ -1043,6 +1183,20 @@ function Workspace({
             </div>
           )}
         </TabsContent>
+        {rp && runLadder ? (
+          <TabsContent value="ladder" className="flex min-h-0 flex-col">
+            <LadderPane
+              projectId={projectId}
+              projectName={project.name}
+              program={rp}
+              flow={flowOf(rp.id)}
+              cursor={cursor}
+              selection={ladderSelection}
+              onShowInSt={() => setCentreTab("program")}
+              draftLabel
+            />
+          </TabsContent>
+        ) : null}
         <TabsContent value="program" className="flex min-h-0 flex-col">
           <Banner tone="neutral" icon={<LockIcon aria-hidden="true" />}>
             {missingProgram
@@ -1056,7 +1210,9 @@ function Workspace({
             </Link>
           </Banner>
           {missingProgram ? null : rp ? (
-            <StEditor
+            <RungStEditor
+              rungSelection={ladderSelection}
+              ladderId={runLadder ? rp.id : null}
               path={`program/${rp.id}`}
               value={rp.source}
               mode="readonly"
@@ -1082,6 +1238,9 @@ function Workspace({
           <span className="font-mono text-code-sm text-fg-muted" title={v?.sha256}>
             {v ? shortSha(v.sha256) : ""}
           </span>
+          {viewingLadder ? (
+            <ViewSwitch view={versionView} onChange={showView} hasLadder hasChanges={false} />
+          ) : null}
           <div className="ml-auto flex items-center gap-2">
             <Button size="sm" variant="ghost" onClick={closeVersion}>
               Back to your draft
@@ -1101,8 +1260,28 @@ function Workspace({
               onRetry={() => void viewingQ.refetch()}
             />
           </div>
+        ) : v && versionView === "ladder" ? (
+          ladderShown ? (
+            <LadderPane
+              key={v.id}
+              projectId={projectId}
+              projectName={project.name}
+              program={v}
+              flow={flowOf(v.id)}
+              cursor={cursor}
+              selection={ladderSelection}
+              onShowInSt={() => showView("edit")}
+              banner={
+                <Banner tone="neutral" icon={<LockIcon aria-hidden="true" />}>
+                  Versions are read-only. Your draft is kept as it is.
+                </Banner>
+              }
+            />
+          ) : null
         ) : v ? (
-          <StEditor
+          <RungStEditor
+            rungSelection={ladderSelection}
+            ladderId={viewingLadder ? v.id : null}
             path={`program/${v.id}`}
             value={v.source}
             mode={againstId && againstQ.data ? "diff" : "readonly"}
@@ -1192,6 +1371,7 @@ function Workspace({
       }
       problemsTabRef={problemsTabRef}
       onEscape={() => editorRef.current?.focus()}
+      keepTrace={ladderShown}
       trace={
         plant ? (
           <TracePanel

@@ -48,14 +48,15 @@ export const joinList = (items: readonly string[]) => items.join("\n");
 const splitList = (text: string) => (text ? text.split("\n") : []);
 
 /** One rung: its header, its drawing between the rails, and its problems. */
-export const RungView = memo(function RungView({
+export const RungView = memo(Rung, sameRung);
+
+function Rung({
   rung,
   index,
   available,
   zoom,
   locations,
   read,
-  valuesKey,
   selected,
   current,
   edited,
@@ -65,12 +66,7 @@ export const RungView = memo(function RungView({
   onPick,
 }: RungViewProps) {
   const layout = useMemo(() => layoutRung(rung, available), [rung, available]);
-  const power = useMemo(
-    () => (read ? rungPower(rung, read) : null),
-    // The values themselves are in `valuesKey`; `read` is a new function for every sample.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rung, valuesKey, read === null],
-  );
+  const power = read ? rungPower(rung, read) : null;
   const editedPaths = useMemo(() => new Set(hasEdit ? edited.split("\n") : []), [edited, hasEdit]);
   const messages = splitList(problems);
   const number = index + 1;
@@ -232,7 +228,14 @@ export const RungView = memo(function RungView({
       ) : null}
     </li>
   );
-});
+}
+
+/** `read` is a new function for every sample; `valuesKey` says whether it reads anything new. */
+function sameRung(a: RungViewProps, b: RungViewProps): boolean {
+  return (Object.keys(b) as (keyof RungViewProps)[]).every((key) =>
+    key === "read" ? (a.read === null) === (b.read === null) : a[key] === b[key],
+  );
+}
 
 function addressOf(
   element: ReturnType<typeof layoutRung>["elements"][number]["element"],

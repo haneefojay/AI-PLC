@@ -30,6 +30,7 @@ import {
   diagnosticDecorations,
   findIdentifierRanges,
   highlightDecorations,
+  rungDecorations,
   selectionDecorations,
 } from "./decorations";
 import { findAddressRanges, isUnlocated, toMarkers } from "./diagnostics";
@@ -68,6 +69,8 @@ export interface StEditorProps {
   diffBase?: string;
   /** Lines related to a selected failure (F4). */
   highlight?: readonly number[];
+  /** First and last line of the rung selected in the ladder view; brought into view. */
+  rungLines?: readonly [number, number] | null;
   /** An identifier whose every occurrence is marked. */
   selection?: string | null;
   /** The diagnostics are from an earlier version of the text: show them dimmed. */
@@ -111,6 +114,7 @@ export function StEditor({
   diagnostics = [],
   diffBase = "",
   highlight = [],
+  rungLines = null,
   selection = null,
   stale = false,
   onCompile,
@@ -261,6 +265,8 @@ export function StEditor({
     diagnostics,
     highlight,
     selection,
+    rungFrom: rungLines?.[0] ?? null,
+    rungTo: rungLines?.[1] ?? null,
   });
 
   useImperativeHandle(
@@ -405,6 +411,8 @@ function useEditorDecorations({
   diagnostics,
   highlight,
   selection,
+  rungFrom,
+  rungTo,
 }: {
   monaco: MonacoApi | null;
   editor: CodeEditor | null;
@@ -413,10 +421,13 @@ function useEditorDecorations({
   diagnostics: readonly Diagnostic[];
   highlight: readonly number[];
   selection: string | null;
+  rungFrom: number | null;
+  rungTo: number | null;
 }) {
   const diagnosticCollection = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
   const addressCollection = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
   const extraCollection = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
+  const rungCollection = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
   const eofZones = useRef<string[]>([]);
 
   useEffect(() => {
@@ -424,10 +435,12 @@ function useEditorDecorations({
     diagnosticCollection.current = editor.createDecorationsCollection();
     addressCollection.current = editor.createDecorationsCollection();
     extraCollection.current = editor.createDecorationsCollection();
+    rungCollection.current = editor.createDecorationsCollection();
     return () => {
       diagnosticCollection.current = null;
       addressCollection.current = null;
       extraCollection.current = null;
+      rungCollection.current = null;
       eofZones.current = [];
     };
   }, [editor]);
@@ -496,6 +509,14 @@ function useEditorDecorations({
       ...(selection ? selectionDecorations(findIdentifierRanges(value, selection)) : []),
     ]);
   }, [editor, modelVersion, value, highlight, selection]);
+
+  // The rung is marked and shown without moving the caret or the focus.
+  useEffect(() => {
+    if (!editor) return;
+    const lines = rungFrom === null || rungTo === null ? null : ([rungFrom, rungTo] as const);
+    rungCollection.current?.set(rungDecorations(lines, editor.getModel()?.getLineCount() ?? 0));
+    if (lines) editor.revealLinesInCenterIfOutsideViewport(lines[0], lines[1]);
+  }, [editor, modelVersion, rungFrom, rungTo]);
 }
 
 function endOfFileRow(diagnostic: Diagnostic): HTMLElement {

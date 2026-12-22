@@ -1310,7 +1310,7 @@ existing tokens, like §12 to §14. It traces to the F6 roadmap scope,
 - **Long rungs wrap** at the pane's width, between the items of the outer series. A numbered arrow marks
   where the line stops and where it goes on.
 - **Zoom** 50 to 200 %: `+`, `−`, `0` (100 %), and **Fit width**, the largest zoom up to 100 % at which
-  no rung wraps. Zoom is remembered in this browser.
+  no rung wraps. Zoom is remembered in this browser. **Print** is beside it (§15.9).
 
 ### 15.3 Power flow
 
@@ -1327,7 +1327,7 @@ Three states, each with a line style and words, never colour alone:
 - Power after a timer or counter is its recorded `Q`. `ET` and `CV` show their recorded value.
 - The bar above the ladder says what is shown: "Run of v4 · stuck-high-switch · 14.25 s", with a legend
   of the three states. It follows the trace cursor, in playback and live.
-- When parts were not recorded, it adds: "Dashed parts were not recorded in this run."
+- The legend lists the dashed line, "not recorded in this run", when a part was not recorded.
 - The run on screen must have run the program on screen. If not, the ladder is drawn without power
   flow and says: "The last run verified v2, not this program."
 - No run: "Run the program to see its power flow." No power flow is drawn.
@@ -1348,7 +1348,7 @@ running this creates an ST version without a ladder view. Ladder version v3 stay
 It goes away when the text is the same again. The Ladder view then shows v3 with "The ST has edits
 that this ladder does not show." and cannot be edited.
 
-Text that is unchanged is not a new version: Run runs v3 itself.
+Text that is unchanged is not a new version: Run runs v3 itself, and Save version saves its ladder.
 
 ### 15.6 Light editing
 
@@ -1368,7 +1368,8 @@ One row between the ladder and the strip, for the selected element:
 - Edited elements carry an "edited" mark. The row counts them ("2 edits not saved") and has **Discard**
   and **Save version**. Run saves them first.
 - The new version shows "Not verified" until it is run. An edited ladder shows no power flow.
-- Edits stay in this tab until saved; leaving the page warns.
+- Edits stay in this tab until saved; leaving the page warns. Until then the ST is read-only and says
+  why, so the two never have edits at the same time.
 - Editing is off, with the reason in the row: the ST has unsaved edits, an archived project, a read-only
   version or run. Changing structure, tags and values is not part of version 1.
 

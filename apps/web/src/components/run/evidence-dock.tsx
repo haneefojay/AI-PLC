@@ -47,6 +47,8 @@ export interface EvidenceDockProps {
   problemCount: number | null;
   problemsTabRef?: Ref<HTMLButtonElement>;
   trace: ReactNode;
+  /** Keep the trace, and so its cursor, while another tab is open: the ladder view follows it. */
+  keepTrace: boolean;
   problems: ReactNode;
   log: ReactNode;
   onEscape: () => void;
@@ -116,7 +118,12 @@ export function EvidenceDock({ problemsTabRef, ...props }: EvidenceDockProps) {
       <TabsContent value="assertions" inert={collapsed} className="min-h-0 overflow-hidden">
         <AssertionsTab {...props} />
       </TabsContent>
-      <TabsContent value="trace" inert={collapsed} className="min-h-0 overflow-hidden">
+      <TabsContent
+        value="trace"
+        inert={collapsed}
+        forceMount={props.keepTrace || undefined}
+        className="min-h-0 overflow-hidden data-[state=inactive]:hidden"
+      >
         {props.trace}
       </TabsContent>
       {/* Problems stays mounted: it keeps its scroll position and selected row. */}
