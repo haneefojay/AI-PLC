@@ -632,7 +632,9 @@ the product does not make elsewhere, "verified" never "proven", and the safety p
 
 Signed-in visitors still go straight to `/projects` (§12.1). The page has its own header (mark and
 "Zoralogic", in-page links How it works · What you get · FAQ, Reference plants, theme, **Sign in**,
-**Create account**), then seven sections:
+**Create account**). Below 1024 px the links move to a second row; on phones the header is one row
+with the mark, theme and **Sign in**, since the hero and footer carry the other links. Then seven
+sections:
 
 1. **Hero.** A short teal line ("AI PLC programming, verified in simulation"), the headline "PLC
    code, verified before it runs." (second half in `primary`), one sentence ("Describe your
@@ -658,6 +660,18 @@ Signed-in visitors still go straight to `/projects` (§12.1). The page has its o
    controllers, whether hardware is needed.
 7. **Closing.** "Write your first program." on a `primary` block with **Get started** and
    **Browse the plants**; then a footer with the draft and safety line.
+
+**"Coming soon" labels** (22 Dec 2026). The page describes the whole product, so whatever a visitor
+cannot use yet carries a neutral "Coming soon" label or says so in its sentence. The hero also says
+what works today: you write the Structured Text, and Zoralogic checks it. The phase that ships a
+feature removes its labels, in `components/landing/landing.tsx` and its test:
+
+| Phase | Labels it removes |
+| --- | --- |
+| F5 | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
+| F6 | "Ladder and Structured Text" (its export part waits for F8) and the ladder wording in step Generate |
+| F8 | PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
+| F9 | Step Approve and deploy; "A person approves every deploy"; deployment in the FAQ answer on controllers |
 
 ### 12.3 Sign-in, sign-up and forgot-password
 

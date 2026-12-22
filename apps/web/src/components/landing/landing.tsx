@@ -9,6 +9,7 @@ import { ZoralogicMark } from "@/components/brand/zoralogic-mark";
 import { TagChip } from "@/components/domain/tag-chip";
 import { MAIN_CONTENT_ID } from "@/components/shell/app-shell";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 import { RunWalkthrough } from "./run-walkthrough";
@@ -49,6 +50,18 @@ const pill =
   "inline-flex h-13 items-center gap-2 rounded-full px-6 text-base font-semibold transition-colors";
 const navLink = "text-sm text-fg-muted transition-colors hover:text-primary";
 
+/**
+ * Marks what a visitor cannot use yet. Design spec §12.2 lists each label with the phase that
+ * removes it.
+ */
+function ComingSoon({ className }: { className?: string }) {
+  return (
+    <Badge variant="outline" className={cn("text-fg-muted", className)}>
+      Coming soon
+    </Badge>
+  );
+}
+
 function LandingHeader() {
   return (
     <header className="border-b bg-canvas">
@@ -61,7 +74,11 @@ function LandingHeader() {
           <ZoralogicMark className="h-5 w-6" />
           Zoralogic
         </Link>
-        <nav aria-label="Main" className="flex flex-1 flex-wrap gap-x-6 gap-y-1">
+        {/* Phones have no room for these: the page itself, the hero and the footer cover them. */}
+        <nav
+          aria-label="Main"
+          className="order-last hidden w-full gap-x-6 sm:flex lg:order-none lg:w-auto lg:flex-1"
+        >
           <a href="#how" className={navLink}>
             How it works
           </a>
@@ -75,7 +92,7 @@ function LandingHeader() {
             Reference plants
           </Link>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
           <Link
             href="/sign-in"
@@ -85,7 +102,7 @@ function LandingHeader() {
           </Link>
           <Link
             href="/sign-up"
-            className="rounded-full bg-primary px-4.5 py-2 text-sm font-bold text-primary-fg transition-colors hover:bg-primary-hover"
+            className="hidden rounded-full bg-primary px-4.5 py-2 text-sm font-bold text-primary-fg transition-colors hover:bg-primary-hover sm:block"
           >
             Create account
           </Link>
@@ -104,11 +121,18 @@ function Hero() {
           PLC code, <span className="text-primary">verified before it runs.</span>
         </h1>
         <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
-          <p className="max-w-150 text-[1.3125rem] leading-normal text-fg-muted">
-            Describe your process. Get Structured Text checked against a simulated plant, faults
-            included.
-          </p>
-          <div className="flex flex-col items-end gap-2.5">
+          <div className="flex max-w-150 flex-col gap-3">
+            <p className="text-[1.3125rem] leading-normal text-fg-muted">
+              Describe your process. Get Structured Text checked against a simulated plant, faults
+              included.
+            </p>
+            <p className="text-[15px] text-fg-muted">
+              <ComingSoon className="mr-1.5 align-[1px]" />
+              The agent that writes the code for you. Today you write the Structured Text, and
+              Zoralogic checks it.
+            </p>
+          </div>
+          <div className="flex flex-col items-start gap-2.5 xl:items-end">
             <div className="flex flex-wrap gap-2.5">
               <Link
                 href="/plants"
@@ -135,7 +159,7 @@ function Hero() {
       </div>
       <RunWalkthrough />
       <p className="-mt-12 text-[13px] text-fg-muted">
-        An illustrated run on the motor start-stop reference plant.
+        An illustrated preview of an agent run on the motor start-stop reference plant.
       </p>
     </section>
   );
@@ -217,8 +241,8 @@ function Comparison() {
               </li>
             </ul>
             <p className="text-sm text-fg-muted">
-              Round 1 missed the fault lamp when the motor seized. The trace showed it, and the
-              agent fixed it before you saw the code.
+              Round 1 missed the fault lamp when the motor seized, and the trace showed it. Coming
+              soon: the agent fixes it before you see the code.
             </p>
           </div>
         </div>
@@ -227,19 +251,27 @@ function Comparison() {
   );
 }
 
-const STEPS: { title: string; text: string; needsYou?: boolean; loop?: boolean }[] = [
-  { title: "Describe", text: "Say what the process must do, in plain English." },
+const STEPS: {
+  title: string;
+  text: string;
+  needsYou?: boolean;
+  loop?: boolean;
+  soon?: boolean;
+}[] = [
+  { title: "Describe", text: "Say what the process must do, in plain English.", soon: true },
   {
     title: "Confirm the spec",
     text: "Check the I/O, timers and interlocks it will be held to.",
     needsYou: true,
+    soon: true,
   },
-  { title: "Generate", text: "A ladder model, compiled into Structured Text." },
+  { title: "Generate", text: "A ladder model, compiled into Structured Text.", soon: true },
   { title: "Verify", text: "Run against the plant, faults included.", loop: true },
   {
     title: "Approve and deploy",
     text: "Approve that exact version, then export it or deploy it to OpenPLC.",
     needsYou: true,
+    soon: true,
   },
 ];
 
@@ -277,7 +309,12 @@ function HowItWorks() {
               {step.loop ? (
                 <span className="mt-1 inline-flex items-center gap-1.5 self-start rounded-sm border border-primary px-2 py-0.5 text-xs leading-snug font-semibold text-primary">
                   <RotateCwIcon aria-hidden="true" className="size-3.5 flex-none" />
-                  Fails? Repairs and reruns, up to ~5 rounds
+                  Coming soon: repairs and reruns, up to ~5 rounds
+                </span>
+              ) : null}
+              {step.soon ? (
+                <span className="mt-auto pt-2">
+                  <ComingSoon />
                 </span>
               ) : null}
             </li>
@@ -288,14 +325,16 @@ function HowItWorks() {
   );
 }
 
-const BENEFITS = [
+const BENEFITS: { title: string; text: string; soon?: boolean }[] = [
   {
     title: "A spec you confirm",
     text: "Inputs, outputs, timers and interlocks, agreed before any code exists.",
+    soon: true,
   },
   {
     title: "Ladder and Structured Text",
     text: "One model behind both, exported as .st or PLCopen XML.",
+    soon: true,
   },
   {
     title: "Faults tried for you",
@@ -304,6 +343,7 @@ const BENEFITS = [
   {
     title: "A person approves every deploy",
     text: "Nothing reaches a controller until an engineer signs off on site.",
+    soon: true,
   },
 ];
 
@@ -340,7 +380,10 @@ function WhatYouGet() {
               <li key={b.title} className="grid grid-cols-[22px_1fr] gap-2.5">
                 <CheckIcon aria-hidden="true" className="mt-1 size-4.5 text-primary" />
                 <div>
-                  <p className="font-bold">{b.title}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
+                    {b.title}
+                    {b.soon ? <ComingSoon /> : null}
+                  </p>
                   <p className="text-[15px] text-fg-muted">{b.text}</p>
                 </div>
               </li>
@@ -404,8 +447,12 @@ function WorksWith() {
         <span className="text-sm text-fg-muted">Works with your tools</span>
         <ul className="flex flex-wrap gap-x-8 gap-y-2.5 font-mono text-sm font-medium">
           <li>IEC 61131-3 Structured Text</li>
-          <li>PLCopen XML</li>
-          <li>CODESYS import</li>
+          <li className="flex items-center gap-2">
+            PLCopen XML <ComingSoon className="font-sans" />
+          </li>
+          <li className="flex items-center gap-2">
+            CODESYS import <ComingSoon className="font-sans" />
+          </li>
           <li>OpenPLC runtime</li>
         </ul>
       </div>
@@ -428,11 +475,11 @@ const QUESTIONS = [
   },
   {
     q: "What if it can’t make the program pass?",
-    a: "It stops after about five repair rounds and tells you exactly which checks still fail, with the trace.",
+    a: "Coming soon with the agent: it stops after about five repair rounds and tells you exactly which checks still fail, with the trace.",
   },
   {
     q: "Which controllers does it work with?",
-    a: "Export Structured Text or PLCopen XML for your own tools. Version 1 deploys to an OpenPLC runtime. Direct download to vendor PLCs comes later.",
+    a: "Today, programs run on an OpenPLC runtime in simulation. Coming soon: exporting Structured Text or PLCopen XML for your own tools, and deploying to an OpenPLC controller. Direct download to vendor PLCs comes later.",
   },
   {
     q: "Do I need hardware to try it?",

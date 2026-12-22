@@ -21,7 +21,9 @@ All notable changes to this project are documented here. The format follows
   link to `/plants`, and signed-in users still go to `/projects`
   ([design spec §12.2](docs/design/spec.md), [MASTER.md §12](apps/web/design-system/MASTER.md)).
   The product mark moved to `components/brand/zoralogic-mark.tsx` so the header and the landing
-  page share it.
+  page share it. Features that are not available yet (the agent, ladder, export and deployment)
+  are labelled "Coming soon", and the hero says what works today. The header fits one row on
+  phones and the hero buttons line up with the text when they wrap.
 - The FastAPI skill is mandatory for all backend work (`AGENTS.md` Part 3, `/start-phase`, backend
   roadmap rule 6). A session start hook installs it when the link is broken, so cloud and local
   sessions both have it, and `make check` and CI fail when it is missing
