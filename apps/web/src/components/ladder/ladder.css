@@ -1,0 +1,65 @@
+/* The ladder view (docs/design/spec.md §15). Colours are design tokens only. */
+
+.ladder-rung {
+  /* The rails: both edges of every rung, so they run unbroken down the diagram. */
+  border-inline: 3px solid var(--fg);
+  /* Rungs out of view are not painted; their drawing's own size keeps the scroll height right. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+.ladder-element {
+  cursor: pointer;
+  outline: none;
+}
+
+.ladder-element:hover .ladder-hit {
+  fill: var(--sunken);
+}
+
+.ladder-element:focus-visible .ladder-hit {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+
+.ladder-address {
+  visibility: hidden;
+}
+
+.ladder-element:hover .ladder-address,
+.ladder-element:focus-visible .ladder-address {
+  visibility: visible;
+}
+
+/* Print: a copy of the ladder made for paper replaces the page (ladder-print.tsx). */
+.ladder-print {
+  display: none;
+}
+
+@page ladder {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+@media print {
+  body:has(> .ladder-print) > *:not(.ladder-print) {
+    display: none;
+  }
+
+  .ladder-print {
+    display: block;
+    page: ladder;
+    background: var(--panel);
+    color: var(--fg);
+    print-color-adjust: exact;
+  }
+
+  .ladder-print .ladder-rung {
+    break-inside: avoid;
+    content-visibility: visible;
+  }
+
+  .ladder-print .ladder-element {
+    cursor: auto;
+  }
+}

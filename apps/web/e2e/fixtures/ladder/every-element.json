@@ -1,0 +1,381 @@
+{
+  "program_id": "00000000-0000-4000-8000-000000000004",
+  "source_kind": "ladder",
+  "ladder": {
+    "version": 1,
+    "name": "every_element",
+    "io": [
+      {
+        "tag": "START_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 0,
+        "class": null,
+        "description": "Start"
+      },
+      {
+        "tag": "STOP_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 10,
+        "class": null,
+        "description": "Stop"
+      },
+      {
+        "tag": "LEVEL",
+        "type": "INT",
+        "direction": "input",
+        "address": 0,
+        "class": null,
+        "description": "Level"
+      },
+      {
+        "tag": "PUMP",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 0,
+        "class": "actuator",
+        "description": "Pump"
+      },
+      {
+        "tag": "LAMP",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 9,
+        "class": "indicator",
+        "description": "Lamp"
+      },
+      {
+        "tag": "VALVE_POS",
+        "type": "INT",
+        "direction": "output",
+        "address": 0,
+        "class": "actuator",
+        "description": "Valve position, 0 to 10000"
+      },
+      {
+        "tag": "LEVEL_HMI",
+        "type": "INT",
+        "direction": "output",
+        "address": 1,
+        "class": "indicator",
+        "description": "Level for the panel"
+      }
+    ],
+    "variables": [
+      {
+        "name": "AUTO_ON",
+        "type": "BOOL",
+        "initial": true,
+        "description": "Automatic mode"
+      },
+      {
+        "name": "TARGET",
+        "type": "INT",
+        "initial": 5000,
+        "description": "Level target"
+      },
+      {
+        "name": "BATCH_DONE",
+        "type": "BOOL",
+        "initial": null,
+        "description": "Five pulses counted"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "run_pump",
+        "kind": "logic",
+        "comment": "Series, parallel, contacts and two outputs.",
+        "logic": {
+          "type": "series",
+          "items": [
+            {
+              "type": "parallel",
+              "items": [
+                {
+                  "type": "no",
+                  "tag": "START_PB"
+                },
+                {
+                  "type": "series",
+                  "items": [
+                    {
+                      "type": "no",
+                      "tag": "PUMP"
+                    },
+                    {
+                      "type": "no",
+                      "tag": "AUTO_ON"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "nc",
+              "tag": "STOP_PB"
+            }
+          ]
+        },
+        "block": null,
+        "outputs": [
+          {
+            "type": "coil",
+            "tag": "PUMP"
+          },
+          {
+            "type": "coil",
+            "tag": "LAMP"
+          }
+        ]
+      },
+      {
+        "id": "auto_on",
+        "kind": "logic",
+        "comment": "Set coil.",
+        "logic": {
+          "type": "series",
+          "items": [
+            {
+              "type": "no",
+              "tag": "START_PB"
+            },
+            {
+              "type": "compare",
+              "op": "<>",
+              "left": "LEVEL",
+              "right": "TARGET"
+            }
+          ]
+        },
+        "block": null,
+        "outputs": [
+          {
+            "type": "set",
+            "tag": "AUTO_ON"
+          }
+        ]
+      },
+      {
+        "id": "auto_off",
+        "kind": "logic",
+        "comment": "Reset coil and a move on one rung.",
+        "logic": {
+          "type": "no",
+          "tag": "STOP_PB"
+        },
+        "block": null,
+        "outputs": [
+          {
+            "type": "reset",
+            "tag": "AUTO_ON"
+          },
+          {
+            "type": "move",
+            "value": 0,
+            "tag": "VALVE_POS"
+          }
+        ]
+      },
+      {
+        "id": "on_delay",
+        "kind": "logic",
+        "comment": "On-delay timer.",
+        "logic": {
+          "type": "no",
+          "tag": "PUMP"
+        },
+        "block": {
+          "type": "ton",
+          "name": "T_ON",
+          "preset_ms": 2000
+        },
+        "outputs": [
+          {
+            "type": "move",
+            "value": "TARGET",
+            "tag": "VALVE_POS"
+          }
+        ]
+      },
+      {
+        "id": "off_delay",
+        "kind": "logic",
+        "comment": "Off-delay timer.",
+        "logic": {
+          "type": "no",
+          "tag": "PUMP"
+        },
+        "block": {
+          "type": "tof",
+          "name": "T_OFF",
+          "preset_ms": 500
+        },
+        "outputs": []
+      },
+      {
+        "id": "pulse",
+        "kind": "logic",
+        "comment": "Pulse timer.",
+        "logic": {
+          "type": "parallel",
+          "items": [
+            {
+              "type": "no",
+              "tag": "T_ON.Q"
+            },
+            {
+              "type": "compare",
+              "op": ">=",
+              "left": "T_OFF.ET",
+              "right": 250
+            }
+          ]
+        },
+        "block": {
+          "type": "tp",
+          "name": "T_PULSE",
+          "preset_ms": 100
+        },
+        "outputs": []
+      },
+      {
+        "id": "count_up",
+        "kind": "logic",
+        "comment": "Up counter with a reset.",
+        "logic": {
+          "type": "no",
+          "tag": "T_PULSE.Q"
+        },
+        "block": {
+          "type": "ctu",
+          "name": "C_UP",
+          "preset": 5,
+          "reset": {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "STOP_PB"
+              },
+              {
+                "type": "no",
+                "tag": "C_DOWN.Q"
+              }
+            ]
+          }
+        },
+        "outputs": [
+          {
+            "type": "coil",
+            "tag": "BATCH_DONE"
+          }
+        ]
+      },
+      {
+        "id": "count_down",
+        "kind": "logic",
+        "comment": "Down counter with a load.",
+        "logic": {
+          "type": "no",
+          "tag": "T_PULSE.Q"
+        },
+        "block": {
+          "type": "ctd",
+          "name": "C_DOWN",
+          "preset": 3,
+          "load": {
+            "type": "series",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_PB"
+              },
+              {
+                "type": "compare",
+                "op": "<=",
+                "left": "C_UP.CV",
+                "right": 2
+              }
+            ]
+          }
+        },
+        "outputs": []
+      },
+      {
+        "id": "set_target",
+        "kind": "logic",
+        "comment": "A move without conditions runs on every scan.",
+        "logic": null,
+        "block": null,
+        "outputs": [
+          {
+            "type": "move",
+            "value": 6000,
+            "tag": "TARGET"
+          }
+        ]
+      },
+      {
+        "id": "scale_level",
+        "kind": "st",
+        "comment": "An ST block for scaling.",
+        "st": "LEVEL_HMI := LIMIT(0, LEVEL * 100 / 27648, 100);"
+      }
+    ]
+  },
+  "source": "(* Compiled from the ladder model every_element (ladder.v1). *)\nPROGRAM every_element\n  VAR\n    START_PB AT %IX0.0 : BOOL;  (* Start *)\n    STOP_PB AT %IX1.2 : BOOL;  (* Stop *)\n    LEVEL AT %IW0 : INT;  (* Level *)\n    PUMP AT %QX0.0 : BOOL;  (* Pump *)\n    LAMP AT %QX1.1 : BOOL;  (* Lamp *)\n    VALVE_POS AT %QW0 : INT;  (* Valve position, 0 to 10000 *)\n    LEVEL_HMI AT %QW1 : INT;  (* Level for the panel *)\n    AUTO_ON : BOOL := TRUE;  (* Automatic mode *)\n    TARGET : INT := 5000;  (* Level target *)\n    BATCH_DONE : BOOL;  (* Five pulses counted *)\n    T_ON : TON;\n    T_OFF : TOF;\n    T_PULSE : TP;\n    C_UP : CTU;\n    C_DOWN : CTD;\n    _POWER : BOOL;\n  END_VAR\n\n  (* run_pump: Series, parallel, contacts and two outputs. *)\n  _POWER := (START_PB OR (PUMP AND AUTO_ON)) AND NOT STOP_PB;\n  PUMP := _POWER;\n  LAMP := _POWER;\n\n  (* auto_on: Set coil. *)\n  IF START_PB AND LEVEL <> TARGET THEN\n    AUTO_ON := TRUE;\n  END_IF;\n\n  (* auto_off: Reset coil and a move on one rung. *)\n  IF STOP_PB THEN\n    AUTO_ON := FALSE;\n    VALVE_POS := 0;\n  END_IF;\n\n  (* on_delay: On-delay timer. *)\n  T_ON(IN := PUMP, PT := T#2000ms);\n  IF T_ON.Q THEN\n    VALVE_POS := TARGET;\n  END_IF;\n\n  (* off_delay: Off-delay timer. *)\n  T_OFF(IN := PUMP, PT := T#500ms);\n\n  (* pulse: Pulse timer. *)\n  T_PULSE(IN := T_ON.Q OR T_OFF.ET >= T#250ms, PT := T#100ms);\n\n  (* count_up: Up counter with a reset. *)\n  C_UP(CU := T_PULSE.Q, R := STOP_PB OR C_DOWN.Q, PV := 5);\n  BATCH_DONE := C_UP.Q;\n\n  (* count_down: Down counter with a load. *)\n  C_DOWN(CD := T_PULSE.Q, LD := START_PB AND C_UP.CV <= 2, PV := 3);\n\n  (* set_target: A move without conditions runs on every scan. *)\n  TARGET := 6000;\n\n  (* scale_level: An ST block for scaling. *)\n  LEVEL_HMI := LIMIT(0, LEVEL * 100 / 27648, 100);\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : every_element;\n  END_RESOURCE\nEND_CONFIGURATION\n",
+  "source_map": [
+    {
+      "rung": "run_pump",
+      "start_line": 22,
+      "end_line": 25
+    },
+    {
+      "rung": "auto_on",
+      "start_line": 27,
+      "end_line": 30
+    },
+    {
+      "rung": "auto_off",
+      "start_line": 32,
+      "end_line": 36
+    },
+    {
+      "rung": "on_delay",
+      "start_line": 38,
+      "end_line": 42
+    },
+    {
+      "rung": "off_delay",
+      "start_line": 44,
+      "end_line": 45
+    },
+    {
+      "rung": "pulse",
+      "start_line": 47,
+      "end_line": 48
+    },
+    {
+      "rung": "count_up",
+      "start_line": 50,
+      "end_line": 52
+    },
+    {
+      "rung": "count_down",
+      "start_line": 54,
+      "end_line": 55
+    },
+    {
+      "rung": "set_target",
+      "start_line": 57,
+      "end_line": 58
+    },
+    {
+      "rung": "scale_level",
+      "start_line": 60,
+      "end_line": 61
+    }
+  ]
+}

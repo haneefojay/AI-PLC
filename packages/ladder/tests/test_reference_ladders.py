@@ -7,6 +7,7 @@ compiled programs on the real compiler and runtime.
 from __future__ import annotations
 
 import json
+import runpy
 from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
@@ -139,3 +140,11 @@ def test_the_power_flow_vectors_follow_the_rules() -> None:
         # Every rung with conditions is seen both with and without power.
         constant = {rung for rung, states in seen.items() if len(states) == 1}
         assert constant <= {"show_count", "set_target"}
+
+
+@pytest.mark.parametrize("name", [*PLANT_IDS, "batch-mixer", "every-element"])
+def test_the_web_fixtures_match_the_compiler(name: str) -> None:
+    """The web app's ladder fixtures are what the API would answer today."""
+    script = runpy.run_path(str(Path(__file__).with_name("regen_web_fixtures.py")))
+    stored = (script["FIXTURES"] / f"{name}.json").read_text(encoding="utf-8")
+    assert stored == script["fixture"](name), "run regen_web_fixtures.py"

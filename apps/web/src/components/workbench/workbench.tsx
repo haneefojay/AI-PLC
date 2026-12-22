@@ -81,6 +81,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
+import { LadderSamples } from "./ladder-samples";
 import { SymbolGallery, TracePlaybackSample } from "./plant-trace-samples";
 import { WorkspaceLayoutSample } from "./workspace-layout-sample";
 
@@ -600,6 +601,13 @@ export function Workbench() {
         description="Recorded stuck-switch trace: digital and analog rows, energised outputs, fault band, the dashed should-have-read line and a sample failure window, on one clock with the plant."
       >
         <TracePlaybackSample />
+      </Section>
+
+      <Section
+        title="Ladder"
+        description="Every element of ladder.v1, and one model with its power flow: on, off and not recorded. Arrow keys move, Enter selects, + and − zoom."
+      >
+        <LadderSamples />
       </Section>
 
       <Section

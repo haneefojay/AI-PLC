@@ -96,6 +96,19 @@ export type ReportSummary = Schemas["ReportSummary"];
 export type RunUsage = Schemas["RunsUsage"];
 export type Usage = Schemas["UsageOut"];
 
+/** `ladder.v1` (docs/specs/ladder-model.md): the model, its problems and its compilation. */
+export type LadderModel = Schemas["LadderModel-Output"];
+export type LadderRung = LadderModel["rungs"][number];
+export type LadderLogicRung = Extract<LadderRung, { kind: "logic" }>;
+export type LadderLogic = NonNullable<LadderLogicRung["logic"]>;
+export type LadderBlock = NonNullable<LadderLogicRung["block"]>;
+export type LadderOutput = NonNullable<LadderLogicRung["outputs"]>[number];
+export type LadderIoPoint = Schemas["LadderIoPoint"];
+export type LadderProblem = Schemas["LadderProblem"];
+export type LadderCompilation = Schemas["LadderCompilation"];
+export type LadderSourceMap = LadderCompilation["source_map"];
+export type ProgramLadder = Schemas["ProgramLadder"];
+
 /** `io-spec.v1` (docs/specs/io-spec.md): the draft, its conversation and confirmed versions. */
 export type SpecState = Schemas["State"];
 export type SpecVersion = Schemas["Version"];
