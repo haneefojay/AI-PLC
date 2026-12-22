@@ -176,3 +176,11 @@ def block_members(block: Block) -> dict[str, str]:
     if isinstance(block, Timer):
         return {"Q": "BOOL", "ET": "TIME"}
     return {"Q": "BOOL", "CV": "INT"}
+
+
+def value_names(model: LadderModel) -> list[str]:
+    """Every value a ladder view can show: tags, variables, and the members of its blocks."""
+    names = [point.tag for point in model.io] + [variable.name for variable in model.variables]
+    return names + [
+        f"{b.name}.{member}" for _, _, b in blocks(model) for member in block_members(b)
+    ]

@@ -191,6 +191,42 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "required": ["type", "seq", "ts", "scenario", "t_ms", "values"],
+      "properties": {
+        "type": {
+          "const": "internal_sample"
+        },
+        "seq": {
+          "$ref": "#/$defs/seq"
+        },
+        "ts": {
+          "$ref": "#/$defs/ts"
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenarioId"
+        },
+        "t_ms": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 1
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": ["boolean", "integer"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "required": ["type", "seq", "ts", "scenario", "id", "fixed", "status", "checks", "failures"],
       "properties": {
         "type": {

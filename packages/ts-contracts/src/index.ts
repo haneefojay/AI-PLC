@@ -44,6 +44,7 @@ export type AppliedSafetyRule = Schemas["AppliedSafetyRule"];
 
 /** `trace.v1` (docs/specs/trace-format.md). */
 export type Trace = Schemas["Trace"];
+export type InternalValues = Schemas["InternalValues"];
 export type TraceSignal = Schemas["TraceSignal"];
 export type TraceEvent = Trace["events"][number];
 export type ActionEvent = Schemas["ActionEvent"];

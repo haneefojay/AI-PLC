@@ -8,6 +8,7 @@ dependencies = [
   "httpx2>=2.18",
   "pydantic>=2.10",
   "structlog>=24.4",
+  "websockets>=15",
 ]
 
 [build-system]

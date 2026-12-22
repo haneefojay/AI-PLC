@@ -79,6 +79,19 @@ export type RunEventRunEventsV1 =
       };
     }
   | {
+      type: "internal_sample";
+      seq: Seq;
+      ts: Ts;
+      scenario: ScenarioId;
+      /**
+       * @minItems 1
+       */
+      t_ms: [number, ...number[]];
+      values: {
+        [k: string]: (boolean | number)[];
+      };
+    }
+  | {
       type: "assertion_result";
       seq: Seq;
       ts: Ts;

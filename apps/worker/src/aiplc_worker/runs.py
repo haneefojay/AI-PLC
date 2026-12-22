@@ -102,6 +102,7 @@ async def _startup() -> None:
         runs=modules.runs.runs,
         programs=modules.runs.programs,
         traces=modules.runs.traces,
+        internals=modules.runs.internals,
         plants=modules.plants.registry,
         compile_program=modules.toolchain.compiler.compile_for_runtime,
         sandboxes=sandboxes,

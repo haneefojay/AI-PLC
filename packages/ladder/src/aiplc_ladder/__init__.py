@@ -7,7 +7,7 @@ from aiplc_ladder.errors import (
     LadderTooLargeError,
     Problem,
 )
-from aiplc_ladder.models import LadderIoPoint, LadderModel, LadderVariable, Rung
+from aiplc_ladder.models import LadderIoPoint, LadderModel, LadderVariable, Rung, value_names
 from aiplc_ladder.reserved import RESERVED
 from aiplc_ladder.validator import check_document, parse_ladder, validate
 
@@ -29,4 +29,5 @@ __all__ = [
     "compile_ladder",
     "parse_ladder",
     "validate",
+    "value_names",
 ]

@@ -21,6 +21,10 @@ MAX_TRACE_SIGNALS = 200
 #: Canonical JSON bytes the worker accepts for one trace before it parses it.
 MAX_TRACE_BYTES = 64 * 1024 * 1024
 
+#: ``internal-values.v1`` bounds: reads per scenario, and values in all.
+MAX_INTERNAL_READS = 12_000
+MAX_INTERNAL_CELLS = 2_400_000
+
 #: Live view: at most 10 samples per second, sent about every 500 ms (run-events.v1).
 LIVE_MAX_HZ = 10
 LIVE_CHUNK_MS = 500

@@ -1,0 +1,19 @@
+{
+    "type": "internals",
+    "v": 1,
+    "scenario": "normal",
+    "t_ms": [
+        4,
+        54
+    ],
+    "values": {
+        "FEEDBACK_TMR.Q": [
+            false,
+            false
+        ],
+        "FEEDBACK_TMR.ET": [
+            0,
+            50
+        ]
+    }
+}

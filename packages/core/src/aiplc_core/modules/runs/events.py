@@ -32,6 +32,7 @@ class EventType(StrEnum):
     LOG = "log"
     SCENARIO_STARTED = "scenario_started"
     IO_SAMPLE = "io_sample"
+    INTERNAL_SAMPLE = "internal_sample"
     ASSERTION_RESULT = "assertion_result"
     SCENARIO_FINISHED = "scenario_finished"
     COMPLETED = "completed"

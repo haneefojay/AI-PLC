@@ -70,6 +70,17 @@ class JobLive(BaseModel):
     chunk_ms: int = Field(ge=100)
 
 
+class WatchItem(BaseModel):
+    """An internal value to record for display (ADR-0019), and its place in the debug map."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=1, max_length=80)
+    type: Literal["BOOL", "INT", "TIME"]
+    array: int = Field(ge=0, le=255)
+    element: int = Field(ge=0, le=65535)
+
+
 class Job(_Message):
     type: Literal["job"] = "job"
     run_id: str = Field(min_length=1)
@@ -81,6 +92,7 @@ class Job(_Message):
     runtime: JobRuntime
     modbus_port: int = Field(ge=1024, le=65535)
     live: JobLive
+    watch: list[WatchItem] = Field(default=[], max_length=512)
 
 
 class Stop(_Message):
@@ -116,6 +128,15 @@ class SamplesChunk(_Message):
     scenario: ScenarioId
     t_ms: list[Annotated[int, Field(ge=0)]] = Field(min_length=1)
     values: dict[str, list[LiveValue]]
+
+
+class Internals(_Message):
+    """Reads of the job's ``watch`` list. Display only: no verdict depends on them."""
+
+    type: Literal["internals"] = "internals"
+    scenario: ScenarioId
+    t_ms: list[Annotated[int, Field(ge=0)]] = Field(min_length=1)
+    values: dict[str, list[bool | int]]
 
 
 class TraceChunk(_Message):
@@ -156,13 +177,13 @@ class Done(_Message):
 
 InboundMessage = Annotated[Job | Stop, Field(discriminator="type")]
 OutboundMessage = Annotated[
-    Ready | ScenarioStarted | SamplesChunk | TraceChunk | TraceEnd | DriverError | Done,
+    Ready | ScenarioStarted | SamplesChunk | Internals | TraceChunk | TraceEnd | DriverError | Done,
     Field(discriminator="type"),
 ]
 
 _INBOUND: TypeAdapter[Job | Stop] = TypeAdapter(InboundMessage)
 _OUTBOUND: TypeAdapter[
-    Ready | ScenarioStarted | SamplesChunk | TraceChunk | TraceEnd | DriverError | Done
+    Ready | ScenarioStarted | SamplesChunk | Internals | TraceChunk | TraceEnd | DriverError | Done
 ] = TypeAdapter(OutboundMessage)
 
 
@@ -192,7 +213,9 @@ def parse_inbound(line: bytes) -> Job | Stop:
 
 def parse_outbound(
     line: bytes,
-) -> Ready | ScenarioStarted | SamplesChunk | TraceChunk | TraceEnd | DriverError | Done:
+) -> (
+    Ready | ScenarioStarted | SamplesChunk | Internals | TraceChunk | TraceEnd | DriverError | Done
+):
     try:
         return _OUTBOUND.validate_python(_decode(line, MAX_OUTBOUND_LINE))
     except ValidationError as error:
