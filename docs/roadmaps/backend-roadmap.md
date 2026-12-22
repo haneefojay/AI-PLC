@@ -1744,11 +1744,11 @@ API keys for development (Haneef); budget caps configured before first use.
 
 1. [x] ADR-0008 accepted (level 1 at least).
 2. [ ] `io-spec.md`, `agent-tools.md` and the schema written and reviewed.
-3. [ ] Both provider adapters pass the same fixture suite; switching is a setting.
-4. [ ] Spec conversation, editing and confirmation work; confirmed specs are immutable.
+3. [x] Both provider adapters pass the same fixture suite; switching is a setting.
+4. [x] Spec conversation, editing and confirmation work; confirmed specs are immutable.
 5. [ ] Agent runs pass on the tank plant (fake model in CI, real model in a recorded smoke run).
-6. [ ] Level-1 verification works for a process with no plant.
-7. [ ] Budget caps stop runs cleanly; usage ledger is accurate.
+6. [x] Level-1 verification works for a process with no plant.
+7. [x] Budget caps stop runs cleanly; usage ledger is accurate.
 8. [ ] Every index §5 row marked P5 passes in CI.
 
 ## Exit criteria
@@ -1762,10 +1762,60 @@ At the developer's request, B5 preparation started before F4 was complete so API
 work could proceed in parallel with the run workspace. The starting point was
 `feature/f4-run-workspace` at `ec722f7`. ADR-0008 level 1 was approved on 21 Dec.
 
-The first planned step is to write and review the B5 API contracts before any code.
-Cover `io-spec.v1` and `agent.v1` in `docs/specs/io-spec.md`, `schemas/io-spec.schema.json`
-and `docs/specs/agent-tools.md`, and specify the extensions to `runs.v1` and `run-events.v1`
-for F5 while preserving F4's manual runs.
+The first implementation step was to specify `io-spec.v1`, `agent.v1` and the agent
+extensions to `runs.v1` and `run-events.v1` in commit `3202237`. The two new contracts
+remain in review. OpenAPI and the TypeScript client were regenerated. On the F4 side
+the live reducer preserves event order and clears earlier evidence at each new round.
+
+- The API supports conversation, draft editing and confirmation. A revision check
+  prevents a slow provider response from overwriting newer edits. Replies are buffered
+  until validated, then delivered as SSE deltas. A run pins the confirmed version.
+- The agent module follows runs in the module graph. It supplies candidates through
+  `AgentHooks` on the existing `runs.execute` queue. The worker owns compilation,
+  trace checks and verdicts. Each round has a program version, diagnostics and failed
+  checks. At the cap the worker retains the best attempt and its evidence.
+- Level 1 uses scripted inputs without physics and adds an emergency-stop exercise.
+  Reference runs require matching I/O and interlocks. Both use the fixed safety rules.
+- The usage module serializes monthly reservations for every call and retry. Unknown
+  charges stay reserved. Input and output rates support separate conversation pricing
+  and round up to whole microdollars per call. Only the run creator, while still a
+  member, may read the redacted log.
+- Local fixtures cover both SDKs, version pinning, stale updates, cross-tenant access,
+  failed attempts and repair, cap selection, pause, cancellation and budget stops.
+  The scripted tank uses the reference program and measures orchestration only.
+  Paid smoke tests remain opt-in outside CI and require credentials and budget caps.
+
+### Local verification on 21 Dec
+
+The conveyor fixture and generation prompt now declare `CONFIGURATION Config0`,
+which the OpenPLC packager requires. All four project spec routes are covered by the
+cross-tenant security sweep. The serial rerun passed all 15 selected API tests,
+including both repair paths and the corrupted-trace check. The isolated editor
+suite passed all 53 tests.
+
+Both Docker integration tests passed using scripted responses and the pinned
+OpenPLC v4.4.1 simulator. Level 1 passed normal operation and emergency stop.
+The tank passed normal operation, a stuck high switch, sensor failure and
+emergency stop during filling. Three scheduled faults had three verified results.
+The test host needed longer container startup timeouts. Safety deadlines were unchanged.
+
+The original full check had four Python test failures. All four passed on the
+targeted rerun.
+
+### Integration with finished F4 (22 Dec)
+
+Merged `origin/main` at `b7794dd`, including F4 at `ca8a24a`. The web app handles
+null programs in the report, dock, history, program tab and phone views. It avoids
+empty program requests and only selects registered plants for manual runs. A
+`spec-bench` report opens without a plant view. Each agent round starts with fresh
+progress and trace state, including after a drawing error. The log and sequence
+continue across rounds. Manual reconnects retain stored progress. The API and
+generated contracts did not change in this integration.
+
+B5 remains in progress. Contract review raised questions about pre-stream error
+responses, Level 1 emergency-stop scenario IDs and limits, and the WebSocket close
+when replay starts at the final cursor. CI evidence and the recorded provider smoke
+run are still outstanding.
 
 ## Deferred items
 
@@ -2252,7 +2302,7 @@ None beyond B7.
 
 ## Definition of Done
 
-1. [x] ADR-0008 accepted for level 2.
+1. [ ] ADR-0008 accepted for level 2.
 2. [ ] Component library v2 and composition validator implemented.
 3. [ ] Reference-plant equivalence passes.
 4. [ ] Agent proposal and user confirmation work; level-2 runs reported correctly.

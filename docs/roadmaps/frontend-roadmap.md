@@ -945,6 +945,20 @@ isolation and replay: the live spec. Duplicate submission, limits, draft label a
 mocked spec. Safety rules appear locked and have no edit control. Limits, sandbox isolation and
 worker loss have no screen and stay covered by B4's suites.
 
+### B5 compatibility (21–22 Dec)
+
+B5 extended `run-events.v1` during F4. The reducer keeps event order across agent events.
+The B5 branch integrated finished F4 from `origin/main` at `b7794dd`. The workspace now
+explains when a run ends before generating a program, including in the report, evidence
+dock, history and phone views. It never requests a program with an empty ID. Manual
+selection uses the plant registry. Opening a `spec-bench` run shows its report without
+requesting a reference plant or offering an unavailable trace.
+
+Each new round clears old scenarios, assertions, traces and trace errors. Progress comes
+from the current round. Sequence numbers and the log survive, and manual reconnects keep
+their stored progress. Regression coverage includes repeated events at every reconnect
+boundary for both manual and two-round runs.
+
 ## Implementation notes (2026-12-21, workspace layout fix)
 
 Done on `fix/workspace-layout-panels`, branched from `feature/f4-run-workspace` at `ec722f7`, and
@@ -979,11 +993,6 @@ screen work. F4 builds its screens on top of this.
   `workspace-layout.test.tsx` (sizes resolved by a small flex model in jsdom, collapse, focus,
   saving, narrow windows, `F6`); in a real browser, `e2e/workspace.spec.ts`. The component workbench
   (`/workbench`, "Workspace layout") shows the layout with sample panes.
-
-## Implementation notes (2026-12-21)
-
-B5 extended run-events.v1 during F4. The live reducer retains sequence continuity across
-agent events and clears obsolete evidence when a new round starts. Manual runs are unchanged.
 
 ---
 

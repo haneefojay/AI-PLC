@@ -253,5 +253,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The run workspace explains when an agent run ends before generating a program. It avoids
+  empty program requests and keeps the internal specification bench out of manual plant selection.
+- New agent rounds clear earlier traces, drawing errors and progress while keeping the run log
+  and event sequence. Manual runs keep their progress across reconnects.
 - `.env.example` now loads as written: `AIPLC_API_CORS_ORIGINS` is a JSON list, and blank
   secrets mean "unset".
