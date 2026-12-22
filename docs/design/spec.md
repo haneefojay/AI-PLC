@@ -1214,6 +1214,8 @@ Sections: open questions, inputs, outputs, sequence, timers, interlocks, assumpt
 scripted scenarios. Text is edited in place; every cell is an input reached by Tab, with Add and
 Remove per row. An edit is sent about 0.8 s after typing stops, one request at a time.
 
+- The spec is read-only while a reply is prepared: the agent works from the draft it was sent.
+- A project without a program opens on Spec; with one, on Program.
 - A problem is shown at its cell and counted in the toolbar. A draft with a problem is not sent and
   says so. Server errors with a location land on the same cells.
 - Renaming a tag renames it in interlocks, checks and scenarios.
@@ -1229,8 +1231,9 @@ The left pane shows the spec's groups with counts above F4's groups.
 ### 14.4 Rounds and outcome
 
 One block per round: "Round 2 · v5", its state, the compile result (diagnostics unchanged), each
-failing check once with its rule and scenarios, and **Review changes**, which opens the Changes view
-against the previous round. Live steps name the current activity. The round the run kept is marked
+failing check once with its rule and scenarios, and **Review changes**, which opens its program
+read-only in the diff view against the previous round. When the run ends, the kept program goes into
+the editor unless the editor holds unsaved edits. Live steps name the current activity. The round the run kept is marked
 "Kept". Only the kept round's traces are stored, so only its checks link to the trace.
 
 The explanation sits below the verdict, titled "The agent's explanation", with the draft label and

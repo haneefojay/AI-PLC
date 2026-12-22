@@ -25,7 +25,7 @@ export function PhoneSpec({
   return (
     <>
       {data.messages.length ? (
-        <details className="border-b border-border">
+        <details className="border-b border-border bg-panel">
           <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-title-sm">
             Conversation
           </summary>
@@ -35,7 +35,7 @@ export function PhoneSpec({
         </details>
       ) : null}
       {data.draft ? (
-        <details className="border-b border-border">
+        <details className="border-b border-border bg-panel">
           <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-title-sm">
             Spec{" "}
             <StatusBadge

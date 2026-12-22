@@ -40,6 +40,15 @@ test.beforeEach(async () => {
 const status = (page: Page) => page.getByTestId("status-run");
 const editor = (page: Page) => page.locator(".monaco-editor").first();
 
+/** A project without a program opens on its spec (F5). */
+async function showProgram(page: Page) {
+  await page
+    .getByRole("group", { name: "Centre view" })
+    .getByRole("button", { name: "Program" })
+    .click();
+  await expect(editor(page).locator(".view-lines")).toBeVisible();
+}
+
 async function open(): Promise<Page> {
   const page = await context.newPage();
   await page.addInitScript(
@@ -47,7 +56,7 @@ async function open(): Promise<Page> {
     `zoralogic-plant:${project}`,
   );
   await page.goto(`/projects/${project}`);
-  await expect(editor(page).locator(".view-lines")).toBeVisible();
+  await showProgram(page);
   return page;
 }
 
@@ -89,6 +98,7 @@ test("the golden program passes, and the connection may drop on the way", async 
     sockets.push({ url: client.url(), client });
   });
   await page.reload(); // routes apply to pages opened after them
+  await showProgram(page);
   await paste(page, GOLDEN);
   const id = await run(page);
   const { source } = (await json(page, `/projects/${project}/programs`)).items[0];

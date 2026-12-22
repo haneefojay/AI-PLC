@@ -12,6 +12,7 @@ test.skip(!process.env.AIPLC_RUN_WORKER, "AIPLC_RUN_WORKER is not set: no run wo
 test.skip(!process.env.AIPLC_AI_FAKE, "AIPLC_AI_FAKE is not set: no scripted model");
 test.describe.configure({ mode: "serial" });
 test.setTimeout(420_000);
+test.use({ actionTimeout: 15_000 }); // runs are slow, clicks are not
 const RUN_TIMEOUT = 380_000;
 
 let context: BrowserContext;
@@ -28,7 +29,6 @@ test.beforeAll(async ({ browser }, { project: { use } }) => {
   await page.close();
 });
 test.afterAll(async () => {
-  if (process.env.KEEP) await context?.storageState({ path: process.env.KEEP }); // TMP
   await context?.close();
 });
 
@@ -36,7 +36,6 @@ async function open(name: string): Promise<Page> {
   const created = await apiPost(context.request, "/v1/projects", { name });
   expect(created.status(), await created.text()).toBe(201);
   project = ((await created.json()) as { id: string }).id;
-  if (process.env.KEEP) console.log("PROJECT", name, project); // TMP
   const page = await context.newPage();
   await page.goto(`/projects/${project}`);
   await expect(page.getByText("No spec yet", { exact: true })).toBeVisible();
@@ -165,7 +164,14 @@ test("without a plant the agent repairs a failing program, at level 1", async ()
   // Level 1 has evidence too: the scripted inputs and the program's outputs, without a drawing.
   await page.getByRole("tab", { name: "Trace", exact: true }).click();
   await expect(page.getByText("No plant: scripted inputs only", { exact: true })).toBeVisible();
-  await expect(page.getByRole("listitem", { name: /^MOTOR/ }).last()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Trace", exact: true })).toContainText("MOTOR");
+
+  // The kept program is in the editor: nothing unsaved was there.
+  await page
+    .getByRole("group", { name: "Centre view" })
+    .getByRole("button", { name: "Program" })
+    .click();
+  await expect(page.locator(".monaco-editor").first()).toContainText("AND NOT ESTOP");
 
   await round(page, 2).getByRole("button", { name: "Review changes of round 2" }).click();
   await expect(page.locator(".monaco-diff-editor")).toContainText("ESTOP");
@@ -175,7 +181,7 @@ test("without a plant the agent repairs a failing program, at level 1", async ()
 
 test("a budget that runs out stops the agent and concludes nothing", async () => {
   const page = await open("Motor");
-  await choosePlant(page, "Motor start/stop");
+  await choosePlant(page, "Motor start-stop");
   await describe(page, "Run the motor from START until STOP. The first attempt fails.");
   const id = await started(page, "Confirm spec v1");
   await expect(agent(page)).toContainText("Not enough AI budget is left this month.", {

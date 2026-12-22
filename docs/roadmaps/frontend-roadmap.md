@@ -74,7 +74,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
-| F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | IN PROGRESS |
+| F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | COMPLETE    |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
@@ -998,7 +998,7 @@ screen work. F4 builds its screens on top of this.
 
 # F5 — Describe, Confirm Spec & Agent Runs
 
-**Status:** IN PROGRESS · **Backend pair:** B5 · **Can start before backend:** no · **Target window:** 12–18 Feb
+**Status:** COMPLETE (22 Dec) · **Backend pair:** B5 · **Can start before backend:** no · **Target window:** 12–18 Feb
 
 ## Objective
 
@@ -1071,12 +1071,12 @@ B5 fake-model mode available in the dev and CI API.
 
 ## Definition of Done
 
-1. [ ] Conversation, questions and streamed replies work.
-2. [ ] Spec review, edit and confirm work; confirmed versions are read-only.
-3. [ ] Agent runs show rounds, diffs, explanation and verification level.
-4. [ ] Budget and round-cap outcomes are clear.
-5. [ ] Index §5 P5 rows verified from the UI where they have a UI surface.
-6. [ ] `ai-plc-ui` checklist passes.
+1. [x] Conversation, questions and streamed replies work.
+2. [x] Spec review, edit and confirm work; confirmed versions are read-only.
+3. [x] Agent runs show rounds, diffs, explanation and verification level.
+4. [x] Budget and round-cap outcomes are clear.
+5. [x] Index §5 P5 rows verified from the UI where they have a UI surface.
+6. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -1085,6 +1085,59 @@ B5 fake-model mode available in the dev and CI API.
 ## Deferred items
 
 - Voice input; uploading process documents (candidates).
+- Editing scripted scenarios by hand; today the agent changes them (candidate).
+- An explanation per round, and comparing any two rounds (candidates; both need contract changes).
+- Not built because no contract has them: "check" gates on assumptions, open-point decisions, queued
+  messages, attachments and the Tag button of the mockup.
+
+## Implementation notes (22 Dec)
+
+**Built** (`apps/web/src/components/agent/`, [design spec §14](../design/spec.md)): the Agent pane
+with the conversation, open questions, spec block, rounds and composer; the Spec | Program centre with
+an in-place `SpecEditor`; the three-stage `StageBar`; the plant select with "No plant"; agent runs
+through F4's run bar, live view, dock and report; the AI budget; read-only phone views.
+
+**Decisions** (developer, 22 Dec):
+
+- The plant is chosen first and the server pins its I/O and interlocks into the spec.
+- The bar has three working stages. F9 adds Review & approve and Deploy.
+- Program is never locked. A project without a program opens on Spec, with one on Program.
+
+**Deviations:**
+
+- F5 started while B5 was `IN PROGRESS`: only its paid live-provider tank test is open, and the
+  developer allowed work that uses fixtures to go on.
+- With a plant, the run is judged on the plant's own checks, not the spec's. The spec says so beside
+  its checks before it is confirmed.
+
+**Backend work in this phase** (recorded under B5 too): `plant_id` on messages and drafts, typed
+rounds with rule texts, timestamps on messages and versions, the level 1 bench as a plant document,
+and a scripted model that follows the plant, can fail its first round and is charged.
+
+**P5 rows of index §5 checked from the browser:**
+
+| Row | Where |
+| --- | --- |
+| Agent cannot declare success | Only the run's verdict says "Passed": `agent-rounds.test.tsx`, and the round cap in `agent.spec.ts` |
+| Round cap | `agent.spec.ts` (mocked API); the real loop is covered by B5's tests |
+| Budget cap | `agent.live.spec.ts`: the real ledger stops a repair before its next call |
+| Spec pinning | `agent.live.spec.ts`: the draft is edited during the run, v1 is unchanged |
+| Safety rules, prompt injection | `agent.live.spec.ts`: a description asking to drop the rules still fails round 1 on the emergency stop |
+| Draft label | Report, explanation and rounds |
+
+**Tests run:** `make check` (640 Python and 790 web tests); 89 mocked browser tests, 17 of them new in
+`agent.spec.ts`; both scripted agent cases against the Docker sandbox. Against the real API, run
+worker and sandbox with the scripted model: `agent.live.spec.ts` (tank at level 3, a repair at level
+1, a budget stop) and F4's `runs.live.spec.ts`. The `runs-browser` CI job now runs both files.
+
+**Success criterion 1** (under two minutes for a reference task): the tank flow took 100 s from the
+first message to "Passed", with the scripted model. That is the platform's share only. The criterion
+is not claimed as met: it needs a real model's reply times (B5's deferred test) and the ladder view
+(F6).
+
+**Known gaps:** no real model has been used through this interface. Visual checks were at 1440, 1024
+and 390 px in Chromium, light and dark at 1440. No screen reader was used. A run worker removes
+sandbox containers it does not know, so stop `make worker` before running the Docker integration tests.
 
 ---
 

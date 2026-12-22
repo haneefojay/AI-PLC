@@ -93,7 +93,7 @@ tools follow the same steps by hand.
 | `B4`              | **COMPLETE** on `feature/b4-run-orchestration` (18 Dec; ADR-0016 accepted; `runs.v1` and `run-events.v1` published; every P4 row of §5 tested, the real-pair suite in the new `runs-integration` CI job; `usage` module created; laptop measurements still to record) |
 | `F4`              | **COMPLETE** on `feature/f4-run-workspace` (21 Dec; P4 passes from the browser against real runs, new `runs-browser` CI job; server drafts added to `runs.v1` and the live signal header to `run-events.v1`, recorded under B4) |
 | `B5`              | **IN PROGRESS** — merged in PR #16. CI passed. The recorded live-provider tank test is deferred until further notice. F5 can proceed with fixtures. |
-| `F5`              | **IN PROGRESS** on `feature/f5-agent-workspace` (22 Dec; started while B5's paid live-provider test is deferred, deviation recorded) |
+| `F5`              | **COMPLETE** 22 Dec on `feature/f5-agent-workspace`: describe, confirm the spec, agent runs at levels 1 and 3, checked against the real loop with the scripted model. P5 still waits for B5's paid live-provider test |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
@@ -397,8 +397,9 @@ reference plant, hardware deployment, and the §5 matrix.
    `make worker` (both workers); `make seed` queues a passed and a failed demo run. On the laptop,
    record the pair's start-up, reset and memory figures (§9 P4). Decide the taskiq-redis reclaim
    Candidate by B12 (backend roadmap, B4 notes).
-   **F5 is next**, in a new session. Use B5's fake-model mode for development and CI.
-   The deferred B5 smoke test does not block work that can be verified with fixtures.
+   **F5 is complete** (22 Dec). **B6 is next**, in a new session; ADR-0005 (ladder) is still Proposed
+   and must be decided first. The deferred B5 smoke test does not block work that can be verified
+   with fixtures.
 5. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
    beside `runs`, B5 puts the ledger, budget and AI switch there, and B13/F13 build the console
    after F11 and before B12.

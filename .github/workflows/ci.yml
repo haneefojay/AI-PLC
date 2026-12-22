@@ -164,8 +164,9 @@ jobs:
         run: docker ps -a --filter label=io.zoralogic.run
 
   runs-browser:
-    # Roadmap F4: write, run, stop and reconnect from a browser, against the API, the run worker
-    # and real sandbox pairs. Runs are real time: about ten minutes with the image builds.
+    # Roadmap F4 and F5: write, run, stop and reconnect, and describe, confirm and follow the agent
+    # from a browser, against the API, the run worker and real sandbox pairs. The model is scripted
+    # (AIPLC_AI_FAKE). Runs are real time: about fifteen minutes with the image builds.
     name: Run workspace end-to-end (Docker)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -199,6 +200,13 @@ jobs:
         working-directory: apps/api
         env:
           AIPLC_TRUSTED_ORIGINS: '["http://localhost:3100"]'
+          AIPLC_AI_FAKE: "true"
+          # Scripted calls are charged at these prices: a budget of US$5.50 covers the first three
+          # rounds of agent.live.spec.ts and stops its last run after one more.
+          AIPLC_AI_INPUT_USD_PER_MILLION: "200"
+          AIPLC_AI_OUTPUT_USD_PER_MILLION: "500"
+          AIPLC_AI_MONTHLY_BUDGET_USD: "5.5"
+          AIPLC_AI_GLOBAL_MONTHLY_BUDGET_USD: "1000"
         # The venv's tools, not `uv run`: see the integration job.
         run: |
           (cd "$GITHUB_WORKSPACE/packages/core" && "$GITHUB_WORKSPACE/.venv/bin/alembic" upgrade head)
@@ -215,7 +223,8 @@ jobs:
           AIPLC_API_URL: http://localhost:8000
           AIPLC_MAILPIT_URL: http://localhost:8025
           AIPLC_RUN_WORKER: "1"
-        run: pnpm --filter @aiplc/web exec playwright test runs.live
+          AIPLC_AI_FAKE: "1"
+        run: pnpm --filter @aiplc/web exec playwright test runs.live agent.live --workers 1
       - name: API and worker logs
         if: failure()
         run: tail -n 300 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/worker.log" "$RUNNER_TEMP/runs.log" || true

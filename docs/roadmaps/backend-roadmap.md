@@ -1871,6 +1871,20 @@ Keep item 5 open. F5 and subsequent work that uses fixtures may proceed.
 Resume the test only on explicit instruction with an approved spending limit.
 Record the model, usage, cost and tank verdict before closing the item.
 
+### Added for F5 (22 Dec)
+
+Built on `feature/f5-agent-workspace`, contracts first ([io-spec.md](../specs/io-spec.md),
+[agent-tools.md](../specs/agent-tools.md)):
+
+- Optional `plant_id` on `POST …/spec/messages` and `PATCH …/spec`, stored on the conversation and the
+  confirmed version (migration `0005`). The server writes the plant's I/O and interlocks into the
+  draft whatever the model returns.
+- Typed `compile` and `failures` with the rule's text on `/rounds`; `created_at` on messages and
+  versions; `GET …/spec/versions/{id}/bench` gives the level 1 bench as a plant document.
+- The scripted model (`AIPLC_AI_FAKE`, never in production) follows the chosen plant, starts with a
+  known-bad program when the description says "first attempt fails", and is charged at the
+  configured prices, so repair and budget stops go through the real loop and ledger.
+
 ## Deferred items
 
 - Fine-tuning (ADR-0012: not planned). Ladder output (B6).

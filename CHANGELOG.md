@@ -14,6 +14,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Phase F5: describe a process, confirm its spec and follow the agent
+  ([interface design §14](docs/design/spec.md)).
+  - **Agent pane.** The right pane holds the conversation, the open questions and the rounds; run
+    history is behind a button. An interrupted reply changes nothing and can be sent again.
+  - **Spec.** The draft's I/O, sequence, interlocks and checks are edited in place, with each problem
+    at its cell. Confirming locks a version and starts the agent. A plant chosen first pins its I/O.
+  - **Rounds.** Each round shows its program, compile result, failing checks and changes. The round
+    cap, a spent AI budget and paused AI are told apart, and none reads as a pass.
+  - **Level 1.** Runs without a plant show their checks and traces too.
+  - The AI budget is in the Agent pane and in Settings → Usage. A project without a program opens on
+    its spec.
 - New landing page at `/`, replacing the placeholder: a short hero ("PLC code, verified before
   it runs.") with an illustrated, looping walkthrough of a verification run, a comparison with
   code from a chat tool, five steps, what you get, the tools it works with, an FAQ that carries

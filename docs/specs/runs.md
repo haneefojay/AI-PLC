@@ -194,9 +194,14 @@ Global concurrency is the number of run workers (ADR-0016).
     "active": 1,
     "concurrent_limit": 1,
     "resets_at": "2026-12-19T00:00:00Z"
-  }
+  },
+  "ai": { "used_usd": 0.42, "limit_usd": 10, "remaining_usd": 9.58 }
 }
 ```
+
+`ai` is the caller's AI budget for the month. A model call is refused with `budget_exhausted` when its
+largest possible cost would pass the caller's or the global limit, so that can happen before
+`remaining_usd` reaches 0.
 
 ## 6. The report
 
