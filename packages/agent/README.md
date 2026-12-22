@@ -1,9 +1,10 @@
 # aiplc-agent
 
-B5 turns a confirmed io-spec.v1 snapshot into draft Structured Text. The API and
+Turns a confirmed io-spec.v1 snapshot into a draft ladder (`ladder.v1`), which the
+server compiles to Structured Text ([ADR-0005](../../docs/adr/0005-ladder-model-as-generation-target.md)). The API and
 worker share the module graph. Only the worker compiles a candidate, runs it against
 the pinned bench or reference plant and judges the stored samples. The model
-supplies source and explanation. Neither text nor tool arguments can set a verdict.
+supplies variables, rungs and an explanation; the server adds the confirmed I/O map. Neither text nor tool arguments can set a verdict.
 
 ## Development
 
@@ -11,8 +12,9 @@ Run the normal setup and migrations, then start the API and the run worker with
 `AIPLC_AI_FAKE=true` in both processes. In a verified session, send a tank description
 and answer the clarification. Confirm the returned revision, then start an agent run
 with that version and `tank-fill-drain`. The scripted adapter deliberately returns
-the reference program so this checks orchestration rather than model quality.
-For a conveyor, omit the plant to exercise scripted level 1. The example inputs are
+the reference ladder so this checks orchestration rather than model quality.
+For a conveyor or a batch mixer, omit the plant to exercise scripted level 1. Write
+"first attempt fails" in the description to see a repair. The example inputs are
 in [the schema examples](../../schemas/examples/io-spec/valid-start.json).
 
 See [io-spec.v1](../../docs/specs/io-spec.md), [agent.v1](../../docs/specs/agent-tools.md)
@@ -35,8 +37,20 @@ limit. Subsequent settings changes do not overwrite it. The switch lives in
 against both monthly ceilings. An uncertain charge stays reserved for the month.
 
 With the pinned images, Postgres and Redis available, a deliberate local paid test
-uses `AIPLC_LIVE_AGENT_SMOKE=1 uv run pytest -m integration -k live_tank apps/api/tests/modules/runs/integration/test_agent.py`.
-Use a dedicated test database. This test uses the confirmed tank fixture and the
-configured real provider for program generation. It is disabled in CI. Record the
-provider, model, result, rounds and cost without credentials. Benchmark mode
+uses:
+
+```sh
+AIPLC_LIVE_AGENT_SMOKE=1 AIPLC_LIVE_AGENT_MAX_USD=<approved limit> uv run pytest -s -m integration \
+  apps/api/tests/modules/runs/integration/test_live_agent.py
+```
+
+It spends real money: run it only with an approved spending limit. The limit is a hard budget for
+the whole test, and the test refuses to start without it, the model's prices or its key. Use a
+dedicated test database. It generates the motor, the tank and a four-step batch mixer from
+confirmed fixtures with the configured provider, and writes the model, tokens, cost, rounds and
+verdicts, without credentials, to `var/live-agent.json`. It is disabled in CI.
+
+The adapter lets current models choose to call the tool (`tool_choice: auto`), because they
+refuse a forced call, and accepts only one complete call. Their thinking counts as output, so
+`AIPLC_AI_MAX_OUTPUT_TOKENS` must leave room for it. Benchmark mode
 `AIPLC_AI_BASELINE=true` makes one attempt with the same verification checks.

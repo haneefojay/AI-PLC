@@ -10,6 +10,7 @@ from pydantic import WithJsonSchema
 
 from aiplc_agent.engine import ROOT
 from aiplc_core.kernel.errors import ValidationFailedError
+from aiplc_ladder import RESERVED
 from aiplc_simulator.loader import Plant, load_plant_document
 
 DOCUMENT: dict[str, Any] = json.loads((ROOT / "schemas/io-spec.schema.json").read_text())
@@ -48,6 +49,18 @@ def validate(spec: dict[str, Any]) -> None:
                 }
             ],
         )
+    reserved: list[dict[str, Any]] = [
+        {
+            "location": ["draft", "io", index, "tag"],
+            "message": f"{point['tag']} is a reserved word of the PLC language. Use another tag.",
+            "type": "reserved_name",
+        }
+        for index, point in enumerate(spec["io"])
+        if point["tag"].upper() in RESERVED
+    ]
+    if reserved:
+        # No program could declare it, so every generation would fail.
+        raise ValidationFailedError(str(reserved[0]["message"]), details=reserved)
     stops = sum(point.get("role") == "estop" for point in spec["io"])
     if len(spec["scenarios"]) + stops > MAX_BENCH_SCENARIOS:
         message = (

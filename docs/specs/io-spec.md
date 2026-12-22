@@ -9,7 +9,8 @@ plain-language string. Scenarios and assertions use the plants.v1 action and tem
 expression languages. See [the example](../../schemas/examples/io-spec/valid-start.json).
 
 A draft may have unanswered questions. Confirmation requires all questions resolved,
-at least one actuator, a BOOL E-stop, unique addresses and tags, valid interlocks,
+at least one actuator, a BOOL E-stop, unique addresses and tags, no tag that is a reserved word
+of the PLC language (added in B6: no program could declare it), valid interlocks,
 and executable actions and checks. The server validates the component-free test bench
 and derives one emergency stop exercise per E-stop input. The plant limit of 16
 scenarios includes these exercises. A draft may contain at most 15 scripted

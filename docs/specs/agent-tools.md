@@ -36,6 +36,13 @@ In the generate and repair stages the model has one tool, `render_ladder`.
   written to the run log. When they are used up, the run ends as `provider_error`.
 - **Repair evidence** carries the previous `variables` and `rungs`, not only the ST. A compiler
   diagnostic names the rung it belongs to when the source map covers its line.
+- **Limits.** One call may produce `AIPLC_AI_MAX_OUTPUT_TOKENS` (16,000; the conversation 8,000) and
+  take `AIPLC_AI_TIMEOUT_SECONDS` (300). Current models always think first and the thinking counts as
+  output, so the B5 limits (6,000 tokens, 60 s) were too low. The reservation covers the full output
+  limit and the size of the prompt with the tool schema.
+- **Choosing the tool.** Current Anthropic models refuse a forced tool call, so the prompt asks for the
+  tool and the adapter checks the answer. OpenAI models are still forced. The rung schema is recursive,
+  which neither provider's strict mode takes, so the validator is the check.
 - An answer that was cut off, refused, or that does not hold exactly one complete tool call is
   unusable. It is never repaired by guessing; the run ends as `provider_error`.
 - The live progress events name the tool as `render_ladder`.

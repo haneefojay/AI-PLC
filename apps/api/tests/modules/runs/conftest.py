@@ -87,9 +87,10 @@ def fake_compile(source: str) -> CompiledProgram | CompileResult:
     if "SLOW COMPILE" in source:
         raise CompileTimeoutError("Compilation did not finish within 10 seconds.")
     if "SYNTAX ERROR" in source:
+        line = 1 + source[: source.index("SYNTAX ERROR")].count("\n")
         return CompileResult(
             ok=False,
-            diagnostics=[Diagnostic(line=2, column=3, severity="error", message="syntax error")],
+            diagnostics=[Diagnostic(line=line, column=3, severity="error", message="syntax error")],
             compiler=COMPILER,
             duration_ms=1,
             formatted="",

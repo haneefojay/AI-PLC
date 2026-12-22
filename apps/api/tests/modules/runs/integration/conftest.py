@@ -15,6 +15,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
 from aiplc_core.kernel.config import Settings
@@ -41,6 +42,29 @@ def sandbox_config(settings: Settings) -> runs.SandboxConfig:
         # VFS copies a full image per container on some cloud hosts.
         start_timeout_seconds=float(os.getenv("AIPLC_TEST_SANDBOX_START_SECONDS", "30")),
     )
+
+
+def confirm_and_start(
+    real_runs: RealRuns, client: TestClient, message: str, plant: str | None
+) -> str:
+    """Let the scripted model write the specification, confirm it and start an agent run."""
+    settings = real_runs.harness.settings
+    live = not settings.ai_fake
+    settings.ai_fake = True
+    route = f"/v1/projects/{real_runs.project(client)}/spec"
+    for revision, text in enumerate((message, "Yes")):
+        body = {"revision": revision, "message": text, "plant_id": plant}
+        stream = client.post(route + "/messages", json=body)
+        assert '"done"' in stream.text, stream.text
+    version = client.post(route + "/confirm", json={"revision": 2})
+    assert version.status_code == 200, version.text
+    settings.ai_fake = not live
+    response = client.post(
+        "/v1/runs",
+        json={"mode": "agent", "spec_version_id": version.json()["id"], "plant_id": plant},
+    )
+    assert response.status_code == 202, response.text
+    return str(response.json()["id"])
 
 
 def docker(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:

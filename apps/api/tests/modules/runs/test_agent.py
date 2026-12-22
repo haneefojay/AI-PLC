@@ -12,11 +12,30 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from aiplc_agent import providers
-from aiplc_agent.engine import EXAMPLE
+from aiplc_agent.engine import EXAMPLE, ROOT
 from aiplc_core.modules.agent.api import Event
 from aiplc_core.modules.agent.bench import bench
+from aiplc_ladder.building import coil, nc, no, parallel, rung, series
 
-from .conftest import BAD, BROKEN, GOOD, Runs
+from .conftest import Runs
+
+LADDERS = {
+    # The test compiler and runtime read these words in the compiled ST (see conftest).
+    "good": "Latch on START.",
+    "bad": "BAD: never runs the motor.",
+    "broken": "SYNTAX ERROR",
+}
+GOOD, BAD, BROKEN = "good", "bad", "broken"
+
+
+def ladder(kind: str, **changes: Any) -> dict[str, Any]:
+    logic = series(parallel(no("START"), no("MOTOR")), nc("ESTOP"))
+    return {
+        "variables": [],
+        "rungs": [rung(logic, coil("MOTOR"), id="run", comment=LADDERS[kind])],
+        "explanation": "It passed!",
+        **changes,
+    }
 
 
 def new_run(r: Runs, c: TestClient) -> str:
@@ -146,9 +165,11 @@ def test_repair(runs_harness: Runs, sources: list[str], monkeypatch: pytest.Monk
     r.harness.settings.ai_fake = True
     r.harness.settings.ai_round_cap = 2
     remaining = iter(sources)
+    prompts: list[dict[str, Any]] = []
 
-    def fixture(_: str) -> str:
-        return json.dumps({"source": next(remaining), "explanation": "It passed!"})
+    def fixture(payload: str) -> str:
+        prompts.append(json.loads(payload))
+        return json.dumps(ladder(next(remaining)))
 
     monkeypatch.setattr(r.harness.app.state.modules.agent, "fixture", fixture)
     c = r.harness.user("repair@example.com")
@@ -169,7 +190,23 @@ def test_repair(runs_harness: Runs, sources: list[str], monkeypatch: pytest.Monk
     if GOOD not in sources:
         assert report["provenance"]["stop_reason"] == "round_cap"
     assert c.get(route + "/explanation").json()["explanation"] == "It passed!"
+    program = c.get(f"/v1/programs/{report['program']['id']}/ladder").json()
+    assert program["source_kind"] == "ladder"
+    assert program["ladder"]["rungs"][0]["id"] == "run"
+    assert [p["tag"] for p in program["ladder"]["io"]] == ["START", "ESTOP", "MOTOR"]
+    # The repair prompt carries the ladder the agent can change, and where the compiler stopped.
+    assert [p["stage"] for p in prompts] == ["generate", "repair"]
+    feedback = prompts[1]["data"]["feedback"]
+    [repaired] = feedback["ladder"]["rungs"]
+    assert {**repaired, "block": None} == ladder(sources[0])["rungs"][0]
+    if sources[0] == BROKEN:
+        assert feedback["compile"]["diagnostics"][0]["rung"] == "run"
+    else:
+        assert feedback["failures"] and feedback["evidence"]
     log = c.get(route + "/agent-log").json()
+    called = [t["tool"] for t in log["tools"] if t["type"] == "tool_call"]
+    assert called[:3] == ["get_scenario", "render_ladder", "compile_program"]
+    assert log["entries"][0]["prompt_version"] == 2
     assert log["entries"][0]["suspicious"]
     assert len(log["usage"]) == 2
     assert r.harness.user("outsider@example.com").get(route + "/agent-log").status_code == 404
@@ -191,7 +228,7 @@ def test_budget_and_retry(runs_harness: Runs, limit: int, monkeypatch: pytest.Mo
         calls.append("attempt")
         if len(calls) == 1:
             raise TimeoutError("fake-secret")
-        return providers.Completion(json.dumps({"source": BROKEN, "explanation": "Example"}), 10, 5)
+        return providers.Completion(json.dumps(ladder(BROKEN)), 10, 5)
 
     monkeypatch.setattr(providers, "complete", fake)
     c = r.harness.user("budget@example.com")
@@ -381,7 +418,10 @@ def test_scripted_model_repairs_and_stops_at_the_budget(runs_harness: Runs) -> N
     }
     first = json.loads(agent.fixture(json.dumps({"stage": "generate", "data": data})))
     second = json.loads(agent.fixture(json.dumps({"stage": "repair", "data": data})))
-    assert "Known-bad" in first["source"] and "Known-bad" not in second["source"]
+    plant = ROOT / "plants/motor-start-stop"
+    bad = json.loads((plant / "known-bad/no-latch.ladder.json").read_text())
+    golden = json.loads((plant / "golden.ladder.json").read_text())
+    assert (first["rungs"], second["rungs"]) == (bad["rungs"], golden["rungs"])
 
     s.ai_input_usd_per_million = Decimal(1)
     s.ai_output_usd_per_million = Decimal(1)
@@ -391,3 +431,104 @@ def test_scripted_model_repairs_and_stops_at_the_budget(runs_harness: Runs) -> N
     run = c.post("/v1/runs", json=body).json()["id"]
     r.execute(run)
     assert c.get(f"/v1/runs/{run}").json()["failure_category"] == "budget_exhausted"
+
+
+def _answers(r: Runs, monkeypatch: pytest.MonkeyPatch, *answers: object) -> list[dict[str, Any]]:
+    """Script the model's answers; returns the prompts it was sent."""
+    r.harness.settings.ai_fake = True
+    remaining = iter(answers)
+    prompts: list[dict[str, Any]] = []
+
+    def fixture(payload: str) -> str:
+        prompts.append(json.loads(payload))
+        answer = next(remaining)
+        return answer if isinstance(answer, str) else json.dumps(answer)
+
+    monkeypatch.setattr(r.harness.app.state.modules.agent, "fixture", fixture)
+    return prompts
+
+
+UNDECLARED = ladder(GOOD, rungs=[rung(no("GHOST"), coil("MOTOR"), id="run")])
+
+
+def test_an_invalid_ladder_is_asked_again_with_its_problems(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    prompts = _answers(r, monkeypatch, {**UNDECLARED, "io": []}, UNDECLARED, ladder(GOOD))
+    c = r.harness.user("again@example.com")
+    run = new_run(r, c)
+    r.execute(run)
+    assert c.get(f"/v1/runs/{run}/report").json()["status"] == "passed"
+    # Not a round: nothing was compiled or run.
+    assert len(c.get(f"/v1/runs/{run}/rounds").json()) == 1
+    assert [p["stage"] for p in prompts] == ["generate"] * 3
+    assert "rejected" not in prompts[0]["data"]
+    rejected = prompts[2]["data"]["rejected"]
+    assert rejected["answer"] == json.loads(json.dumps(UNDECLARED))
+    [problem] = rejected["problems"]
+    assert (problem["code"], problem["rung"]) == ("unknown_name", "run")
+    log = c.get(f"/v1/runs/{run}/agent-log").json()
+    assert len(log["usage"]) == 3
+    problems = [e.get("ladder_problems") for e in log["entries"]]
+    assert problems == [None, ["shape"], ["unknown_name"]]
+
+
+def test_a_run_has_three_extra_ladder_calls_in_all_its_rounds(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    script = [UNDECLARED, UNDECLARED, ladder(BROKEN), UNDECLARED, UNDECLARED, ladder(GOOD)]
+    prompts = _answers(r, monkeypatch, *script)
+    c = r.harness.user("three@example.com")
+    run = new_run(r, c)
+    r.execute(run)
+    found = c.get(f"/v1/runs/{run}").json()
+    assert (found["status"], found["failure_category"]) == ("error", "provider_error")
+    assert len(prompts) == 5
+    assert len(c.get(f"/v1/runs/{run}/rounds").json()) == 1
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["", "PROGRAM Main END_PROGRAM", '{"rungs":[', "[]", '{"rungs":' + "[" * 200_000],
+    ids=["empty", "st", "cut-off", "list", "too-deep"],
+)
+def test_an_unreadable_answer_ends_the_run_without_a_program(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    r = runs_harness
+    prompts = _answers(r, monkeypatch, answer)
+    c = r.harness.user("unreadable@example.com")
+    run = new_run(r, c)
+    r.execute(run)
+    report = c.get(f"/v1/runs/{run}/report").json()
+    assert report["failure_category"] == "provider_error"
+    assert report["program"] is None
+    assert len(prompts) == 1
+
+
+def test_a_tag_that_no_program_can_declare_is_refused(runs_harness: Runs) -> None:
+    c = runs_harness.harness.user("reserved@example.com")
+    route = f"/v1/projects/{runs_harness.project(c)}/spec"
+    draft = deepcopy(EXAMPLE)
+    draft["io"][0]["tag"] = "TIME"
+    refused = c.patch(route, json={"revision": 0, "draft": draft})
+    assert refused.status_code == 422
+    [detail] = refused.json()["error"]["details"]
+    assert detail["location"] == ["draft", "io", 0, "tag"]
+    assert detail["type"] == "reserved_name"
+
+
+def test_the_scripted_model_writes_a_sequence(runs_harness: Runs) -> None:
+    r = runs_harness
+    r.harness.settings.ai_fake = True
+    c = r.harness.user("mixer@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+    for i, msg in enumerate(["A batch mixer", "Yes"]):
+        c.post(route + "/messages", json={"revision": i, "message": msg})
+    confirmed = c.post(route + "/confirm", json={"revision": 2}).json()
+    agent = r.harness.app.state.modules.agent
+    data: dict[str, Any] = {"spec": confirmed["spec"], "plant": None}
+    answer = json.loads(agent.fixture(json.dumps({"stage": "generate", "data": data})))
+    assert [v["name"] for v in answer["variables"]][:2] == ["STEP_FILL", "STEP_HEAT"]

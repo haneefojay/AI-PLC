@@ -209,6 +209,7 @@ name = "aiplc-agent"
 version = "0.1.0"
 source = { editable = "packages/agent" }
 dependencies = [
+    { name = "aiplc-ladder" },
     { name = "anthropic" },
     { name = "jsonschema" },
     { name = "openai" },
@@ -217,6 +218,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiplc-ladder", editable = "packages/ladder" },
     { name = "anthropic", specifier = ">=0.60,<1" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "openai", specifier = ">=2,<3" },

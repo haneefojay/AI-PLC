@@ -4,13 +4,26 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from aiplc_ladder import (
+    LadderInvalidError,
+    LadderIoPoint,
+    LadderModel,
+    LadderVariable,
+    Problem,
+    Rung,
+    parse_ladder,
+    validate,
+)
+
 ROOT = Path(__file__).resolve().parents[4]
-PROMPT = (ROOT / "packages/agent/prompts/v1.txt").read_text()
+PROMPT_VERSION = 2
+PROMPT = (ROOT / f"packages/agent/prompts/v{PROMPT_VERSION}.txt").read_text()
 EXAMPLE = json.loads((ROOT / "schemas/examples/io-spec/valid-start.json").read_text())
 
 
@@ -38,8 +51,20 @@ class CompileInput(Inputs):
         return value
 
 
-class Candidate(CompileInput):
+class RenderInput(Inputs):
+    """What the model writes. The server adds the version, the name and the confirmed I/O map."""
+
+    variables: list[LadderVariable] = Field(max_length=128, description="Internal values only.")
+    rungs: list[Rung] = Field(min_length=1, max_length=200)
     explanation: str = Field(min_length=1, max_length=4000)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A valid ladder program and the model's account of it."""
+
+    ladder: LadderModel
+    explanation: str
 
 
 class Reply(Inputs):
@@ -52,10 +77,16 @@ class FaultInput(Inputs):
 
 
 type Tool = Literal[
-    "get_scenario", "compile_program", "run_simulation", "inject_fault", "check_assertions"
+    "get_scenario",
+    "render_ladder",
+    "compile_program",
+    "run_simulation",
+    "inject_fault",
+    "check_assertions",
 ]
 TOOLS: dict[str, type[Inputs]] = {
     "get_scenario": Inputs,
+    "render_ladder": RenderInput,
     "compile_program": CompileInput,
     "run_simulation": Inputs,
     "inject_fault": FaultInput,
@@ -70,6 +101,66 @@ def tool(name: str, args: dict[str, Any], *, stage: Tool, faults: tuple[str, ...
     if isinstance(request, FaultInput) and request.fault_id not in faults:
         raise ValueError("Unplanned fault")
     return request
+
+
+def ladder_io(points: list[dict[str, Any]]) -> list[LadderIoPoint]:
+    """The I/O map of a confirmed specification as the ladder declares it."""
+    fields = ("tag", "type", "direction", "address", "class")
+    found: list[LadderIoPoint] = []
+    for p in points:
+        # A specification allows longer descriptions than a comment in the program should be.
+        text = " ".join(str(p.get("description", "")).replace("\0", " ").split())
+        about = {"description": text if len(text) <= 200 else text[:199] + "…"} if text else {}
+        found.append(LadderIoPoint.model_validate({k: p[k] for k in fields if k in p} | about))
+    return found
+
+
+def program_name(io: list[LadderIoPoint]) -> str:
+    """A fixed program name that no tag repeats (IEC names ignore case)."""
+    name = "agent_program"
+    while name.upper() in {p.tag for p in io}:
+        name += "_x"
+    return name
+
+
+def _storable(text: str) -> bool:
+    """1 to 4000 characters that the database can keep: no NUL and no half of a surrogate pair."""
+    return 1 <= len(text) <= 4000 and not re.search("[\0\ud800-\udfff]", text)
+
+
+def render_ladder(answer: str, io: list[LadderIoPoint]) -> Candidate:
+    """The model's answer as a valid ladder with the confirmed I/O.
+
+    Raises ``LadderInvalidError`` with every problem the model can fix, and ``ValueError`` when the
+    answer is not a complete JSON object.
+    """
+    arguments: object = json.loads(answer)
+    if not isinstance(arguments, dict):
+        raise ValueError("Expected an object")
+    given = dict(cast(dict[str, Any], arguments))
+    explanation: object = given.pop("explanation", None)
+    problems: list[Problem] = []
+    if not isinstance(explanation, str) or not _storable(explanation):
+        message = "Write an explanation of 1 to 4000 printable characters."
+        problems.append(Problem(code="shape", message=message, path="explanation"))
+    for extra in sorted(set(given) - {"variables", "rungs"})[:5]:
+        message = "The tool takes only variables, rungs and explanation."
+        problems.append(Problem(code="shape", message=message, path=extra[:64]))
+    if problems:
+        raise LadderInvalidError(problems)
+    model = parse_ladder(
+        {
+            "version": 1,
+            "name": program_name(io),
+            "io": [p.model_dump(mode="json") for p in io],
+            "variables": given.get("variables", []),
+            "rungs": given.get("rungs"),
+        }
+    )
+    problems = validate(model)
+    if problems:
+        raise LadderInvalidError(problems)
+    return Candidate(ladder=model, explanation=str(explanation))
 
 
 def prompt(stage: str, **data: Any) -> str:

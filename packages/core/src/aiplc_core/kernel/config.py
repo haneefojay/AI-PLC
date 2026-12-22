@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     ai_output_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
     ai_spec_output_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
     ai_round_cap: int = Field(default=5, ge=1, le=5)
+    # Current models think before they answer, and the thinking counts as output.
+    ai_max_output_tokens: int = Field(default=16_000, ge=1_000, le=64_000)
+    ai_spec_max_output_tokens: int = Field(default=8_000, ge=1_000, le=64_000)
+    ai_timeout_seconds: float = Field(default=300, gt=0, le=900)
     ai_spec_model: str | None = None
     ai_provider: AIProvider = AIProvider.ANTHROPIC
     ai_model: str | None = None
