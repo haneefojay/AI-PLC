@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { budgetWords } from "@/components/agent/agent-view";
 import { ErrorState } from "@/components/domain/error-state";
 import { useAutosave } from "@/components/run/use-program-draft";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,7 @@ export function UsageSection() {
   const usage = useQuery(usageQuery);
   const [autosave, setAutosave] = useAutosave();
   const runs = usage.data?.runs;
+  const ai = budgetWords(usage.data);
 
   return (
     <SettingsSection id="usage" title="Usage">
@@ -55,6 +57,20 @@ export function UsageSection() {
           <dd className="text-right">{formatDateTime(runs.resets_at)}</dd>
         </dl>
       )}
+      {ai ? (
+        <>
+          <SubHeading>AI budget</SubHeading>
+          <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-body-md">
+            <dt className="text-fg-muted">Used this month</dt>
+            <dd className="text-right font-mono tabular-nums">{ai.words}</dd>
+          </dl>
+          <p className={ai.none ? "text-body-sm text-warning-text" : "text-body-sm text-fg-muted"}>
+            {ai.none
+              ? "Your AI budget for this month is used up. You can still edit specs, write programs and run them."
+              : "Messages to the agent and agent runs use this budget. Your own programs do not."}
+          </p>
+        </>
+      ) : null}
       <SubHeading>Editor</SubHeading>
       <label className="flex max-w-xl items-start gap-2 text-body-md">
         <input

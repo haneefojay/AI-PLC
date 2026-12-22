@@ -15,6 +15,7 @@ import {
   saveProgram,
   usageKey,
 } from "@/lib/api/runs";
+import { createAgentRun } from "@/lib/api/spec";
 import { formatTime } from "@/lib/time";
 
 /** Why Run was refused by the API (design spec §13.2): shown beside the button. */
@@ -55,17 +56,14 @@ export function useRunControl(options: {
   const [refused, setRefused] = useState<string | null>(null);
   const inFlight = useRef(false);
 
-  const start = async (source: string, plantId: string) => {
+  const startWith = async (create: (key: string) => Promise<Run>) => {
     if (inFlight.current) return; // one click is one run
     inFlight.current = true;
     setStarting(true);
     setRefused(null);
     const key = newKey();
     try {
-      const version = await saveProgram(options.projectId, { source });
-      void queryClient.invalidateQueries({ queryKey: programListKey(options.projectId) });
-      await options.onVersionSaved(version);
-      const run = await createRun({ program_id: version.id, plant_id: plantId }, key);
+      const run = await create(key);
       queryClient.setQueryData(runKey(run.id), run);
       await queryClient.invalidateQueries({ queryKey: runListKey(options.projectId) });
       void queryClient.invalidateQueries({ queryKey: usageKey });
@@ -86,6 +84,18 @@ export function useRunControl(options: {
     }
   };
 
+  const start = (source: string, plantId: string) =>
+    startWith(async (key) => {
+      const version = await saveProgram(options.projectId, { source });
+      void queryClient.invalidateQueries({ queryKey: programListKey(options.projectId) });
+      await options.onVersionSaved(version);
+      return createRun({ program_id: version.id, plant_id: plantId }, key);
+    });
+
+  /** Generate, verify and repair a program for a confirmed spec version (design spec §14.1). */
+  const startAgent = (specVersionId: string, plantId: string | null) =>
+    startWith((key) => createAgentRun({ spec_version_id: specVersionId, plant_id: plantId }, key));
+
   const stop = async (run: Run) => {
     if (stopping === run.id) return;
     setStopping(run.id);
@@ -104,6 +114,7 @@ export function useRunControl(options: {
 
   return {
     start,
+    startAgent,
     stop,
     starting,
     /** The run whose stop was requested (until it finishes). */

@@ -30,6 +30,12 @@ export interface LiveLogLine {
   message: string;
 }
 
+/** The agent's current step, from `tool_call` and `tool_result` events. */
+export interface AgentActivity {
+  round: number;
+  tool: string;
+}
+
 export type LiveAssertion = RunEventOf<"assertion_result">;
 
 export interface LiveRun {
@@ -37,6 +43,9 @@ export interface LiveRun {
   lastSeq: number;
   /** Null for manual runs and before the first round event. */
   round: number | null;
+  activity: AgentActivity | null;
+  /** Programs written so far: a change means a round to read again. */
+  programs: number;
   status: RunStatus | null;
   failureCategory: RunEventOf<"completed">["failure_category"];
   completed: boolean;
@@ -50,6 +59,8 @@ export interface LiveRun {
 export const EMPTY_LIVE_RUN: LiveRun = {
   lastSeq: 0,
   round: null,
+  activity: null,
+  programs: 0,
   status: null,
   failureCategory: null,
   completed: false,
@@ -114,15 +125,36 @@ export function mergeEvents(state: LiveRun, events: readonly IncomingEvent[]): M
   return { state: next, applied, gap: false };
 }
 
+function agentLog(state: LiveRun, event: RunEvent, message: string): LiveLogLine[] {
+  return [...state.log, { seq: event.seq, ts: event.ts, kind: "stage", level: "info", message }];
+}
+
 function apply(state: LiveRun, event: RunEvent): LiveRun {
   const base = { ...state, lastSeq: event.seq };
   switch (event.type) {
     case "round_started":
-      return { ...base, round: event.round, scenarios: [], assertions: new Map() };
+      return {
+        ...base,
+        round: event.round,
+        activity: null,
+        scenarios: [],
+        assertions: new Map(),
+        log: agentLog(state, event, `Round ${event.round}`),
+      };
     case "tool_call":
+      return {
+        ...base,
+        activity: { round: event.round, tool: event.tool },
+        log: agentLog(state, event, `Agent: ${event.tool}`),
+      };
     case "tool_result":
+      return base; // the next step says more than "done"
     case "program_updated":
-      return base;
+      return {
+        ...base,
+        programs: state.programs + 1,
+        log: agentLog(state, event, `Round ${event.round}: program written`),
+      };
     case "stage_changed":
       return {
         ...base,

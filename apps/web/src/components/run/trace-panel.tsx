@@ -110,29 +110,37 @@ function TraceLoaded({
     <div className="flex h-full min-h-0 flex-col">
       <PlaybackControls playback={playback} snapshot={snapshot} />
       <div className="flex min-h-0 flex-1 items-stretch border-t border-border">
-        <section
-          aria-label="Plant"
-          className="flex w-[var(--plant,320px)] shrink-0 flex-col border-r border-border bg-panel"
-        >
-          <header className="flex h-7 shrink-0 items-center gap-2 border-b border-border px-2 text-body-sm">
-            <h3 className="text-title-sm">Plant</h3>
-            <span className="text-fg-muted">at {formatSeconds(playback.cursorMs)} s</span>
-            {active.length ? (
-              <Badge variant="warning" className="ml-auto">
-                <TriangleAlertIcon aria-hidden="true" />
-                {active.length} {active.length === 1 ? "fault" : "faults"} injected
-              </Badge>
-            ) : null}
-          </header>
-          <div className="min-h-0 flex-1 p-1.5">
-            {snapshot.t.length ? (
-              <PlantView plant={plant} snapshot={snapshot} cursorMs={playback.cursorMs} />
-            ) : (
-              <p className="p-2 text-body-sm text-fg-muted">Waiting for the first samples…</p>
-            )}
-          </div>
-        </section>
+        {/* A level 1 run has scripted inputs and no plant to draw (design spec §14.4). */}
+        {def.components.length ? (
+          <section
+            aria-label="Plant"
+            className="flex w-[var(--plant,320px)] shrink-0 flex-col border-r border-border bg-panel"
+          >
+            <header className="flex h-7 shrink-0 items-center gap-2 border-b border-border px-2 text-body-sm">
+              <h3 className="text-title-sm">Plant</h3>
+              <span className="text-fg-muted">at {formatSeconds(playback.cursorMs)} s</span>
+              {active.length ? (
+                <Badge variant="warning" className="ml-auto">
+                  <TriangleAlertIcon aria-hidden="true" />
+                  {active.length} {active.length === 1 ? "fault" : "faults"} injected
+                </Badge>
+              ) : null}
+            </header>
+            <div className="min-h-0 flex-1 p-1.5">
+              {snapshot.t.length ? (
+                <PlantView plant={plant} snapshot={snapshot} cursorMs={playback.cursorMs} />
+              ) : (
+                <p className="p-2 text-body-sm text-fg-muted">Waiting for the first samples…</p>
+              )}
+            </div>
+          </section>
+        ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
+          {def.components.length ? null : (
+            <p className="border-b border-border px-2 py-1 text-body-sm text-fg-muted">
+              No plant: scripted inputs only
+            </p>
+          )}
           <TraceViewer
             snapshot={snapshot}
             playback={playback}
