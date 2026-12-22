@@ -67,6 +67,7 @@ never stored.
 | `log` | `level` (`info`, `warning`, `error`), `message` | Human-readable progress ("Compiled with strucpp 1.0.0 in 1.1 s"); never internals |
 | `scenario_started` | `scenario`, `index` (0-based), `total`, `faults`, `duration_ms`, `step_ms`, `signals` (`name`, `kind`, `type`, and from F4 `source`, `iec_location`, `unit`, `faulted`, `actual_signal`, in trace order) | Before each scenario runs |
 | `io_sample` | `scenario`, `t_ms` (list), `values` (object: signal name → list, one value per `t_ms`) | About every 500 ms while a scenario runs |
+| `internal_sample` | `scenario`, `t_ms` (list), `values` (object: name → list, with one value per `t_ms`, or a single value that did not change) | Ladder programs only, about every 500 ms while a scenario runs (F6, [`internal-values.v1`](internal-values.md)). Display only |
 | `assertion_result` | `scenario`, `id`, `fixed`, `status`, `checks`, `failures` (as in `trace.v1`) | For every result, after the worker judges the scenario's stored trace |
 | `scenario_finished` | `scenario`, `outcome` (`passed`, `failed`) | After a scenario's results are judged |
 | `completed` | `status` (terminal), `failure_category` | Last event of every run |

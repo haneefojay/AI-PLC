@@ -98,6 +98,7 @@ the run verifies that version.
 | `POST /v1/runs/{run_id}/cancel` | none | `202 Run` | 404, `409 conflict` (the run has finished) |
 | `GET /v1/runs/{run_id}/report` | none | `200 RunReport` | 404, `409 conflict` (not finished yet) |
 | `GET /v1/runs/{run_id}/trace` | `?scenario=` (required) | `200` `trace.v1` document | 404 (run, or no stored trace for that scenario), 422 |
+| `GET /v1/runs/{run_id}/internal-values` | `?scenario=` (required) | `200` [`internal-values.v1`](internal-values.md) record, for display only | 404 (run, or nothing recorded for that scenario), 422 |
 | `WS /v1/runs/{run_id}/events` | `?after_seq=` | live events, [`run-events.v1`](run-events.md) | see that spec |
 
 `Run`:

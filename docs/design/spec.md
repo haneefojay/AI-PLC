@@ -669,8 +669,8 @@ feature removes its labels, in `components/landing/landing.tsx` and its test:
 | Phase | Labels it removes |
 | --- | --- |
 | F5 | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
-| F6 | "Ladder and Structured Text" (its export part waits for F8) and the ladder wording in step Generate |
-| F8 | PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
+| F6 (done) | "Ladder and Structured Text". Its export wording is gone until F8. Step Generate names the ladder and keeps F5's label |
+| F8 | The export wording of "Ladder and Structured Text"; PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
 | F9 | Step Approve and deploy; "A person approves every deploy"; deployment in the FAQ answer on controllers |
 
 ### 12.3 Sign-in, sign-up and forgot-password
@@ -1328,6 +1328,8 @@ Three states, each with a line style and words, never colour alone:
 - The bar above the ladder says what is shown: "Run of v4 · stuck-high-switch · 14.25 s", with a legend
   of the three states. It follows the trace cursor, in playback and live.
 - The legend lists the dashed line, "not recorded in this run", when a part was not recorded.
+- Values inside the PLC come from the run's internal values, all from one read
+  ([`internal-values.v1`](../specs/internal-values.md) §4). Without that record only the I/O is lit.
 - The run on screen must have run the program on screen. If not, the ladder is drawn without power
   flow and says: "The last run verified v2, not this program."
 - No run: "Run the program to see its power flow." No power flow is drawn.

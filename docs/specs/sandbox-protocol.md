@@ -39,6 +39,7 @@ standard streams.
 | `runtime` | `url` (`https://127.0.0.1:8443`), `username`, `password`, `ca_pem` (the per-run certificate, used to verify the runtime's TLS), `image` (the pinned reference, for provenance). |
 | `modbus_port` | The loopback port the plant listens on (`1502`). |
 | `live` | `sample_every_steps` (2 at 50 ms) and `chunk_ms` (500): decimation and chunking of `samples`. |
+| `watch` | Optional (F6). At most 512 internal values to record for display: `name`, `type` (`BOOL`, `INT`, `TIME`), and `array` and `element`, the variable's place in the compiler's debug map. Empty for ST programs. See [`internal-values.v1`](internal-values.md). |
 
 ### `stop`
 
@@ -53,6 +54,7 @@ for.
 | `ready` | `runtime_version` | The runtime answered and the per-run admin exists. |
 | `scenario_started` | `scenario`, `index`, `total`, `faults`, `duration_ms`, `step_ms`, `signals` (`name`, `kind`, `type`) | Before each scenario's clock starts (after the runtime reset and upload). |
 | `samples` | `scenario`, `t_ms`, `values` (name → list) | Live I/O, decimated and chunked as the job asked. Presentation only. |
+| `internals` | `scenario`, `t_ms`, `values` (name → list) | Reads of the job's `watch` list, every read, about every 500 ms and before the scenario's first `trace_chunk`. Display only: missing or refused `internals` never end a run. |
 | `trace_chunk` | `scenario`, `index` (0-based), `data` (a piece of the trace's canonical JSON, at most 512 KiB) | The scenario's trace, in order. |
 | `trace_end` | `scenario`, `chunks`, `bytes`, `sha256` (of the whole canonical JSON) | The trace is complete. |
 | `error` | `code` (`plant_mismatch`, `runtime_unavailable`, `build_failed`, `plant_not_polled`, `runtime_error`, `internal`), `message`, `scenario` (or null) | The run cannot continue. The driver exits after it. |
