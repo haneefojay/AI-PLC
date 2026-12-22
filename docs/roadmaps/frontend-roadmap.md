@@ -74,7 +74,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
-| F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
+| F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | IN PROGRESS |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
@@ -998,7 +998,7 @@ screen work. F4 builds its screens on top of this.
 
 # F5 — Describe, Confirm Spec & Agent Runs
 
-**Status:** NOT STARTED · **Backend pair:** B5 · **Can start before backend:** no · **Target window:** 12–18 Feb
+**Status:** IN PROGRESS · **Backend pair:** B5 · **Can start before backend:** no · **Target window:** 12–18 Feb
 
 ## Objective
 

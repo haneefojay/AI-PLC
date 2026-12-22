@@ -93,6 +93,7 @@ tools follow the same steps by hand.
 | `B4`              | **COMPLETE** on `feature/b4-run-orchestration` (18 Dec; ADR-0016 accepted; `runs.v1` and `run-events.v1` published; every P4 row of §5 tested, the real-pair suite in the new `runs-integration` CI job; `usage` module created; laptop measurements still to record) |
 | `F4`              | **COMPLETE** on `feature/f4-run-workspace` (21 Dec; P4 passes from the browser against real runs, new `runs-browser` CI job; server drafts added to `runs.v1` and the live signal header to `run-events.v1`, recorded under B4) |
 | `B5`              | **IN PROGRESS** — merged in PR #16. CI passed. The recorded live-provider tank test is deferred until further notice. F5 can proceed with fixtures. |
+| `F5`              | **IN PROGRESS** on `feature/f5-agent-workspace` (22 Dec; started while B5's paid live-provider test is deferred, deviation recorded) |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
