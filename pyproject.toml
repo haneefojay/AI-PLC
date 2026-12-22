@@ -17,6 +17,7 @@ dev = [
   "types-pyyaml>=6.0.12.20261217",
   "types-jsonschema>=4.26.0.20261006",
   "import-linter==2.18",
+  "hypothesis>=6.120",
 ]
 
 [tool.uv]
