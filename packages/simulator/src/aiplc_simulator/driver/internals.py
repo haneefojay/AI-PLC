@@ -91,7 +91,11 @@ class InternalsRecorder:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-        self._flush()
+        try:
+            self._flush()
+        except Exception:
+            # Display only: the scenario is over and its trace must still be sent.
+            log.exception("internals.failed", scenario=self._scenario)
 
     async def _record(self) -> None:
         try:

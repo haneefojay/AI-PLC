@@ -26,11 +26,15 @@ export function storedInternals(record: InternalValues): InternalsSnapshot {
   };
 }
 
-/** The reads of a live scenario. A chunk that does not fit is left out: it becomes a gap. */
+/**
+ * The reads of a live scenario. The first chunk names every value; later ones only those that
+ * changed (spec §5). A chunk that does not fit ends the log: what follows could not be trusted.
+ */
 export class InternalsLog {
   private readonly t: number[] = [];
   private readonly columns = new Map<string, InternalValue[]>();
   private snapshot: InternalsSnapshot = { t: this.t, columns: this.columns, live: true };
+  private broken = false;
   private readonly listeners = new Set<() => void>();
 
   getSnapshot = (): InternalsSnapshot => this.snapshot;
@@ -41,20 +45,24 @@ export class InternalsLog {
   };
 
   append(chunk: { t_ms: number[]; values: Record<string, InternalValue[]> }): void {
+    if (this.broken) return;
     const { t_ms, values } = chunk;
     const names = Object.keys(values);
     const first = this.t.length === 0;
     const fits =
       t_ms.every((t, i) => t > (i ? t_ms[i - 1] : (this.t.at(-1) ?? -1))) &&
       names.every((name) => [1, t_ms.length].includes(values[name].length)) &&
-      (first || (names.length === this.columns.size && names.every((n) => this.columns.has(n))));
-    if (!fits) return;
+      (first || names.every((name) => this.columns.has(name)));
+    if (!fits) {
+      this.broken = true;
+      return;
+    }
     this.t.push(...t_ms);
-    for (const name of names) {
+    for (const name of first ? names : this.columns.keys()) {
       const column = this.columns.get(name) ?? [];
       this.columns.set(name, column);
-      // One value for the whole chunk means that it did not change.
-      const sent = values[name];
+      // One value stands for the whole chunk; none, for the value it already had.
+      const sent = values[name] ?? column.slice(-1);
       column.push(...(sent.length === t_ms.length ? sent : t_ms.map(() => sent[0])));
     }
     // The arrays only ever grow, so readers of the old snapshot are not disturbed.

@@ -202,6 +202,8 @@ class FakeReader:
             await asyncio.Event().wait()
         if self.fail == "always" or (self.fail == "some" and 20 <= self.reads < 30):
             raise DebugReadError("refused")
+        if self.fail == "misfit":  # cannot be sent, not even by the last flush
+            return DebugReading(scan=self.reads, values=(True,))
         return DebugReading(scan=self.reads, values=(self.reads % 2 == 0, self.reads))
 
 
@@ -254,7 +256,7 @@ WATCH = [
 ]
 
 
-@pytest.mark.parametrize("fail", ["", "some", "always", "hang", "open", "crash"])
+@pytest.mark.parametrize("fail", ["", "some", "always", "hang", "open", "crash", "misfit"])
 async def test_reading_internal_values_never_changes_the_run(
     fail: str,
     short_plant: Plant,

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from aiplc_core.modules.runs import internals as module
 from aiplc_core.modules.runs.internals import InternalsCollector, watch_list
+from aiplc_core.modules.runs.limits import MAX_LIVE_VALUES
 from aiplc_simulator.driver.protocol import Internals, WatchItem
 
 from .conftest import REPO, Runs
@@ -141,6 +142,27 @@ def collector() -> InternalsCollector:
         "values": {"RUN": [True], "C1.CV": [1, 3]},  # what does not change is sent once
     }
     return found
+
+
+def test_live_events_carry_only_what_changed() -> None:
+    found = collector()  # the live view has RUN true and C1.CV 3
+    event = found.add(chunk([210, 260, 310], [True, False, True], [3, 4, 5]), live_every_ms=100)
+    assert event == {"scenario": "s", "t_ms": [210, 310], "values": {"C1.CV": [3, 5]}}
+    event = found.add(chunk([410], [False], [5]), live_every_ms=100)
+    assert event == {"scenario": "s", "t_ms": [410], "values": {"RUN": [False]}}
+    event = found.add(chunk([510], [False], [5]), live_every_ms=100)
+    assert event == {"scenario": "s", "t_ms": [510], "values": {}}
+
+
+def test_a_large_ladder_sends_only_its_first_values_live() -> None:
+    names = [f"M{i}" for i in range(MAX_LIVE_VALUES + 5)]
+    watch = [WatchItem(name=n, type="BOOL", array=0, element=i) for i, n in enumerate(names)]
+    found = InternalsCollector(watch, "s", step_ms=50)
+    message = Internals(scenario="s", t_ms=[5], values={n: [True] for n in names})
+    event = found.add(message, live_every_ms=100)
+    assert event is not None and list(event["values"]) == names[:MAX_LIVE_VALUES]
+    stored = found.text()
+    assert stored is not None and len(json.loads(stored)["values"]) == len(names)
 
 
 def test_the_collector_keeps_every_read_in_order() -> None:

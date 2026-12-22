@@ -23,6 +23,7 @@ from aiplc_core.kernel.logging import get_logger
 from aiplc_core.modules.runs.limits import (
     MAX_INTERNAL_CELLS,
     MAX_INTERNAL_READS,
+    MAX_LIVE_VALUES,
 )
 from aiplc_core.modules.runs.models import RunInternalValues
 from aiplc_ladder import LadderModel, value_names
@@ -67,11 +68,6 @@ def _item(found: WatchedVariable) -> WatchItem:
     return WatchItem(name=found.name, type=found.type, array=found.array, element=found.element)
 
 
-def _short(values: list[bool | int]) -> list[bool | int]:
-    """A value that does not change in a live chunk is sent once: most do not (spec section 5)."""
-    return values[:1] if len(set(values)) == 1 else values
-
-
 class InternalsCollector:
     """One scenario's record as the driver sends it."""
 
@@ -83,6 +79,8 @@ class InternalsCollector:
         self._values: dict[str, list[bool | int]] = {name: [] for name in self._types}
         self._dropped = False
         self._live_at = 0
+        #: Each value as the live view has it.
+        self._live: dict[str, bool | int] = {}
 
     def add(self, message: Internals, *, live_every_ms: int) -> dict[str, Any] | None:
         """Keep a chunk; returns what the live view gets of it, thinned to ``live_every_ms``."""
@@ -107,8 +105,20 @@ class InternalsCollector:
         return {
             "scenario": self._scenario,
             "t_ms": [message.t_ms[i] for i in picked],
-            "values": {n: _short([v[i] for i in picked]) for n, v in message.values.items()},
+            "values": self._changes(message, picked),
         }
+
+    def _changes(self, message: Internals, picked: list[int]) -> dict[str, list[bool | int]]:
+        """What changed since the last live event: most values do not (spec section 5)."""
+        changed: dict[str, list[bool | int]] = {}
+        for name in list(self._types)[:MAX_LIVE_VALUES]:
+            values = [message.values[name][i] for i in picked]
+            if len(set(values)) > 1:
+                changed[name] = values
+            elif self._live.get(name) != values[0]:
+                changed[name] = values[:1]
+            self._live[name] = values[-1]
+        return changed
 
     def _problem(self, message: Internals) -> str | None:
         if message.scenario != self._scenario:

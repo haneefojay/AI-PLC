@@ -20,7 +20,7 @@ import socket
 import time
 import uuid
 import zipfile
-from collections.abc import Awaitable, Callable, Generator, Iterator
+from collections.abc import Awaitable, Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,7 +41,7 @@ from aiplc_core.kernel.mail.job import EmailJobContext
 from aiplc_core.kernel.mail.sender import MemoryMailSender
 from aiplc_core.modules import register_jobs, runs
 from aiplc_plc.compiler import CompiledProgram, CompileResult
-from aiplc_plc.debug import DebugReadError, DebugReading
+from aiplc_plc.debug import DebugReadError, DebugReading, WatchedVariable
 from aiplc_plc.diagnostics import CompilerIdentity, Diagnostic
 from aiplc_plc.errors import CompileTimeoutError
 from aiplc_plc.runtime import BuildResult, RuntimeState, RuntimeStatus
@@ -121,8 +121,9 @@ class LatchReader:
 
     is_open = True
 
-    def __init__(self, runtime: LatchRuntime) -> None:
+    def __init__(self, runtime: LatchRuntime, watched: Sequence[WatchedVariable]) -> None:
         self._runtime = runtime
+        self._names = [variable.name for variable in watched]
         self._reads = 0
 
     async def __aenter__(self) -> Self:
@@ -136,7 +137,9 @@ class LatchReader:
             raise DebugReadError("refused")
         self._reads += 1
         timer = True if self._runtime.debug == "lies" else self._reads
-        return DebugReading(scan=self._reads, values=(self._runtime.running, False, timer))
+        known = {"FEEDBACK_TMR.ET": timer, "MOTOR": self._runtime.running}
+        values = tuple(known.get(name, False) for name in self._names)
+        return DebugReading(scan=self._reads, values=values)
 
 
 class LatchRuntime:
@@ -168,8 +171,8 @@ class LatchRuntime:
     ) -> None:
         await self.stop()
 
-    def debug_reader(self, watched: object) -> LatchReader:
-        return LatchReader(self)
+    def debug_reader(self, watched: Sequence[WatchedVariable]) -> LatchReader:
+        return LatchReader(self, watched)
 
     async def upload(self, package: bytes) -> BuildResult:
         with zipfile.ZipFile(io.BytesIO(package)) as archive:

@@ -45,14 +45,19 @@ describe("InternalsLog", () => {
     expect(log.getSnapshot()).not.toBe(before);
     expect(log.getSnapshot().t).toEqual([5, 105, 205, 305]);
     expect(log.getSnapshot().columns.get("RUN")).toEqual([true, false, true, true]);
+    log.append({ t_ms: [405, 505], values: {} }); // nothing changed since the last chunk
+    expect(log.getSnapshot().columns.get("RUN")).toEqual([true, false, true, true, true, true]);
   });
 
-  it("leaves out a chunk that does not fit", () => {
+  it.each([
+    ["repeats a time", { t_ms: [5], values: { RUN: [true] } }],
+    ["has a column of another length", { t_ms: [105, 205, 305], values: { RUN: [true, false] } }],
+    ["names a new value", { t_ms: [105], values: { OTHER: [true] } }],
+  ])("stops at a chunk that %s", (_, chunk) => {
     const log = new InternalsLog();
     log.append({ t_ms: [5], values: { RUN: [true] } });
-    log.append({ t_ms: [5], values: { RUN: [true] } });
-    log.append({ t_ms: [105, 205, 305], values: { RUN: [true, false] } });
-    log.append({ t_ms: [105], values: { OTHER: [true] } });
+    log.append(chunk as Parameters<InternalsLog["append"]>[0]);
+    log.append({ t_ms: [905], values: {} });
     expect(log.getSnapshot().t).toEqual([5]);
   });
 });
