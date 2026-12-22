@@ -59,7 +59,6 @@ describe("Landing", () => {
       "Generate",
       "Approve and deploy",
       "A spec you confirm",
-      "Ladder and Structured Text",
       "A person approves every deploy",
       "PLCopen XML",
       "CODESYS import",
@@ -68,6 +67,7 @@ describe("Landing", () => {
     }
     for (const title of [
       "Verify",
+      "Ladder and Structured Text",
       "Faults tried for you",
       "IEC 61131-3 Structured Text",
       "OpenPLC runtime",

@@ -333,8 +333,7 @@ const BENEFITS: { title: string; text: string; soon?: boolean }[] = [
   },
   {
     title: "Ladder and Structured Text",
-    text: "One model behind both, exported as .st or PLCopen XML.",
-    soon: true,
+    text: "One model behind both: see the power flow of a run, and edit a contact or a preset.",
   },
   {
     title: "Faults tried for you",
