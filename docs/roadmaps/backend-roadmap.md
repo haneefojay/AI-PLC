@@ -1743,7 +1743,7 @@ API keys for development (Haneef); budget caps configured before first use.
 ## Definition of Done
 
 1. [x] ADR-0008 accepted (level 1 at least).
-2. [ ] `io-spec.md`, `agent-tools.md` and the schema written and reviewed.
+2. [x] `io-spec.md`, `agent-tools.md` and the schema written and reviewed.
 3. [x] Both provider adapters pass the same fixture suite; switching is a setting.
 4. [x] Spec conversation, editing and confirmation work; confirmed specs are immutable.
 5. [ ] Agent runs pass on the tank plant (fake model in CI, real model in a recorded smoke run).
@@ -1763,8 +1763,8 @@ work could proceed in parallel with the run workspace. The starting point was
 `feature/f4-run-workspace` at `ec722f7`. ADR-0008 level 1 was approved on 21 Dec.
 
 The first implementation step was to specify `io-spec.v1`, `agent.v1` and the agent
-extensions to `runs.v1` and `run-events.v1` in commit `3202237`. The two new contracts
-remain in review. OpenAPI and the TypeScript client were regenerated. On the F4 side
+extensions to `runs.v1` and `run-events.v1` in commit `3202237`.
+OpenAPI and the TypeScript client were regenerated. On the F4 side
 the live reducer preserves event order and clears earlier evidence at each new round.
 
 - The API supports conversation, draft editing and confirmation. A revision check
@@ -1830,8 +1830,25 @@ passed lint, formatting, type checks and 633 Python tests. The web suite had
 All nine tests in that file passed alone. The full web retries still timed out
 on the first ESLint call. No live provider was used.
 
-B5 remains in progress pending contract sign-off, CI evidence and a recorded
-provider smoke run.
+### Contract sign-off (22 Dec)
+
+Accepted [io-spec.v1](../specs/io-spec.md), its [schema](../../schemas/io-spec.schema.json),
+[agent.v1](../specs/agent-tools.md) and the agent extensions to [runs.v1](../specs/runs.md)
+and [run-events.v1](../specs/run-events.md) at `e4b6a7e`. This covers Level 1
+scripted inputs and the existing reference plant path. ADR-0008 Level 2 remains proposed.
+
+The draft, state and confirmed version in OpenAPI match the I/O schema. The generated
+TypeScript client is current. Fixtures verified JSON errors before streaming, typed
+events on success, confirmation failures and E-stop capacity. A manual run, report
+and events validated against F4. Two-round replays covered a successful repair and a
+capped run that retained the first attempt. Reconnects returned the expected suffix
+and closed normally at the terminal cursor.
+
+The focused suite passed all 70 tests. The three additional replay checks passed.
+Alembic found no migration drift in the test database.
+
+B5 remains in progress. Items 5 and 8 still need the scripted tank and P5 integrity
+checks in CI and a recorded live-provider tank smoke run.
 
 ## Deferred items
 
