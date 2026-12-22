@@ -1,5 +1,5 @@
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // Proves the "no raw colours in components" rule (F0 DoD 2) is enforced by `pnpm lint`.
 const eslint = new ESLint({ cwd: process.cwd() });
@@ -10,6 +10,12 @@ async function rawColourErrors(code: string): Promise<number> {
 }
 
 describe("raw colour lint rule", () => {
+  // The first call loads the whole ESLint configuration, which can take longer than a test's 5 s
+  // limit on a busy machine. Load it once here, so each test only times its own check.
+  beforeAll(async () => {
+    await rawColourErrors("");
+  }, 60_000);
+
   it.each([
     ["hex in a style", `export const A = () => <div style={{ color: "#B3261E" }} />;`],
     ["short hex", `export const fill = "#fff";`],
