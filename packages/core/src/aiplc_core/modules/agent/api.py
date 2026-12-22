@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -23,9 +24,11 @@ from aiplc_core.kernel.errors import (
 )
 from aiplc_core.kernel.http.deps import DbDep
 from aiplc_core.kernel.http.errors import ERROR_RESPONSES, responses_for
+from aiplc_core.kernel.ids import uuid7_timestamp_ms
 from aiplc_core.kernel.ratelimit import Window
 from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
-from aiplc_core.modules.runs import AgentStopError, Run
+from aiplc_core.modules.plants import PlantDetail, plant_detail
+from aiplc_core.modules.runs import AgentStopError, ReportCompile, ReportFailure, Run
 
 from .bench import IOSpec, bench, validate
 from .models import Conversation, LogEntry, Message, Round, Snapshot
@@ -49,26 +52,42 @@ class Revision(BaseModel):
     revision: int = Field(ge=0)
 
 
-class Edit(Revision):
+class PlantChoice(Revision):
+    plant_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description="Omitted keeps the chosen plant, null means no plant (level 1).",
+    )
+
+    def plant_or(self, current: str | None) -> str | None:
+        return self.plant_id if "plant_id" in self.model_fields_set else current
+
+
+class Edit(PlantChoice):
     draft: IOSpec
 
 
-class Send(Revision):
+class Send(PlantChoice):
     message: str = Field(min_length=1, max_length=4000, pattern=r"\S")
 
 
 class Version(BaseModel):
     id: uuid.UUID
     spec: IOSpec
+    plant_id: str | None
+    created_at: datetime
 
 
 class Turn(BaseModel):
-    role: str
+    role: Literal["user", "assistant"]
     text: str
+    created_at: datetime
 
 
 class State(Revision):
     draft: IOSpec | None
+    plant_id: str | None
     messages: list[Turn]
     versions: list[Version]
 
@@ -78,6 +97,16 @@ class Event(BaseModel):
     text: str | None = None
     revision: int | None = None
     code: str | None = None
+
+
+def created_at(row_id: uuid.UUID) -> datetime:
+    return datetime.fromtimestamp(uuid7_timestamp_ms(row_id) / 1000, UTC)
+
+
+def version_out(snap: Snapshot) -> Version:
+    return Version(
+        id=snap.id, spec=snap.spec, plant_id=snap.plant_id, created_at=created_at(snap.id)
+    )
 
 
 async def current(
@@ -119,8 +148,12 @@ async def state(db: AsyncSession, row: Conversation) -> State:
     return State(
         revision=row.revision,
         draft=row.draft,
-        messages=[Turn(role=m.role, text=m.text) for m in messages],
-        versions=[Version(id=v.id, spec=v.spec) for v in versions],
+        plant_id=row.plant_id,
+        messages=[
+            Turn.model_validate({"role": m.role, "text": m.text, "created_at": created_at(m.id)})
+            for m in messages
+        ],
+        versions=[version_out(v) for v in versions],
     )
 
 
@@ -131,10 +164,13 @@ async def read_spec(project_id: uuid.UUID, agent: AgentDep, org: CurrentOrgDep, 
 
 
 @router.patch(SPEC, dependencies=[Depends(editable)])
-async def edit_spec(project_id: uuid.UUID, body: Edit, db: DbDep) -> State:
-    validate(body.draft)
+async def edit_spec(project_id: uuid.UUID, body: Edit, db: DbDep, agent: AgentDep) -> State:
     row = await current(db, project_id, body.revision)
-    row.draft = body.draft
+    plant_id = body.plant_or(row.plant_id)
+    draft = agent.pin(body.draft, plant_id)
+    validate(draft)
+    row.plant_id = plant_id
+    row.draft = draft
     row.revision += 1
     result = await state(db, row)
     await db.commit()
@@ -156,12 +192,30 @@ async def confirm_spec(
         project_id=project_id,
         organization_id=org.organization.id,
         spec=row.draft,
+        plant_id=row.plant_id,
         suspicious=bool(flagged) or suspicious(row.draft),
     )
     row.revision += 1
     db.add(snap)
     await db.commit()
-    return Version(id=snap.id, spec=snap.spec)
+    return version_out(snap)
+
+
+@router.get(SPEC + "/versions/{version_id}/bench")
+async def read_bench(
+    project_id: uuid.UUID, version_id: uuid.UUID, agent: AgentDep, org: CurrentOrgDep, db: DbDep
+) -> PlantDetail:
+    """The level 1 test bench of a confirmed version, with the fixed safety rules as applied."""
+    snap = await db.scalar(
+        select(Snapshot).where(
+            Snapshot.id == version_id,
+            Snapshot.project_id == project_id,
+            Snapshot.organization_id == org.organization.id,
+        )
+    )
+    if not snap:
+        raise NotFoundError()
+    return plant_detail(bench(snap.spec))
 
 
 async def prepare_turn(
@@ -171,7 +225,7 @@ async def prepare_turn(
     org: CurrentOrgDep,
     agent: AgentDep,
     _access: Annotated[None, Depends(editable)],
-) -> tuple[uuid.UUID, str]:
+) -> tuple[uuid.UUID, str, str | None]:
     if org.user.email_verified_at is None:
         raise EmailNotVerifiedError()
     retry = await agent.kernel.limiter.hit("spec", str(org.user.id), Window(10, 60))
@@ -182,16 +236,19 @@ async def prepare_turn(
     if len(history.messages) >= 80:
         raise ValidationFailedError("Conversation limit reached.")
     conversation = row.id
+    plant_id = body.plant_or(row.plant_id)
+    plant = agent.pinned(plant_id)
     await db.commit()
     payload = prompt(
         "spec",
         example=EXAMPLE,
         message=body.message,
-        messages=[m.model_dump() for m in history.messages],
-        draft=history.draft,
+        messages=[m.model_dump(include={"role", "text"}) for m in history.messages],
+        draft=agent.pin(history.draft, plant_id) if history.draft else None,
+        plant=plant,
     )
 
-    return conversation, payload
+    return conversation, payload, plant_id
 
 
 # FastAPI assigns the route's media type to additional response models. Errors
@@ -214,9 +271,9 @@ async def send_message(
     db: DbDep,
     org: CurrentOrgDep,
     agent: AgentDep,
-    turn: Annotated[tuple[uuid.UUID, str], Depends(prepare_turn)],
+    turn: Annotated[tuple[uuid.UUID, str, str | None], Depends(prepare_turn)],
 ) -> AsyncIterator[Event]:
-    conversation, payload = turn
+    conversation, payload, plant_id = turn
 
     async def events() -> AsyncIterator[Event]:
         try:
@@ -224,8 +281,9 @@ async def send_message(
                 org.organization.id, org.user.id, payload, conversation=conversation
             )
             reply = Reply.model_validate_json(raw)
-            if reply.draft is not None:
-                validate(reply.draft)
+            draft = None if reply.draft is None else agent.pin(reply.draft, plant_id)
+            if draft is not None:
+                validate(draft)
             await editable(project_id, org, agent, db)
             latest = await current(db, project_id, body.revision)
             for role, text in [("user", body.message), ("assistant", reply.text)]:
@@ -237,8 +295,11 @@ async def send_message(
                         suspicious=suspicious(text),
                     )
                 )
-            if reply.draft is not None:
-                latest.draft = reply.draft
+            if draft is None and latest.draft is not None and plant_id != latest.plant_id:
+                draft = agent.pin(latest.draft, plant_id)
+            if draft is not None:
+                latest.draft = draft
+            latest.plant_id = plant_id
             latest.revision += 1
             await db.commit()
             for start in range(0, len(reply.text), 64):
@@ -265,11 +326,18 @@ async def agent_run(run_id: uuid.UUID, agent: AgentDep, org: CurrentOrgDep, db: 
 RunDep = Annotated[Run, Depends(agent_run)]
 
 
+class FailedCheck(BaseModel):
+    scenario: str
+    id: str
+    text: str | None = None
+    failures: list[ReportFailure]
+
+
 class Attempt(BaseModel):
     round: int
     program_id: uuid.UUID
-    compile: dict[str, Any] | None
-    failures: list[dict[str, Any]]
+    compile: ReportCompile | None
+    failures: list[FailedCheck]
     selected: bool
 
 

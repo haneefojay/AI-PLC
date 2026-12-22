@@ -4739,6 +4739,120 @@
         }
       }
     },
+    "/v1/projects/{project_id}/spec/versions/{version_id}/bench": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Read Bench",
+        "description": "The level 1 test bench of a confirmed version, with the fixed safety rules as applied.",
+        "operationId": "read_bench_v1_projects__project_id__spec_versions__version_id__bench_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{project_id}/spec/messages": {
       "post": {
         "tags": [
@@ -5507,19 +5621,16 @@
           "compile": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ReportCompile"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Compile"
+            ]
           },
           "failures": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/FailedCheck"
             },
             "type": "array",
             "title": "Failures"
@@ -5879,6 +5990,20 @@
             "minimum": 0.0,
             "title": "Revision"
           },
+          "plant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Id",
+            "description": "Omitted keeps the chosen plant, null means no plant (level 1)."
+          },
           "draft": {
             "$ref": "#/components/schemas/IOSpec"
           }
@@ -6053,6 +6178,43 @@
           "type"
         ],
         "title": "Event"
+      },
+      "FailedCheck": {
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/ReportFailure"
+            },
+            "type": "array",
+            "title": "Failures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario",
+          "id",
+          "failures"
+        ],
+        "title": "FailedCheck"
       },
       "FailureCategory": {
         "type": "string",
@@ -9265,6 +9427,20 @@
             "minimum": 0.0,
             "title": "Revision"
           },
+          "plant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Id",
+            "description": "Omitted keeps the chosen plant, null means no plant (level 1)."
+          },
           "message": {
             "type": "string",
             "maxLength": 4000,
@@ -9495,6 +9671,17 @@
               }
             ]
           },
+          "plant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Id"
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/Turn"
@@ -9515,6 +9702,7 @@
         "required": [
           "revision",
           "draft",
+          "plant_id",
           "messages",
           "versions"
         ],
@@ -10068,17 +10256,27 @@
         "properties": {
           "role": {
             "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
             "title": "Role"
           },
           "text": {
             "type": "string",
             "title": "Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
           }
         },
         "type": "object",
         "required": [
           "role",
-          "text"
+          "text",
+          "created_at"
         ],
         "title": "Turn"
       },
@@ -10214,12 +10412,30 @@
           },
           "spec": {
             "$ref": "#/components/schemas/IOSpec"
+          },
+          "plant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "spec"
+          "spec",
+          "plant_id",
+          "created_at"
         ],
         "title": "Version"
       }

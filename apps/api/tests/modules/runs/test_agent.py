@@ -162,6 +162,10 @@ def test_repair(runs_harness: Runs, sources: list[str], monkeypatch: pytest.Monk
     assert rounds[int(GOOD in sources)]["selected"]
     assert report["program"]["id"] == rounds[int(GOOD in sources)]["program_id"]
     assert report["draft_label"] == "Draft — requires engineer review"
+    if sources[0] == BAD:
+        assert rounds[0]["compile"]["ok"]
+        failed = rounds[0]["failures"][0]
+        assert failed["text"] and failed["failures"][0]["message"]
     if GOOD not in sources:
         assert report["provenance"]["stop_reason"] == "round_cap"
     assert c.get(route + "/explanation").json()["explanation"] == "It passed!"
@@ -301,3 +305,89 @@ def test_cancel_during_provider_failure(
     future.result(timeout=30)
     assert c.get(f"/v1/runs/{run}").json()["status"] == "cancelled"
     assert attempts == [1]
+
+
+def test_chosen_plant_is_pinned_whatever_the_model_or_client_sends(runs_harness: Runs) -> None:
+    r = runs_harness
+    r.harness.settings.ai_fake = True
+    c = r.harness.user("plant@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+
+    def send(revision: int, message: str, **extra: Any) -> None:
+        body = {"revision": revision, "message": message, **extra}
+        events = stream_events(c.post(route + "/messages", json=body).text)
+        assert events[-1].type == "done", events
+
+    unknown = {"revision": 0, "message": "Start", "plant_id": "no-such-plant"}
+    assert c.post(route + "/messages", json=unknown).status_code == 404
+    send(0, "Start a motor", plant_id="motor-start-stop")
+    assert c.get(route).json()["plant_id"] == "motor-start-stop"
+    send(1, "Yes")  # omitted: the choice stays
+    state = c.get(route).json()
+    motor_io = state["draft"]["io"]
+    assert [p["tag"] for p in motor_io][:2] == ["START_PB", "STOP_PB"]
+    assert all(m["created_at"].endswith("Z") for m in state["messages"])
+
+    # A client cannot change the plant's I/O.
+    changed = {**state["draft"], "io": EXAMPLE["io"]}
+    edited = c.patch(route, json={"revision": 2, "draft": changed}).json()
+    assert edited["draft"]["io"] == motor_io
+    version = c.post(route + "/confirm", json={"revision": 3}).json()
+    assert version["plant_id"] == "motor-start-stop"
+    body = {"mode": "agent", "spec_version_id": version["id"], "plant_id": "motor-start-stop"}
+    assert c.post("/v1/runs", json=body).status_code == 202
+
+    # null gives the I/O back to the engineer; choosing the plant again pins the draft at once.
+    free = c.patch(route, json={"revision": 4, "draft": EXAMPLE, "plant_id": None}).json()
+    assert free["plant_id"] is None and free["draft"] == EXAMPLE
+    assert free["versions"] == [version]
+    motor = {"revision": 5, "draft": EXAMPLE, "plant_id": "motor-start-stop"}
+    assert c.patch(route, json=motor).json()["draft"]["io"] == motor_io
+
+
+def test_bench_of_a_confirmed_version(runs_harness: Runs) -> None:
+    r = runs_harness
+    c = r.harness.user("bench@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+    assert c.patch(route, json={"revision": 0, "draft": EXAMPLE}).status_code == 200
+    version = c.post(route + "/confirm", json={"revision": 1}).json()["id"]
+    detail = c.get(f"{route}/versions/{version}/bench").json()
+    assert [s["id"] for s in detail["definition"]["scenarios"]] == ["normal", "emergency-0"]
+    assert detail["definition"]["io"][0]["iec_location"] == "%IX0.0"
+    assert detail["safety_rules"]
+    other = f"/v1/projects/{r.project(c)}/spec/versions/{version}/bench"
+    assert c.get(other).status_code == 404
+    stranger = r.harness.user("bench-other@example.com")
+    assert stranger.get(f"{route}/versions/{version}/bench").status_code == 404
+
+
+def test_scripted_model_repairs_and_stops_at_the_budget(runs_harness: Runs) -> None:
+    r = runs_harness
+    s = r.harness.settings
+    s.ai_fake = True
+    c = r.harness.user("scripted@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+    for i, msg in enumerate(["A motor whose first attempt fails", "Yes"]):
+        body = {"revision": i, "message": msg, "plant_id": "motor-start-stop"}
+        c.post(route + "/messages", json=body)
+    version = c.post(route + "/confirm", json={"revision": 2}).json()["id"]
+    agent = r.harness.app.state.modules.agent
+    spec = c.get(route).json()["versions"][0]["spec"]
+    data: dict[str, Any] = {
+        "spec": spec,
+        "plant": "motor-start-stop",
+        "scenarios": [],
+        "feedback": {},
+    }
+    first = json.loads(agent.fixture(json.dumps({"stage": "generate", "data": data})))
+    second = json.loads(agent.fixture(json.dumps({"stage": "repair", "data": data})))
+    assert "Known-bad" in first["source"] and "Known-bad" not in second["source"]
+
+    s.ai_input_usd_per_million = Decimal(1)
+    s.ai_output_usd_per_million = Decimal(1)
+    s.ai_global_monthly_budget_usd = 10
+    s.ai_monthly_budget_usd = 0.001
+    body = {"mode": "agent", "spec_version_id": version, "plant_id": "motor-start-stop"}
+    run = c.post("/v1/runs", json=body).json()["id"]
+    r.execute(run)
+    assert c.get(f"/v1/runs/{run}").json()["failure_category"] == "budget_exhausted"

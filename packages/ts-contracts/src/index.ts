@@ -96,6 +96,17 @@ export type ReportSummary = Schemas["ReportSummary"];
 export type RunUsage = Schemas["RunsUsage"];
 export type Usage = Schemas["UsageOut"];
 
+/** `io-spec.v1` (docs/specs/io-spec.md): the draft, its conversation and confirmed versions. */
+export type SpecState = Schemas["State"];
+export type SpecVersion = Schemas["Version"];
+export type SpecTurn = Schemas["Turn"];
+export type SpecStreamEvent = Schemas["Event"];
+export type IoSpec = NonNullable<SpecState["draft"]>;
+
+/** `agent.v1` (docs/specs/agent-tools.md): the rounds of an agent run. */
+export type AgentRound = Schemas["Attempt"];
+export type FailedCheck = Schemas["FailedCheck"];
+
 /** `run-events.v1` (docs/specs/run-events.md), generated from schemas/run-event.schema.json. */
 export type RunEvent = RunEventRunEventsV1;
 export type RunEventType = RunEvent["type"];

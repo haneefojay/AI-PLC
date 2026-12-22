@@ -412,6 +412,7 @@ class RunExecutor:
                 {
                     "scenario": j.scenario,
                     "id": r.id,
+                    "text": r.text,
                     "failures": [f.model_dump(mode="json") for f in r.failures[:3]],
                 }
                 for j in progress.judged

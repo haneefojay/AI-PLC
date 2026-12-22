@@ -5,7 +5,7 @@ cascade with runs. Program references are retained until their runs are deleted.
 import uuid
 from typing import Any
 
-from sqlalchemy import ForeignKey, UniqueConstraint
+from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,6 +19,8 @@ class Conversation(IdMixin, Base):
     )
     revision: Mapped[int] = mapped_column(default=0)
     draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # The reference plant whose I/O and interlocks are pinned into the draft (None: level 1).
+    plant_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class Message(IdMixin, Base):
@@ -38,6 +40,7 @@ class Snapshot(IdMixin, Base):
     )
     organization_id: Mapped[uuid.UUID]
     spec: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    plant_id: Mapped[str | None] = mapped_column(String(64))
     suspicious: Mapped[bool]
 
 

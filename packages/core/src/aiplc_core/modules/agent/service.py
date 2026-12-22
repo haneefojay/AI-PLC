@@ -26,6 +26,58 @@ from aiplc_simulator.registry import PlantRegistry
 from .bench import bench
 from .models import LogEntry, Round, Snapshot
 
+# The scripted model (AIPLC_AI_FAKE, agent.v1): development and CI only.
+FAIL_FIRST = "first attempt fails"
+FIXTURE_BAD = {
+    "tank-fill-drain": "known-bad/stuck-switch-ignored.st",
+    "motor-start-stop": "known-bad/no-latch.st",
+}
+
+
+def _start_check(step: str, text: str, output: str) -> dict[str, Any]:
+    return {
+        "steps": [step],
+        "scenarios": [
+            {
+                "id": "normal",
+                "description": "Start",
+                "duration_s": 6,
+                "actions": [{"at_s": 3, "press": "START_PB"}],
+            }
+        ],
+        "assertions": [
+            {
+                "id": "A1",
+                "text": text,
+                "expression": f"eventually({output}, within: 1s) after START_PB",
+            }
+        ],
+    }
+
+
+FIXTURE_CHECKS = {
+    "tank-fill-drain": _start_check(
+        "Fill to high, drain to low, repeat until STOP.", "Fill on start", "INLET"
+    ),
+    "motor-start-stop": _start_check(
+        "Run the motor from START until STOP.", "The motor starts promptly", "MOTOR"
+    ),
+}
+CONVEYOR = """PROGRAM conveyor
+VAR
+START AT %IX0.0 : BOOL;
+ESTOP AT %IX0.1 : BOOL;
+MOTOR AT %QX0.0 : BOOL;
+END_VAR
+MOTOR := (START OR MOTOR) AND NOT ESTOP;
+END_PROGRAM
+CONFIGURATION Config0
+RESOURCE Res0 ON PLC
+TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);
+PROGRAM main_inst WITH main_task : conveyor;
+END_RESOURCE
+END_CONFIGURATION"""
+
 
 class AgentService:
     def __init__(
@@ -57,61 +109,56 @@ class AgentService:
             )
         return snap.project_id, plant
 
+    def pinned(self, plant_id: str | None) -> dict[str, Any] | None:
+        """The I/O map and interlocks of the chosen reference plant (io-spec.v1)."""
+        if plant_id is None:
+            return None
+        with simulator_errors():
+            document = self.plants.get(plant_id).document
+        if document is None:
+            raise NotFoundError()
+        return {
+            "id": plant_id,
+            "name": document["name"],
+            "io": document["io"],
+            "interlocks": document.get("interlocks", []),
+        }
+
+    def pin(self, draft: dict[str, Any], plant_id: str | None) -> dict[str, Any]:
+        """The draft with the chosen plant's I/O and interlocks, whatever it said before."""
+        plant = self.pinned(plant_id)
+        if plant is None:
+            return draft
+        return {**draft, "io": plant["io"], "interlocks": plant["interlocks"]}
+
     def fixture(self, payload: str) -> str:
         """Deterministic development fixtures. Never choose a source path from model text."""
-        request = json.loads(payload)
+        request: dict[str, Any] = json.loads(payload)
+        data: dict[str, Any] = request["data"]
         if request["stage"] == "spec":
-            data = request["data"]
             if not data["messages"]:
                 return engine.Reply(
                     text="Should the machine latch on START until stopped?", draft=None
                 ).model_dump_json()
+            said = str([*data["messages"], data["message"]]).lower()
+            chosen: dict[str, Any] = data.get("plant") or {}
+            plant_id: str | None = chosen.get("id")
+            if plant_id is None and "tank" in said:
+                plant_id = "tank-fill-drain"
             spec = engine.EXAMPLE
-            if "tank" in str(data["messages"]).lower():
-                tank = self.plants.get("tank-fill-drain").document
-                if tank is None:
-                    raise AgentStopError("provider_error")
-                spec = {
-                    **spec,
-                    "io": tank["io"],
-                    "interlocks": tank["interlocks"],
-                    "steps": ["Fill to high, drain to low, repeat until STOP."],
-                    "scenarios": [
-                        {
-                            "id": "normal",
-                            "description": "Start",
-                            "duration_s": 6,
-                            "actions": [{"at_s": 3, "press": "START_PB"}],
-                        }
-                    ],
-                    "assertions": [
-                        {
-                            "id": "A1",
-                            "text": "Fill on start",
-                            "expression": "eventually(INLET, within: 1s) after START_PB",
-                        }
-                    ],
-                }
+            if plant_id in FIXTURE_CHECKS:
+                spec = {**self.pin(spec, plant_id), **FIXTURE_CHECKS[plant_id]}
+            if FAIL_FIRST in said:
+                spec = {**spec, "assumptions": [f"Scripted model: the {FAIL_FIRST}."]}
             return engine.Reply(text="Review the I/O and sequence.", draft=spec).model_dump_json()
-        plant = request["data"]["plant"]
-        if plant in ("tank-fill-drain", "motor-start-stop"):
-            source = (engine.ROOT / "plants" / plant / "golden.st").read_text()
+        plant = data["plant"]
+        fail = request["stage"] == "generate" and FAIL_FIRST in str(data["spec"]["assumptions"])
+        if plant in FIXTURE_BAD:
+            path = engine.ROOT / "plants" / plant
+            source = (path / (FIXTURE_BAD[plant] if fail else "golden.st")).read_text()
             explanation = "Reference fixture for " + plant
         else:
-            source = """PROGRAM conveyor
-VAR
-START AT %IX0.0 : BOOL;
-ESTOP AT %IX0.1 : BOOL;
-MOTOR AT %QX0.0 : BOOL;
-END_VAR
-MOTOR := (START OR MOTOR) AND NOT ESTOP;
-END_PROGRAM
-CONFIGURATION Config0
-RESOURCE Res0 ON PLC
-TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);
-PROGRAM main_inst WITH main_task : conveyor;
-END_RESOURCE
-END_CONFIGURATION"""
+            source = CONVEYOR.replace(" AND NOT ESTOP", "") if fail else CONVEYOR
             explanation = "START latches the conveyor until emergency stop."
         return engine.Candidate(source=source, explanation=explanation).model_dump_json()
 
@@ -135,11 +182,8 @@ END_CONFIGURATION"""
         if not model or (not fake and (not key or not key.get_secret_value() or not ip or not op)):
             raise AgentStopError("provider_error")
         limit = 3000 if conversation else 6000
-        maximum = (
-            0
-            if fake
-            else math.ceil((len((engine.PROMPT + payload).encode()) + 4096) * ip + limit * op)
-        )
+        # The scripted model is charged at the configured prices too (0 unless set).
+        maximum = math.ceil((len((engine.PROMPT + payload).encode()) + 4096) * ip + limit * op)
         for attempt in range(3):
             if run is not None and attempt:
                 async with self.kernel.session_factory() as db:
@@ -158,7 +202,8 @@ END_CONFIGURATION"""
             except BudgetError as exc:
                 raise AgentStopError(str(exc)) from None
             if fake:
-                answer = providers.Completion(await asyncio.to_thread(self.fixture, payload), 0, 0)
+                text = await asyncio.to_thread(self.fixture, payload)
+                answer = providers.Completion(text, len(payload) // 4, len(text) // 4)
             else:
                 try:
                     answer = await providers.complete(
