@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     ai_output_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
     ai_spec_output_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
     ai_round_cap: int = Field(default=5, ge=1, le=5)
+    # Current models think before they answer, and the thinking counts as output.
+    ai_max_output_tokens: int = Field(default=16_000, ge=1_000, le=64_000)
+    ai_spec_max_output_tokens: int = Field(default=8_000, ge=1_000, le=64_000)
+    ai_timeout_seconds: float = Field(default=300, gt=0, le=900)
     ai_spec_model: str | None = None
     ai_provider: AIProvider = AIProvider.ANTHROPIC
     ai_model: str | None = None
@@ -99,6 +103,9 @@ class Settings(BaseSettings):
     compile_test_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     compile_rate_limit: int = Field(default=30, ge=1)
     compile_rate_window_seconds: int = Field(default=60, ge=1)
+    # Validating and compiling ladder models (B6; docs/specs/ladder-model.md section 5).
+    ladder_rate_limit: int = Field(default=120, ge=1)
+    ladder_rate_window_seconds: int = Field(default=60, ge=1)
     docker_binary: str = "docker"
 
     plc_runtime_url: str = "https://localhost:8443"

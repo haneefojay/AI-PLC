@@ -114,6 +114,10 @@ test("describe, answer, review, confirm: one press locks the version and starts 
 
   // Followed live: what each round did comes from the API, the current step from the stream.
   await api.emit({ type: "round_started", round: 1 });
+  await api.emit({ type: "tool_call", round: 1, tool: "render_ladder", arguments_summary: "" });
+  await expect(agent(page).getByRole("list", { name: "Rounds" })).toContainText(
+    "Writing the ladder",
+  );
   await api.emit({ type: "tool_call", round: 1, tool: "compile_program", arguments_summary: "" });
   await expect(agent(page).getByRole("list", { name: "Rounds" })).toContainText("Compiling");
   api.setRounds([round(1)]);

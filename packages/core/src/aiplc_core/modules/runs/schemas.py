@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
-from aiplc_core.modules.runs.models import FailureCategory, ProgramOrigin, RunMode, RunStatus
+from aiplc_core.modules.ladder import LadderBody, RungLinesOut
+from aiplc_core.modules.runs.models import (
+    FailureCategory,
+    ProgramOrigin,
+    RunMode,
+    RunStatus,
+    SourceKind,
+)
+from aiplc_ladder import LadderModel
 
 
 class _In(BaseModel):
@@ -19,8 +27,28 @@ class _In(BaseModel):
 
 
 class ProgramCreate(_In):
+    source_kind: Literal["st"] = "st"
     source: str = Field(min_length=1, description="Structured Text, at most 64 KiB of UTF-8.")
     label: str | None = Field(default=None, max_length=120)
+
+
+class LadderProgramCreate(_In):
+    source_kind: Literal["ladder"]
+    ladder: LadderBody = Field(description="The server compiles it; its ST is never sent.")
+    label: str | None = Field(default=None, max_length=120)
+
+
+def _program_kind(body: object) -> str:
+    """The kind of a program body. Clients from before B6 send none: that is an ST program."""
+    if isinstance(body, dict):
+        return str(cast(dict[str, object], body).get("source_kind", "st"))
+    return str(getattr(body, "source_kind", "st"))
+
+
+type AnyProgramCreate = Annotated[
+    Annotated[ProgramCreate, Tag("st")] | Annotated[LadderProgramCreate, Tag("ladder")],
+    Discriminator(_program_kind),
+]
 
 
 class ProgramVersionSummary(BaseModel):
@@ -29,7 +57,8 @@ class ProgramVersionSummary(BaseModel):
     organization_id: uuid.UUID
     version: int
     label: str | None
-    origin: ProgramOrigin
+    origin: ProgramOrigin = Field(description="Who wrote it.")
+    source_kind: SourceKind = Field(description="What it was written in.")
     sha256: str
     size_bytes: int
     created_by_user_id: uuid.UUID | None
@@ -38,6 +67,18 @@ class ProgramVersionSummary(BaseModel):
 
 class ProgramVersionOut(ProgramVersionSummary):
     source: str
+
+
+class ProgramLadder(BaseModel):
+    """A program for the ladder view (ladder.v1 section 5)."""
+
+    program_id: uuid.UUID
+    source_kind: SourceKind
+    ladder: LadderModel | None = Field(description="Null for an ST program.")
+    source: str
+    source_map: list[RungLinesOut] | None = Field(
+        description="The ST lines of each rung. Null for an ST program."
+    )
 
 
 class ProgramPage(BaseModel):

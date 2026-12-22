@@ -56,7 +56,7 @@ notes** are added when the phase closes.
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | IN PROGRESS |
-| B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
+| B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
@@ -1885,6 +1885,19 @@ Built on `feature/f5-agent-workspace`, contracts first ([io-spec.md](../specs/io
   known-bad program when the description says "first attempt fails", and is charged at the
   configured prices, so repair and budget stops go through the real loop and ledger.
 
+### Changed by B6 (22 Dec)
+
+- **The deferred tank check would have failed before generating anything.** The adapter forced the tool
+  call, and current Anthropic models refuse that with a 400. They also always think, and the thinking
+  counts as output, so 6,000 tokens and 60 s were too low. Fixed in B6: the model chooses the tool, only
+  exactly one complete call is accepted, and the limits are settings (`AIPLC_AI_MAX_OUTPUT_TOKENS`
+  16,000, `AIPLC_AI_SPEC_MAX_OUTPUT_TOKENS` 8,000, `AIPLC_AI_TIMEOUT_SECONDS` 300). The fix is checked
+  against mocked SDKs only; the live check below is what proves it.
+- The agent writes ladders, not ST. `test_live_tank` became `test_live_generation` in
+  `test_live_agent.py`: motor, tank and a four-step batch mixer under one spending limit. **Item 5 stays
+  open** and is closed by the same live check as B6 item 5, before B7 starts.
+- A draft whose tag is a reserved word of the PLC language is refused: no program could declare it.
+
 ## Deferred items
 
 - Fine-tuning (ADR-0012: not planned). Ladder output (B6).
@@ -1893,7 +1906,7 @@ Built on `feature/f5-agent-workspace`, contracts first ([io-spec.md](../specs/io
 
 # B6 — Ladder Model & Compiler
 
-**Status:** NOT STARTED · **Gating ADRs:** 0005 (**Proposed**, must be accepted first) · **Frontend pair:** F6 · **Target window:** 16–21 Feb
+**Status:** PARTIAL (closed 22 Dec with item 5 open) · **Gating ADRs:** 0005 (accepted 22 Dec) · **Frontend pair:** F6 · **Target window:** 16–21 Feb
 
 ## Objective
 
@@ -1973,17 +1986,80 @@ B5's loop and B2's reference plants.
 
 ## Definition of Done
 
-1. [ ] ADR-0005 accepted.
-2. [ ] Ladder spec and schema written and reviewed.
-3. [ ] Compiler covers every element in the schema with exact-output tests.
-4. [ ] Property tests pass; compiled ST always compiles.
-5. [ ] Agent generates ladder models that pass on the motor and tank plants.
-6. [ ] `ladder.v1` published.
+1. [x] ADR-0005 accepted.
+2. [x] Ladder spec and schema written. The developer reviews them in the pull request.
+3. [x] Compiler covers every element in the schema with exact-output tests.
+4. [x] Property tests pass; compiled ST always compiles.
+5. [ ] **Open: the live check.** Agent generates ladder models that pass on the motor and tank plants.
+       Passes with the scripted model. A real model has not been tried. The check also covers the
+       four-step batch mixer. It must run **before B7 starts**, together with B5 item 5, and only once
+       the developer approves a spending limit.
+6. [x] `ladder.v1` published.
 
 ## Exit criteria
 
 - F6 renders real generated ladder models.
 - Generation quality for step-bit sequences is measured in B7's benchmark.
+
+## Implementation notes
+
+### Built (22 Dec, `feature/b6-ladder-model`)
+
+- **Started while B5 was still IN PROGRESS** (its paid tank check is deferred); index §13 allows it.
+- `packages/ladder`: models, validator, compiler and source map; `building` (document builders) and
+  `testing` (a Python interpreter of the same rules). Rules: [ladder-model.md](../specs/ladder-model.md).
+- `aiplc_core.modules.ladder` (validate, compile) and program versions with `source_kind`,
+  `ladder_model` and `ladder_source_map` (migration `0006`). `source_kind` (`st`, `ladder`) says how a
+  program is written and `origin` (`manual`, `agent`) says who wrote it; `runs.md` had mixed them.
+  Editing the ST of a ladder program saves an ST version, so no stale ladder is attached to it.
+- Agent: `render_ladder`, prompt `v2.txt` (`v1.txt` kept). The model writes variables, rungs and an
+  explanation; the server adds the confirmed I/O map, so an address cannot be wrong. A refused ladder
+  is asked again with its problems, at most 3 extra calls per run. Repair feedback names the rung of a
+  compiler message.
+- Reference ladders for the motor and the tank (golden and known-bad), and a fill, heat, mix and drain
+  sequence as an I/O spec with its ladder. `make seed` adds three ladder programs for F6.
+
+### Decisions beyond the roadmap text
+
+- **At most one timer or counter per rung**, after the conditions; other rungs read its `Q`.
+- **A `move` output**, because an ST block may not drive an actuator and an INT actuator needs a way.
+- **ST blocks** (ADR-0005): INT assignments only. The validator also refuses a result that could leave
+  the INT range (STruC++ wraps it silently), a divisor that is not a non-zero number, and values that
+  feed back into themselves.
+- Comment text is escaped, not refused. Names that break the pinned compiler's native build are
+  reserved along with the IEC words.
+
+### How it was tested
+
+- Exact ST for every element; a negative case for each validator rule; random models (Hypothesis) that
+  must compile on the pinned STruC++ and behave like the interpreter.
+- On the real compiler and OpenPLC the golden ladders give the committed ST programs' traces, and the
+  known-bad ladders fail their named check.
+- In the real sandbox the scripted agent passes the conveyor, the batch mixer, the motor and the tank,
+  and repairs a failing first attempt on the conveyor and the tank.
+
+### The live check (item 5): how to run it and what it costs
+
+Command and settings: [`packages/agent/README.md`](../../packages/agent/README.md#provider-smoke). It
+refuses to start without a spending limit, prices and a key, and it was **not run** in B6.
+
+| Model price (USD per 1M tokens, in / out) | Likely, about 6 calls | Every retry used, 24 calls |
+| ----------------------------------------- | --------------------- | -------------------------- |
+| 4 / 20                                    | about $1.20           | about $9                   |
+| 2 / 10                                    | about $0.60           | about $4.50                |
+
+Measured requests are 18 to 20 kB (about 6,000 tokens) for a first attempt; a repair adds the ladder and
+the evidence. Output is an estimate, about 8,000 tokens a call with thinking. **A $5 limit is
+suggested**: the budget guard stops the test before a call that could pass it.
+
+### Candidate / Deferred
+
+- Rising and falling edge contacts; analog filters in ST blocks; several blocks per rung.
+- The sequence element, the first fallback if step-bit quality is poor (ADR-0005).
+- A round whose ladder cannot be used ends the run as an error instead of reporting the best earlier
+  attempt, as malformed output already did.
+- B8: other vendors compute INT expressions in 16 bits, STruC++ in 32. Exported ST blocks need a check
+  or wider intermediates.
 
 ## Deferred items
 
@@ -2021,7 +2097,8 @@ Wastewater design draft and block diagram (hardware track)
 
 ## Dependencies
 
-**Depends on:** B6. **Depended on by:** B9, B11; F7.
+**Depends on:** B6, including its open item 5: **the paid live check (B5 item 5 and B6 item 5) must
+pass before B7 starts.** **Depended on by:** B9, B11; F7.
 
 ## Modules and services
 

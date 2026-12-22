@@ -14,6 +14,24 @@ All notable changes to this project are documented here. The format follows
   side", because the first compile is slow and passed the 10 s compile limit. The worker now compiles
   a small program before it takes a run, and a compile that does time out says so.
 
+- Real AI providers: current Anthropic models refuse a forced tool call, and 6,000 output tokens and 60 s
+  were too little for models that think first. The agent no longer forces the call and the limits are
+  settings. Not yet tried with a live provider.
+- An I/O tag that is a reserved word of the PLC language is refused in the spec, at its row, instead of
+  failing later in every generated program.
+
+### Added
+
+- Phase B6 (partial): programs as ladder models ([ladder.v1](docs/specs/ladder-model.md)).
+  - **Compiler.** A ladder model is checked and compiled to readable Structured Text by our own
+    deterministic compiler, with a map from each rung to its lines. ST blocks are for scaling and maths
+    only and cannot drive an actuator.
+  - **API.** `POST /v1/ladder/validate`, `POST /v1/ladder/compile`, `GET /v1/programs/{id}/ladder`, and
+    `source_kind` on program versions; `ladder` programs can be saved (migration `0006`).
+  - **Agent.** The agent writes ladders instead of ST. An invalid ladder is asked again with its problems.
+  - Reference ladders for the motor, the tank and a four-step batch mixer, also in `make seed`.
+  - **Open:** the paid check with a real model, required before B7.
+
 ### Changed
 
 - Phase F5: describe a process, confirm its spec and follow the agent

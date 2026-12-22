@@ -92,6 +92,7 @@ flowchart TB
         projects[projects]
         organizations[organizations]
         plants[plants]
+        ladderapi[ladder]
         toolchain[toolchain]
         usage[usage]
         identity[identity]
@@ -192,13 +193,14 @@ stateDiagram-v2
 | Tool | Purpose |
 | --- | --- |
 | `get_scenario` | Plant I/O map, expected behaviour and available faults |
+| `render_ladder` | Take the model's ladder, validate it, add the confirmed I/O and compile it to ST |
 | `compile_program` | Compile ST with STruC++, return diagnostics |
 | `run_simulation` | Run the plant for N seconds with operator actions, return a trace |
 | `inject_fault` | Stick a sensor, jam an actuator, press the emergency stop mid-cycle |
 | `check_assertions` | Evaluate pass/fail rules on a trace |
-| `render_ladder` | Validate a ladder model against the schema |
 
-Exact contracts are specified in `docs/specs/agent-tools.md` (planned).
+Exact contracts: [agent-tools.md](../specs/agent-tools.md). The model itself is only offered
+`render_ladder`; the server runs the other steps.
 
 ### Plants and I/O
 

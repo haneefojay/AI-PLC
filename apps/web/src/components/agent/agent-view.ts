@@ -188,7 +188,8 @@ export function roundState(
 }
 
 const TOOLS: Record<string, string> = {
-  get_scenario: "Writing the program",
+  get_scenario: "Reading the specification",
+  render_ladder: "Writing the ladder",
   compile_program: "Compiling",
   run_simulation: "Simulating",
   inject_fault: "Injecting a fault",

@@ -31,10 +31,12 @@ from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.models import ProgramVersion, Run, RunMode
 from aiplc_core.modules.runs.schemas import (
     AgentRunCreate,
-    ProgramCreate,
+    AnyProgramCreate,
+    LadderProgramCreate,
     ProgramDraftEnvelope,
     ProgramDraftOut,
     ProgramDraftPut,
+    ProgramLadder,
     ProgramPage,
     ProgramVersionOut,
     ProgramVersionSummary,
@@ -46,6 +48,7 @@ from aiplc_core.modules.runs.schemas import (
     UsageOut,
 )
 from aiplc_core.modules.usage import BudgetGuard
+from aiplc_ladder import LadderModel
 
 router = APIRouter(prefix="/v1", tags=["runs"])
 programs_router = APIRouter(prefix="/v1", tags=["programs"])
@@ -63,6 +66,7 @@ def _summary(program: ProgramVersion) -> dict[str, Any]:
         "version": program.version,
         "label": program.label,
         "origin": program.origin,
+        "source_kind": program.source_kind,
         "sha256": program.sha256,
         "size_bytes": program.size_bytes,
         "created_by_user_id": program.created_by_user_id,
@@ -110,13 +114,13 @@ def run_out(run: Run, queue_position: int | None = None) -> RunOut:
     "/projects/{project_id}/programs",
     status_code=status.HTTP_201_CREATED,
     responses={
-        200: {"model": ProgramVersionOut, "description": "Same source as the latest version"}
+        200: {"model": ProgramVersionOut, "description": "Same program as the latest version"}
     }
     | responses_for(401, 403, 404, 409, 422),
 )
 async def save_program(
     project_id: uuid.UUID,
-    body: ProgramCreate,
+    body: AnyProgramCreate,
     org: CurrentOrgDep,
     module: RunsDep,
     db: DbDep,
@@ -127,7 +131,8 @@ async def save_program(
         db,
         org.organization.id,
         project_id,
-        source=body.source,
+        source=None if isinstance(body, LadderProgramCreate) else body.source,
+        ladder=body.ladder if isinstance(body, LadderProgramCreate) else None,
         label=body.label,
         created_by=org.user.id,
     )
@@ -160,6 +165,25 @@ async def get_program(
     program_id: uuid.UUID, org: CurrentOrgDep, module: RunsDep, db: DbDep
 ) -> ProgramVersionOut:
     return _program_out(await module.programs.get(db, org.organization.id, program_id))
+
+
+@programs_router.get("/programs/{program_id}/ladder", responses=responses_for(401, 404))
+async def get_program_ladder(
+    program_id: uuid.UUID, org: CurrentOrgDep, module: RunsDep, db: DbDep
+) -> ProgramLadder:
+    """The program for the ladder view. An ST program has no ladder: the view shows its source."""
+    program = await module.programs.get(db, org.organization.id, program_id)
+    return ProgramLadder.model_validate(
+        {
+            "program_id": program.id,
+            "source_kind": program.source_kind,
+            "ladder": None
+            if program.ladder_model is None
+            else LadderModel.model_validate(program.ladder_model),
+            "source": program.source,
+            "source_map": program.ladder_source_map,
+        }
+    )
 
 
 # --- program drafts (section 1a) ------------------------------------------------------------

@@ -22,7 +22,7 @@ these documents.
 | [`runs.md`](runs.md) + `apps/api/openapi.json` | `runs.v1`: program versions, runs, lifecycle, idempotency, quotas, reports, traces | Web (F4), API, agent (B5) | B4 | Accepted |
 | [`run-events.md`](run-events.md) + `schemas/run-event.schema.json` | `run-events.v1`: live run progress over WebSocket with replay | Web (F4), API | B4 | Accepted |
 | [`sandbox-protocol.md`](sandbox-protocol.md) + `schemas/sandbox-message.schema.json` | Internal: the run worker's line protocol with the sandbox driver ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)) | Worker, simulator | B4 | Accepted |
-| `ladder-model.md` + `schemas/ladder.schema.json` | Ladder elements, addressing, naming rules | Agent, compiler, renderer | B6 | Planned |
+| [`ladder-model.md`](ladder-model.md) + `schemas/ladder.schema.json` + `apps/api/openapi.json` | `ladder.v1`: ladder elements, evaluation rules, validation, compilation to ST, source map | Agent, compiler, renderer (F6), export (B8) | B6 | Accepted |
 | `benchmark.md` | Task format, scoring rules, reporting | Evaluation | B7 | Planned |
 | `deploy-protocol.md` + `schemas/target-profile.schema.json` | Target profiles, deploy request, approval, audit record | API, worker, web | B9 | Planned |
 | `admin.md` + `apps/api/openapi.json` | `admin.v1`: platform staff roles and access checks, overview, users, organisations, runs, usage, switches, beta gate, audit ([ADR-0018](../adr/0018-platform-administration.md)) | Web (F13), API | B13 | Planned |

@@ -43,6 +43,13 @@ class ProgramOrigin(StrEnum):
     AGENT = "agent"
 
 
+class SourceKind(StrEnum):
+    """What a program was written in. A ladder is stored with the ST compiled from it."""
+
+    ST = "st"
+    LADDER = "ladder"
+
+
 class RunMode(StrEnum):
     MANUAL = "manual"
     AGENT = "agent"
@@ -158,6 +165,12 @@ class ProgramVersion(IdMixin, Base):
         CheckConstraint("size_bytes BETWEEN 1 AND 65536", name="size"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
         CheckConstraint(_check_in("origin", ProgramOrigin), name="origin"),
+        CheckConstraint(_check_in("source_kind", SourceKind), name="source_kind"),
+        CheckConstraint(
+            "(source_kind = 'ladder') = (ladder_model IS NOT NULL)"
+            " AND (source_kind = 'ladder') = (ladder_source_map IS NOT NULL)",
+            name="ladder_model",
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
@@ -170,6 +183,11 @@ class ProgramVersion(IdMixin, Base):
     sha256: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(Text)
+    source_kind: Mapped[str] = mapped_column(
+        String(16), default=SourceKind.ST.value, server_default=SourceKind.ST.value
+    )
+    ladder_model: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    ladder_source_map: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )

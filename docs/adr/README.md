@@ -9,7 +9,7 @@ for a new record and add it to the table.
 | [0002](0002-monorepo-with-uv-and-pnpm.md) | Use one monorepo with uv and pnpm workspaces | Accepted |
 | [0003](0003-strucpp-and-openplc-runtime.md) | Compile with STruC++ and execute on OpenPLC Runtime v4, behind adapters | Accepted (validated in B1) |
 | [0004](0004-plants-as-modbus-slaves.md) | Model every plant as a Modbus slave polled by the PLC | Accepted (validated in B1) |
-| [0005](0005-ladder-model-as-generation-target.md) | Generate a ladder model and compile it to Structured Text deterministically | Proposed |
+| [0005](0005-ladder-model-as-generation-target.md) | Generate a ladder model and compile it to Structured Text deterministically | Accepted (B6) |
 | [0006](0006-own-agent-loop-over-provider-sdks.md) | Write our own agent loop over the providers' SDKs instead of an agent framework | Accepted |
 | [0007](0007-redis-job-queue-and-separate-worker.md) | Use a Redis job queue and a separate worker from the start | Accepted |
 | [0008](0008-verification-levels-for-general-processes.md) | Verify arbitrary processes at three levels | Accepted for level 1, proposed for level 2 |

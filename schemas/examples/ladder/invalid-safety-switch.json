@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "name": "bad",
+  "io": [
+    {
+      "tag": "START_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 0,
+      "description": "Start"
+    },
+    {
+      "tag": "PUMP",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 0,
+      "class": "actuator",
+      "description": "Pump"
+    }
+  ],
+  "variables": [],
+  "rungs": [
+    {
+      "id": "run_pump",
+      "kind": "logic",
+      "comment": "Run.",
+      "logic": {
+        "type": "no",
+        "tag": "START_PB"
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "PUMP"
+        }
+      ]
+    }
+  ],
+  "disable_safety": true
+}

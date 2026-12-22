@@ -25,11 +25,11 @@ import asyncio
 import contextlib
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -200,6 +200,10 @@ class ExecutorConfig:
     modbus_port: int = SANDBOX_MODBUS_PORT
 
 
+def _written(items: Sequence[BaseModel]) -> list[dict[str, Any]]:
+    return [item.model_dump(mode="json", exclude_none=True) for item in items]
+
+
 class RunExecutor:
     def __init__(
         self,
@@ -359,11 +363,13 @@ class RunExecutor:
 
             await activity(EventType.TOOL_CALL, "get_scenario")
             await activity(EventType.TOOL_RESULT, "get_scenario")
+            await activity(EventType.TOOL_CALL, "render_ladder")
             try:
-                source, explanation = await agent.generate(run, number, feedback)
+                written = await agent.generate(run, number, feedback)
             except AgentStopError as exc:
                 await self._raise_if_cancelled(run.id)
                 raise _error(FailureCategory(str(exc))) from None
+            await activity(EventType.TOOL_RESULT, "render_ladder")
             await self._raise_if_cancelled(run.id)
             progress = _Progress(round_number=number)
             async with self._sessions.begin() as db:
@@ -371,14 +377,14 @@ class RunExecutor:
                     db,
                     run.organization_id,
                     run.project_id,
-                    source=source,
+                    ladder=written.ladder,
                     label="Draft — requires engineer review",
                     created_by=user,
                     origin=ProgramOrigin.AGENT,
                 )
                 run.program_id = version.id
                 run.program_sha256 = version.sha256
-                await agent.record(db, run, number, version.id, explanation)
+                await agent.record(db, run, number, version.id, written.explanation)
                 await self._runs.update_progress(
                     db,
                     run.id,
@@ -430,7 +436,15 @@ class RunExecutor:
             if best is None or score < best[0]:
                 best = (score, version.id, version.sha256, record, progress)
             if selected is None:
-                feedback = {"source": source, **result, "evidence": self._failure_windows(progress)}
+                feedback = {
+                    "ladder": {
+                        "variables": _written(written.ladder.variables),
+                        "rungs": _written(written.ladder.rungs),
+                    },
+                    "compile": self._by_rung(record, version.ladder_source_map or []),
+                    "failures": failures,
+                    "evidence": self._failure_windows(progress),
+                }
                 if record["ok"]:
                     await self._move(run.id, RunStatus.COMPILING)
                 continue
@@ -459,6 +473,19 @@ class RunExecutor:
             await self._store(run, plant, evidence)
             return
         raise _error(FailureCategory.INTERNAL)
+
+    @staticmethod
+    def _by_rung(record: dict[str, Any], source_map: list[dict[str, Any]]) -> dict[str, Any]:
+        """The compile result with each diagnostic's rung, which is what the agent can change."""
+
+        def rung(line: int | None) -> str | None:
+            for lines in source_map:
+                if line is not None and lines["start_line"] <= line <= lines["end_line"]:
+                    return str(lines["rung"])
+            return None
+
+        found = [{**d, "rung": rung(d["line"])} for d in record["diagnostics"]]
+        return {**record, "diagnostics": found}
 
     @staticmethod
     def _failure_windows(progress: _Progress) -> list[dict[str, Any]]:

@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 readme = "README.md"
 dependencies = [
   "aiplc-agent",
+  "aiplc-ladder",
   "aiplc-plc",
   "aiplc-simulator",
   "alembic>=1.20.1,<2",
@@ -31,6 +32,7 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 aiplc-agent = { workspace = true }
+aiplc-ladder = { workspace = true }
 aiplc-plc = { workspace = true }
 aiplc-simulator = { workspace = true }
 

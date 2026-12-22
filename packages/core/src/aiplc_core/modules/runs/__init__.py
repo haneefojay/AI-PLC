@@ -13,7 +13,7 @@ from aiplc_core.modules.runs.api import programs_router, router, usage_router
 from aiplc_core.modules.runs.drafts import delete_member_drafts
 from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.executor import Compile, ExecutorConfig, RunExecutor, SandboxStarter
-from aiplc_core.modules.runs.hooks import AgentStopError
+from aiplc_core.modules.runs.hooks import AgentProgram, AgentStopError
 from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
 from aiplc_core.modules.runs.models import FailureCategory, Run, RunStatus
 from aiplc_core.modules.runs.module import RunsModule, build
@@ -24,6 +24,7 @@ from aiplc_core.modules.runs.ws import events_router
 
 __all__ = [
     "EXECUTE_JOB",
+    "AgentProgram",
     "AgentStopError",
     "Compile",
     "ExecutorConfig",

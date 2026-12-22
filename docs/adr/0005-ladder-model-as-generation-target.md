@@ -1,6 +1,6 @@
 # ADR-0005: Generate a ladder model and compile it to Structured Text deterministically
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22, at the start of B6, with the two additions below)
 - **Date:** 2026-12-17
 - **Deciders:** Ojutalayo Haneef Abiola
 
@@ -29,10 +29,24 @@ generation target. Free-form ST blocks are allowed only where ladder is unsuitab
 scaling, maths) and are shown as ST blocks in the ladder view. Structured Text remains the
 artifact that is compiled, verified, exported and deployed.
 
+### Additions agreed on acceptance (2026-12-22)
+
+1. **ST blocks are for analog scaling and maths only.** In an agent-generated program an ST block
+   never contains a sequence and never writes an actuator output. The validator enforces this, so
+   it does not depend on the prompt. The same rule applies to a ladder model that a person edits:
+   logic that needs more is saved as a Structured Text program. Hand-written ST programs stay
+   supported and are shown as they are.
+2. **The fallback order is fixed.** If the measured quality of step-bit sequences is poor, the first
+   fallback is a *sequence element* in the ladder model (steps and transitions) that our compiler
+   expands into rungs, so the ladder view stays complete. The hybrid (sequence in ST, interlocks in
+   ladder) is the last resort.
+
 ## Consequences
 
 - `schemas/ladder.schema.json` is the first spec to write; agent, compiler and renderer
   depend on it.
 - The compiler is ordinary code with exhaustive unit tests.
-- Generation quality for step-bit sequences must be measured in the benchmark; if it is poor,
-  revisit with a hybrid (sequence in ST, interlocks in ladder).
+- Generation quality for step-bit sequences must be measured in the benchmark; if it is poor, the
+  fallback order above applies.
+- An INT actuator (for example a valve position) cannot be written by an ST block, so the ladder
+  model needs a rung output that moves a value (`move` in the specification).

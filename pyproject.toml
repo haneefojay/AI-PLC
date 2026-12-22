@@ -17,6 +17,7 @@ dev = [
   "types-pyyaml>=6.0.12.20261217",
   "types-jsonschema>=4.26.0.20261006",
   "import-linter==2.18",
+  "hypothesis>=6.120",
 ]
 
 [tool.uv]
@@ -98,26 +99,27 @@ forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
 
 [[tool.importlinter.contracts]]
 id = "module-layers"
-name = "2. Modules depend only downwards: runs, projects, organizations, plants | toolchain | usage, identity, audit"
+name = "2. Modules depend only downwards: runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
 type = "layers"
 layers = [
   "aiplc_core.modules.agent",
   "aiplc_core.modules.runs",
   "aiplc_core.modules.projects",
   "aiplc_core.modules.organizations",
-  "aiplc_core.modules.plants | aiplc_core.modules.toolchain | aiplc_core.modules.usage",
+  "aiplc_core.modules.plants | aiplc_core.modules.toolchain | aiplc_core.modules.ladder | aiplc_core.modules.usage",
   "aiplc_core.modules.identity",
   "aiplc_core.modules.audit",
 ]
 
 [[tool.importlinter.contracts]]
 id = "feature-independence"
-name = "3. Projects, plants and toolchain do not import each other"
+name = "3. Projects, plants, toolchain and ladder do not import each other"
 type = "independence"
 modules = [
   "aiplc_core.modules.projects",
   "aiplc_core.modules.plants",
   "aiplc_core.modules.toolchain",
+  "aiplc_core.modules.ladder",
 ]
 
 [[tool.importlinter.contracts]]
@@ -131,6 +133,7 @@ forbidden_modules = [
   "aiplc_core.modules.projects",
   "aiplc_core.modules.plants",
   "aiplc_core.modules.toolchain",
+  "aiplc_core.modules.ladder",
   "aiplc_core.modules.agent",
   "aiplc_core.modules.runs",
 ]
@@ -188,6 +191,13 @@ protected_modules = ["aiplc_core.modules.toolchain.*"]
 allowed_importers = ["aiplc_core.modules.toolchain"]
 
 [[tool.importlinter.contracts]]
+id = "private-ladder"
+name = "4. Only ladder imports its own internals; everyone else uses aiplc_core.modules.ladder"
+type = "protected"
+protected_modules = ["aiplc_core.modules.ladder.*"]
+allowed_importers = ["aiplc_core.modules.ladder"]
+
+[[tool.importlinter.contracts]]
 id = "private-usage"
 name = "4. Only usage imports its own internals; everyone else uses aiplc_core.modules.usage"
 type = "protected"
@@ -211,7 +221,7 @@ forbidden_modules = ["aiplc_core", "aiplc_api", "aiplc_worker", "fastapi", "sqla
 # --- Pytest -------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["apps", "packages"]
-norecursedirs = ["apps/web", ".claude", "node_modules", ".venv"]
+norecursedirs = ["apps/web", ".claude", ".hypothesis", "node_modules", ".venv"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --import-mode=importlib -m \"not integration\""
