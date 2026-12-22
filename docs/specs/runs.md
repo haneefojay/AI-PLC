@@ -1,6 +1,6 @@
 # `runs.v1`: program versions, verification runs and reports
 
-- **Version:** 1 · **Status:** Accepted (2026-12-18; §1a program drafts added in F4) · **Phase:** B4 · **Consumed by:** web (F4),
+- **Version:** 1 · **Status:** Accepted (2026-12-18; §1a program drafts added in F4; ladder programs added in B6) · **Phase:** B4 · **Consumed by:** web (F4),
   agent (B5, through `RunService`)
 - **Related:** [`run-events.v1`](run-events.md) (live progress) · [`trace.v1`](trace-format.md) ·
   [`plants.v1`](plants.md) · [`safety-rules.md`](safety-rules.md) · [`projects.v1`](projects.md) ·
@@ -22,19 +22,30 @@ cancel runs ([`organizations.v1`](organizations.md) §2, `work_on_projects`).
 
 | Method and path | Body or query | Success | Errors |
 | --- | --- | --- | --- |
-| `POST /v1/projects/{project_id}/programs` | `source` (1 byte to 64 KiB of UTF-8), `label` (optional, ≤ 120 characters) | `201 ProgramVersion`, or `200` with the latest version when its `sha256` equals the new source's | 404, `409 conflict` (archived project), `413 payload_too_large`, 422 |
+| `POST /v1/projects/{project_id}/programs` | ST: `source` (1 byte to 64 KiB of UTF-8). Ladder: `source_kind: "ladder"` and `ladder` (a [`ladder.v1`](ladder-model.md) model). Both: `label` (optional, ≤ 120 characters) | `201 ProgramVersion`, or `200` with the latest version when it already holds the same program | 404, `409 conflict` (archived project), `413 payload_too_large`, 422 |
 | `GET /v1/projects/{project_id}/programs` | `?limit`, `?cursor` | `200 {"items": [ProgramVersionSummary], "next_cursor"}`, newest first | 404 |
 | `GET /v1/programs/{program_id}` | none | `200 ProgramVersion` | 404 |
+| `GET /v1/programs/{program_id}/ladder` | none | `200 ProgramLadder` ([`ladder.v1`](ladder-model.md) §5) | 404 |
 
 `ProgramVersion`: `id`, `project_id`, `organization_id`, `version` (1, 2, 3 … per project),
-`label` (string or null), `origin` (`manual`; `agent` and `ladder` arrive with B5 and B6),
-`sha256` (lowercase hex of the source as UTF-8), `size_bytes`, `source`, `created_by_user_id`,
+`label` (string or null), `origin` (who wrote it: `manual` or `agent`), `source_kind` (what it was
+written in: `st` or `ladder`, added in B6), `sha256` (lowercase hex of the source as UTF-8), `size_bytes`, `source`, `created_by_user_id`,
 `created_at`. `ProgramVersionSummary` is the same without `source`.
 
 **Rules.** Versions are immutable: no endpoint edits or deletes one, and the database rejects
 updates. The source is stored exactly as sent (no trimming, no newline changes) so its hash is
 the hash the report shows. Saving the same source as the project's latest version returns that
 version instead of creating a duplicate (a double-clicked Save).
+
+**Ladder programs (added in B6, 2026-12-22).** `source_kind` and `origin` are separate: an engineer and
+the agent can each write either kind. A ladder version stores the model, the ST that the server
+compiled from it and the source map, so every run, hash and export still works on the ST. The client
+never sends the ST of a ladder program. A model with problems is refused (`422`, `details` holds the
+`ladder.v1` problems) and nothing is saved. A body without `source_kind` is an ST program, as before
+B6. Saving the ST of a ladder program after editing it creates an ST version **without** a ladder,
+because the old ladder no longer describes it. For a double-clicked Save, an ST program equals the
+latest version when the `sha256` is the same; a ladder program equals it only when the latest
+version is a ladder with the same model.
 
 ## 1a. Program drafts (added in F4, 2026-12-18)
 

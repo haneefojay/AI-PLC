@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "io": [
+    {
+      "tag": "START_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 0,
+      "description": "Start pushbutton (normally open)"
+    },
+    {
+      "tag": "STOP_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 1,
+      "description": "Stop pushbutton (normally open)"
+    },
+    {
+      "tag": "ESTOP",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 2,
+      "description": "Emergency stop (normally closed), false while pressed",
+      "role": "estop",
+      "active": "low"
+    },
+    {
+      "tag": "TANK_FULL",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 3,
+      "description": "Full level switch"
+    },
+    {
+      "tag": "TANK_EMPTY",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 4,
+      "description": "Empty level switch, true when the tank is empty"
+    },
+    {
+      "tag": "TEMPERATURE",
+      "type": "INT",
+      "direction": "input",
+      "address": 0,
+      "description": "Batch temperature",
+      "unit": "°C",
+      "scale": {
+        "raw_min": 0,
+        "raw_max": 10000,
+        "eng_min": 0,
+        "eng_max": 100
+      }
+    },
+    {
+      "tag": "FILL_VALVE",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 0,
+      "description": "Fill valve",
+      "class": "actuator"
+    },
+    {
+      "tag": "HEATER",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 1,
+      "description": "Heater contactor",
+      "class": "actuator"
+    },
+    {
+      "tag": "MIXER",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 2,
+      "description": "Mixer motor",
+      "class": "actuator"
+    },
+    {
+      "tag": "DRAIN_VALVE",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 3,
+      "description": "Drain valve",
+      "class": "actuator"
+    },
+    {
+      "tag": "CYCLE_LAMP",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 4,
+      "description": "Batch in progress lamp",
+      "class": "indicator"
+    },
+    {
+      "tag": "BATCH_COUNT",
+      "type": "INT",
+      "direction": "output",
+      "address": 0,
+      "description": "Finished batches",
+      "class": "indicator"
+    },
+    {
+      "tag": "TEMP_HMI",
+      "type": "INT",
+      "direction": "output",
+      "address": 1,
+      "description": "Temperature for the panel display",
+      "class": "indicator",
+      "unit": "°C"
+    }
+  ],
+  "interlocks": [
+    {
+      "outputs": ["FILL_VALVE", "DRAIN_VALVE"],
+      "reason": "Liquid must not run straight through the tank."
+    },
+    {
+      "outputs": ["HEATER", "DRAIN_VALVE"],
+      "reason": "The heater must not run while the tank empties."
+    }
+  ],
+  "timers": ["Mix for 5 s."],
+  "steps": [
+    "Fill: open the fill valve until the full switch is on.",
+    "Heat: run the heater until the batch reaches 60 °C (6000 raw).",
+    "Mix: run the mixer for 5 s.",
+    "Drain: open the drain valve until the empty switch is on, then wait for START."
+  ],
+  "assumptions": [
+    "STOP or the E-stop abandons the batch. A new batch starts at the fill step.",
+    "BATCH_COUNT counts batches that were drained completely."
+  ],
+  "open_questions": [],
+  "scenarios": [
+    {
+      "id": "one-batch",
+      "description": "One complete batch: fill, heat, mix, drain",
+      "duration_s": 17,
+      "actions": [
+        {
+          "at_s": 3,
+          "press": "START_PB"
+        },
+        {
+          "at_s": 3,
+          "set": "TANK_EMPTY",
+          "value": true
+        },
+        {
+          "at_s": 4,
+          "set": "TANK_EMPTY",
+          "value": false
+        },
+        {
+          "at_s": 5,
+          "set": "TANK_FULL",
+          "value": true
+        },
+        {
+          "at_s": 7,
+          "set": "TEMPERATURE",
+          "value": 6500
+        },
+        {
+          "at_s": 13,
+          "set": "TANK_FULL",
+          "value": false
+        },
+        {
+          "at_s": 15,
+          "set": "TANK_EMPTY",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "stop-while-heating",
+      "description": "STOP during the heat step abandons the batch",
+      "duration_s": 10,
+      "actions": [
+        {
+          "at_s": 3,
+          "press": "START_PB"
+        },
+        {
+          "at_s": 5,
+          "set": "TANK_FULL",
+          "value": true
+        },
+        {
+          "at_s": 7,
+          "press": "STOP_PB"
+        },
+        {
+          "at_s": 8,
+          "set": "TEMPERATURE",
+          "value": 6500
+        }
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "id": "A1",
+      "text": "Filling starts within 1 s of START.",
+      "expression": "eventually(FILL_VALVE, within: 1s) after START_PB"
+    },
+    {
+      "id": "A2",
+      "text": "Heating starts within 1 s of the full switch.",
+      "expression": "eventually(HEATER, within: 1s) after TANK_FULL"
+    },
+    {
+      "id": "A3",
+      "text": "The heater never runs unless the tank is full.",
+      "expression": "never(HEATER and not TANK_FULL)"
+    },
+    {
+      "id": "A4",
+      "text": "Mixing starts within 1 s of reaching 60 °C.",
+      "expression": "eventually(MIXER, within: 1s) after TEMPERATURE >= 6000",
+      "scenarios": ["one-batch"]
+    },
+    {
+      "id": "A5",
+      "text": "The mixer never runs for more than 6 s.",
+      "expression": "after(MIXER, within: 6s) not MIXER"
+    },
+    {
+      "id": "A6",
+      "text": "Draining follows the mix.",
+      "expression": "eventually(DRAIN_VALVE, within: 7s) after MIXER",
+      "scenarios": ["one-batch"]
+    },
+    {
+      "id": "A7",
+      "text": "The drain valve closes within 1 s of the empty switch.",
+      "expression": "after(TANK_EMPTY, within: 1s) not DRAIN_VALVE"
+    },
+    {
+      "id": "A8",
+      "text": "The finished batch is counted.",
+      "expression": "eventually(BATCH_COUNT = 1, within: 14s) after START_PB",
+      "scenarios": ["one-batch"]
+    },
+    {
+      "id": "A9",
+      "text": "STOP abandons the batch until START is pressed again.",
+      "expression": "after(STOP_PB, within: 150ms) not FILL_VALVE and not HEATER and not MIXER and not DRAIN_VALVE until START_PB",
+      "scenarios": ["stop-while-heating"]
+    }
+  ]
+}

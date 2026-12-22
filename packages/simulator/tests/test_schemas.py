@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).parents[3]
 SCHEMAS = ROOT / "schemas"
 EXAMPLES = SCHEMAS / "examples"
-KINDS = ["io-spec", "plant", "trace", "run-event", "sandbox-message"]
+KINDS = ["io-spec", "ladder", "plant", "trace", "run-event", "sandbox-message"]
 
 
 def _load(path: Path) -> Any:
@@ -62,4 +62,12 @@ def test_reference_plants_validate() -> None:
     plants = sorted((ROOT / "plants").glob("*/plant.yaml"))
     for path in plants:
         errors = _errors("plant", _load(path))
+        assert not errors, (path, errors)
+
+
+def test_reference_ladders_validate() -> None:
+    ladders = sorted((ROOT / "plants").rglob("*.ladder.json"))
+    assert ladders
+    for path in ladders:
+        errors = _errors("ladder", _load(path))
         assert not errors, (path, errors)

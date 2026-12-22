@@ -9,6 +9,7 @@ Never send keys, private logs or raw provider errors over the progress channel.
 | Tool | Input | Result |
 | --- | --- | --- |
 | get_scenario | empty object | pinned I/O, scenario and fault descriptions |
+| render_ladder (B6) | variables and rungs of a [`ladder.v1`](ladder-model.md) model, and an explanation (1 to 4000 characters) | the model with the confirmed I/O, its problems, or the compiled ST and its source map |
 | compile_program | source (nonempty Structured Text, at most 64 KiB) | compile status and diagnostics |
 | run_simulation | empty object | execute the entire pinned plan, return trace summaries |
 | inject_fault | fault id from the plan | scheduled fault in its prescribed scenario |
@@ -17,6 +18,27 @@ Never send keys, private logs or raw provider errors over the progress channel.
 For example, `{"name":"get_scenario","arguments":{}}` is valid.
 Unknown tools, extra keys such as `disable_safety`, malformed arguments, unknown faults
 and out-of-stage requests are rejected. Only worker checks determine success.
+
+## Ladder output (added in B6, 2026-12-22)
+
+The agent writes a ladder model, never ST ([ADR-0005](../adr/0005-ladder-model-as-generation-target.md)).
+In the generate and repair stages the model has one tool, `render_ladder`.
+
+- **The model writes only `variables`, `rungs` and `explanation`.** The server adds the version, the
+  program name and the I/O map of the confirmed specification, so a program cannot use a wrong
+  address or rename a tag. An `io` field in the arguments is refused like any other extra field.
+- **The server compiles the ladder** to ST with the `ladder.v1` compiler. `compile_program` then
+  compiles that ST with STruC++, as before. The round's program version has `source_kind: "ladder"` and
+  `origin: "agent"`.
+- **An invalid ladder is asked again** with its problems (code, message, rung, path) before anything is
+  compiled. It is not a round: nothing ran, so there is no evidence to repair. A run may use at most
+  **3** such extra calls in total. Each one is reserved against the budget like any other call and
+  written to the run log. When they are used up, the run ends as `provider_error`.
+- **Repair evidence** carries the previous `variables` and `rungs`, not only the ST. A compiler
+  diagnostic names the rung it belongs to when the source map covers its line.
+- An answer that was cut off, refused, or that does not hold exactly one complete tool call is
+  unusable. It is never repaired by guessing; the run ends as `provider_error`.
+- The live progress events name the tool as `render_ladder`.
 
 ## Run reads
 
@@ -39,7 +61,7 @@ to remain a member (403 for other members).
 ## Scripted model (development and CI only)
 
 `AIPLC_AI_FAKE` replaces the provider with a deterministic one; production ignores it. It follows
-the chosen plant. A description containing "first attempt fails" makes round 1 return a known-bad
+the chosen plant and answers with that plant's reference ladder (B6). A description containing "first attempt fails" makes round 1 return a known-bad
 program, so the repair loop, its diff and its evidence can be exercised (added in F5). Its calls
 are reserved and charged at the configured prices (0 by default), so a budget stop goes through the
 same guard as a real provider's.

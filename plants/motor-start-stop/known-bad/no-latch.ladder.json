@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "name": "motor_control",
+  "io": [
+    {
+      "tag": "START_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 0,
+      "description": "Start pushbutton (normally open)"
+    },
+    {
+      "tag": "STOP_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 1,
+      "description": "Stop pushbutton (normally open)"
+    },
+    {
+      "tag": "ESTOP",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 2,
+      "description": "Emergency stop, true while pressed"
+    },
+    {
+      "tag": "RUN_FB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 3,
+      "description": "Contactor auxiliary contact (motor running)"
+    },
+    {
+      "tag": "MOTOR",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 0,
+      "class": "actuator",
+      "description": "Motor contactor"
+    },
+    {
+      "tag": "FAULT",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 1,
+      "class": "indicator",
+      "description": "Fault lamp"
+    }
+  ],
+  "variables": [],
+  "rungs": [
+    {
+      "id": "run_motor",
+      "kind": "logic",
+      "comment": "KNOWN BAD: no seal-in contact, so the motor runs only while START is held.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "FAULT"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MOTOR"
+        }
+      ]
+    },
+    {
+      "id": "feedback_time",
+      "kind": "logic",
+      "comment": "A running motor must confirm within 2 s.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "MOTOR"
+          },
+          {
+            "type": "nc",
+            "tag": "RUN_FB"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "FEEDBACK_TMR",
+        "preset_ms": 2000
+      }
+    },
+    {
+      "id": "fault_latch",
+      "kind": "logic",
+      "comment": "The fault latches until the E-stop resets it.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "FEEDBACK_TMR.Q"
+              },
+              {
+                "type": "no",
+                "tag": "FAULT"
+              }
+            ]
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "FAULT"
+        }
+      ]
+    }
+  ]
+}

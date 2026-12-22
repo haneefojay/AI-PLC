@@ -1,0 +1,491 @@
+{
+  "version": 1,
+  "name": "batch_mixer",
+  "io": [
+    {
+      "tag": "START_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 0,
+      "description": "Start pushbutton (normally open)"
+    },
+    {
+      "tag": "STOP_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 1,
+      "description": "Stop pushbutton (normally open)"
+    },
+    {
+      "tag": "ESTOP",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 2,
+      "description": "Emergency stop (normally closed), false while pressed"
+    },
+    {
+      "tag": "TANK_FULL",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 3,
+      "description": "Full level switch"
+    },
+    {
+      "tag": "TANK_EMPTY",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 4,
+      "description": "Empty level switch, true when the tank is empty"
+    },
+    {
+      "tag": "TEMPERATURE",
+      "type": "INT",
+      "direction": "input",
+      "address": 0,
+      "description": "Batch temperature"
+    },
+    {
+      "tag": "FILL_VALVE",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 0,
+      "class": "actuator",
+      "description": "Fill valve"
+    },
+    {
+      "tag": "HEATER",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 1,
+      "class": "actuator",
+      "description": "Heater contactor"
+    },
+    {
+      "tag": "MIXER",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 2,
+      "class": "actuator",
+      "description": "Mixer motor"
+    },
+    {
+      "tag": "DRAIN_VALVE",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 3,
+      "class": "actuator",
+      "description": "Drain valve"
+    },
+    {
+      "tag": "CYCLE_LAMP",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 4,
+      "class": "indicator",
+      "description": "Batch in progress lamp"
+    },
+    {
+      "tag": "BATCH_COUNT",
+      "type": "INT",
+      "direction": "output",
+      "address": 0,
+      "class": "indicator",
+      "description": "Finished batches"
+    },
+    {
+      "tag": "TEMP_HMI",
+      "type": "INT",
+      "direction": "output",
+      "address": 1,
+      "class": "indicator",
+      "description": "Temperature for the panel display"
+    }
+  ],
+  "variables": [
+    {
+      "name": "STEP_FILL",
+      "type": "BOOL",
+      "description": "Step 1: fill"
+    },
+    {
+      "name": "STEP_HEAT",
+      "type": "BOOL",
+      "description": "Step 2: heat"
+    },
+    {
+      "name": "STEP_MIX",
+      "type": "BOOL",
+      "description": "Step 3: mix"
+    },
+    {
+      "name": "STEP_DRAIN",
+      "type": "BOOL",
+      "description": "Step 4: drain"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "start_batch",
+      "kind": "logic",
+      "comment": "START begins a batch when no step is active.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_FILL"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_HEAT"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_MIX"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_DRAIN"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "STEP_FILL"
+        }
+      ]
+    },
+    {
+      "id": "filled",
+      "kind": "logic",
+      "comment": "Full: go from fill to heat.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_FILL"
+          },
+          {
+            "type": "no",
+            "tag": "TANK_FULL"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_FILL"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_HEAT"
+        }
+      ]
+    },
+    {
+      "id": "heated",
+      "kind": "logic",
+      "comment": "60 °C reached: go from heat to mix.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_HEAT"
+          },
+          {
+            "type": "compare",
+            "op": ">=",
+            "left": "TEMPERATURE",
+            "right": 6000
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_HEAT"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_MIX"
+        }
+      ]
+    },
+    {
+      "id": "mix_time",
+      "kind": "logic",
+      "comment": "Mix for 5 s, then go from mix to drain.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_MIX"
+      },
+      "block": {
+        "type": "ton",
+        "name": "MIX_TMR",
+        "preset_ms": 5000
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_MIX"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_DRAIN"
+        }
+      ]
+    },
+    {
+      "id": "count_batches",
+      "kind": "logic",
+      "comment": "Count a batch when it is drained; start again after 9999.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DRAIN"
+          },
+          {
+            "type": "no",
+            "tag": "TANK_EMPTY"
+          }
+        ]
+      },
+      "block": {
+        "type": "ctu",
+        "name": "BATCH_CTR",
+        "preset": 10000,
+        "reset": {
+          "type": "no",
+          "tag": "BATCH_CTR.Q"
+        }
+      }
+    },
+    {
+      "id": "drained",
+      "kind": "logic",
+      "comment": "Empty: the batch is finished.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DRAIN"
+          },
+          {
+            "type": "no",
+            "tag": "TANK_EMPTY"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_DRAIN"
+        }
+      ]
+    },
+    {
+      "id": "stop_batch",
+      "kind": "logic",
+      "comment": "STOP or the E-stop (normally closed) abandons the batch.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_FILL"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_HEAT"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_MIX"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_DRAIN"
+        }
+      ]
+    },
+    {
+      "id": "fill_valve",
+      "kind": "logic",
+      "comment": "Open the fill valve in the fill step until the tank is full.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_FILL"
+          },
+          {
+            "type": "nc",
+            "tag": "TANK_FULL"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "FILL_VALVE"
+        }
+      ]
+    },
+    {
+      "id": "heater",
+      "kind": "logic",
+      "comment": "Heat only while the tank is full.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_HEAT"
+          },
+          {
+            "type": "no",
+            "tag": "TANK_FULL"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "HEATER"
+        }
+      ]
+    },
+    {
+      "id": "mixer",
+      "kind": "logic",
+      "comment": "Run the mixer in the mix step.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_MIX"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MIXER"
+        }
+      ]
+    },
+    {
+      "id": "drain_valve",
+      "kind": "logic",
+      "comment": "Open the drain valve in the drain step until the tank is empty.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DRAIN"
+          },
+          {
+            "type": "nc",
+            "tag": "TANK_EMPTY"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DRAIN_VALVE"
+        }
+      ]
+    },
+    {
+      "id": "cycle_lamp",
+      "kind": "logic",
+      "comment": "The lamp is on during a batch.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_FILL"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_HEAT"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_MIX"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_DRAIN"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "CYCLE_LAMP"
+        }
+      ]
+    },
+    {
+      "id": "show_count",
+      "kind": "logic",
+      "comment": "Finished batches for the panel.",
+      "outputs": [
+        {
+          "type": "move",
+          "value": "BATCH_CTR.CV",
+          "tag": "BATCH_COUNT"
+        }
+      ]
+    },
+    {
+      "id": "show_temperature",
+      "kind": "st",
+      "comment": "Temperature in whole degrees for the panel.",
+      "st": "TEMP_HMI := TEMPERATURE / 100;"
+    }
+  ]
+}

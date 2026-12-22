@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "name": "tank_control",
+  "io": [
+    {
+      "tag": "START_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 0,
+      "description": "Start pushbutton (normally open)"
+    },
+    {
+      "tag": "STOP_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 1,
+      "description": "Stop pushbutton, also resets the alarm"
+    },
+    {
+      "tag": "ESTOP",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 2,
+      "description": "Emergency stop (normally closed), false while pressed"
+    },
+    {
+      "tag": "LS_HIGH",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 3,
+      "description": "High level switch (80 %)"
+    },
+    {
+      "tag": "LS_LOW",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 4,
+      "description": "Low level switch (10 %)"
+    },
+    {
+      "tag": "LEVEL",
+      "type": "INT",
+      "direction": "input",
+      "address": 0,
+      "description": "Level transmitter"
+    },
+    {
+      "tag": "INLET",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 0,
+      "class": "actuator",
+      "description": "Inlet valve solenoid"
+    },
+    {
+      "tag": "DRAIN",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 1,
+      "class": "actuator",
+      "description": "Drain pump contactor"
+    },
+    {
+      "tag": "ALARM",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 2,
+      "class": "indicator",
+      "description": "Alarm lamp"
+    },
+    {
+      "tag": "HMI_LEVEL",
+      "type": "INT",
+      "direction": "output",
+      "address": 0,
+      "class": "indicator",
+      "description": "Level in whole percent for the panel display"
+    }
+  ],
+  "variables": [
+    {
+      "name": "RUNNING",
+      "type": "BOOL",
+      "description": "The fill and drain cycle is running"
+    },
+    {
+      "name": "FILLING",
+      "type": "BOOL",
+      "initial": true,
+      "description": "TRUE while filling, FALSE while draining"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "start_cycle",
+      "kind": "logic",
+      "comment": "START begins the cycle unless the alarm is on.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ALARM"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "RUNNING"
+        }
+      ]
+    },
+    {
+      "id": "stop_cycle",
+      "kind": "logic",
+      "comment": "STOP or the E-stop (normally closed) ends the cycle.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "RUNNING"
+        }
+      ]
+    },
+    {
+      "id": "start_filling",
+      "kind": "logic",
+      "comment": "Fill again once the tank is at the low switch.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "LS_LOW"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "FILLING"
+        }
+      ]
+    },
+    {
+      "id": "stop_filling",
+      "kind": "logic",
+      "comment": "The high switch ends the fill.",
+      "logic": {
+        "type": "no",
+        "tag": "LS_HIGH"
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "FILLING"
+        }
+      ]
+    },
+    {
+      "id": "sensor_check",
+      "kind": "logic",
+      "comment": "The transmitter reads empty while the low switch says the tank is not.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "compare",
+            "op": "<",
+            "left": "LEVEL",
+            "right": 500
+          },
+          {
+            "type": "nc",
+            "tag": "LS_LOW"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "SENSOR_TMR",
+        "preset_ms": 1000
+      }
+    },
+    {
+      "id": "raise_alarm",
+      "kind": "logic",
+      "comment": "KNOWN BAD: no 92 % backstop, so a stuck high switch overfills the tank.",
+      "logic": {
+        "type": "no",
+        "tag": "SENSOR_TMR.Q"
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "clear_alarm",
+      "kind": "logic",
+      "comment": "STOP resets the alarm.",
+      "logic": {
+        "type": "no",
+        "tag": "STOP_PB"
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "alarm_stops",
+      "kind": "logic",
+      "comment": "The alarm ends the cycle.",
+      "logic": {
+        "type": "no",
+        "tag": "ALARM"
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "RUNNING"
+        }
+      ]
+    },
+    {
+      "id": "inlet_valve",
+      "kind": "logic",
+      "comment": "Open the inlet while filling, below the high switch.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "no",
+            "tag": "FILLING"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "INLET"
+        }
+      ]
+    },
+    {
+      "id": "drain_pump",
+      "kind": "logic",
+      "comment": "Pump out while draining, above the low switch.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "nc",
+            "tag": "FILLING"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_LOW"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DRAIN"
+        }
+      ]
+    },
+    {
+      "id": "panel_level",
+      "kind": "st",
+      "comment": "Level in whole percent for the panel.",
+      "st": "HMI_LEVEL := LEVEL / 100;"
+    }
+  ]
+}
