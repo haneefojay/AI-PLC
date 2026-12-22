@@ -37,7 +37,9 @@ BLOCK_KINDS = ["ton", "tof", "tp", "ctu", "ctd"]
 Draw = Callable[[hs.SearchStrategy[Any]], Any]
 
 int16 = hs.integers(-32768, 32767)
-text = hs.text(min_size=1, max_size=200)
+text = hs.text(
+    hs.characters(exclude_categories=["Cs"], exclude_characters="\0"), min_size=1, max_size=200
+)
 
 
 def _logic(bools: list[str], ints: list[str], times: list[str]) -> hs.SearchStrategy[Doc]:
@@ -349,4 +351,17 @@ def test_timers_and_counters_behave_as_the_rules_say(compiler: CompilerService) 
     source = compile_ladder(program).source
     with ThreadPoolExecutor(4) as pool:
         for report in pool.map(compiler.run_tests, [source] * len(tests), tests):
+            assert report.passed, report.output
+
+
+@pytest.mark.integration
+def test_the_power_flow_vectors_hold_on_the_compiler(compiler: CompilerService) -> None:
+    examples = SCHEMA.parent / "examples"
+    cases: list[tuple[str, str]] = []
+    for case in json.loads((examples / "ladder-vectors/power-flow.json").read_text())["cases"]:
+        model = parse_ladder(json.loads((examples / "ladder" / case["ladder"]).read_text()))
+        scans = [scan["inputs"] for scan in case["scans"]]
+        cases.append((compile_ladder(model).source, _scenario(model, scans, case["step_ms"])))
+    with ThreadPoolExecutor(2) as pool:
+        for report in pool.map(compiler.run_tests, *zip(*cases, strict=True)):
             assert report.passed, report.output

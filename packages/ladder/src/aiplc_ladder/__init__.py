@@ -11,7 +11,7 @@ from aiplc_ladder.models import LadderIoPoint, LadderModel, LadderVariable, Rung
 from aiplc_ladder.reserved import RESERVED
 from aiplc_ladder.validator import check_document, parse_ladder, validate
 
-__version__ = "0.2.0"
+__version__ = "0.1.0"
 
 __all__ = [
     "RESERVED",
