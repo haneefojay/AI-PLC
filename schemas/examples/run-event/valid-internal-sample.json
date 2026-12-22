@@ -1,20 +1,11 @@
 {
-    "type": "internal_sample",
-    "seq": 6,
-    "ts": "2026-12-22T15:00:03.100Z",
-    "scenario": "normal",
-    "t_ms": [
-        4,
-        104
-    ],
-    "values": {
-        "FEEDBACK_TMR.Q": [
-            false,
-            false
-        ],
-        "FEEDBACK_TMR.ET": [
-            0,
-            100
-        ]
-    }
+  "type": "internal_sample",
+  "seq": 6,
+  "ts": "2026-12-22T15:00:03.100Z",
+  "scenario": "normal",
+  "t_ms": [4, 104],
+  "values": {
+    "FEEDBACK_TMR.Q": [false, false],
+    "FEEDBACK_TMR.ET": [0, 100]
+  }
 }
