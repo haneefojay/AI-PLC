@@ -67,7 +67,8 @@
         {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "pattern": "^[^\\u0000]*$"
         }
       ]
     },
@@ -127,7 +128,8 @@
     "comment": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 200
+      "maxLength": 200,
+      "pattern": "^[^\\u0000]*$"
     },
     "logicRung": {
       "type": "object",

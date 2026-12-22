@@ -12,6 +12,8 @@ Idempotent: running it again changes nothing that already exists. Refused in pro
   run stream. The run worker (``make worker``) executes them for real: the golden run ends
   ``passed`` and the known-bad run ``failed``. Nothing about a run's outcome is written here.
   So both can wait in the queue together, the demo user's concurrent-run limit is raised to 2.
+- The same plant's golden ladder and the batch mixer example as ladder programs, without a run, in
+  a "Ladder examples" project.
 
 Accounts, organisations and projects go straight to the database (no rate limits, no emails),
 through the same models and password hasher the API uses. Programs and runs go through the runs
@@ -21,11 +23,13 @@ module's services, like the API.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import secrets
 import sys
 import uuid
 from collections.abc import Sequence
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,7 +48,9 @@ from aiplc_core.modules.organizations.models import Invitation
 from aiplc_core.modules.projects.models import Project
 from aiplc_core.modules.runs import Outbox
 from aiplc_core.modules.usage import LimitScope, UsageKey
+from aiplc_ladder import parse_ladder
 
+ROOT = Path(__file__).resolve().parents[4]
 DEMO_EMAIL = "demo@zoralogic.example"
 DEMO_NAME = "Demo Engineer"
 TEAMMATE_EMAIL = "teammate@zoralogic.example"
@@ -68,6 +74,14 @@ MOTOR_PROGRAMS: list[tuple[str, str]] = [
     ("known-bad/no-latch.st", "Known-bad: no latch"),
 ]
 
+LADDER_PROJECT = "Ladder examples"
+# (file from the repository root, version label).
+LADDER_PROGRAMS: list[tuple[str, str]] = [
+    ("plants/motor-start-stop/golden.ladder.json", "Motor start/stop"),
+    ("plants/tank-fill-drain/golden.ladder.json", "Tank fill and drain"),
+    ("schemas/examples/ladder/valid-batch-mixer.json", "Batch mixer: a sequence of steps"),
+]
+
 
 def _password() -> tuple[str, bool]:
     supplied = os.environ.get("AIPLC_SEED_PASSWORD", "").strip()
@@ -77,6 +91,16 @@ def _password() -> tuple[str, bool]:
             raise SystemExit(f"AIPLC_SEED_PASSWORD is not accepted: {problem.message}")
         return supplied, False
     return secrets.token_urlsafe(12), True
+
+
+async def _personal_organization(db: AsyncSession, user: User | None) -> Organization | None:
+    if user is None:
+        return None
+    return await db.scalar(
+        select(Organization)
+        .join(Membership, Membership.organization_id == Organization.id)
+        .where(Membership.user_id == user.id, Organization.personal.is_(True))
+    )
 
 
 async def _ensure_projects(
@@ -199,6 +223,46 @@ async def seed(settings: Settings) -> list[str]:
     return lines
 
 
+async def seed_ladders(settings: Settings) -> list[str]:
+    """Ladder programs for the ladder view, saved through the runs module like the API does."""
+    kernel = build_kernel(settings)
+    register_jobs(kernel.queue, kernel.run_queue, settings=settings)
+    modules = build_modules(kernel)
+    await kernel.startup()
+    try:
+        async with kernel.session_factory() as db:
+            user = await db.scalar(
+                select(User).where(User.email_normalized == normalize_email(DEMO_EMAIL))
+            )
+            personal = await _personal_organization(db, user)
+            if user is None or personal is None:
+                return ["The demo user has no personal organisation; no ladder programs saved."]
+            exists = await db.scalar(
+                select(Project.id).where(
+                    Project.organization_id == personal.id, Project.name == LADDER_PROJECT
+                )
+            )
+            if exists is not None:
+                return [f"Project {LADDER_PROJECT!r} already exists; left unchanged."]
+            project = Project(
+                organization_id=personal.id,
+                name=LADDER_PROJECT,
+                description="Reference programs written in ladder.",
+                created_by_user_id=user.id,
+            )
+            db.add(project)
+            await db.flush()
+            for file, label in LADDER_PROGRAMS:
+                ladder = parse_ladder(json.loads((ROOT / file).read_text(encoding="utf-8")))
+                await modules.runs.programs.save(
+                    db, personal.id, project.id, ladder=ladder, label=label, created_by=user.id
+                )
+            await db.commit()
+    finally:
+        await kernel.shutdown()
+    return [f"Project {LADDER_PROJECT!r}: {len(LADDER_PROGRAMS)} ladder programs."]
+
+
 async def seed_runs(settings: Settings) -> list[str]:
     """The demo verification runs, queued through the runs module (see the module docstring)."""
     kernel = build_kernel(settings)
@@ -210,15 +274,7 @@ async def seed_runs(settings: Settings) -> list[str]:
             user = await db.scalar(
                 select(User).where(User.email_normalized == normalize_email(DEMO_EMAIL))
             )
-            personal = (
-                await db.scalar(
-                    select(Organization)
-                    .join(Membership, Membership.organization_id == Organization.id)
-                    .where(Membership.user_id == user.id, Organization.personal.is_(True))
-                )
-                if user is not None
-                else None
-            )
+            personal = await _personal_organization(db, user)
             if user is None or personal is None:
                 return ["The demo user has no personal organisation; no demo runs queued."]
             exists = await db.scalar(
@@ -281,6 +337,7 @@ async def seed_runs(settings: Settings) -> list[str]:
 def main() -> None:
     settings = get_settings()
     lines = asyncio.run(seed(settings))
+    lines += asyncio.run(seed_ladders(settings))
     lines += asyncio.run(seed_runs(settings))
     for line in lines:
         sys.stdout.write(line + "\n")

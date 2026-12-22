@@ -1,17 +1,23 @@
-"""Program versions (docs/specs/runs.md section 1): immutable snapshots of Structured Text."""
+"""Program versions (docs/specs/runs.md section 1): immutable snapshots of a program.
+
+A version always holds Structured Text. A ladder version also holds the model it was compiled from.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import uuid
+from dataclasses import asdict
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.errors import ConflictError, NotFoundError, PayloadTooLargeError
 from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
+from aiplc_core.modules.ladder import compile_model
 from aiplc_core.modules.projects import ProjectService
-from aiplc_core.modules.runs.models import ProgramOrigin, ProgramVersion
+from aiplc_core.modules.runs.models import ProgramOrigin, ProgramVersion, SourceKind
+from aiplc_ladder import LadderModel
 
 NOT_FOUND = "Program not found."
 MAX_SOURCE_BYTES = 64 * 1024
@@ -32,12 +38,26 @@ class ProgramService:
         organization_id: uuid.UUID,
         project_id: uuid.UUID,
         *,
-        source: str,
+        source: str | None = None,
+        ladder: LadderModel | None = None,
         label: str | None,
         created_by: uuid.UUID,
         origin: ProgramOrigin = ProgramOrigin.MANUAL,
     ) -> tuple[ProgramVersion, bool]:
-        """Save a new version; returns it and whether it was created (False: same as latest)."""
+        """Save ``source`` or ``ladder`` as a new version.
+
+        Returns the version and whether it was created (False: same as the latest). A ladder is
+        compiled here, so its ST can never disagree with it.
+        """
+        if (source is None) == (ladder is None):
+            raise ValueError("Save either a source or a ladder")
+        document = source_map = None
+        if ladder is not None:
+            compiled = compile_model(ladder)
+            source = compiled.source
+            document = ladder.model_dump(mode="json")
+            source_map = [asdict(lines) for lines in compiled.source_map]
+        assert source is not None  # noqa: S101 - one of the two was given
         size = len(source.encode("utf-8"))
         if size > MAX_SOURCE_BYTES:
             raise PayloadTooLargeError("The program is larger than 64 KiB.")
@@ -55,7 +75,13 @@ class ProgramService:
             .order_by(ProgramVersion.version.desc())
             .limit(1)
         )
-        if origin is ProgramOrigin.MANUAL and latest is not None and latest.sha256 == sha:
+        # A double-clicked Save. The ST of a ladder program saved unchanged is still that program.
+        unchanged = (
+            latest is not None
+            and latest.sha256 == sha
+            and (document is None or latest.ladder_model == document)
+        )
+        if origin is ProgramOrigin.MANUAL and latest is not None and unchanged:
             return latest, False
         version = ProgramVersion(
             organization_id=organization_id,
@@ -66,6 +92,9 @@ class ProgramService:
             sha256=sha,
             size_bytes=size,
             source=source,
+            source_kind=(SourceKind.ST if document is None else SourceKind.LADDER).value,
+            ladder_model=document,
+            ladder_source_map=source_map,
             created_by_user_id=created_by,
         )
         db.add(version)

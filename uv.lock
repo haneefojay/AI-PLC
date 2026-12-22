@@ -248,6 +248,7 @@ version = "0.1.0"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "aiplc-agent" },
+    { name = "aiplc-ladder" },
     { name = "aiplc-plc" },
     { name = "aiplc-simulator" },
     { name = "alembic" },
@@ -270,6 +271,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "aiplc-agent", editable = "packages/agent" },
+    { name = "aiplc-ladder", editable = "packages/ladder" },
     { name = "aiplc-plc", editable = "packages/plc" },
     { name = "aiplc-simulator", editable = "packages/simulator" },
     { name = "alembic", specifier = ">=1.20.1,<2" },

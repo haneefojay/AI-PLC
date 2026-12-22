@@ -8,9 +8,11 @@ without being classified here, so new endpoints cannot silently skip these check
 
 from __future__ import annotations
 
+import json
 import statistics
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -411,6 +413,13 @@ def test_another_organisations_resources_answer_404_on_every_route(harness: Harn
         response = bob.request(method, url, json=body)
         assert response.status_code == 404, f"{method} {path} answered {response.status_code}"
         assert response.json()["error"]["code"] == "not_found"
+
+    # A ladder program is refused the same way as an ST program.
+    example = Path(__file__).parents[3] / "schemas/examples/ladder/valid-batch-mixer.json"
+    ladder: Any = json.loads(example.read_text())
+    body = {"source_kind": "ladder", "ladder": ladder}
+    response = bob.post(f"/v1/projects/{ids['project_id']}/programs", json=body)
+    assert response.status_code == 404
 
     # Nothing changed.
     ada = ids["ada"]

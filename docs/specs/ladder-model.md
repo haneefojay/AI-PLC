@@ -163,7 +163,7 @@ The compiler is a pure function of the model: the same model always gives the sa
 compiles a model that has problems.
 
 - One ST statement group per rung, in order, under the comment `(* <rung id>: <comment> *)`.
-- Comments and descriptions are escaped: white space and control characters become one space, and a
+- Comments and descriptions (1 to 200 characters, no NUL) are escaped: white space and control characters become one space, and a
   comment delimiter inside the text is split (`(*` becomes `( *`). They cannot end the comment.
 - ST blocks are written from the parsed expression, not copied, so what was checked is what is emitted.
 - The program is bound to a 20 ms task in `CONFIGURATION Config0`, as the runtime needs.
@@ -190,8 +190,12 @@ Every endpoint needs a session. Errors use the envelope of the
 | `GET /v1/programs/{program_id}/ladder` | none | `200 {"program_id", "source_kind", "ladder", "source", "source_map"}` | 401, 404 |
 | `POST /v1/projects/{project_id}/programs` | `source_kind: "ladder"`, `ladder`, optional `label` | `201 ProgramVersion` ([`runs.v1`](runs.md) §1) | as in `runs.v1`, 422 with the problems |
 
+- Each problem in `details` has the usual `location`, `message` and `type` (the problem's `code`), and also
+  its `rung` and `path`.
+- A ladder over 256 KiB or nested more than 40 levels answers `413`.
 - `validate` and `compile` store nothing. They share a limit of 120 requests a minute per user.
 - `compile` is a preview. It does not run the STruC++ compiler (`toolchain.v1` does).
+- `io` takes points of `io-spec.v1` or `plants.v1` as they are; other fields are ignored.
 - `io` is sent by the client because the ladder module knows nothing about projects or specifications.
   The agent's programs always carry the I/O map of the confirmed specification: the server adds it.
 - For an ST program, `ladder` and `source_map` are null and `source` holds the whole text. The view

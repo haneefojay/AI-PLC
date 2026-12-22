@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     compile_test_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     compile_rate_limit: int = Field(default=30, ge=1)
     compile_rate_window_seconds: int = Field(default=60, ge=1)
+    # Validating and compiling ladder models (B6; docs/specs/ladder-model.md section 5).
+    ladder_rate_limit: int = Field(default=120, ge=1)
+    ladder_rate_window_seconds: int = Field(default=60, ge=1)
     docker_binary: str = "docker"
 
     plc_runtime_url: str = "https://localhost:8443"
