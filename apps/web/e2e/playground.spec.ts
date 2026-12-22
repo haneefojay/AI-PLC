@@ -285,4 +285,23 @@ test.describe("playground", () => {
     await page.keyboard.press("?");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   });
+
+  test("the editor still works after leaving the page and coming back", async ({ page }) => {
+    const crashes: string[] = [];
+    page.on("pageerror", (error) => crashes.push(error.message));
+    await mockApi(page, [clean]);
+    await page.route("**/api/v1/projects?*", (route) =>
+      route.fulfill({ json: { items: [], next_cursor: null } }),
+    );
+    await seedScratch(page, clean.source);
+    await openPlayground(page);
+    await page.getByRole("link", { name: "Projects" }).first().click();
+    await expect(page).toHaveURL(/\/projects/);
+    await page.getByRole("link", { name: "Playground" }).first().click();
+    await expect(page.locator(".monaco-editor .view-lines").first()).toBeVisible();
+    await page.locator(".monaco-editor .view-lines").first().click();
+    await page.keyboard.type("(* back *)");
+    await expect(page.locator(".monaco-editor").first()).toContainText("(* back *)");
+    expect(crashes.filter((m) => /dispos|undefined/.test(m))).toEqual([]);
+  });
 });

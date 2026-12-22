@@ -1578,6 +1578,40 @@ left; an email is delivered while a run executes (both workers as processes).
   toolchain error mapping when `runs` drives the engines (runs maps engine failures to run
   failure categories, never to API errors, so nothing reaches the API unmapped).
 
+## Post-completion gap closure (2026-12-18, from F4)
+
+Done on `feature/f4-run-workspace` because F4's result needs it (AGENTS.md Part 4); spec first,
+then code, tests on both sides. Recorded also in F4's Implementation notes.
+
+- **Program drafts (`runs.v1` §1a, decided with Haneef at the start of F4).** One draft per user
+  and project, private to its user, never run, approved or exported. `GET`, `PUT` (with
+  `revision`; a stale revision is `409 conflict` with the stored draft in `details`) and `DELETE`
+  on `/v1/projects/{project_id}/program-draft`; the check and the write are one statement
+  (`UPDATE … WHERE revision = :seen`, or `INSERT … ON CONFLICT DO NOTHING` for the first save).
+  64 KiB like versions, an empty source allowed, the base version checked to be the project's,
+  archived projects read-only, 120 writes per user per minute. Table `program_drafts` (migration
+  `0003`, reversible) with cascades from organisation, project and user. A new organisations hook,
+  `MembershipEndedHook` (`organizations/hooks.py`, ADR-0017 rule 7), is called inside the
+  transaction that removes a member, and the composition root wires it to
+  `runs.delete_member_drafts`. Import-linter: 13 contracts kept. `413` gained an OpenAPI
+  description in the kernel. ADR-0018: drafts are program content; staff never read them.
+- **Live signal header (`run-events.v1` §4).** `scenario_started.signals[]` now carries `source`,
+  `iec_location`, `unit`, `faulted` and `actual_signal`. The run worker builds them with
+  `aiplc_simulator.engine.signal_header`, the engine that writes the stored trace, and ends the run
+  `error` / `trace_invalid` if the driver's announced list differs. The sandbox protocol and image
+  are unchanged.
+- **`POST /v1/runs` documents its `202` body** as `RunOut` (`response_model`); it was untyped in
+  OpenAPI because the route returns `Any` for idempotent replays. No behaviour change.
+- **Contracts.** OpenAPI and `@aiplc/ts-contracts` regenerated; the generator now also writes
+  `src/run-events.d.ts` from `schemas/run-event.schema.json` (`json-schema-to-typescript`, pinned)
+  under the same drift check.
+- **Tests.** `test_drafts_api.py` (revisions, the stale copy, two concurrent writes with exactly one
+  winner, limits, archived, privacy between members and organisations, removal on leave and on
+  removal, rate limit); `test_signal_header.py` (the header equals all 8 committed reference traces);
+  `test_events_ws.py` (the live header equals each stored trace's header; every frame validates
+  against the schema); `test_lifecycle.py` (a renamed signal ends `trace_invalid`). New schema
+  examples for `scenario_started`.
+
 ## Exit criteria
 
 - F4 runs real verifications from the browser.

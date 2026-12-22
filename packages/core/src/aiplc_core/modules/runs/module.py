@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from aiplc_core.kernel.app import Kernel
 from aiplc_core.modules.plants import PlantsModule
 from aiplc_core.modules.projects import ProjectsModule
+from aiplc_core.modules.runs.drafts import DraftService
 from aiplc_core.modules.runs.programs import ProgramService
 from aiplc_core.modules.runs.report import ReportService
 from aiplc_core.modules.runs.service import RunService
@@ -17,6 +18,7 @@ from aiplc_core.modules.usage import UsageModule
 @dataclass(frozen=True)
 class RunsModule:
     programs: ProgramService
+    drafts: DraftService
     runs: RunService
     reports: ReportService
     traces: TraceStore
@@ -28,6 +30,7 @@ def build(
     programs = ProgramService(projects.projects)
     return RunsModule(
         programs=programs,
+        drafts=DraftService(projects.projects),
         runs=RunService(
             programs=programs,
             projects=projects.projects,

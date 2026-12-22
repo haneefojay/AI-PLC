@@ -189,7 +189,8 @@ semantic colours plus `neutral` and `outline`.
 ### Shell (`src/components/shell/`)
 
 Header (product mark, breadcrumb slot, API status, theme toggle), nav rail, and
-`WorkspaceLayout`: resizable left / centre / right panes over a collapsible bottom pane (run log).
+`WorkspaceLayout`: resizable left / centre / right panes, the centre split into the program over a
+collapsible evidence dock (F4, design spec §3 and §13).
 
 **The workspace has one fixed shape; stages change focus, not layout.** Spec on the left, program in
 the centre with the evidence dock below it, agent on the right, stage bar on top, status bar at the
@@ -205,6 +206,9 @@ bottom. Pane sizes, states and shortcuts: `docs/design/spec.md` §3–§8.
 | `EvidenceDock` | Assertions, trace and plant, problems and run log, following the shared selection               |
 | `AgentLog`     | The agent's run as structured blocks (questions, spec, rounds, explanations, open points), no bubbles |
 | `StatusBar`    | Connection, run or compile state, selection, cursor, compiler and runtime versions              |
+| `RunBar`, `StageTimeline` | F4's top bar: plant, the run's stages (queued to result) with detail, elapsed time, Run or Stop run at the right end |
+| `VerificationReport` | The stored report as plain, semantic text: outcome, level, draft label, scenarios and assertions with failure windows, provenance; route-independent (reused by F7) |
+| `RunsPane`     | The current run and the run history (F4); the Agent pane takes its place in F5                  |
 
 `StEditor` and `ProblemsList` (`src/components/editor/`) and `StatusBar`
 (`src/components/shell/status-bar.tsx`, placed through `AppShell`'s `statusBar` slot) were built in

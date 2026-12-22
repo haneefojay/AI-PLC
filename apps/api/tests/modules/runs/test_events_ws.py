@@ -3,14 +3,16 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 from starlette.websockets import WebSocketDisconnect
 
 from ...conftest import ORIGIN
-from .conftest import BAD, GOOD, Runs
+from .conftest import BAD, GOOD, REPO, Runs
 
 
 def connect(client: TestClient, path: str, *, origin: str | None = ORIGIN) -> Any:
@@ -114,7 +116,18 @@ def test_the_live_view_ends_equal_to_the_stored_report(runs_harness: Runs) -> No
     )
     started = [f for f in frames if f["type"] == "scenario_started"]
     assert [s["scenario"] for s in started] == ["short", "again"]
-    assert started[0]["signals"][0]["name"] and started[0]["step_ms"] == 50
+    assert started[0]["step_ms"] == 50
+    # The live header equals the stored trace's header (run-events.md section 4, F4).
+    for frame in started:
+        trace = ada.get(f"/v1/runs/{run['id']}/trace?scenario={frame['scenario']}").json()
+        stored = [{k: v for k, v in s.items() if k != "values"} for s in trace["signals"]]
+        assert frame["signals"] == stored
+    validator = Draft202012Validator(
+        json.loads((REPO / "schemas" / "run-event.schema.json").read_text(encoding="utf-8"))
+    )
+    for frame in frames:
+        errors = list(validator.iter_errors(frame))  # pyright: ignore[reportUnknownMemberType]
+        assert not errors, [e.message for e in errors]
 
 
 @pytest.mark.parametrize("after", [0, 2])

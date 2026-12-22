@@ -1,6 +1,6 @@
 # `runs.v1`: program versions, verification runs and reports
 
-- **Version:** 1 · **Status:** Accepted (2026-12-18) · **Phase:** B4 · **Consumed by:** web (F4),
+- **Version:** 1 · **Status:** Accepted (2026-12-18; §1a program drafts added in F4) · **Phase:** B4 · **Consumed by:** web (F4),
   agent (B5, through `RunService`)
 - **Related:** [`run-events.v1`](run-events.md) (live progress) · [`trace.v1`](trace-format.md) ·
   [`plants.v1`](plants.md) · [`safety-rules.md`](safety-rules.md) · [`projects.v1`](projects.md) ·
@@ -35,6 +35,47 @@ cancel runs ([`organizations.v1`](organizations.md) §2, `work_on_projects`).
 updates. The source is stored exactly as sent (no trimming, no newline changes) so its hash is
 the hash the report shows. Saving the same source as the project's latest version returns that
 version instead of creating a duplicate (a double-clicked Save).
+
+## 1a. Program drafts (added in F4, 2026-12-18)
+
+A **draft** is the program an engineer is still editing in a project's workspace: one per user per
+project, kept on the server so it survives a closed tab, another device or a crash. It is **not**
+a program version. A draft is never compiled by a run, verified, approved, deployed or exported;
+only a saved version is. Pressing Run in the web app saves the draft as a version first (§1), and
+the run verifies that version.
+
+| Method and path | Body or query | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /v1/projects/{project_id}/program-draft` | none | `200 {"draft": ProgramDraft \| null}` | 404 |
+| `PUT /v1/projects/{project_id}/program-draft` | `source` (0 bytes to 64 KiB of UTF-8), `base_program_id` (a version of this project, or null), `revision` (the revision the client last saw; `0` when it has none) | `200 ProgramDraft` | 404, `409 conflict` (stale revision, or archived project), `413 payload_too_large`, 422, `429 rate_limited` |
+| `DELETE /v1/projects/{project_id}/program-draft` | `?revision=` (required) | `204` (also when there is no draft) | 404, `409 conflict` (stale revision, or archived project), 422 |
+
+`ProgramDraft`: `project_id`, `source`, `sha256` (as for versions), `size_bytes`,
+`base_program_id` (the version the draft started from, or null), `revision` (1, 2, 3 …),
+`updated_at`.
+
+**Rules.**
+
+- **Private to its user.** The draft is the caller's own: the routes take no user id, and no
+  endpoint returns another member's draft. Tenancy is the project's: a project of another
+  organisation, or of an organisation that is not active, answers `404 not_found`.
+- **Revisions, never a silent overwrite.** A `PUT` or `DELETE` succeeds only when `revision`
+  equals the stored draft's revision (or is `0` when there is none), and a successful `PUT` stores
+  `revision + 1`. Otherwise it answers `409 conflict` with the stored draft in `details`
+  (`[{"current": ProgramDraft}]`; `[{"current": null}]` when the draft was discarded), so the client
+  can show both copies and let the engineer choose. The check and the write are one statement, so
+  two tabs or devices cannot both win.
+- **Same limits as versions.** 64 KiB of UTF-8; the source is stored exactly as sent. An empty
+  source is allowed (a cleared editor). `base_program_id` that is not a version of this project is
+  `422 validation_error`. An archived project's draft can be read but not changed (`409`).
+- **Rate.** At most 120 writes (`PUT` and `DELETE`) per user per minute, enough for saving about
+  one second after typing stops; over it, `429 rate_limited` with `Retry-After`.
+- **Deletion.** A draft is deleted with its project and with its user's account (database
+  cascades), and when its user stops being a member of the project's organisation (they left or
+  were removed). No audit event is written per draft write: drafts are work in progress.
+- **Platform staff never read drafts.** A draft is program content
+  ([ADR-0018](../adr/0018-platform-administration.md) "metadata, never content"); no admin route
+  returns or counts its source.
 
 ## 2. Runs
 

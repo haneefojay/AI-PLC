@@ -1,5 +1,6 @@
-// Public surface of the generated API contract. Import types from here, not from openapi.d.ts.
+// Public surface of the generated API contracts. Import types from here, not from openapi.d.ts.
 import type { components, operations, paths } from "./openapi";
+import type { RunEventRunEventsV1 } from "./run-events";
 
 export type { components, operations, paths };
 
@@ -74,3 +75,28 @@ export type InvitationPage = Schemas["InvitationPage"];
 export type Project = Schemas["ProjectOut"];
 export type ProjectPage = Schemas["ProjectPage"];
 export type ProjectStatus = Schemas["ProjectStatus"];
+
+/** `runs.v1` (docs/specs/runs.md): program versions and drafts, runs, reports and usage. */
+export type ProgramVersion = Schemas["ProgramVersionOut"];
+export type ProgramVersionSummary = Schemas["ProgramVersionSummary"];
+export type ProgramPage = Schemas["ProgramPage"];
+export type ProgramDraft = Schemas["ProgramDraftOut"];
+export type ProgramDraftEnvelope = Schemas["ProgramDraftEnvelope"];
+export type ProgramDraftPut = Schemas["ProgramDraftPut"];
+export type Run = Schemas["RunOut"];
+export type RunPage = Schemas["RunPage"];
+export type RunStatus = Schemas["RunStatus"];
+export type FailureCategory = Schemas["FailureCategory"];
+export type RunCreate = Schemas["RunCreate"];
+export type RunReport = Schemas["RunReport"];
+export type ReportScenario = Schemas["ReportScenario"];
+export type ReportAssertion = Schemas["ReportAssertion"];
+export type ReportFailure = Schemas["ReportFailure"];
+export type ReportSummary = Schemas["ReportSummary"];
+export type RunUsage = Schemas["RunsUsage"];
+export type Usage = Schemas["UsageOut"];
+
+/** `run-events.v1` (docs/specs/run-events.md), generated from schemas/run-event.schema.json. */
+export type RunEvent = RunEventRunEventsV1;
+export type RunEventType = RunEvent["type"];
+export type RunEventOf<T extends RunEventType> = Extract<RunEvent, { type: T }>;

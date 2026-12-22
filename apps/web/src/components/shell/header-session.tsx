@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { CreateOrganizationDialog } from "@/components/account/create-organization-dialog";
 import { initials, ROLE_LABELS } from "@/components/account/role";
 import { hasPlaygroundDraft } from "@/components/playground/playground-store";
+import { hasUnsyncedLocalCopies } from "@/lib/drafts/local-drafts";
 import { useMe, useSignOut } from "@/components/session/session";
 import {
   AlertDialog,
@@ -97,9 +98,11 @@ function OrganizationSwitcher() {
             aria-label={`Organisation: ${active?.organization.name ?? "none"}. Switch organisation`}
           >
             <BuildingIcon aria-hidden="true" className="text-fg-muted" />
-            <span className="truncate">{active?.organization.name ?? "No organisation"}</span>
+            <span className="truncate max-md:sr-only">
+              {active?.organization.name ?? "No organisation"}
+            </span>
             {active ? (
-              <Badge variant="outline" className="font-normal">
+              <Badge variant="outline" className="font-normal max-md:hidden">
                 {active.organization.personal ? "Personal" : ROLE_LABELS[active.role]}
               </Badge>
             ) : null}
@@ -153,12 +156,14 @@ function OrganizationSwitcher() {
 function AccountMenu() {
   const me = useMe().data;
   const signOut = useSignOut();
-  const [confirming, setConfirming] = useState(false);
+  /** What would be lost: null when nothing exists only in this browser (auth.md §12.2). */
+  const [confirming, setConfirming] = useState<"playground" | "local" | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   if (!me) return null;
-  const start = () => {
-    if (hasPlaygroundDraft()) {
-      setConfirming(true);
+  const start = async () => {
+    const drafts = await hasUnsyncedLocalCopies();
+    if (drafts || hasPlaygroundDraft()) {
+      setConfirming(drafts ? "local" : "playground");
       return;
     }
     setSigningOut(true);
@@ -194,20 +199,40 @@ function AccountMenu() {
               Settings
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={signingOut} onSelect={start}>
+          <DropdownMenuItem disabled={signingOut} onSelect={() => void start()}>
             <LogOutIcon aria-hidden="true" />
             {signingOut ? "Signing out" : "Sign out"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+      <AlertDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Sign out and discard the playground draft?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your playground file is kept only in this browser and is removed when you sign out.
-              Copy it from the playground first if you need it.
-            </AlertDialogDescription>
+            {confirming === "local" ? (
+              <>
+                <AlertDialogTitle>
+                  Sign out and discard changes that are only in this browser?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  Some program changes were not saved to your draft or as a version (Autosave off,
+                  or offline). They are removed when you sign out. Open the project and save them
+                  first if you need them.
+                </AlertDialogDescription>
+              </>
+            ) : (
+              <>
+                <AlertDialogTitle>Sign out and discard the playground draft?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Your playground file is kept only in this browser and is removed when you sign
+                  out. Copy it from the playground first if you need it.
+                </AlertDialogDescription>
+              </>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

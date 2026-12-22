@@ -16,6 +16,7 @@ from aiplc_core.modules.runs import FailureCategory, RunStatus
 from aiplc_core.modules.runs.events import Outbox
 from aiplc_simulator.driver.protocol import (
     MAX_OUTBOUND_LINE,
+    ScenarioStarted,
     TraceChunk,
     TraceEnd,
     dump_line,
@@ -176,6 +177,39 @@ def test_a_trace_whose_verdict_disagrees_with_the_worker_is_an_error(runs_harnes
     report = ada.get(f"/v1/runs/{run['id']}/report").json()
     assert all(s["outcome"] == "not_run" for s in report["scenarios"])
     assert lying.started[0].torn_down
+
+
+class RenamingSandbox(InProcessSandbox):
+    """Announces a signal list that differs from the plant's (a renamed tag)."""
+
+    async def read_line(self) -> bytes:
+        line = await super().read_line()
+        if not line:
+            return line
+        message = parse_outbound(line)
+        if isinstance(message, ScenarioStarted):
+            renamed = [message.signals[0].model_copy(update={"name": "RENAMED"})]
+            forged = message.model_copy(update={"signals": renamed + message.signals[1:]})
+            return dump_line(forged, limit=MAX_OUTBOUND_LINE)
+        return line
+
+
+class RenamingSandboxes(InProcessSandboxes):
+    async def start(self, run_id: uuid.UUID, *, attempt: int, worker_id: str) -> InProcessSandbox:
+        sandbox = RenamingSandbox(LatchRuntime)
+        self.started.append(sandbox)
+        return sandbox
+
+
+def test_a_signal_list_that_does_not_match_the_plant_is_an_error(runs_harness: Runs) -> None:
+    ada = runs_harness.harness.user("ada@example.com")
+    run = runs_harness.new_run(ada)
+    renaming = RenamingSandboxes()
+    runs_harness.executor._sandboxes = renaming  # pyright: ignore[reportPrivateUsage]
+    runs_harness.execute(run["id"])
+    done = ada.get(f"/v1/runs/{run['id']}").json()
+    assert done["status"] == "error" and done["failure_category"] == "trace_invalid"
+    assert renaming.started[0].torn_down
 
 
 def test_a_corrupted_stored_trace_is_never_served(runs_harness: Runs) -> None:

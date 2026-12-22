@@ -37,6 +37,8 @@ export interface ConnectionIndicatorProps {
   label?: string;
   /** Extra detail for the tooltip and screen readers, e.g. "API 0.1.0". */
   detail?: string;
+  /** Icon only on phones; the words stay for screen readers and in the tooltip. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -49,6 +51,7 @@ export function ConnectionIndicator({
   subject,
   label,
   detail,
+  compact = false,
   className,
 }: ConnectionIndicatorProps) {
   const state = STATES[status];
@@ -77,7 +80,7 @@ export function ConnectionIndicator({
           state.spin && "animate-spin",
         )}
       />
-      {text}
+      <span className={cn(compact && "max-md:sr-only")}>{text}</span>
       {detail ? <span className="sr-only">, {detail}</span> : null}
     </span>
   );

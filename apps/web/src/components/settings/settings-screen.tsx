@@ -6,9 +6,10 @@ import { useMe } from "@/components/session/session";
 import { AccountSection } from "./account-section";
 import { SecuritySection } from "./security-section";
 import { SessionsSection } from "./sessions-section";
-import { SettingsLayout, SettingsSection } from "./settings-layout";
+import { SettingsLayout } from "./settings-layout";
+import { UsageSection } from "./usage-section";
 
-/** `/settings` (design spec §12.8): account, security, sessions and a usage placeholder. */
+/** `/settings` (design spec §12.8): account, security, sessions, usage and the Autosave setting. */
 export function SettingsScreen() {
   const me = useMe();
   return (
@@ -18,11 +19,7 @@ export function SettingsScreen() {
           <AccountSection />
           <SecuritySection />
           <SessionsSection />
-          <SettingsSection id="usage" title="Usage">
-            <p className="text-body-md text-fg-muted">
-              Usage and limits arrive with verification runs and the agent.
-            </p>
-          </SettingsSection>
+          <UsageSection />
         </>
       ) : (
         <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading settings">

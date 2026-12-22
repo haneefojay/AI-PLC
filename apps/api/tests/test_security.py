@@ -365,6 +365,16 @@ TENANT_BODIES: dict[tuple[str, str], dict[str, Any] | None] = {
     ("POST", "/v1/projects/{project_id}/programs"): {"source": "PROGRAM Main\nEND_PROGRAM\n"},
     ("GET", "/v1/projects/{project_id}/programs"): None,
     ("GET", "/v1/projects/{project_id}/runs"): None,
+    ("GET", "/v1/projects/{project_id}/program-draft"): None,
+    ("PUT", "/v1/projects/{project_id}/program-draft"): {
+        "source": "PROGRAM Main\nEND_PROGRAM\n",
+        "revision": 0,
+    },
+    ("DELETE", "/v1/projects/{project_id}/program-draft"): None,
+}
+# Required query parameters, for the same reason.
+TENANT_QUERIES: dict[tuple[str, str], str] = {
+    ("DELETE", "/v1/projects/{project_id}/program-draft"): "?revision=1",
 }
 
 
@@ -387,7 +397,7 @@ def test_another_organisations_resources_answer_404_on_every_route(harness: Harn
             user_id=ids["user_id"],
             invitation_id=ids["invitation_id"],
             project_id=ids["project_id"],
-        )
+        ) + TENANT_QUERIES.get((method, path), "")
         response = bob.request(method, url, json=body)
         assert response.status_code == 404, f"{method} {path} answered {response.status_code}"
         assert response.json()["error"]["code"] == "not_found"

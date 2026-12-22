@@ -20,6 +20,7 @@ from aiplc_core.modules.audit import record
 from aiplc_core.modules.identity import User, clear_active_organization, get_user, users_by_ids
 from aiplc_core.modules.organizations.audit import AuditType
 from aiplc_core.modules.organizations.authz import Action, membership_for, require
+from aiplc_core.modules.organizations.hooks import MembershipEndedHook, no_membership_ended_hook
 from aiplc_core.modules.organizations.models import Membership, Organization, Role
 
 MEMBER_NOT_FOUND = "Member not found."
@@ -43,6 +44,9 @@ async def _owner_count(db: AsyncSession, organization_id: uuid.UUID) -> int:
 
 
 class MembershipService:
+    def __init__(self, on_membership_ended: MembershipEndedHook = no_membership_ended_hook) -> None:
+        self._on_membership_ended = on_membership_ended
+
     async def list_members(
         self,
         db: AsyncSession,
@@ -138,6 +142,8 @@ class MembershipService:
         await db.execute(delete(Membership).where(Membership.id == target.id))
         # Sessions working in this organisation fall back to the user's default next request.
         await clear_active_organization(db, target_user_id, organization_id)
+        # Per-member data of the modules above (program drafts, runs.md section 1a).
+        await self._on_membership_ended(db, user_id=target_user_id, organization_id=organization_id)
         record(
             db,
             AuditType.MEMBER_LEFT if leaving else AuditType.MEMBER_REMOVED,

@@ -14,6 +14,7 @@ from aiplc_core.modules.organizations.deps import (
     OrgContext,
 )
 from aiplc_core.modules.organizations.emails import EmailTemplate
+from aiplc_core.modules.organizations.hooks import MembershipEndedHook
 from aiplc_core.modules.organizations.me import router as me_router
 from aiplc_core.modules.organizations.models import Membership, Organization, Role
 from aiplc_core.modules.organizations.module import OrganizationsModule, build
@@ -29,6 +30,7 @@ __all__ = [
     "CurrentOrgDep",
     "EmailTemplate",
     "Membership",
+    "MembershipEndedHook",
     "OrgContext",
     "Organization",
     "OrganizationsDep",

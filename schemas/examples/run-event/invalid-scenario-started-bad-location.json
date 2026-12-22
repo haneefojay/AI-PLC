@@ -1,0 +1,12 @@
+{
+  "type": "scenario_started",
+  "seq": 4,
+  "ts": "2026-12-18T15:00:02.400Z",
+  "scenario": "normal",
+  "index": 0,
+  "total": 3,
+  "faults": [],
+  "duration_ms": 20000,
+  "step_ms": 50,
+  "signals": [{ "name": "START_PB", "kind": "input", "type": "BOOL", "iec_location": "IX0.0" }]
+}

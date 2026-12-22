@@ -86,9 +86,12 @@ IEC 60073:
 
 ### 5.1 Application shell
 
-Workspace layout with resizable panes: project and I/O spec (left), editor or ladder (centre),
-plant view and trace (right), run log and console (bottom, collapsible). Keyboard shortcuts
-for run, stop, switch view and focus pane. A persistent connection/run status indicator.
+The workspace has one fixed shape (`docs/design/spec.md` §3, decided 17 Dec): project and I/O
+spec (left), editor or ladder (centre) with the evidence dock below it (assertions, trace and
+plant view, problems, run log; collapsible), runs in F4 and the agent from F5 (right), a run or
+stage bar on top and a status bar at the bottom. Panes resize with the pointer and the keyboard.
+Keyboard shortcuts for run, stop, switch view and focus pane. A persistent connection/run status
+indicator.
 
 ### 5.2 Ladder diagram (`render` from the ladder model only)
 

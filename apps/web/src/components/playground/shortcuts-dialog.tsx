@@ -16,9 +16,8 @@ interface Shortcut {
   action: string;
 }
 
-/** The playground's shortcuts (design spec §7). `Mod` is Ctrl, or ⌘ on Apple platforms. */
-export const PLAYGROUND_SHORTCUTS: Shortcut[] = [
-  { keys: [["Mod", "B"], ["F7"]], action: "Compile now" },
+/** The editor's and the dock's shortcuts, the same in the playground and the workspace. */
+const EDITOR_SHORTCUTS: Shortcut[] = [
   { keys: [["F8"], ["Shift", "F8"]], action: "Next / previous problem" },
   { keys: [["Mod", "Shift", "M"]], action: "Focus the problems list" },
   { keys: [["Ctrl", "G"]], action: "Go to line" },
@@ -31,6 +30,27 @@ export const PLAYGROUND_SHORTCUTS: Shortcut[] = [
   { keys: [["↑"], ["↓"], ["Enter"]], action: "Problems list: move, open the line" },
   { keys: [["Esc"]], action: "From the dock, return to the editor" },
   { keys: [["?"]], action: "This sheet (when not typing)" },
+];
+
+/** The playground's shortcuts (design spec §7). `Mod` is Ctrl, or ⌘ on Apple platforms. */
+export const PLAYGROUND_SHORTCUTS: Shortcut[] = [
+  { keys: [["Mod", "B"], ["F7"]], action: "Compile now" },
+  ...EDITOR_SHORTCUTS,
+];
+
+/** The workspace's shortcuts (design spec §7, §13.12). */
+export const WORKSPACE_SHORTCUTS: Shortcut[] = [
+  { keys: [["Mod", "Shift", "Enter"]], action: "Run" },
+  { keys: [["Mod", "."]], action: "Stop run" },
+  { keys: [["Mod", "S"]], action: "Save version" },
+  { keys: [["Mod", "B"], ["F7"]], action: "Compile now" },
+  { keys: [["Alt", "Shift", "1"]], action: "ST view; on a run, the report" },
+  { keys: [["Alt", "Shift", "2"]], action: "Changes view; on a run, the program" },
+  { keys: [["F6"], ["Shift", "F6"]], action: "Next / previous pane" },
+  { keys: [["Ctrl", "Shift", "1"]], action: "Collapse or expand the Program pane" },
+  { keys: [["Ctrl", "Shift", "2"]], action: "Collapse or expand the evidence dock" },
+  { keys: [["Ctrl", "Shift", "3"]], action: "Collapse or expand the Runs pane" },
+  ...EDITOR_SHORTCUTS,
 ];
 
 export function modifierLabel(apple: boolean): string {
@@ -47,18 +67,23 @@ export function shortcutText(keys: string[][], apple: boolean): string {
 export function ShortcutsDialog({
   open,
   onOpenChange,
+  shortcuts = PLAYGROUND_SHORTCUTS,
+  place = "playground",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  shortcuts?: Shortcut[];
+  /** Where the shortcuts work, for the description. */
+  place?: "playground" | "workspace";
 }) {
   const apple = useIsApple();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>
-            Shortcuts in the playground. None of them deploys or touches hardware.
+            Shortcuts in the {place}. None of them deploys or touches hardware.
           </DialogDescription>
         </DialogHeader>
         <table className="w-full text-body-md">
@@ -69,7 +94,7 @@ export function ShortcutsDialog({
             </tr>
           </thead>
           <tbody>
-            {PLAYGROUND_SHORTCUTS.map((shortcut) => (
+            {shortcuts.map((shortcut) => (
               <tr key={shortcut.action} className="border-b border-border last:border-0">
                 <td className="py-1.5 pr-4 align-top whitespace-nowrap">
                   {((apple && shortcut.appleKeys) || shortcut.keys).map((combo, index) => (

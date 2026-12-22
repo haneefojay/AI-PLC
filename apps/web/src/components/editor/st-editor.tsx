@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -75,6 +76,12 @@ export interface StEditorProps {
   onCompile?: () => void;
   /** Ctrl Shift M: move focus to the problems list. */
   onFocusProblems?: () => void;
+  /** Ctrl Shift Enter: run (workspace, design spec §13.12). */
+  onRun?: () => void;
+  /** Ctrl . : stop the active run. */
+  onStop?: () => void;
+  /** Ctrl S: save a version. */
+  onSaveVersion?: () => void;
   onCursorChange?: (position: CursorPosition) => void;
   /** Accessible name of the code area, e.g. "Structured Text: tank_fill.st". */
   ariaLabel: string;
@@ -108,6 +115,9 @@ export function StEditor({
   stale = false,
   onCompile,
   onFocusProblems,
+  onRun,
+  onStop,
+  onSaveVersion,
   onCursorChange,
   ariaLabel,
   path,
@@ -120,6 +130,18 @@ export function StEditor({
   const [attempt, setAttempt] = useState(0);
   const [codeEditor, setEditor] = useState<CodeEditor | null>(null);
   const [diffCodeEditor, setDiffEditor] = useState<DiffCodeEditor | null>(null);
+  /** Bumped when the page is left: Next keeps it, hidden, and shows it again on return, but
+   * @monaco-editor/react has disposed its editor by then and would reuse it. A new key mounts a
+   * new one. */
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(
+    () => () => {
+      setEditor(null);
+      setDiffEditor(null);
+      setVisit((n) => n + 1);
+    },
+    [],
+  );
   /** Bumped when the editor switches model (another `path`), so decorations are reapplied. */
   const [modelVersion, setModelVersion] = useState(0);
   const { resolvedTheme } = useTheme();
@@ -152,9 +174,23 @@ export function StEditor({
   }, [monaco, themeName, resolvedTheme]);
 
   // Callbacks change identity every render; the editor actions read them through refs.
-  const callbacks = useRef({ onCompile, onFocusProblems, onCursorChange });
+  const callbacks = useRef({
+    onCompile,
+    onFocusProblems,
+    onCursorChange,
+    onRun,
+    onStop,
+    onSaveVersion,
+  });
   useEffect(() => {
-    callbacks.current = { onCompile, onFocusProblems, onCursorChange };
+    callbacks.current = {
+      onCompile,
+      onFocusProblems,
+      onCursorChange,
+      onRun,
+      onStop,
+      onSaveVersion,
+    };
   });
 
   const handleMount = useCallback<OnMount>((instance, api) => {
@@ -172,6 +208,34 @@ export function StEditor({
       label: "Focus the problems list",
       keybindings: [api.KeyMod.CtrlCmd | api.KeyMod.Shift | api.KeyCode.KeyM],
       run: () => callbacks.current.onFocusProblems?.(),
+    });
+    // Workspace keys (design spec §13.12). Each does nothing where the page offers no handler.
+    instance.addAction({
+      id: "zoralogic.run",
+      label: "Run",
+      // Replaces Monaco's "insert line above"; Ctrl Enter stays free for F5's composer.
+      keybindings: [api.KeyMod.CtrlCmd | api.KeyMod.Shift | api.KeyCode.Enter],
+      run: (ed) => {
+        // Without a run handler (the playground) the key keeps Monaco's own meaning.
+        if (callbacks.current.onRun) callbacks.current.onRun();
+        else ed.trigger("keyboard", "editor.action.insertLineBefore", null);
+      },
+    });
+    instance.addAction({
+      id: "zoralogic.stop",
+      label: "Stop run",
+      // Replaces the quick fix, which the ST editor does not use.
+      keybindings: [api.KeyMod.CtrlCmd | api.KeyCode.Period],
+      run: (ed) => {
+        if (callbacks.current.onStop) callbacks.current.onStop();
+        else ed.trigger("keyboard", "editor.action.quickFix", null);
+      },
+    });
+    instance.addAction({
+      id: "zoralogic.saveVersion",
+      label: "Save version",
+      keybindings: [api.KeyMod.CtrlCmd | api.KeyCode.KeyS],
+      run: () => callbacks.current.onSaveVersion?.(),
     });
     instance.onDidChangeCursorPosition((event) => {
       callbacks.current.onCursorChange?.({
@@ -289,6 +353,7 @@ export function StEditor({
   } else if (mode === "diff") {
     body = (
       <DiffView
+        key={visit}
         base={diffBase}
         value={value}
         themeName={themeName}
@@ -304,6 +369,7 @@ export function StEditor({
   } else {
     body = (
       <Editor
+        key={visit}
         value={value}
         path={path}
         language={ST_LANGUAGE_ID}

@@ -116,7 +116,8 @@ export async function signInAsSeedUser(page: Page) {
   if (!SEED_PASSWORD) throw new Error("AIPLC_SEED_PASSWORD is not set");
   if (seedSession) {
     await page.context().addCookies(seedSession);
-    return;
+    // Switching organisation gives the session a new cookie, so a cached one can be dead.
+    if ((await page.request.get("/api/v1/me")).ok()) return;
   }
   await signIn(page, SEED_EMAIL, SEED_PASSWORD);
   seedSession = await page.context().cookies();

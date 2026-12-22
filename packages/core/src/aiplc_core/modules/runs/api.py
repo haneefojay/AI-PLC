@@ -13,17 +13,27 @@ from fastapi import APIRouter, Header, Query, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from aiplc_core.kernel import idempotency
-from aiplc_core.kernel.errors import EmailNotVerifiedError, ValidationFailedError
+from aiplc_core.kernel.app import Kernel
+from aiplc_core.kernel.errors import (
+    EmailNotVerifiedError,
+    RateLimitedError,
+    ValidationFailedError,
+)
 from aiplc_core.kernel.http.deps import DbDep, KernelDep, MetaDep, UowDep
 from aiplc_core.kernel.http.errors import responses_for
 from aiplc_core.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from aiplc_core.kernel.ratelimit import Window
 from aiplc_core.modules.identity import CurrentUserDep
 from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
 from aiplc_core.modules.runs.deps import RunsDep
+from aiplc_core.modules.runs.drafts import draft_out
 from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.models import ProgramVersion, Run
 from aiplc_core.modules.runs.schemas import (
     ProgramCreate,
+    ProgramDraftEnvelope,
+    ProgramDraftOut,
+    ProgramDraftPut,
     ProgramPage,
     ProgramVersionOut,
     ProgramVersionSummary,
@@ -148,6 +158,78 @@ async def get_program(
     return _program_out(await module.programs.get(db, org.organization.id, program_id))
 
 
+# --- program drafts (section 1a) ------------------------------------------------------------
+
+DRAFT_WRITES = Window(limit=120, seconds=60)
+
+
+async def _limit_draft_writes(kernel: Kernel, user_id: uuid.UUID) -> None:
+    retry_after = await kernel.limiter.hit("draft_writes", str(user_id), DRAFT_WRITES)
+    if retry_after is not None:
+        raise RateLimitedError(
+            "Too many draft saves. Try again shortly.", retry_after_seconds=retry_after
+        )
+
+
+@programs_router.get("/projects/{project_id}/program-draft", responses=responses_for(401, 404))
+async def get_program_draft(
+    project_id: uuid.UUID, org: CurrentOrgDep, module: RunsDep, db: DbDep
+) -> ProgramDraftEnvelope:
+    draft = await module.drafts.get(db, org.organization.id, project_id, user_id=org.user.id)
+    return ProgramDraftEnvelope(
+        draft=None if draft is None else ProgramDraftOut.model_validate(draft_out(draft))
+    )
+
+
+@programs_router.put(
+    "/projects/{project_id}/program-draft",
+    responses=responses_for(401, 403, 404, 409, 413, 422, 429),
+)
+async def put_program_draft(
+    project_id: uuid.UUID,
+    body: ProgramDraftPut,
+    org: CurrentOrgDep,
+    module: RunsDep,
+    db: DbDep,
+    kernel: KernelDep,
+) -> ProgramDraftOut:
+    require(org.membership, Action.WORK_ON_PROJECTS)
+    await _limit_draft_writes(kernel, org.user.id)
+    draft = await module.drafts.put(
+        db,
+        org.organization.id,
+        project_id,
+        user_id=org.user.id,
+        source=body.source,
+        base_program_id=body.base_program_id,
+        revision=body.revision,
+    )
+    out = ProgramDraftOut.model_validate(draft_out(draft))
+    await db.commit()
+    return out
+
+
+@programs_router.delete(
+    "/projects/{project_id}/program-draft",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=responses_for(401, 403, 404, 409, 422, 429),
+)
+async def delete_program_draft(
+    project_id: uuid.UUID,
+    revision: Annotated[int, Query(ge=0)],
+    org: CurrentOrgDep,
+    module: RunsDep,
+    db: DbDep,
+    kernel: KernelDep,
+) -> None:
+    require(org.membership, Action.WORK_ON_PROJECTS)
+    await _limit_draft_writes(kernel, org.user.id)
+    await module.drafts.delete(
+        db, org.organization.id, project_id, user_id=org.user.id, revision=revision
+    )
+    await db.commit()
+
+
 # --- runs -------------------------------------------------------------------------------------
 
 
@@ -168,6 +250,8 @@ def _check_key(key: str) -> None:
 @router.post(
     "/runs",
     status_code=status.HTTP_202_ACCEPTED,
+    # Documents the 202 body; an idempotent replay returns the stored body as a JSONResponse.
+    response_model=RunOut,
     responses=responses_for(401, 403, 404, 409, 422, 429),
 )
 async def create_run(

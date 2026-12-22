@@ -123,6 +123,29 @@
               },
               "type": {
                 "enum": ["BOOL", "INT", "REAL"]
+              },
+              "source": {
+                "description": "As in trace.v1 (added in F4; optional).",
+                "enum": ["operator", "plant", "plc"]
+              },
+              "iec_location": {
+                "description": "As in trace.v1 (added in F4; optional).",
+                "type": ["string", "null"],
+                "pattern": "^%[IQ][XW]\\d+(\\.\\d)?$"
+              },
+              "unit": {
+                "description": "As in trace.v1 (added in F4; optional).",
+                "type": ["string", "null"],
+                "maxLength": 16
+              },
+              "faulted": {
+                "description": "As in trace.v1 (added in F4; optional).",
+                "type": "boolean"
+              },
+              "actual_signal": {
+                "description": "As in trace.v1 section 7 (added in F4; optional).",
+                "type": ["string", "null"],
+                "pattern": "^[A-Z][A-Z0-9_]{0,15}\\.[a-z][a-z0-9_]{0,31}$"
               }
             }
           }
