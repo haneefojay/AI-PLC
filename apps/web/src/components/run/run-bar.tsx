@@ -83,7 +83,15 @@ export function RunBar({
           disabled={plantLocked || !plants || !onPlantChange}
         >
           <SelectTrigger id="run-plant" size="sm" className="w-52">
-            <SelectValue placeholder={plants ? "Choose a plant" : "Loading plants…"} />
+            <SelectValue
+              placeholder={
+                !plants
+                  ? "Loading plants…"
+                  : run && !onPlantChange
+                    ? "No plant view"
+                    : "Choose a plant"
+              }
+            />
           </SelectTrigger>
           <SelectContent>
             {(plants ?? []).map((plant) => (

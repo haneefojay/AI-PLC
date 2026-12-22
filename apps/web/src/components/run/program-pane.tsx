@@ -46,6 +46,7 @@ export interface ProgramPaneProps {
   onSelectVersion: (version: ProgramVersionSummary) => void;
   /** The chosen plant: undefined while it loads, null when none is chosen. */
   plant: PlantDetail | null | undefined;
+  noPlantView?: boolean;
   plantError?: unknown;
   /** Results of the run on screen, or null when there is none. */
   results: AssertionResults | null;
@@ -77,12 +78,18 @@ export function ProgramPane(props: ProgramPaneProps) {
         <Group title="Programs" icon={FileCode2Icon} count={props.versions.items.length || null}>
           <Versions {...props} />
         </Group>
-        <Group title="Plant I/O" icon={PlugIcon} count={def ? def.io.length : null}>
-          <PlantIo {...props} />
-        </Group>
-        <Group title="Assertions" icon={ListChecksIcon} count={assertionCount}>
-          <Assertions {...props} />
-        </Group>
+        {props.noPlantView ? (
+          <p className="px-3 text-body-sm text-fg-muted">This run has no plant view.</p>
+        ) : (
+          <>
+            <Group title="Plant I/O" icon={PlugIcon} count={def ? def.io.length : null}>
+              <PlantIo {...props} />
+            </Group>
+            <Group title="Assertions" icon={ListChecksIcon} count={assertionCount}>
+              <Assertions {...props} />
+            </Group>
+          </>
+        )}
       </div>
       {def ? (
         <p className="shrink-0 border-t border-border px-3 py-1.5 text-body-sm text-fg-muted">

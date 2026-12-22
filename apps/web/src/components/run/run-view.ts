@@ -22,6 +22,15 @@ export function mergeLive(run: Run, live: LiveRun): Run {
   };
 }
 
+export function manualPlantId(
+  chosen: string | null,
+  latest: Run | null,
+  plants: readonly { id: string }[] | undefined,
+): string | null {
+  const candidate = chosen ?? latest?.plant_id;
+  return plants?.find((plant) => plant.id === candidate)?.id ?? null;
+}
+
 /** Why Run cannot be pressed (design spec §13.2), in the order the engineer can act on them. */
 export function runDisabledReason(input: {
   online: boolean;

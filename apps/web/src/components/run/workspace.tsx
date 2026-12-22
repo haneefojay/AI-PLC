@@ -100,6 +100,7 @@ import {
   defaultScenario,
   failureAnnouncement,
   mergeLive,
+  manualPlantId,
   politeAnnouncement,
   runDisabledReason,
   statusWords,
@@ -285,9 +286,12 @@ function Workspace({
   // Plant: the run's on the run route; else this browser's choice, else the latest run's.
   const plants = useQuery(plantsQuery);
   const [chosenPlant, setChosenPlant] = useState<string | null>(() => readPlant(projectId));
-  const plantId = runId
-    ? (storedRun?.plant_id ?? null)
-    : (chosenPlant ?? latestRun?.plant_id ?? null);
+  const plantId = manualPlantId(
+    runId ? null : chosenPlant,
+    runId ? storedRun : latestRun,
+    plants.data?.items,
+  );
+  const noPlantView = !!runId && !!storedRun && !!plants.data && !plantId;
   const plantQ = useQuery({ ...plantQuery(plantId ?? ""), enabled: !!plantId });
   const plant = plantId ? plantQ.data : null;
   const plantName = (id: string) => plants.data?.items.find((p) => p.id === id)?.name ?? id;
@@ -638,6 +642,7 @@ function Workspace({
       onSelectVersion={openVersion}
       plant={plantId ? plant : null}
       plantError={plantQ.error}
+      noPlantView={noPlantView}
       results={results}
       live={active}
       scenariosTotal={scenariosTotal}
@@ -788,7 +793,7 @@ function Workspace({
             <VerificationReport
               report={report}
               timeLimitSeconds={storedRun?.time_limit_seconds}
-              onShowInTrace={showInTrace}
+              onShowInTrace={plantId ? showInTrace : undefined}
             />
           ) : storedRun && !terminal ? (
             <div className="flex flex-col gap-2 p-4">
@@ -896,6 +901,7 @@ function Workspace({
       onTabChange={setDockTab}
       runLabel={runMatchesPlant ? runLabel : null}
       scenarioSelect={scenarioSelect}
+      noPlantView={noPlantView}
       plant={plantId ? plant : null}
       results={results}
       live={active}
@@ -921,7 +927,9 @@ function Workspace({
           />
         ) : (
           <p className="p-3 text-body-md text-fg-muted">
-            Choose a plant in the run bar to see its trace.
+            {noPlantView
+              ? "This run has no plant trace."
+              : "Choose a plant in the run bar to see its trace."}
           </p>
         )
       }

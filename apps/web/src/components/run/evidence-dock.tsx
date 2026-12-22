@@ -33,6 +33,7 @@ export interface EvidenceDockProps {
   /** The scenario select (shown with the run label). */
   scenarioSelect?: ReactNode;
   plant: PlantDetail | null | undefined;
+  noPlantView?: boolean;
   results: AssertionResults | null;
   live: boolean;
   scenariosTotal: number;
@@ -132,6 +133,7 @@ export function EvidenceDock({ problemsTabRef, ...props }: EvidenceDockProps) {
 }
 
 function AssertionsTab({
+  noPlantView,
   plant,
   results,
   live,
@@ -146,9 +148,11 @@ function AssertionsTab({
   if (!plant) {
     return (
       <p className="p-3 text-body-md text-fg-muted">
-        {plant === null
-          ? "Choose a plant in the run bar to see its assertions."
-          : "Loading the plant…"}
+        {noPlantView
+          ? "This run has no plant view."
+          : plant === null
+            ? "Choose a plant in the run bar to see its assertions."
+            : "Loading the plant…"}
       </p>
     );
   }

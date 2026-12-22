@@ -10,6 +10,7 @@ import {
   defaultScenario,
   failureAnnouncement,
   mergeLive,
+  manualPlantId,
   politeAnnouncement,
   runDisabledReason,
   statusWords,
@@ -48,6 +49,27 @@ const READY = {
   draftReady: true,
   refused: null,
 };
+
+describe("manualPlantId", () => {
+  const plants = [{ id: "motor-start-stop" }, { id: "tank-fill-drain" }];
+  const bench: Run = {
+    ...RUN,
+    mode: "agent",
+    plant_id: "spec-bench",
+    verification_level: "specification",
+  };
+  it("keeps a latest spec-bench run out of manual plant selection", () => {
+    const plantId = manualPlantId(null, bench, plants);
+    expect(plantId).toBeNull();
+    expect(runDisabledReason({ ...READY, plantId })).toBe("Choose a plant");
+  });
+  it("only uses a browser choice or latest run from the loaded list", () => {
+    expect(manualPlantId(null, RUN, plants)).toBe("motor-start-stop");
+    expect(manualPlantId("tank-fill-drain", bench, plants)).toBe("tank-fill-drain");
+    expect(manualPlantId("missing", bench, plants)).toBeNull();
+    expect(manualPlantId(null, RUN, undefined)).toBeNull();
+  });
+});
 
 describe("runDisabledReason", () => {
   it("allows a run when nothing stands in the way", () => {
