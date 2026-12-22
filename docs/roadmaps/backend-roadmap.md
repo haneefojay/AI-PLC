@@ -611,6 +611,11 @@ The sandbox driver can read a program's variables after each step (`driver/inter
 `aiplc_plc.debug`), in a task of its own. The engine, `trace.v1` and the simulator version are unchanged.
 See B4's note and [ADR-0019](../adr/0019-record-internal-values-for-display.md).
 
+**Candidate (found here, older than F6):** if the driver's process is paused for more than about 0.5 s as a
+scenario starts, the runner catches up without giving other tasks a turn, and its polling check can end the
+run as `plant_not_polled`. No verdict can be wrong because of it. Seen once, in
+`test_a_trace_whose_verdict_disagrees_with_the_worker_is_an_error`, whose PLC shares that process.
+
 ---
 
 # B3 — Accounts, Organisations & Projects
