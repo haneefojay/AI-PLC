@@ -1812,10 +1812,26 @@ progress and trace state, including after a drawing error. The log and sequence
 continue across rounds. Manual reconnects retain stored progress. The API and
 generated contracts did not change in this integration.
 
-B5 remains in progress. Contract review raised questions about pre-stream error
-responses, Level 1 emergency-stop scenario IDs and limits, and the WebSocket close
-when replay starts at the final cursor. CI evidence and the recorded provider smoke
-run are still outstanding.
+### Backend review fixes (22 Dec)
+
+- The generated contract for spec messages distinguishes the 200 event stream from
+  HTTP errors using the JSON error envelope. Each SSE data field carries a typed
+  `Event`. A failed reply leaves the draft revision unchanged.
+- The Level 1 bench reserves one of its 16 slots per E-stop before saving a draft.
+  Generated exercises take unused IDs in input order. The original scenario IDs
+  and process assertion scopes stay intact.
+- An authenticated reconnect at or past a terminal run's final sequence closes
+  with 1000 and no repeated events. A caught-up active run still follows live events.
+
+The focused suite passed 61 tests. Both scripted B5 cases passed against the
+Docker sandbox. OpenAPI and TypeScript freshness checks passed. `make check`
+passed lint, formatting, type checks and 633 Python tests. The web suite had
+738 passes, two gated health checks and one timeout in `raw-colour-lint.test.ts`.
+All nine tests in that file passed alone. The full web retries still timed out
+on the first ESLint call. No live provider was used.
+
+B5 remains in progress pending contract sign-off, CI evidence and a recorded
+provider smoke run.
 
 ## Deferred items
 

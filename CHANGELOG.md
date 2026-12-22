@@ -253,6 +253,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The specification message API documents JSON errors before streaming and typed events
+  once streaming begins. Drafts reserve space for every emergency-stop exercise, and
+  generated exercises avoid scenario IDs already in use.
+- Reconnecting at or past a finished run's last event closes the WebSocket normally
+  without replaying the final event.
 - The run workspace explains when an agent run ends before generating a program. It avoids
   empty program requests and keeps the internal specification bench out of manual plant selection.
 - New agent rounds clear earlier traces, drawing errors and progress while keeping the run log
