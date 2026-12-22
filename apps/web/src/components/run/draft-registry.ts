@@ -1,3 +1,5 @@
+import type { SpecSync } from "@/components/agent/spec-sync";
+
 import type { DraftSync } from "./draft-sync";
 
 /**
@@ -21,8 +23,27 @@ export function sharedDraftSync(
   return sync;
 }
 
+/** The same for the spec draft (design spec §14.3): the workspace and the run route share it. */
+const specs = new Map<string, SpecSync>();
+
+export function sharedSpecSync(
+  userId: string,
+  projectId: string,
+  create: () => SpecSync,
+): SpecSync {
+  const key = `${userId}/${projectId}`;
+  let sync = specs.get(key);
+  if (!sync) {
+    sync = create();
+    specs.set(key, sync);
+  }
+  return sync;
+}
+
 /** The session ended: stop every pending save and forget the text (auth.md §12). */
 export function forgetDraftSyncs(): void {
   for (const sync of drafts.values()) sync.dispose();
   drafts.clear();
+  for (const sync of specs.values()) sync.dispose();
+  specs.clear();
 }
