@@ -67,7 +67,7 @@ export function saveProgram(projectId: string, body: { source: string; label?: s
   return unwrap(
     api.POST("/v1/projects/{project_id}/programs", {
       params: { path: { project_id: projectId } },
-      body: { source: body.source, label: body.label ?? null },
+      body: { source_kind: "st", source: body.source, label: body.label ?? null },
     }),
   );
 }

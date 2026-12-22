@@ -3049,6 +3049,170 @@
         }
       }
     },
+    "/v1/ladder/validate": {
+      "post": {
+        "tags": [
+          "ladder"
+        ],
+        "summary": "Validate Ladder",
+        "description": "Check a ladder model and list its problems.\n\nReturns 200 whether or not the model is valid: the problems are the result.",
+        "operationId": "validate_ladder_v1_ladder_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LadderValidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LadderValidation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not the shape of ladder.v1; `details` lists the problems",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The ladder is over 256 KiB or nested more than 40 levels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many ladder requests from this user; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ladder/compile": {
+      "post": {
+        "tags": [
+          "ladder"
+        ],
+        "summary": "Compile Ladder Model",
+        "description": "Compile a valid ladder model to Structured Text. The same model gives the same text.",
+        "operationId": "compile_ladder_model_v1_ladder_compile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LadderCompileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LadderCompilation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The ladder has problems; `details` lists them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The ladder is over 256 KiB or nested more than 40 levels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many ladder requests from this user; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/plants": {
       "get": {
         "tags": [
@@ -3271,7 +3435,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProgramCreate"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProgramCreate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LadderProgramCreate"
+                  }
+                ],
+                "title": "Body"
               }
             }
           }
@@ -3308,7 +3480,7 @@
             }
           },
           "200": {
-            "description": "Same source as the latest version",
+            "description": "Same program as the latest version",
             "content": {
               "application/json": {
                 "schema": {
@@ -3486,6 +3658,80 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProgramVersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/programs/{program_id}/ladder": {
+      "get": {
+        "tags": [
+          "programs"
+        ],
+        "summary": "Get Program Ladder",
+        "description": "The program for the ladder view. An ST program has no ladder: the view shows its source.",
+        "operationId": "get_program_ladder_v1_programs__program_id__ladder_get",
+        "parameters": [
+          {
+            "name": "program_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Program Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramLadder"
                 }
               }
             }
@@ -5650,6 +5896,52 @@
         ],
         "title": "Attempt"
       },
+      "Block-Input": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Timer"
+          },
+          {
+            "$ref": "#/components/schemas/UpCounter-Input"
+          },
+          {
+            "$ref": "#/components/schemas/DownCounter-Input"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "ctd": "#/components/schemas/DownCounter-Input",
+            "ctu": "#/components/schemas/UpCounter-Input",
+            "tof": "#/components/schemas/Timer",
+            "ton": "#/components/schemas/Timer",
+            "tp": "#/components/schemas/Timer"
+          }
+        }
+      },
+      "Block-Output": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Timer"
+          },
+          {
+            "$ref": "#/components/schemas/UpCounter-Output"
+          },
+          {
+            "$ref": "#/components/schemas/DownCounter-Output"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "ctd": "#/components/schemas/DownCounter-Output",
+            "ctu": "#/components/schemas/UpCounter-Output",
+            "tof": "#/components/schemas/Timer",
+            "ton": "#/components/schemas/Timer",
+            "tp": "#/components/schemas/Timer"
+          }
+        }
+      },
       "CodeRequest": {
         "properties": {
           "code": {
@@ -5665,6 +5957,32 @@
         ],
         "title": "CodeRequest"
       },
+      "Coil": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "coil",
+              "set",
+              "reset"
+            ],
+            "title": "Type"
+          },
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Tag"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "tag"
+        ],
+        "title": "Coil",
+        "description": "A normal (``coil``), ``set`` or ``reset`` coil."
+      },
       "CommandBind": {
         "properties": {
           "command": {
@@ -5678,6 +5996,56 @@
           "command"
         ],
         "title": "CommandBind"
+      },
+      "Compare": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "compare",
+            "title": "Type"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "=",
+              "<>",
+              "<",
+              "<=",
+              ">",
+              ">="
+            ],
+            "title": "Op"
+          },
+          "left": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}(\\.(CV|ET))?$",
+            "title": "Left"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,31}(\\.CV)?$"
+              },
+              {
+                "type": "integer",
+                "maximum": 86400000.0,
+                "minimum": -32768.0
+              }
+            ],
+            "title": "Right",
+            "description": "An INT name or number, or milliseconds when left is a timer's ET."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "op",
+          "left",
+          "right"
+        ],
+        "title": "Compare"
       },
       "CompileRequest": {
         "properties": {
@@ -5753,6 +6121,84 @@
           "version"
         ],
         "title": "CompilerName"
+      },
+      "ConfirmedIoPoint": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Tag"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOOL",
+              "INT"
+            ],
+            "title": "Type"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output"
+            ],
+            "title": "Direction"
+          },
+          "address": {
+            "type": "integer",
+            "title": "Address"
+          },
+          "class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "actuator",
+                  "indicator"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "type",
+          "direction",
+          "address"
+        ],
+        "title": "ConfirmedIoPoint",
+        "description": "A point of ``io-spec.v1`` or ``plants.v1``. Fields that a ladder does not use are ignored."
+      },
+      "Contact": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "no",
+              "nc"
+            ],
+            "title": "Type"
+          },
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}(\\.Q)?$",
+            "title": "Tag"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "tag"
+        ],
+        "title": "Contact",
+        "description": "Normally open (``no``) or normally closed (``nc``)."
       },
       "Diagnostic": {
         "properties": {
@@ -5957,6 +6403,70 @@
           "kind"
         ],
         "title": "DiagramLink"
+      },
+      "DownCounter-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ctd",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "preset": {
+            "type": "integer",
+            "maximum": 32767.0,
+            "minimum": 1.0,
+            "title": "Preset"
+          },
+          "load": {
+            "$ref": "#/components/schemas/Logic-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "preset",
+          "load"
+        ],
+        "title": "DownCounter"
+      },
+      "DownCounter-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ctd",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "preset": {
+            "type": "integer",
+            "maximum": 32767.0,
+            "minimum": 1.0,
+            "title": "Preset"
+          },
+          "load": {
+            "$ref": "#/components/schemas/Logic-Output"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "preset",
+          "load"
+        ],
+        "title": "DownCounter"
       },
       "DriveBind": {
         "properties": {
@@ -7014,6 +7524,397 @@
         ],
         "title": "KnownBad"
       },
+      "LadderCompilation": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Structured Text, as it would be saved and run."
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "source_map": {
+            "items": {
+              "$ref": "#/components/schemas/RungLinesOut"
+            },
+            "type": "array",
+            "title": "Source Map"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "sha256",
+          "size_bytes",
+          "source_map"
+        ],
+        "title": "LadderCompilation"
+      },
+      "LadderCompileRequest": {
+        "properties": {
+          "ladder": {
+            "$ref": "#/components/schemas/LadderModel-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ladder"
+        ],
+        "title": "LadderCompileRequest"
+      },
+      "LadderIoPoint": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Tag"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOOL",
+              "INT"
+            ],
+            "title": "Type"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output"
+            ],
+            "title": "Direction"
+          },
+          "address": {
+            "type": "integer",
+            "maximum": 63.0,
+            "minimum": 0.0,
+            "title": "Address"
+          },
+          "class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "actuator",
+                  "indicator"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class",
+            "description": "Outputs only. Omitted or null on an output means actuator."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tag",
+          "type",
+          "direction",
+          "address"
+        ],
+        "title": "LadderIoPoint"
+      },
+      "LadderModel-Input": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "io": {
+            "items": {
+              "$ref": "#/components/schemas/LadderIoPoint"
+            },
+            "type": "array",
+            "maxItems": 192,
+            "minItems": 1,
+            "title": "Io"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/LadderVariable"
+            },
+            "type": "array",
+            "maxItems": 128,
+            "title": "Variables"
+          },
+          "rungs": {
+            "items": {
+              "$ref": "#/components/schemas/Rung-Input"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rungs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "io",
+          "variables",
+          "rungs"
+        ],
+        "title": "LadderModel"
+      },
+      "LadderModel-Output": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "io": {
+            "items": {
+              "$ref": "#/components/schemas/LadderIoPoint"
+            },
+            "type": "array",
+            "maxItems": 192,
+            "minItems": 1,
+            "title": "Io"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/LadderVariable"
+            },
+            "type": "array",
+            "maxItems": 128,
+            "title": "Variables"
+          },
+          "rungs": {
+            "items": {
+              "$ref": "#/components/schemas/Rung-Output"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rungs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "io",
+          "variables",
+          "rungs"
+        ],
+        "title": "LadderModel"
+      },
+      "LadderProblem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "A stable code of ladder.v1 section 3."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "rung": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rung",
+            "description": "The rung's id, or null when it is not about one rung."
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "examples": [
+              "rungs[2].logic.items[0].tag"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "rung",
+          "path"
+        ],
+        "title": "LadderProblem"
+      },
+      "LadderProgramCreate": {
+        "properties": {
+          "source_kind": {
+            "type": "string",
+            "const": "ladder",
+            "title": "Source Kind"
+          },
+          "ladder": {
+            "$ref": "#/components/schemas/LadderModel-Input",
+            "description": "The server compiles it; its ST is never sent."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_kind",
+          "ladder"
+        ],
+        "title": "LadderProgramCreate"
+      },
+      "LadderValidateRequest": {
+        "properties": {
+          "ladder": {
+            "$ref": "#/components/schemas/LadderModel-Input"
+          },
+          "io": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ConfirmedIoPoint"
+                },
+                "type": "array",
+                "maxItems": 192
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Io",
+            "description": "The confirmed I/O map, to check that the ladder uses exactly these points."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ladder"
+        ],
+        "title": "LadderValidateRequest"
+      },
+      "LadderValidation": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/LadderProblem"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid",
+          "problems"
+        ],
+        "title": "LadderValidation"
+      },
+      "LadderVariable": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOOL",
+              "INT"
+            ],
+            "title": "Type"
+          },
+          "initial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer",
+                "maximum": 32767.0,
+                "minimum": -32768.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "LadderVariable"
+      },
       "LevelSensorParams": {
         "properties": {
           "tank": {
@@ -7138,6 +8039,176 @@
           "bind"
         ],
         "title": "LevelSwitchSpec"
+      },
+      "Logic-Input": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Contact"
+          },
+          {
+            "$ref": "#/components/schemas/Compare"
+          },
+          {
+            "$ref": "#/components/schemas/Series-Input"
+          },
+          {
+            "$ref": "#/components/schemas/Parallel-Input"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "compare": "#/components/schemas/Compare",
+            "nc": "#/components/schemas/Contact",
+            "no": "#/components/schemas/Contact",
+            "parallel": "#/components/schemas/Parallel-Input",
+            "series": "#/components/schemas/Series-Input"
+          }
+        }
+      },
+      "Logic-Output": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Contact"
+          },
+          {
+            "$ref": "#/components/schemas/Compare"
+          },
+          {
+            "$ref": "#/components/schemas/Series-Output"
+          },
+          {
+            "$ref": "#/components/schemas/Parallel-Output"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "compare": "#/components/schemas/Compare",
+            "nc": "#/components/schemas/Contact",
+            "no": "#/components/schemas/Contact",
+            "parallel": "#/components/schemas/Parallel-Output",
+            "series": "#/components/schemas/Series-Output"
+          }
+        }
+      },
+      "LogicRung-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "const": "logic",
+            "title": "Kind"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Comment"
+          },
+          "logic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Logic-Input"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null only when every output of the rung is a move."
+          },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Block-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/Output"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Outputs",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "comment"
+        ],
+        "title": "LogicRung"
+      },
+      "LogicRung-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "const": "logic",
+            "title": "Kind"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Comment"
+          },
+          "logic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Logic-Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null only when every output of the rung is a move."
+          },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Block-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/Output"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Outputs",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "comment"
+        ],
+        "title": "LogicRung"
       },
       "Me": {
         "properties": {
@@ -7365,6 +8436,42 @@
         ],
         "title": "MotorSpec"
       },
+      "Move": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "move",
+            "title": "Type"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,31}(\\.CV)?$"
+              },
+              {
+                "type": "integer",
+                "maximum": 32767.0,
+                "minimum": -32768.0
+              }
+            ],
+            "title": "Value"
+          },
+          "tag": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Tag"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "value",
+          "tag"
+        ],
+        "title": "Move"
+      },
       "OrganizationCreate": {
         "properties": {
           "name": {
@@ -7454,6 +8561,25 @@
         ],
         "title": "OrganizationUpdate"
       },
+      "Output": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Coil"
+          },
+          {
+            "$ref": "#/components/schemas/Move"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "coil": "#/components/schemas/Coil",
+            "move": "#/components/schemas/Move",
+            "reset": "#/components/schemas/Coil",
+            "set": "#/components/schemas/Coil"
+          }
+        }
+      },
       "OutputBind": {
         "properties": {
           "output": {
@@ -7467,6 +8593,56 @@
           "output"
         ],
         "title": "OutputBind"
+      },
+      "Parallel-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "parallel",
+            "title": "Type"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Logic-Input"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "items"
+        ],
+        "title": "Parallel"
+      },
+      "Parallel-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "parallel",
+            "title": "Type"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Logic-Output"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "items"
+        ],
+        "title": "Parallel"
       },
       "PasswordChange": {
         "properties": {
@@ -7815,6 +8991,12 @@
       },
       "ProgramCreate": {
         "properties": {
+          "source_kind": {
+            "type": "string",
+            "const": "st",
+            "title": "Source Kind",
+            "default": "st"
+          },
           "source": {
             "type": "string",
             "minLength": 1,
@@ -7948,6 +9130,58 @@
         ],
         "title": "ProgramDraftPut"
       },
+      "ProgramLadder": {
+        "properties": {
+          "program_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Program Id"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "ladder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LadderModel-Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for an ST program."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_map": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RungLinesOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Map",
+            "description": "The ST lines of each rung. Null for an ST program."
+          }
+        },
+        "type": "object",
+        "required": [
+          "program_id",
+          "source_kind",
+          "ladder",
+          "source",
+          "source_map"
+        ],
+        "title": "ProgramLadder",
+        "description": "A program for the ladder view (ladder.v1 section 5)."
+      },
       "ProgramOrigin": {
         "type": "string",
         "enum": [
@@ -8017,7 +9251,12 @@
             "title": "Label"
           },
           "origin": {
-            "$ref": "#/components/schemas/ProgramOrigin"
+            "$ref": "#/components/schemas/ProgramOrigin",
+            "description": "Who wrote it."
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/SourceKind",
+            "description": "What it was written in."
           },
           "sha256": {
             "type": "string",
@@ -8057,6 +9296,7 @@
           "version",
           "label",
           "origin",
+          "source_kind",
           "sha256",
           "size_bytes",
           "created_by_user_id",
@@ -8098,7 +9338,12 @@
             "title": "Label"
           },
           "origin": {
-            "$ref": "#/components/schemas/ProgramOrigin"
+            "$ref": "#/components/schemas/ProgramOrigin",
+            "description": "Who wrote it."
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/SourceKind",
+            "description": "What it was written in."
           },
           "sha256": {
             "type": "string",
@@ -8134,6 +9379,7 @@
           "version",
           "label",
           "origin",
+          "source_kind",
           "sha256",
           "size_bytes",
           "created_by_user_id",
@@ -9238,6 +10484,64 @@
         ],
         "title": "RunStatus"
       },
+      "Rung-Input": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/LogicRung-Input"
+          },
+          {
+            "$ref": "#/components/schemas/StRung"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "logic": "#/components/schemas/LogicRung-Input",
+            "st": "#/components/schemas/StRung"
+          }
+        }
+      },
+      "Rung-Output": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/LogicRung-Output"
+          },
+          {
+            "$ref": "#/components/schemas/StRung"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "logic": "#/components/schemas/LogicRung-Output",
+            "st": "#/components/schemas/StRung"
+          }
+        }
+      },
+      "RungLinesOut": {
+        "properties": {
+          "rung": {
+            "type": "string",
+            "title": "Rung"
+          },
+          "start_line": {
+            "type": "integer",
+            "title": "Start Line"
+          },
+          "end_line": {
+            "type": "integer",
+            "title": "End Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rung",
+          "start_line",
+          "end_line"
+        ],
+        "title": "RungLinesOut",
+        "description": "The ST lines of one rung, from 1, inclusive."
+      },
       "RunsUsage": {
         "properties": {
           "day": {
@@ -9501,6 +10805,56 @@
         ],
         "title": "SensorFailureFault"
       },
+      "Series-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "series",
+            "title": "Type"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Logic-Input"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "items"
+        ],
+        "title": "Series"
+      },
+      "Series-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "series",
+            "title": "Type"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Logic-Output"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "items"
+        ],
+        "title": "Series"
+      },
       "SessionInfo": {
         "properties": {
           "id": {
@@ -9653,6 +11007,52 @@
           "status"
         ],
         "title": "SignInResponse"
+      },
+      "SourceKind": {
+        "type": "string",
+        "enum": [
+          "st",
+          "ladder"
+        ],
+        "title": "SourceKind",
+        "description": "What a program was written in. A ladder is stored with the ST compiled from it."
+      },
+      "StRung": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "const": "st",
+            "title": "Kind"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Comment"
+          },
+          "st": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "St"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "comment",
+          "st"
+        ],
+        "title": "StRung",
+        "description": "An ST block: analog scaling and maths only (ADR-0005)."
       },
       "State": {
         "properties": {
@@ -9819,6 +11219,38 @@
           "params"
         ],
         "title": "TankSpec"
+      },
+      "Timer": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ton",
+              "tof",
+              "tp"
+            ],
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "preset_ms": {
+            "type": "integer",
+            "maximum": 86400000.0,
+            "minimum": 1.0,
+            "title": "Preset Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "preset_ms"
+        ],
+        "title": "Timer"
       },
       "Timing": {
         "properties": {
@@ -10279,6 +11711,70 @@
           "created_at"
         ],
         "title": "Turn"
+      },
+      "UpCounter-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ctu",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "preset": {
+            "type": "integer",
+            "maximum": 32767.0,
+            "minimum": 1.0,
+            "title": "Preset"
+          },
+          "reset": {
+            "$ref": "#/components/schemas/Logic-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "preset",
+          "reset"
+        ],
+        "title": "UpCounter"
+      },
+      "UpCounter-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ctu",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "preset": {
+            "type": "integer",
+            "maximum": 32767.0,
+            "minimum": 1.0,
+            "title": "Preset"
+          },
+          "reset": {
+            "$ref": "#/components/schemas/Logic-Output"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "preset",
+          "reset"
+        ],
+        "title": "UpCounter"
       },
       "UsageOut": {
         "properties": {

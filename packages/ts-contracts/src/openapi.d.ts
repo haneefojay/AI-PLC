@@ -646,6 +646,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ladder/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Ladder
+         * @description Check a ladder model and list its problems.
+         *
+         *     Returns 200 whether or not the model is valid: the problems are the result.
+         */
+        post: operations["validate_ladder_v1_ladder_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ladder/compile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compile Ladder Model
+         * @description Compile a valid ladder model to Structured Text. The same model gives the same text.
+         */
+        post: operations["compile_ladder_model_v1_ladder_compile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plants": {
         parameters: {
             query?: never;
@@ -735,6 +777,26 @@ export interface paths {
         };
         /** Get Program */
         get: operations["get_program_v1_programs__program_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/programs/{program_id}/ladder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Program Ladder
+         * @description The program for the ladder view. An ST program has no ladder: the view shows its source.
+         */
+        get: operations["get_program_ladder_v1_programs__program_id__ladder_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1127,15 +1189,50 @@ export interface components {
             /** Selected */
             selected: boolean;
         };
+        "Block-Input": components["schemas"]["Timer"] | components["schemas"]["UpCounter-Input"] | components["schemas"]["DownCounter-Input"];
+        "Block-Output": components["schemas"]["Timer"] | components["schemas"]["UpCounter-Output"] | components["schemas"]["DownCounter-Output"];
         /** CodeRequest */
         CodeRequest: {
             /** Code */
             code: string;
         };
+        /**
+         * Coil
+         * @description A normal (``coil``), ``set`` or ``reset`` coil.
+         */
+        Coil: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "coil" | "reset" | "set";
+            /** Tag */
+            tag: string;
+        };
         /** CommandBind */
         CommandBind: {
             /** Command */
             command: string;
+        };
+        /** Compare */
+        Compare: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "compare";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "=" | "<>" | "<" | "<=" | ">" | ">=";
+            /** Left */
+            left: string;
+            /**
+             * Right
+             * @description An INT name or number, or milliseconds when left is a timer's ET.
+             */
+            right: string | number;
         };
         /** CompileRequest */
         CompileRequest: {
@@ -1180,6 +1277,41 @@ export interface components {
              * @example 1.0.0
              */
             version: string;
+        };
+        /**
+         * ConfirmedIoPoint
+         * @description A point of ``io-spec.v1`` or ``plants.v1``. Fields that a ladder does not use are ignored.
+         */
+        ConfirmedIoPoint: {
+            /** Tag */
+            tag: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "BOOL" | "INT";
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "input" | "output";
+            /** Address */
+            address: number;
+            /** Class */
+            class?: ("actuator" | "indicator") | null;
+        };
+        /**
+         * Contact
+         * @description Normally open (``no``) or normally closed (``nc``).
+         */
+        Contact: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "nc" | "no";
+            /** Tag */
+            tag: string;
         };
         /**
          * Diagnostic
@@ -1263,6 +1395,32 @@ export interface components {
              * @enum {string}
              */
             kind: "pipe" | "signal";
+        };
+        /** DownCounter */
+        "DownCounter-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ctd";
+            /** Name */
+            name: string;
+            /** Preset */
+            preset: number;
+            load: components["schemas"]["Logic-Input"];
+        };
+        /** DownCounter */
+        "DownCounter-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ctd";
+            /** Name */
+            name: string;
+            /** Preset */
+            preset: number;
+            load: components["schemas"]["Logic-Output"];
         };
         /** DriveBind */
         DriveBind: {
@@ -1553,6 +1711,142 @@ export interface components {
             /** Fails */
             fails: string;
         };
+        /** LadderCompilation */
+        LadderCompilation: {
+            /**
+             * Source
+             * @description Structured Text, as it would be saved and run.
+             */
+            source: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Source Map */
+            source_map: components["schemas"]["RungLinesOut"][];
+        };
+        /** LadderCompileRequest */
+        LadderCompileRequest: {
+            ladder: components["schemas"]["LadderModel-Input"];
+        };
+        /** LadderIoPoint */
+        LadderIoPoint: {
+            /** Tag */
+            tag: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "BOOL" | "INT";
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "input" | "output";
+            /** Address */
+            address: number;
+            /**
+             * Class
+             * @description Outputs only. Omitted or null on an output means actuator.
+             */
+            class?: ("actuator" | "indicator") | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** LadderModel */
+        "LadderModel-Input": {
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Name */
+            name: string;
+            /** Io */
+            io: components["schemas"]["LadderIoPoint"][];
+            /** Variables */
+            variables: components["schemas"]["LadderVariable"][];
+            /** Rungs */
+            rungs: components["schemas"]["Rung-Input"][];
+        };
+        /** LadderModel */
+        "LadderModel-Output": {
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Name */
+            name: string;
+            /** Io */
+            io: components["schemas"]["LadderIoPoint"][];
+            /** Variables */
+            variables: components["schemas"]["LadderVariable"][];
+            /** Rungs */
+            rungs: components["schemas"]["Rung-Output"][];
+        };
+        /** LadderProblem */
+        LadderProblem: {
+            /**
+             * Code
+             * @description A stable code of ladder.v1 section 3.
+             */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Rung
+             * @description The rung's id, or null when it is not about one rung.
+             */
+            rung: string | null;
+            /**
+             * Path
+             * @example rungs[2].logic.items[0].tag
+             */
+            path: string;
+        };
+        /** LadderProgramCreate */
+        LadderProgramCreate: {
+            /**
+             * Source Kind
+             * @constant
+             */
+            source_kind: "ladder";
+            /** @description The server compiles it; its ST is never sent. */
+            ladder: components["schemas"]["LadderModel-Input"];
+            /** Label */
+            label?: string | null;
+        };
+        /** LadderValidateRequest */
+        LadderValidateRequest: {
+            ladder: components["schemas"]["LadderModel-Input"];
+            /**
+             * Io
+             * @description The confirmed I/O map, to check that the ladder uses exactly these points.
+             */
+            io?: components["schemas"]["ConfirmedIoPoint"][] | null;
+        };
+        /** LadderValidation */
+        LadderValidation: {
+            /** Valid */
+            valid: boolean;
+            /** Problems */
+            problems: components["schemas"]["LadderProblem"][];
+        };
+        /** LadderVariable */
+        LadderVariable: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "BOOL" | "INT";
+            /** Initial */
+            initial?: boolean | number | null;
+            /** Description */
+            description?: string | null;
+        };
         /** LevelSensorParams */
         LevelSensorParams: {
             /** Tank */
@@ -1602,6 +1896,48 @@ export interface components {
             type: "level_switch";
             params: components["schemas"]["LevelSwitchParams"];
             bind: components["schemas"]["OutputBind"];
+        };
+        "Logic-Input": components["schemas"]["Contact"] | components["schemas"]["Compare"] | components["schemas"]["Series-Input"] | components["schemas"]["Parallel-Input"];
+        "Logic-Output": components["schemas"]["Contact"] | components["schemas"]["Compare"] | components["schemas"]["Series-Output"] | components["schemas"]["Parallel-Output"];
+        /** LogicRung */
+        "LogicRung-Input": {
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "logic";
+            /** Comment */
+            comment: string;
+            /** @description Null only when every output of the rung is a move. */
+            logic?: components["schemas"]["Logic-Input"] | null;
+            block?: components["schemas"]["Block-Input"] | null;
+            /**
+             * Outputs
+             * @default []
+             */
+            outputs: components["schemas"]["Output"][];
+        };
+        /** LogicRung */
+        "LogicRung-Output": {
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "logic";
+            /** Comment */
+            comment: string;
+            /** @description Null only when every output of the rung is a move. */
+            logic?: components["schemas"]["Logic-Output"] | null;
+            block?: components["schemas"]["Block-Output"] | null;
+            /**
+             * Outputs
+             * @default []
+             */
+            outputs: components["schemas"]["Output"][];
         };
         /** Me */
         Me: {
@@ -1690,6 +2026,18 @@ export interface components {
             params: components["schemas"]["MotorParams"];
             bind: components["schemas"]["DriveBind"];
         };
+        /** Move */
+        Move: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "move";
+            /** Value */
+            value: string | number;
+            /** Tag */
+            tag: string;
+        };
         /** OrganizationCreate */
         OrganizationCreate: {
             /** Name */
@@ -1731,10 +2079,31 @@ export interface components {
             /** Name */
             name: string;
         };
+        Output: components["schemas"]["Coil"] | components["schemas"]["Move"];
         /** OutputBind */
         OutputBind: {
             /** Output */
             output: string;
+        };
+        /** Parallel */
+        "Parallel-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "parallel";
+            /** Items */
+            items: components["schemas"]["Logic-Input"][];
+        };
+        /** Parallel */
+        "Parallel-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "parallel";
+            /** Items */
+            items: components["schemas"]["Logic-Output"][];
         };
         /** PasswordChange */
         PasswordChange: {
@@ -1865,6 +2234,12 @@ export interface components {
         /** ProgramCreate */
         ProgramCreate: {
             /**
+             * Source Kind
+             * @default st
+             * @constant
+             */
+            source_kind: "st";
+            /**
              * Source
              * @description Structured Text, at most 64 KiB of UTF-8.
              */
@@ -1918,6 +2293,27 @@ export interface components {
             revision: number;
         };
         /**
+         * ProgramLadder
+         * @description A program for the ladder view (ladder.v1 section 5).
+         */
+        ProgramLadder: {
+            /**
+             * Program Id
+             * Format: uuid
+             */
+            program_id: string;
+            source_kind: components["schemas"]["SourceKind"];
+            /** @description Null for an ST program. */
+            ladder: components["schemas"]["LadderModel-Output"] | null;
+            /** Source */
+            source: string;
+            /**
+             * Source Map
+             * @description The ST lines of each rung. Null for an ST program.
+             */
+            source_map: components["schemas"]["RungLinesOut"][] | null;
+        };
+        /**
          * ProgramOrigin
          * @enum {string}
          */
@@ -1950,7 +2346,10 @@ export interface components {
             version: number;
             /** Label */
             label: string | null;
+            /** @description Who wrote it. */
             origin: components["schemas"]["ProgramOrigin"];
+            /** @description What it was written in. */
+            source_kind: components["schemas"]["SourceKind"];
             /** Sha256 */
             sha256: string;
             /** Size Bytes */
@@ -1986,7 +2385,10 @@ export interface components {
             version: number;
             /** Label */
             label: string | null;
+            /** @description Who wrote it. */
             origin: components["schemas"]["ProgramOrigin"];
+            /** @description What it was written in. */
+            source_kind: components["schemas"]["SourceKind"];
             /** Sha256 */
             sha256: string;
             /** Size Bytes */
@@ -2403,6 +2805,20 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "queued" | "compiling" | "simulating" | "evaluating" | "passed" | "failed" | "cancelled" | "timed_out" | "error";
+        "Rung-Input": components["schemas"]["LogicRung-Input"] | components["schemas"]["StRung"];
+        "Rung-Output": components["schemas"]["LogicRung-Output"] | components["schemas"]["StRung"];
+        /**
+         * RungLinesOut
+         * @description The ST lines of one rung, from 1, inclusive.
+         */
+        RungLinesOut: {
+            /** Rung */
+            rung: string;
+            /** Start Line */
+            start_line: number;
+            /** End Line */
+            end_line: number;
+        };
         /** RunsUsage */
         RunsUsage: {
             /**
@@ -2518,6 +2934,26 @@ export interface components {
              */
             reads: "low" | "high";
         };
+        /** Series */
+        "Series-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "series";
+            /** Items */
+            items: components["schemas"]["Logic-Input"][];
+        };
+        /** Series */
+        "Series-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "series";
+            /** Items */
+            items: components["schemas"]["Logic-Output"][];
+        };
         /** SessionInfo */
         SessionInfo: {
             /**
@@ -2584,6 +3020,29 @@ export interface components {
              */
             status: "signed_in" | "mfa_required";
         };
+        /**
+         * SourceKind
+         * @description What a program was written in. A ladder is stored with the ST compiled from it.
+         * @enum {string}
+         */
+        SourceKind: "st" | "ladder";
+        /**
+         * StRung
+         * @description An ST block: analog scaling and maths only (ADR-0005).
+         */
+        StRung: {
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "st";
+            /** Comment */
+            comment: string;
+            /** St */
+            st: string;
+        };
         /** State */
         State: {
             /** Revision */
@@ -2645,6 +3104,18 @@ export interface components {
              */
             type: "tank";
             params: components["schemas"]["TankParams"];
+        };
+        /** Timer */
+        Timer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "tof" | "ton" | "tp";
+            /** Name */
+            name: string;
+            /** Preset Ms */
+            preset_ms: number;
         };
         /** Timing */
         Timing: {
@@ -2848,6 +3319,32 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** UpCounter */
+        "UpCounter-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ctu";
+            /** Name */
+            name: string;
+            /** Preset */
+            preset: number;
+            reset: components["schemas"]["Logic-Input"];
+        };
+        /** UpCounter */
+        "UpCounter-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ctu";
+            /** Name */
+            name: string;
+            /** Preset */
+            preset: number;
+            reset: components["schemas"]["Logic-Output"];
         };
         /** UsageOut */
         UsageOut: {
@@ -5429,6 +5926,144 @@ export interface operations {
             };
         };
     };
+    validate_ladder_v1_ladder_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LadderValidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadderValidation"];
+                };
+            };
+            /** @description No session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The ladder is over 256 KiB or nested more than 40 levels */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not the shape of ladder.v1; `details` lists the problems */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many ladder requests from this user; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compile_ladder_model_v1_ladder_compile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LadderCompileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadderCompilation"];
+                };
+            };
+            /** @description No session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The ladder is over 256 KiB or nested more than 40 levels */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The ladder has problems; `details` lists them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many ladder requests from this user; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_plants_v1_plants_get: {
         parameters: {
             query?: never;
@@ -5649,11 +6284,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgramCreate"];
+                "application/json": components["schemas"]["ProgramCreate"] | components["schemas"]["LadderProgramCreate"];
             };
         };
         responses: {
-            /** @description Same source as the latest version */
+            /** @description Same program as the latest version */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5745,6 +6380,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgramVersionOut"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_program_ladder_v1_programs__program_id__ladder_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramLadder"];
                 };
             };
             /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
