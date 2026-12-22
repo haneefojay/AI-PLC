@@ -140,6 +140,7 @@ export class DraftSync {
    */
   async load(latest: BaseVersion | null): Promise<void> {
     this.set({ ...LOADING });
+    while (this.inFlight) await this.inFlight; // never read the draft from before our own save
     let draft: ProgramDraft | null;
     let copy: LocalDraftCopy | null;
     try {
@@ -230,6 +231,13 @@ export class DraftSync {
     this.refreshSync();
   }
 
+  /** The text of the draft's base version, once loaded (Discard returns to it). */
+  knowBaseSource(programId: string, source: string): void {
+    if (this.snapshot.baseProgramId !== programId) return;
+    this.baseSource = source;
+    if (this.snapshot.revision === 0 && this.committedBase === programId) this.committed = source;
+  }
+
   /** Send the draft now, whatever the setting (before a run, on Save version). */
   async flush(): Promise<void> {
     this.clearTimer();
@@ -308,6 +316,19 @@ export class DraftSync {
   }
 
   /** Stop sending (the editor closed); late answers are ignored. */
+  /** Anything here that the server does not hold: opening the page again must not replace it. */
+  hasEdits(): boolean {
+    return (
+      this.snapshot.status === "ready" &&
+      (this.inFlight !== null || this.snapshot.sync.kind === "conflict" || this.differs())
+    );
+  }
+
+  /** The page showing this draft was left: with Autosave on, send what is waiting at once. */
+  leave(): void {
+    if (this.autosave && !this.readOnly) void this.flush();
+  }
+
   dispose(): void {
     this.disposed = true;
     this.clearTimer();

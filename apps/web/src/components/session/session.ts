@@ -1,17 +1,27 @@
 "use client";
 
+import type { Me } from "@aiplc/ts-contracts";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 
 import { meKey, meQuery, signOutRequest } from "@/lib/api/auth";
+import { forgetDraftSyncs } from "@/components/run/draft-registry";
 import { clearLocalCopies, purgeOldLocalCopies } from "@/lib/drafts/local-drafts";
 import { isProtectedPath, SIGN_IN_PATH, signInUrl } from "@/lib/session/routes";
+import { useHydrated } from "@/lib/use-platform";
 
 import { broadcastSession, clearClientState, subscribeSession } from "./client-state";
 
-/** The signed-in user (`GET /v1/me`): `null` when signed out, `undefined` while loading. */
-export function useMe() {
-  return useQuery(meQuery);
+/**
+ * The signed-in user (`GET /v1/me`): `null` when signed out, `undefined` while loading.
+ *
+ * The page hydrates in parts, so the answer can arrive before a part is hydrated. The server's HTML
+ * always shows "loading" (it does not know the user), so each part starts there too.
+ */
+export function useMe(): { data: Me | null | undefined; isPending: boolean } {
+  const { data, isPending } = useQuery(meQuery);
+  const hydrated = useHydrated();
+  return hydrated ? { data, isPending } : { data: undefined, isPending: true };
 }
 
 function currentPathAndQuery(): string {
@@ -39,11 +49,13 @@ export function handleUnauthorized(queryClient: QueryClient): void {
   if (handlingUnauthorized) return;
   const path = window.location.pathname;
   if (!isProtectedPath(path)) {
+    forgetDraftSyncs();
     clearClientState(queryClient);
     queryClient.setQueryData(meKey, null);
     return;
   }
   handlingUnauthorized = true;
+  forgetDraftSyncs();
   clearClientState(queryClient);
   void signOutRequest()
     .catch(() => {})
@@ -68,6 +80,7 @@ export function useSignOut() {
       // Offline or failed: the local state is cleared anyway; the session ends at its timeout.
     }
     handlingUnauthorized = true; // leaving: a late 401 must not redirect elsewhere
+    forgetDraftSyncs();
     clearClientState(queryClient);
     await clearLocalCopies(); // sign-out only: an expired session keeps them (auth.md §12.2)
     broadcastSession({ type: "signed-out" });
@@ -98,6 +111,7 @@ export function SessionEvents() {
           void queryClient.invalidateQueries({ queryKey: meKey });
           return;
         }
+        forgetDraftSyncs();
         clearClientState(queryClient);
         void clearLocalCopies(); // the tab that signed out asked first
         if (isProtectedPath(window.location.pathname)) {

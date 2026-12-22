@@ -1,0 +1,114 @@
+"use client";
+
+import type { ProgramVersion, Run } from "@aiplc/ts-contracts";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { ApiError, isApiError } from "@/lib/api/errors";
+import {
+  cancelRun,
+  createRun,
+  programListKey,
+  runKey,
+  runListKey,
+  saveProgram,
+  usageKey,
+} from "@/lib/api/runs";
+import { formatTime } from "@/lib/time";
+
+/** Why Run was refused by the API (design spec §13.2): shown beside the button. */
+export function refusalReason(error: ApiError): string | null {
+  if (error.code === "email_not_verified") return "Verify your email to start runs";
+  if (error.status === 429) {
+    const detail = error.details?.[0] as { quota?: string; resets_at?: string | null } | undefined;
+    if (detail?.quota === "concurrent_runs") return "A run is already active";
+    if (detail?.quota === "daily_runs") {
+      return detail.resets_at
+        ? `Daily limit reached · next run at ${formatTime(detail.resets_at)}`
+        : "Daily limit reached";
+    }
+  }
+  return null;
+}
+
+function newKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
+}
+
+/**
+ * Run and Stop (design spec §13.2). Run saves the editor as a version (the API returns the latest
+ * one unchanged when the text is the same), then starts a run on it with one idempotency key per
+ * click: a double click or a retried request never starts two runs.
+ */
+export function useRunControl(options: {
+  projectId: string;
+  /** Before the run: the version was saved (the draft moves onto it). */
+  onVersionSaved: (version: ProgramVersion) => Promise<void> | void;
+  onStarted?: (run: Run) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const inFlight = useRef(false);
+
+  const start = async (source: string, plantId: string) => {
+    if (inFlight.current) return; // one click is one run
+    inFlight.current = true;
+    setStarting(true);
+    setRefused(null);
+    const key = newKey();
+    try {
+      const version = await saveProgram(options.projectId, { source });
+      void queryClient.invalidateQueries({ queryKey: programListKey(options.projectId) });
+      await options.onVersionSaved(version);
+      const run = await createRun({ program_id: version.id, plant_id: plantId }, key);
+      queryClient.setQueryData(runKey(run.id), run);
+      await queryClient.invalidateQueries({ queryKey: runListKey(options.projectId) });
+      void queryClient.invalidateQueries({ queryKey: usageKey });
+      options.onStarted?.(run);
+    } catch (error) {
+      const apiError = isApiError(error) ? error : ApiError.fromNetworkError(error);
+      const reason = refusalReason(apiError);
+      if (reason) {
+        setRefused(reason);
+        toast.warning("The run was not started", { description: reason });
+        void queryClient.invalidateQueries({ queryKey: usageKey });
+      } else if (apiError.status !== 401) {
+        toast.error("Could not start the run", { description: apiError.message });
+      }
+    } finally {
+      inFlight.current = false;
+      setStarting(false);
+    }
+  };
+
+  const stop = async (run: Run) => {
+    if (stopping === run.id) return;
+    setStopping(run.id);
+    try {
+      const updated = await cancelRun(run.id);
+      queryClient.setQueryData(runKey(run.id), updated);
+    } catch (error) {
+      if (!isApiError(error) || error.status !== 401) {
+        toast.error("Could not stop the run", {
+          description: isApiError(error) ? error.message : undefined,
+        });
+      }
+      setStopping(null);
+    }
+  };
+
+  return {
+    start,
+    stop,
+    starting,
+    /** The run whose stop was requested (until it finishes). */
+    stopping,
+    refused,
+    clearRefused: () => setRefused(null),
+  };
+}

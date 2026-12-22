@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { handleUnauthorized } from "@/components/session/session";
-import { reportQuery, runKey, runListKey, usageKey } from "@/lib/api/runs";
+import { isTerminal, reportQuery, runKey, runListKey, usageKey } from "@/lib/api/runs";
 
 import { EMPTY_LIVE_RUN } from "./live-run";
 import { RunEventStream, type RunStreamSnapshot, runEventsUrl } from "./run-event-stream";
@@ -58,7 +58,9 @@ export function useRunEvents(
       const status = stream.getSnapshot().live.status;
       if (status === null || status === lastStatus) return;
       lastStatus = status;
-      // Presentation only: the stored run stays the authority, re-read on completion.
+      // A final status comes only from the stored run, re-read on `completed`: written here it
+      // would close this stream before `completed` arrives, and usage and history would go stale.
+      if (isTerminal(status)) return;
       queryClient.setQueryData<Run>(runKey(runId), (old) => (old ? { ...old, status } : old));
     });
     const onOnline = () => stream.retryNow();

@@ -49,6 +49,8 @@ export interface ProblemsListProps {
   onRetry: () => void;
   /** The list element, so Ctrl Shift M can move focus to it. */
   listRef?: Ref<HTMLDivElement>;
+  /** False where the screen renders `CompileAnnouncement` itself, outside a pane that collapses. */
+  announce?: boolean;
 }
 
 const ERROR_TITLES: Record<string, string> = {
@@ -81,6 +83,7 @@ export function ProblemsList(props: ProblemsListProps) {
     onSelectProblem,
     onRetry,
     listRef,
+    announce = true,
   } = props;
 
   const compiler = outcome
@@ -159,7 +162,7 @@ export function ProblemsList(props: ProblemsListProps) {
 
   return (
     <div data-slot="problems-list" className="flex min-h-0 flex-1 flex-col">
-      <LiveAnnouncement outcome={outcome} />
+      {announce ? <CompileAnnouncement outcome={outcome} /> : null}
       {status}
       <div className="min-h-0 flex-1 overflow-auto">{body}</div>
     </div>
@@ -378,7 +381,7 @@ function Note({
 }
 
 /** Announce each new result politely ("Compiled with 2 errors and 1 warning"), once. */
-function LiveAnnouncement({ outcome }: { outcome: CompileOutcome | null }) {
+export function CompileAnnouncement({ outcome }: { outcome: CompileOutcome | null }) {
   const [message, setMessage] = useState("");
   useEffect(() => {
     if (!outcome) return;

@@ -12,6 +12,24 @@ All notable changes to this project are documented here. The format follows
   roadmap rule 6). A session start hook installs it when the link is broken, so cloud and local
   sessions both have it, and `make check` and CI fail when it is missing
   (`scripts/check-fastapi-skill.sh`).
+- Phase F4 closed: the run workspace. A project opens as a workspace where an engineer writes or
+  pastes Structured Text, verifies it against a reference plant with injected faults, watches the run
+  live and reads its report ([interface design §13](docs/design/spec.md)).
+  - **Workspace.** Programs, plant I/O and assertions on the left; the editor over the evidence dock
+    (assertions, trace and plant, problems, run log) in the centre; runs on the right. Panes resize
+    by keyboard. Phones get read-only run status and reports. Rename and archive moved to the
+    breadcrumb menu, replacing the project overview page.
+  - **Runs.** Run saves unsaved edits as a version first; Stop takes its place while running. Live
+    progress survives a lost connection, and a finished run shows only stored results.
+  - **Report.** Outcome, every assertion with its failing window and "Show in trace", safety rules,
+    provenance and the draft label. A rule that never came up says "Not triggered", not passed.
+  - **Drafts.** Private server drafts with revisions, Autosave (on by default), and a recovery copy
+    in the browser. A draft changed in another tab is never overwritten without a choice.
+  - **Usage** in the header and Settings.
+  - **Fixed:** leaving a page with the editor and coming back crashed it, in the playground too.
+  - **Fixed:** buttons, badges, table headers and tabs use the text sizes of the design system on
+    every screen; the header no longer makes React redraw the page when it loads.
+  - **Tests and CI.** New job `runs-browser` drives real runs from a browser.
 - Phase B4 closed: verification runs of hand-written Structured Text, queued, sandboxed,
   streamed live and stored with provenance ([ADR-0016](docs/adr/0016-run-sandbox-and-trace-storage.md),
   [`runs.v1`](docs/specs/runs.md), [`run-events.v1`](docs/specs/run-events.md)).
@@ -134,6 +152,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Workspace layout for F4 and later phases (`WorkspaceLayout`, design spec §4, §7 and
+  §13.1). The dock now sits under the editor and the right pane runs full height. Panes use the
+  spec's pixel sizes (side panes 264 and 384 px, 232 and 344 at 1360 px and below, with their
+  minimums and maximums; centre at least 480; dock 236, up to 60 % of the centre), so the side
+  panes keep their width on a wide monitor. Each pane collapses with its header button,
+  `Ctrl Shift 1` / `2` / `3` or by dragging its separator; sizes and collapsed state are saved in
+  this browser (`zoralogic-workspace-layout`, kept after sign-out). Below 1024 px the workspace
+  shows a read-only view the screen provides, or a note to open a larger screen.
+  `useWorkspacePanels()` lets other buttons open or close a pane, and the component workbench
+  shows the layout with sample panes. At 1024 px the Runs pane opens as a sheet over the editor.
+  `F6` moves between the panes, from a separator too, and the workspace has its own shortcuts
+  sheet. The design spec now says the workspace needs a keyboard and
+  a mouse or trackpad; touch is not supported for now.
 - Postgres schema with SQLAlchemy 2 and Alembic (ADR-0014), and `make migrate` and `make seed`.
 - The worker runs Taskiq on Redis Streams behind `JobQueue` (ADR-0015) and sends account email
   idempotently, with retries and a dead-letter stream.

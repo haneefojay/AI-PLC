@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { addSessionCookie, apiError, me, mockHealth, mockSignedOut } from "./fixtures/session";
+import {
+  addSessionCookie,
+  apiError,
+  me,
+  mockHealth,
+  mockSignedOut,
+  USAGE,
+} from "./fixtures/session";
 
 // Route guards and the sign-in flow (design spec §12.3, auth.md §12.1) against a mocked API.
 // auth.live.spec.ts walks the same flow against the real API.
@@ -95,6 +102,7 @@ test("sign-out clears drafts and cached data but keeps the theme", async ({ page
   await addSessionCookie(page.context());
   await mockHealth(page);
   await page.route(path("/api/v1/me"), (route) => route.fulfill({ json: me() }));
+  await page.route(path("/api/v1/me/usage"), (route) => route.fulfill({ json: USAGE }));
   await page.route(path("/api/v1/projects"), (route) =>
     route.fulfill({ json: { items: [], next_cursor: null } }),
   );

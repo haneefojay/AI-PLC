@@ -86,6 +86,7 @@ export type ProgramDraftPut = Schemas["ProgramDraftPut"];
 export type Run = Schemas["RunOut"];
 export type RunPage = Schemas["RunPage"];
 export type RunStatus = Schemas["RunStatus"];
+export type FailureCategory = Schemas["FailureCategory"];
 export type RunCreate = Schemas["RunCreate"];
 export type RunReport = Schemas["RunReport"];
 export type ReportScenario = Schemas["ReportScenario"];

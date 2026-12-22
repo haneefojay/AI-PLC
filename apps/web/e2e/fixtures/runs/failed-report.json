@@ -1,0 +1,272 @@
+{
+  "run_id": "01a28af1-c77e-73cc-9a6e-c80fe1159674",
+  "status": "failed",
+  "failure_category": "assertions_failed",
+  "verification_level": "reference_plant",
+  "draft_label": "Draft — requires engineer review",
+  "program": {
+    "id": "01a28af1-c758-7269-95c9-675dfb8959fa",
+    "version": 2,
+    "sha256": "d55b1ac22291644325eeb83dd0d65578dc07e2d5d590c2a011cce284927f3847"
+  },
+  "plant": {
+    "id": "motor-start-stop",
+    "name": "Motor start-stop",
+    "version": "sha256:ea0f305ea77d67b4e5e92288531c4f81e289b6102cfde32cadad55f356515da0"
+  },
+  "summary": {
+    "scenarios_total": 3,
+    "scenarios_passed": 0,
+    "scenarios_not_run": 0,
+    "assertions_checked": 21,
+    "assertions_failed": 3
+  },
+  "compile": { "ok": true, "diagnostics": [] },
+  "scenarios": [
+    {
+      "id": "normal",
+      "description": "Start, stop, start again, stop.",
+      "faults": [],
+      "duration_ms": 20000,
+      "outcome": "failed",
+      "trace_sha256": "ed1ac8632be92d60a0a2eeb646eb91867fe40cdd671cf31ab4a40355476d5426",
+      "assertions": [
+        {
+          "id": "A1",
+          "fixed": false,
+          "text": "The motor starts within 0.5 s of START.",
+          "expression": "eventually(MOTOR, within: 500ms) after START_PB",
+          "status": "passed",
+          "checks": 2,
+          "failures": []
+        },
+        {
+          "id": "A2",
+          "fixed": false,
+          "text": "The motor keeps running after START is released, so its run feedback arrives.",
+          "expression": "eventually(RUN_FB, within: 2s) after START_PB",
+          "status": "failed",
+          "checks": 2,
+          "failures": [
+            { "start_ms": 2000, "end_ms": 4050, "message": "did not happen within 2000 ms" },
+            { "start_ms": 11000, "end_ms": 13050, "message": "did not happen within 2000 ms" }
+          ]
+        },
+        {
+          "id": "A3",
+          "fixed": false,
+          "text": "STOP switches the motor off within 0.3 s.",
+          "expression": "after(STOP_PB, within: 300ms) not MOTOR",
+          "status": "passed",
+          "checks": 2,
+          "failures": []
+        },
+        {
+          "id": "A4",
+          "fixed": false,
+          "text": "After the E-stop is released, the motor stays off until START is pressed again.",
+          "expression": "after(not ESTOP, within: 150ms) not MOTOR until START_PB",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        },
+        {
+          "id": "A6",
+          "fixed": false,
+          "text": "A tripped motor stays off.",
+          "expression": "after(FAULT, within: 300ms) not MOTOR",
+          "status": "passed",
+          "checks": 0,
+          "failures": []
+        },
+        {
+          "id": "SR-ESTOP",
+          "fixed": true,
+          "text": "Pressing the E-stop switches off every actuator within one scan of the PLC seeing it, and keeps them off while it is pressed.",
+          "expression": "after(ESTOP, within: 150ms) not MOTOR",
+          "status": "passed",
+          "checks": 0,
+          "failures": []
+        },
+        {
+          "id": "SR-STARTUP",
+          "fixed": true,
+          "text": "Every actuator is off from start-up until the first operator action.",
+          "expression": "always(not MOTOR) before 2s",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "id": "estop-mid-run",
+      "description": "The E-stop is pressed while the motor runs; the operator restarts it later.",
+      "faults": ["estop-mid-run"],
+      "duration_ms": 20000,
+      "outcome": "failed",
+      "trace_sha256": "23ea1e426fd869310281c47d065136cfed07c6277af4bf1f8e178cc73c7fded5",
+      "assertions": [
+        {
+          "id": "A1",
+          "fixed": false,
+          "text": "The motor starts within 0.5 s of START.",
+          "expression": "eventually(MOTOR, within: 500ms) after START_PB",
+          "status": "passed",
+          "checks": 2,
+          "failures": []
+        },
+        {
+          "id": "A2",
+          "fixed": false,
+          "text": "The motor keeps running after START is released, so its run feedback arrives.",
+          "expression": "eventually(RUN_FB, within: 2s) after START_PB",
+          "status": "failed",
+          "checks": 2,
+          "failures": [
+            { "start_ms": 2000, "end_ms": 4050, "message": "did not happen within 2000 ms" },
+            { "start_ms": 13000, "end_ms": 15050, "message": "did not happen within 2000 ms" }
+          ]
+        },
+        {
+          "id": "A3",
+          "fixed": false,
+          "text": "STOP switches the motor off within 0.3 s.",
+          "expression": "after(STOP_PB, within: 300ms) not MOTOR",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        },
+        {
+          "id": "A4",
+          "fixed": false,
+          "text": "After the E-stop is released, the motor stays off until START is pressed again.",
+          "expression": "after(not ESTOP, within: 150ms) not MOTOR until START_PB",
+          "status": "passed",
+          "checks": 2,
+          "failures": []
+        },
+        {
+          "id": "A6",
+          "fixed": false,
+          "text": "A tripped motor stays off.",
+          "expression": "after(FAULT, within: 300ms) not MOTOR",
+          "status": "passed",
+          "checks": 0,
+          "failures": []
+        },
+        {
+          "id": "SR-ESTOP",
+          "fixed": true,
+          "text": "Pressing the E-stop switches off every actuator within one scan of the PLC seeing it, and keeps them off while it is pressed.",
+          "expression": "after(ESTOP, within: 150ms) not MOTOR",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        },
+        {
+          "id": "SR-STARTUP",
+          "fixed": true,
+          "text": "Every actuator is off from start-up until the first operator action.",
+          "expression": "always(not MOTOR) before 2s",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "id": "feedback-lost",
+      "description": "The motor is seized, so its run feedback never arrives.",
+      "faults": ["motor-seized"],
+      "duration_ms": 12000,
+      "outcome": "failed",
+      "trace_sha256": "3d2476974cad5fdb7fde241127f051d4944a80b62e5f893e6d85dd1374d84684",
+      "assertions": [
+        {
+          "id": "A1",
+          "fixed": false,
+          "text": "The motor starts within 0.5 s of START.",
+          "expression": "eventually(MOTOR, within: 500ms) after START_PB",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        },
+        {
+          "id": "A3",
+          "fixed": false,
+          "text": "STOP switches the motor off within 0.3 s.",
+          "expression": "after(STOP_PB, within: 300ms) not MOTOR",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        },
+        {
+          "id": "A4",
+          "fixed": false,
+          "text": "After the E-stop is released, the motor stays off until START is pressed again.",
+          "expression": "after(not ESTOP, within: 150ms) not MOTOR until START_PB",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        },
+        {
+          "id": "A5",
+          "fixed": false,
+          "text": "A motor that does not confirm it runs trips the fault lamp within 3 s.",
+          "expression": "eventually(FAULT, within: 3s) after MOTOR",
+          "status": "failed",
+          "checks": 1,
+          "failures": [
+            { "start_ms": 2050, "end_ms": 5100, "message": "did not happen within 3000 ms" }
+          ]
+        },
+        {
+          "id": "A6",
+          "fixed": false,
+          "text": "A tripped motor stays off.",
+          "expression": "after(FAULT, within: 300ms) not MOTOR",
+          "status": "passed",
+          "checks": 0,
+          "failures": []
+        },
+        {
+          "id": "SR-ESTOP",
+          "fixed": true,
+          "text": "Pressing the E-stop switches off every actuator within one scan of the PLC seeing it, and keeps them off while it is pressed.",
+          "expression": "after(ESTOP, within: 150ms) not MOTOR",
+          "status": "passed",
+          "checks": 0,
+          "failures": []
+        },
+        {
+          "id": "SR-STARTUP",
+          "fixed": true,
+          "text": "Every actuator is off from start-up until the first operator action.",
+          "expression": "always(not MOTOR) before 2s",
+          "status": "passed",
+          "checks": 1,
+          "failures": []
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "seed": 0,
+    "timing": { "poll_ms": 20, "scan_ms": 20, "step_ms": 50, "estop_budget_ms": 150 },
+    "runtime": {
+      "image": "ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:01190a7eb7409c4ac874d9cc91b469c85c7de94f2fa53aadf3ba403111849095",
+      "version": "v4.4.1"
+    },
+    "compiler": { "name": "strucpp", "version": "1.0.0" },
+    "plant_version": "sha256:ea0f305ea77d67b4e5e92288531c4f81e289b6102cfde32cadad55f356515da0",
+    "sandbox_image": "aiplc/sandbox:0.3.0@sha256:09d97b6e887326faac54d06a65daef1480c16454e2867094326ad45125f3b1bd",
+    "program_sha256": "d55b1ac22291644325eeb83dd0d65578dc07e2d5d590c2a011cce284927f3847",
+    "worker_version": "0.1.0",
+    "simulator_version": "0.3.0"
+  },
+  "error": null,
+  "created_at": "2026-12-18T20:57:10.779000Z",
+  "started_at": "2026-12-21T21:46:23.363000Z",
+  "finished_at": "2026-12-21T21:47:29.449000Z"
+}

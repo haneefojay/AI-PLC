@@ -1,0 +1,41 @@
+[
+  {
+    "id": "01a29a95-9eba-76cd-9455-1b4f20fba36f",
+    "project_id": "01a28af1-c745-74b5-98fa-86a24445845c",
+    "organization_id": "01a28af1-c6b4-7293-8114-6381fd5a4d5a",
+    "version": 3,
+    "label": null,
+    "origin": "manual",
+    "sha256": "88d7f2dbb023cf119e276abbb3bf7f052ca7b389216e366aa7515959f33db3c8",
+    "size_bytes": 864,
+    "created_by_user_id": "01a28af1-c6b0-7675-9432-54f338cb8dc6",
+    "created_at": "2026-12-21T21:50:26.490202Z",
+    "source": "(* Golden program for plants/motor-start-stop: must pass every assertion and safety rule. *)\nPROGRAM motor_control\n  VAR\n    START_PB AT %IX0.0 : BOOL;\n    STOP_PB AT %IX0.1 : BOOL;\n    ESTOP AT %IX0.2 : BOOL;\n    RUN_FB AT %IX0.3 : BOOL;\n    MOTOR AT %QX0.0 : BOOL;\n    FAULT AT %QX0.1 : BOOL;\n    fb_timer : TON;\n  END_VAR\n  (* Latch on START; STOP, the E-stop or a fault drop the motor. *)\n  MOTOR := (START_PB OR MOTOR) AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;\n  (* A running motor must confirm within 2 s; the fault latches until the E-stop resets it. *)\n  fb_timer(IN := MOTOR AND NOT RUN_FB, PT := T#2s);\n  FAULT := (fb_timer.Q OR FAULT) AND NOT ESTOP;\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : motor_control;\n  END_RESOURCE\nEND_CONFIGURATION\n"
+  },
+  {
+    "id": "01a28af1-c758-7269-95c9-675dfb8959fa",
+    "project_id": "01a28af1-c745-74b5-98fa-86a24445845c",
+    "organization_id": "01a28af1-c6b4-7293-8114-6381fd5a4d5a",
+    "version": 2,
+    "label": "Known-bad: no latch",
+    "origin": "manual",
+    "sha256": "d55b1ac22291644325eeb83dd0d65578dc07e2d5d590c2a011cce284927f3847",
+    "size_bytes": 689,
+    "created_by_user_id": "01a28af1-c6b0-7675-9432-54f338cb8dc6",
+    "created_at": "2026-12-18T20:57:10.744775Z",
+    "source": "(* Known-bad: no seal-in contact. The motor runs only while START is held. Must fail A2. *)\nPROGRAM motor_control\n  VAR\n    START_PB AT %IX0.0 : BOOL;\n    STOP_PB AT %IX0.1 : BOOL;\n    ESTOP AT %IX0.2 : BOOL;\n    RUN_FB AT %IX0.3 : BOOL;\n    MOTOR AT %QX0.0 : BOOL;\n    FAULT AT %QX0.1 : BOOL;\n    fb_timer : TON;\n  END_VAR\n  MOTOR := START_PB AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;\n  fb_timer(IN := MOTOR AND NOT RUN_FB, PT := T#2s);\n  FAULT := (fb_timer.Q OR FAULT) AND NOT ESTOP;\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : motor_control;\n  END_RESOURCE\nEND_CONFIGURATION\n"
+  },
+  {
+    "id": "01a28af1-c752-7318-a3a2-eab9da0c2a3c",
+    "project_id": "01a28af1-c745-74b5-98fa-86a24445845c",
+    "organization_id": "01a28af1-c6b4-7293-8114-6381fd5a4d5a",
+    "version": 1,
+    "label": "Golden program",
+    "origin": "manual",
+    "sha256": "88d7f2dbb023cf119e276abbb3bf7f052ca7b389216e366aa7515959f33db3c8",
+    "size_bytes": 864,
+    "created_by_user_id": "01a28af1-c6b0-7675-9432-54f338cb8dc6",
+    "created_at": "2026-12-18T20:57:10.738726Z",
+    "source": "(* Golden program for plants/motor-start-stop: must pass every assertion and safety rule. *)\nPROGRAM motor_control\n  VAR\n    START_PB AT %IX0.0 : BOOL;\n    STOP_PB AT %IX0.1 : BOOL;\n    ESTOP AT %IX0.2 : BOOL;\n    RUN_FB AT %IX0.3 : BOOL;\n    MOTOR AT %QX0.0 : BOOL;\n    FAULT AT %QX0.1 : BOOL;\n    fb_timer : TON;\n  END_VAR\n  (* Latch on START; STOP, the E-stop or a fault drop the motor. *)\n  MOTOR := (START_PB OR MOTOR) AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;\n  (* A running motor must confirm within 2 s; the fault latches until the E-stop resets it. *)\n  fb_timer(IN := MOTOR AND NOT RUN_FB, PT := T#2s);\n  FAULT := (fb_timer.Q OR FAULT) AND NOT ESTOP;\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : motor_control;\n  END_RESOURCE\nEND_CONFIGURATION\n"
+  }
+]

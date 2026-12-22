@@ -56,11 +56,25 @@ export async function mockSignedOut(page: Page) {
   );
 }
 
+/** `GET /v1/me/usage`, read by the header on every signed-in page. */
+export const USAGE = {
+  runs: {
+    day: "2026-12-21",
+    used_today: 3,
+    daily_limit: 50,
+    remaining_today: 47,
+    active: 0,
+    concurrent_limit: 1,
+    resets_at: "2026-12-22T00:00:00Z",
+  },
+};
+
 /** Signed in: a session cookie for the proxy and a `/v1/me` answer for the app. */
 export async function mockSignedIn(page: Page, options: MeOptions = {}) {
   await addSessionCookie(page.context());
   await mockHealth(page);
   await page.route("**/api/v1/me", (route: Route) => route.fulfill({ json: me(options) }));
+  await page.route("**/api/v1/me/usage", (route) => route.fulfill({ json: USAGE }));
 }
 
 export async function addSessionCookie(context: BrowserContext) {

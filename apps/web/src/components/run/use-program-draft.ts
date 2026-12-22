@@ -8,6 +8,7 @@ import { deleteDraft, draftQuery, putDraft } from "@/lib/api/runs";
 import { readLocalCopy, writeLocalCopy } from "@/lib/drafts/local-drafts";
 import { usePersistentFlag } from "@/lib/use-persistent-flag";
 
+import { sharedDraftSync } from "./draft-registry";
 import { type BaseVersion, DraftSync, type DraftSnapshot } from "./draft-sync";
 
 /** The Autosave setting (design spec §13.5): a preference, kept on sign-out. */
@@ -41,26 +42,32 @@ export function useProgramDraft(options: {
 
   const sync = useMemo(
     () =>
-      new DraftSync({
-        api: {
-          // Always the server's current draft when the editor opens, never a cached one.
-          get: () => queryClient.fetchQuery({ ...draftQuery(projectId), staleTime: 0 }),
-          put: (body) => putDraft(projectId, body),
-          remove: (revision) => deleteDraft(projectId, revision),
-        },
-        local: {
-          read: () => readLocalCopy(userId, projectId),
-          write: (copy) => writeLocalCopy({ ...copy, userId, projectId }),
-        },
-        // The real values are set by the effects below, in the same commit, before any edit.
-        autosave: true,
-        readOnly: true,
-        onUnauthorized: () => handleUnauthorized(queryClient),
-      }),
+      sharedDraftSync(
+        userId,
+        projectId,
+        () =>
+          new DraftSync({
+            api: {
+              // Always the server's current draft when the editor opens, never a cached one.
+              get: () => queryClient.fetchQuery({ ...draftQuery(projectId), staleTime: 0 }),
+              put: (body) => putDraft(projectId, body),
+              remove: (revision) => deleteDraft(projectId, revision),
+            },
+            local: {
+              read: () => readLocalCopy(userId, projectId),
+              write: (copy) => writeLocalCopy({ ...copy, userId, projectId }),
+            },
+            // The real values are set by the effects below, in the same commit, before any edit.
+            autosave: true,
+            readOnly: true,
+            onUnauthorized: () => handleUnauthorized(queryClient),
+          }),
+      ),
     [projectId, userId, queryClient],
   );
 
-  // Open once the latest version is known; again only for another project or user.
+  // Open once the latest version is known, and again on every return to the page (Next keeps a
+  // page that was left, hidden), unless it holds edits the server does not have.
   const ready = latest !== undefined;
   const latestRef = useRef(latest);
   useEffect(() => {
@@ -68,8 +75,8 @@ export function useProgramDraft(options: {
   });
   useEffect(() => {
     sync.resume();
-    if (ready) void sync.load(latestRef.current ?? null);
-    return () => sync.dispose();
+    if (ready && !sync.hasEdits()) void sync.load(latestRef.current ?? null);
+    return () => sync.leave();
   }, [sync, ready]);
 
   useEffect(() => sync.setAutosave(autosave), [sync, autosave]);

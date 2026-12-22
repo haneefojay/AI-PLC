@@ -186,12 +186,12 @@ export function TraceViewer({ snapshot, playback, context, className }: TraceVie
     <section
       data-slot="trace-viewer"
       aria-label="Trace"
-      className={cn("flex min-h-0 min-w-0 flex-col bg-panel", className)}
+      className={cn("@container/trace flex min-h-0 min-w-0 flex-col bg-panel", className)}
     >
       <header className="flex h-8 shrink-0 items-center gap-2.5 border-b border-border px-2 text-body-sm">
         <h2 className="text-title-sm">Trace</h2>
         {!narrow ? (
-          <span className="text-fg-muted">
+          <span className="whitespace-nowrap text-fg-muted @max-[620px]/trace:hidden">
             {snapshot.signals.length} signals · {snapshot.t.length} samples · step {snapshot.stepMs}{" "}
             ms
           </span>

@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { ProjectOverviewRoute } from "@/components/projects/project-overview";
+import { ProjectWorkspaceRoute } from "@/components/run/workspace";
 
 export const metadata: Metadata = {
   title: "Project · Zoralogic",
-  description: "A project: its description, and from F4 its spec, programs and runs.",
+  description: "A project's workspace: its program, the plant it is verified against and its runs.",
 };
 
-// `/projects/[id]` (frontend roadmap F3, design spec §12.7). Names are not put in the title:
-// the server does not know the session, so the title stays generic.
+// `/projects/[id]` (frontend roadmap F4, design spec §13). Names are not put in the title: the
+// server does not know the session, so the title stays generic. `?version=` is read in the
+// browser, inside the Suspense boundary.
 export default function ProjectPage(props: PageProps<"/projects/[id]">) {
   return (
     <Suspense>
-      <ProjectOverviewRoute params={props.params} />
+      <ProjectWorkspaceRoute params={props.params} />
     </Suspense>
   );
 }

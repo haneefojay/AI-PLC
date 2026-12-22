@@ -73,7 +73,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F1  | Structured Text Editor & Compile Feedback     | B1           | Editor and grammar yes             | COMPLETE    |
 | F2  | Plant Catalogue, Plant View & Trace Viewer    | B2           | Symbols and viewer with fixtures   | COMPLETE    |
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
-| F4  | Run Workspace (manual verification)           | B4           | Layout only                        | IN PROGRESS |
+| F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | NOT STARTED |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
@@ -764,7 +764,7 @@ B3 API, worker and Mailpit running; B3 seed data.
 
 # F4 — Run Workspace (manual verification)
 
-**Status:** IN PROGRESS (started 18 Dec on `feature/f4-run-workspace`) · **Backend pair:** B4 · **Can start before backend:** pane layout only · **Target window:** 2–8 Feb
+**Status:** COMPLETE (`feature/f4-run-workspace`, 18–21 Dec) · **Backend pair:** B4 · **Can start before backend:** pane layout only · **Target window:** 2–8 Feb
 
 ## Objective
 
@@ -844,12 +844,12 @@ B4 seed project; worker running locally.
 
 ## Definition of Done
 
-1. [ ] Workspace layout with programs, editor, runs.
-2. [ ] Runs start, stream live, cancel and complete with the report.
-3. [ ] Reconnect replays correctly; final view equals the stored report.
-4. [ ] All outcomes and states designed; draft label always present.
-5. [ ] Index §5 rows for P4 verified from the UI where they have a UI surface.
-6. [ ] `ai-plc-ui` checklist passes.
+1. [x] Workspace layout with programs, editor, runs.
+2. [x] Runs start, stream live, cancel and complete with the report.
+3. [x] Reconnect replays correctly; final view equals the stored report.
+4. [x] All outcomes and states designed; draft label always present.
+5. [x] Index §5 rows for P4 verified from the UI where they have a UI surface.
+6. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -858,6 +858,127 @@ B4 seed project; worker running locally.
 ## Deferred items
 
 - Side-by-side comparison of two runs (candidate).
+- Draft history (candidate).
+
+## Implementation notes (F4)
+
+**Decided with Haneef, 18 Dec.** The §3 layout with the 17 Dec pane sides (the scope line and
+`ai-plc-ui` §5.1 were corrected); Run at the right end of the bar, Stop in the same place; a run
+opens beside the draft and never replaces it; Run saves unsaved edits first; drafts in three layers.
+In F5 the run history moves behind the Agent pane header's "Run history" button (F5 scope).
+
+**Where things are.** `components/run/`: `workspace.tsx` (both routes), `run-bar.tsx`,
+`stage-timeline.tsx`, `program-pane.tsx`, `evidence-dock.tsx`, `trace-panel.tsx`, `runs-pane.tsx`,
+`verification-report.tsx` (takes a report and callbacks, ready for F7), `phone-views.tsx`.
+`run-view.ts` and `assertion-results.ts` hold the rules without React. `/projects/[id]` is now the
+workspace; rename, description and archive moved to the breadcrumb menu and the F3 overview page is
+gone.
+
+**Live events.** `useRunEvents` applies events once, by `seq`, and reconnects from the last one. On
+the final event the run, report and trace are read again, so the finished view shows stored results
+only. The WebSocket goes through the web app's `/api` rewrite.
+
+**Drafts.** `DraftSync` (no React) does autosave, revisions and conflicts; `draft-registry.ts` keeps
+one per user and project, because the workspace and the run route edit the same draft. The IndexedDB
+copy is written on every change. Sign-out asks first, then clears; an expired session keeps the copy
+for the same user for 7 days.
+
+**Found and fixed on the way.**
+
+- Returning to a page with the editor crashed the whole page ("InstantiationService has been
+  disposed"): Next.js hides and re-shows a left page, while `@monaco-editor/react` reuses an editor
+  it has disposed. `StEditor` now mounts a new one. **The playground had the same crash since the
+  editor was built (F1)**; both have a regression test.
+- A rule judged 0 times was shown as a green pass. It now says "Not triggered" in the dock and the
+  report, and a passed report names it.
+- The report was requested before the run had finished and got `409`.
+- The page closed the live stream on the final stage, before `completed` arrived, so usage and
+  history were not read again. An account limited to one run at a time could not run again until it
+  reloaded. A final status now comes only from the stored run. The live spec found this; the mocked
+  spec now sends events in the worker's order.
+- A cancelled run listed faults as "covered" though no scenario ran. Only scenarios that ran count.
+- `signInAsSeedUser` (live test fixture) reused a session cookie that an organisation switch had
+  replaced, so specs failed depending on their order.
+- **Text sizes were lost across the app.** `tailwind-merge` did not know the type scale and took
+  `text-label-md` for a colour, so `cn()` kept only the last of a size and a colour. Most buttons
+  and badges, table headers and tabs showed 13 px body text instead of the sizes in MASTER.md, and
+  the smallest buttons lost their colour. `lib/utils.ts` now lists the scale, and a test fails when
+  a size in `globals.css` is missing there. Screenshots from F0 to F3 show the old sizes.
+- **Hydration mismatch in the header**, in production too. `GET /v1/me` could answer before a part
+  of the page had hydrated, which then no longer matched the server's "loading". `useMe` now says
+  "loading" until its part is hydrated. `e2e/hydration.spec.ts` checks eight pages.
+
+**Merged with the layout fix (21 Dec).** `WorkspaceLayout` is the one from
+`fix/workspace-layout-panels` (notes below), and the F4 screens sit on it:
+
+- The run bar is its `top` slot, so buttons there can open a collapsed pane (`WorkspacePaneOpener`).
+- F4's overlay sheet is kept where the three panes do not fit (about 1046 px and below). It replaces
+  folding the Program pane when Runs opens. Above that width Runs opens beside the editor.
+- `F6` lives in the layout (`workspace-focus.ts`) and is taken before the resize library sees it: the
+  library's own `F6` jumps between separators. The old handler also looked panes up in the whole
+  document, which holds a hidden copy of the page left before.
+- The read-only view now covers every width below 1024 px, not only phones.
+- The dock is 236 px, and 300 while a run is active or open.
+- Dropped by decision (22 Dec): the Program pane as a column of group icons at 1024 px. The pane
+  collapses to nothing and the "Program" button brings it back, the editor has 746 px beside it, and
+  icons would hide the addresses and results the pane is for. F5 may look at it again if its longer
+  spec tree needs a quick way to a group.
+- Compile results are announced from outside the dock, whose content is inert while collapsed.
+- The workspace has its own shortcuts sheet; it used to show the playground's.
+- Found in the browser check and fixed: the run's outcome was cut off in the run bar at 1024 px, and
+  the editor toolbar and the dock's bar did not fit in a centre narrower than about 640 px.
+
+Checked in Chromium against the real API at 1440, 1280, 1200, 1100, 1024, 900 and 390 px; 1440,
+1024, 900 and 390 in light and dark.
+
+**Cross-side work** (recorded under B4): the draft table and endpoints, the full signal header in
+`scenario_started`, and a typed `202` body for `POST /v1/runs`.
+
+**Tests.** Unit and component tests for event merging, drafts, the run bar and every report outcome;
+`e2e/workspace.spec.ts` against a mocked API with recorded reports; `e2e/runs.live.spec.ts` against
+the real worker and sandbox pairs: golden passes after a dropped connection and the page matches the
+stored report, known-bad fails naming A2, Stop cancels, another account gets not-found, two tabs
+share one draft. The new CI job `runs-browser` runs it (`AIPLC_RUN_WORKER=1`).
+
+**P4 rows with a screen (index §5).** Known-bad and golden, provenance, no false pass, tenant
+isolation and replay: the live spec. Duplicate submission, limits, draft label and offline: the
+mocked spec. Safety rules appear locked and have no edit control. Limits, sandbox isolation and
+worker loss have no screen and stay covered by B4's suites.
+
+## Implementation notes (2026-12-21, workspace layout fix)
+
+Done on `fix/workspace-layout-panels`, branched from `feature/f4-run-workspace` at `ec722f7`, and
+since merged into the F4 branch; what the merge changed is in the F4 notes above. Asked for by the developer while F4 is paused: layout fixes only, no F4
+screen work. F4 builds its screens on top of this.
+
+- **`WorkspaceLayout` (`apps/web/src/components/shell/workspace-layout.tsx`)** now has the §3
+  shape: Program pane left, the centre column (editor over the evidence dock), Runs pane right
+  at full height. Slots: `left`, `centre`, `right`, `bottom`, and `narrow` (the read-only view
+  below 1024 px; without it a note says to open a larger screen). `labels` names the panes for
+  buttons and separators (defaults Program, Runs, Evidence; F5 passes `right: "Agent"`).
+- **Sizes** are design spec §4 in pixels (`WORKSPACE_PANE_SIZES` in `use-workspace-layout.ts`):
+  side panes keep their pixel width when the window changes, the centre takes the rest (minimum
+  480), the dock opens at 236 and stops at 60 % of the centre. The dock's open minimum is 120,
+  which the spec did not give.
+- **Collapse.** A `WorkspacePane` with `pane="left" | "right" | "bottom"` gets a collapse button
+  with its shortcut in the tooltip. `Ctrl Shift 1` / `2` / `3` toggle the left pane, the dock and
+  the right pane (Ctrl on macOS too, matched by key code, ignored inside dialogs; Monaco's
+  default keybindings use none of them). The dock collapses to its 33 px header bar, so put a
+  `WorkspacePane pane="bottom"` (or a 32 px header of the same shape) in the `bottom` slot.
+  `useWorkspacePanels()` gives `collapsed`, `toggle`, `collapse`, `expand`, `labels` and `ids`
+  for buttons elsewhere, such as the run bar's "Runs" button (§13.8).
+- **Narrow windows.** With nothing saved, the right pane starts collapsed below 1280 px. Below
+  1024 px the panes are hidden, not unmounted, if
+  they were shown before, so the editor keeps its state.
+- **Saved layout.** `localStorage` key `zoralogic-workspace-layout` (added to
+  `KEPT_LOCAL_STORAGE_KEYS`): sizes and collapsed state, version 1, values clamped to the limits on
+  read. User changes are saved; collapses the layout makes by itself are not.
+- **Not changed.** The playground keeps its own panes. Keyboard and pointer resizing are the
+  library's (`react-resizable-panels` 4.27).
+- **Tests.** `use-workspace-layout.test.ts` (sizes, saved layout, shortcuts) and
+  `workspace-layout.test.tsx` (sizes resolved by a small flex model in jsdom, collapse, focus,
+  saving, narrow windows, `F6`); in a real browser, `e2e/workspace.spec.ts`. The component workbench
+  (`/workbench`, "Workspace layout") shows the layout with sample panes.
 
 ## Implementation notes (2026-12-21)
 
