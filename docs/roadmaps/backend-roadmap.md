@@ -1758,10 +1758,10 @@ API keys for development (Haneef); budget caps configured before first use.
 2. [x] `io-spec.md`, `agent-tools.md` and the schema written and reviewed.
 3. [x] Both provider adapters pass the same fixture suite; switching is a setting.
 4. [x] Spec conversation, editing and confirmation work; confirmed specs are immutable.
-5. [ ] Agent runs pass on the tank plant (fake model in CI, real model in a recorded smoke run).
+5. [ ] Agent runs pass on the tank plant (fake model passed in CI, recorded live-provider smoke run deferred).
 6. [x] Level-1 verification works for a process with no plant.
 7. [x] Budget caps stop runs cleanly; usage ledger is accurate.
-8. [ ] Every index §5 row marked P5 passes in CI.
+8. [x] Every index §5 row marked P5 passes in CI.
 
 ## Exit criteria
 
@@ -1859,8 +1859,17 @@ and closed normally at the terminal cursor.
 The focused suite passed all 70 tests. The three additional replay checks passed.
 Alembic found no migration drift in the test database.
 
-B5 remains in progress. Items 5 and 8 still need the scripted tank and P5 integrity
-checks in CI and a recorded live-provider tank smoke run.
+### CI and deferred tank smoke test (22 Dec)
+
+[PR #16](https://github.com/haneefojay/AI-PLC/pull/16) merged at `eb9cc3e`.
+[CI run #64](https://github.com/haneefojay/AI-PLC/actions/runs/51064550083)
+passed all six jobs on `016f6d5`, including the P5 checks and both scripted
+sandbox cases. CI deliberately skipped the paid tank test.
+
+The developer deferred the recorded live-provider tank test until further notice.
+Keep item 5 open. F5 and subsequent work that uses fixtures may proceed.
+Resume the test only on explicit instruction with an approved spending limit.
+Record the model, usage, cost and tank verdict before closing the item.
 
 ## Deferred items
 
