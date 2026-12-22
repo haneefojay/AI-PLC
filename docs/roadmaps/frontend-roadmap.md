@@ -859,8 +859,6 @@ B4 seed project; worker running locally.
 
 - Side-by-side comparison of two runs (candidate).
 - Draft history (candidate).
-- Program pane as a column of group icons at 1024 px (open, design spec §4). The pane collapses to
-  nothing instead, with a "Program" button in the run bar. Needs a decision: build it or drop it.
 
 ## Implementation notes (F4)
 
@@ -921,6 +919,10 @@ for the same user for 7 days.
   document, which holds a hidden copy of the page left before.
 - The read-only view now covers every width below 1024 px, not only phones.
 - The dock is 236 px, and 300 while a run is active or open.
+- Dropped by decision (22 Dec): the Program pane as a column of group icons at 1024 px. The pane
+  collapses to nothing and the "Program" button brings it back, the editor has 746 px beside it, and
+  icons would hide the addresses and results the pane is for. F5 may look at it again if its longer
+  spec tree needs a quick way to a group.
 - Compile results are announced from outside the dock, whose content is inert while collapsed.
 - The workspace has its own shortcuts sheet; it used to show the playground's.
 - Found in the browser check and fixed: the run's outcome was cut off in the run bar at 1024 px, and

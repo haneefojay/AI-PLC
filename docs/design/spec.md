@@ -111,8 +111,9 @@ panes from F0 (`WorkspaceLayout`).
 | Status bar | 24 | 24 | fixed |
 
 **1024 px (tablet).** The agent pane becomes an overlay sheet from the right (toggle in the stage
-bar), and the spec pane collapses to its tree icons. Phone: read-only run status, reports and
-approval history only (`ai-plc-ui` §2).
+bar). The spec pane stays open and collapses to nothing, as at every width; a button with its name
+in the bar opens it again. Phone: read-only run status, reports and approval history only
+(`ai-plc-ui` §2).
 
 **Built in `WorkspaceLayout` (21 Dec 2026).** The F0 layout frame now follows this table, in the
 §3 shape (the dock under the centre column only, the right pane at full height):
@@ -132,7 +133,7 @@ approval history only (`ai-plc-ui` §2).
   or less, so 1024), the right pane is a 344 px sheet over the centre. It starts closed, opens from
   "Runs" in the run bar or with `Ctrl Shift 3`, and closes with `Esc`, its close button or the same
   shortcut. In a window with room again the pane returns to its place. The Program pane stays 232
-  wide at 1024; collapsing it to its group icons is not built (open item in the F4 roadmap notes).
+  wide at 1024.
 - **Saved per browser.** Pane sizes and collapsed state are kept in `localStorage`
   (`zoralogic-workspace-layout`, a UI preference that stays after sign-out, like the theme). What
   the user does is saved; what the layout does by itself is not: with nothing saved, the right
