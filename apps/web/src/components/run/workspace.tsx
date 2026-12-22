@@ -103,6 +103,7 @@ import {
   manualPlantId,
   politeAnnouncement,
   runDisabledReason,
+  runProgramLabel,
   statusWords,
 } from "./run-view";
 import { RunsPane } from "./runs-pane";
@@ -330,7 +331,7 @@ function Workspace({
   const [centreTab, setCentreTab] = useState<"report" | "program">("report");
   const runProgramQ = useQuery({
     ...programQuery(storedRun?.program_id ?? ""),
-    enabled: !!runId && !!storedRun,
+    enabled: !!runId && !!storedRun?.program_id,
   });
 
   const editorRef = useRef<StEditorHandle>(null);
@@ -568,7 +569,7 @@ function Workspace({
   // --- pieces ---------------------------------------------------------------------------------
 
   const runLabel = run
-    ? `Run of ${versionOf(run.program_id) ? `v${versionOf(run.program_id)}` : "the program"}, ${formatTime(run.created_at)}`
+    ? `${runProgramLabel(run, versionOf, "title")}, ${formatTime(run.created_at)}`
     : null;
 
   const scenarioSelect =
@@ -592,7 +593,7 @@ function Workspace({
     ) : null;
 
   const problems =
-    runId && report?.failure_category === "compile_error" ? (
+    runId && report?.program && report.failure_category === "compile_error" ? (
       <div className="flex flex-col">
         <p className="border-b border-border px-3 py-1.5 text-body-sm text-fg-muted">
           From this run&apos;s compile of v{report.program.version}
@@ -760,6 +761,7 @@ function Workspace({
   let centre: ReactNode;
   if (runId) {
     const rp = runProgramQ.data;
+    const missingProgram = storedRun && !storedRun.program_id;
     centre = (
       <Tabs
         value={centreTab}
@@ -823,7 +825,9 @@ function Workspace({
         </TabsContent>
         <TabsContent value="program" className="flex min-h-0 flex-col">
           <Banner tone="neutral" icon={<LockIcon aria-hidden="true" />}>
-            This is the version this run verified.{" "}
+            {missingProgram
+              ? `${runProgramLabel(storedRun, versionOf, "title")}.`
+              : "This is the version this run verified."}{" "}
             <Link
               href={`/projects/${projectId}`}
               className="text-primary underline-offset-2 hover:underline"
@@ -831,7 +835,7 @@ function Workspace({
               Back to your draft
             </Link>
           </Banner>
-          {rp ? (
+          {missingProgram ? null : rp ? (
             <StEditor
               path={`program/${rp.id}`}
               value={rp.source}

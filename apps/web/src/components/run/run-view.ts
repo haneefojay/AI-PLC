@@ -22,6 +22,18 @@ export function mergeLive(run: Run, live: LiveRun): Run {
   };
 }
 
+export function runProgramLabel(
+  run: Run,
+  versionOf: (programId: string) => number | undefined,
+  format: "title" | "history",
+): string {
+  if (!run.program_id)
+    return isTerminal(run.status) ? "No program was generated" : "Waiting for a program";
+  const version = versionOf(run.program_id);
+  if (format === "history") return version ? `v${version}` : "Program";
+  return `Run of ${version ? `v${version}` : "the program"}`;
+}
+
 export function manualPlantId(
   chosen: string | null,
   latest: Run | null,

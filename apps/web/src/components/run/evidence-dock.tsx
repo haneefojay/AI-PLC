@@ -289,10 +289,16 @@ function AssertionsTab({
             {faultsCovered(report).join(", ") || "none"}
           </p>
           <p>
-            <span className="text-fg-muted">Program: </span>v{report.program.version} ·{" "}
-            <span className="font-mono" title={report.program.sha256}>
-              {shortSha(report.program.sha256)}
-            </span>
+            {report.program ? (
+              <>
+                <span className="text-fg-muted">Program: </span>v{report.program.version} ·{" "}
+                <span className="font-mono" title={report.program.sha256}>
+                  {shortSha(report.program.sha256)}
+                </span>
+              </>
+            ) : (
+              "No program was generated."
+            )}
           </p>
           {onOpenReport ? (
             <div>

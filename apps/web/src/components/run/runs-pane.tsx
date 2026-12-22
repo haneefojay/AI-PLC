@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 
 import type { LiveRun } from "./live-run";
 import { formatClock, OutcomeBadge } from "./outcome";
+import { runProgramLabel } from "./run-view";
 
 /** A scenario's state in the current run card (design spec §13.8). */
 export type ScenarioRunState = "pending" | "running" | "passed" | "failed" | "not_run";
@@ -103,7 +104,7 @@ function CurrentRun({
   plantName,
   projectId,
 }: RunsPaneProps & { current: Run }) {
-  const version = versionOf(current.program_id);
+  const program = runProgramLabel(current, versionOf, "history");
   const states = scenarioStates(current, live, scenarios);
   return (
     <section aria-labelledby="current-run-title" className="border-b border-border px-3 py-2">
@@ -118,7 +119,7 @@ function CurrentRun({
           href={`/projects/${projectId}/runs/${current.id}`}
           className="underline-offset-2 hover:underline"
         >
-          {version ? `v${version}` : "Program"} · {plantName(current.plant_id)}
+          {program} · {plantName(current.plant_id)}
         </Link>
         {current.status === "queued" && current.queue_position ? (
           <span className="text-fg-muted"> · position {current.queue_position} in the queue</span>
@@ -221,7 +222,7 @@ function History({
           {items.map((item) => {
             // The live run is newer than the list it was fetched in.
             const run = current?.id === item.id ? current : item;
-            const version = versionOf(run.program_id);
+            const program = runProgramLabel(run, versionOf, "history");
             const failedNote =
               run.status === "failed" && run.failure_category === "assertions_failed";
             const duration =
@@ -241,7 +242,7 @@ function History({
                   <span className="flex items-center gap-2">
                     <OutcomeBadge status={run.status} failureCategory={run.failure_category} />
                     <span className="min-w-0 truncate text-body-md">
-                      {version ? `v${version}` : "Program"} · {plantName(run.plant_id)}
+                      {program} · {plantName(run.plant_id)}
                     </span>
                   </span>
                   <span className="flex items-center gap-2 text-body-sm text-fg-muted">
