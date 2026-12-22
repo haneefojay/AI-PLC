@@ -5,14 +5,19 @@ import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react
 import { MonitorIcon } from "lucide-react";
 import Link from "next/link";
 
+import { AgentRounds, ProgramExplanation } from "@/components/agent/agent-rounds";
+import { NO_PLANT, specVersionLabel } from "@/components/agent/agent-view";
+import { PhoneSpec } from "@/components/agent/phone-agent";
+import { useAgentRun } from "@/components/agent/use-agent-run";
 import { ErrorState } from "@/components/domain/error-state";
 import { AppShell } from "@/components/shell/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { plantsQuery } from "@/lib/api/plants";
 import { isTerminal, programListQuery, reportQuery, runQuery } from "@/lib/api/runs";
+import { specQuery } from "@/lib/api/spec";
 import { formatDateTime } from "@/lib/time";
 
-import { EMPTY_LIVE_RUN } from "./live-run";
+import { EMPTY_LIVE_RUN, type LiveRun } from "./live-run";
 import { OutcomeBadge } from "./outcome";
 import { mergeLive, runProgramLabel } from "./run-view";
 import { RunsPane } from "./runs-pane";
@@ -23,12 +28,20 @@ import { Crumbs } from "./crumbs";
 
 const LARGER_SCREEN = "Open on a larger screen to see traces and edit the program.";
 
+/** A plant's name; the level 1 bench is no plant (design spec §14.4). */
+export function plantLabel(
+  id: string,
+  plants: readonly { id: string; name: string }[] | undefined,
+): string {
+  return id === "spec-bench" ? NO_PLANT : (plants?.find((p) => p.id === id)?.name ?? id);
+}
+
 function useNames(projectId: string) {
   const plants = useQuery(plantsQuery);
   const programs = useInfiniteQuery(programListQuery(projectId));
   const versions = programs.data?.pages.flatMap((p) => p.items) ?? [];
   return {
-    plantName: (id: string) => plants.data?.items.find((p) => p.id === id)?.name ?? id,
+    plantName: (id: string) => plantLabel(id, plants.data?.items),
     versionOf: (id: string) => versions.find((v) => v.id === id)?.version,
   };
 }
@@ -50,6 +63,7 @@ export function NarrowProject({ project, plantName, versionOf }: { project: Proj
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
       <h1 className="px-3 pt-3 pb-1 text-headline-md">{project.name}</h1>
       <LargerScreenNote />
+      <PhoneSpec projectId={project.id} plantName={plantName} />
       <RunsPane
         projectId={project.id}
         current={null}
@@ -68,13 +82,16 @@ export interface NarrowRunProps extends Names {
   project: Project;
   /** The run with its live events merged; null while it loads. */
   run: Run | null;
+  live: LiveRun;
   error: Error | null;
   onRetry: () => void;
   report: Pick<UseQueryResult<RunReport>, "data" | "isError" | "error" | "refetch">;
 }
 
 /** A run in a window too narrow for the workspace: read-only, one column (§13.9). */
-export function NarrowRun({ project, run, report, ...props }: NarrowRunProps) {
+export function NarrowRun({ project, run, live, report, ...props }: NarrowRunProps) {
+  const agent = useAgentRun(run, live, report.data);
+  const spec = useQuery({ ...specQuery(project.id), enabled: !!agent });
   const terminal = run ? isTerminal(run.status) : false;
   const runLabel = run ? runProgramLabel(run, props.versionOf, "title") : "Run";
   return (
@@ -106,8 +123,26 @@ export function NarrowRun({ project, run, report, ...props }: NarrowRunProps) {
           <div className="border-b border-border px-3 py-3">
             <StageTimeline run={run} vertical />
           </div>
+          {agent ? (
+            <div className="border-b border-border px-3 py-3">
+              <AgentRounds
+                run={agent.run}
+                rounds={agent.rounds}
+                live={terminal ? null : live}
+                report={report.data}
+                specLabel={specVersionLabel(spec.data?.versions ?? [], run.spec_version_id)}
+                versionOf={props.versionOf}
+              />
+            </div>
+          ) : null}
           {report.data ? (
-            <VerificationReport report={report.data} timeLimitSeconds={run.time_limit_seconds} />
+            <VerificationReport
+              report={report.data}
+              timeLimitSeconds={run.time_limit_seconds}
+              headline={agent?.outcome}
+            >
+              <ProgramExplanation text={agent?.explanation ?? null} />
+            </VerificationReport>
           ) : terminal && report.isError ? (
             <div className="p-3">
               <ErrorState
@@ -160,6 +195,7 @@ export function PhoneRun({ project, runId }: { project: Project; runId: string }
       <NarrowRun
         project={project}
         run={run}
+        live={events.live}
         error={runQ.error}
         onRetry={() => void runQ.refetch()}
         report={reportQ}

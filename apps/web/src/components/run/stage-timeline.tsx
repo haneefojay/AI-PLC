@@ -106,7 +106,7 @@ export function StageTimeline({
       aria-label="Run stages"
       data-slot="stage-timeline"
       className={cn(
-        "flex min-w-0 gap-1 text-body-sm",
+        "relative flex min-w-0 gap-1 text-body-sm",
         vertical ? "flex-col items-start gap-1.5" : "items-center",
         className,
       )}
@@ -114,7 +114,11 @@ export function StageTimeline({
       {steps.map((step) => (
         <li
           key={step.id}
-          className="flex shrink-0 items-center gap-1"
+          className={cn(
+            "flex shrink-0 items-center gap-1",
+            // A narrow run bar shows the current step only (design spec §14.1).
+            !vertical && step.state !== "current" && "@max-[1240px]/runbar:sr-only",
+          )}
           aria-current={step.state === "current" ? "step" : undefined}
           data-state={step.state}
         >

@@ -200,19 +200,23 @@ bottom. Pane sizes, states and shortcuts: `docs/design/spec.md` §3–§8.
 
 | Component      | Purpose                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------- |
-| `StageBar`     | Gated workflow stages: done, current, needs you (action), failed (danger), locked (with reason) |
+| `StageBar`     | F5's workflow stages at the left of the run bar: Describe, Spec, Generate & verify; done, current or locked (with reason), with the result in words. F9 adds the last two |
 | `StEditor`     | Monaco Structured Text editor: edit, read-only and diff modes, compiler markers, stale results  |
 | `ProblemsList` | Compiler diagnostics: severity icon and word, unchanged message, location or "End of file"      |
 | `EvidenceDock` | Assertions, trace and plant, problems and run log, following the shared selection               |
-| `AgentLog`     | The agent's run as structured blocks (questions, spec, rounds, explanations, open points), no bubbles |
+| `AgentPane`    | The right pane (F5): `SpecConversation`, `OpenQuestions`, the spec block, `AgentRounds` and `Composer`, as log blocks, no bubbles |
+| `SpecEditor`   | The spec as tables and lists edited in place, each problem under its cell; read-only for confirmed versions and phones. `SpecView` adds versions, sync state and empty states |
+| `AgentRounds`  | One block per round: version, state, diagnostics, failing checks, changes. Only the run's own verdict says "Passed" |
+| `ProgramExplanation` | The model's words about its program, under the verdict, labelled as the model's, with the draft label |
 | `StatusBar`    | Connection, run or compile state, selection, cursor, compiler and runtime versions              |
 | `RunBar`, `StageTimeline` | F4's top bar: plant, the run's stages (queued to result) with detail, elapsed time, Run or Stop run at the right end |
 | `VerificationReport` | The stored report as plain, semantic text: outcome, level, draft label, scenarios and assertions with failure windows, provenance; route-independent (reused by F7) |
-| `RunsPane`     | The current run and the run history (F4); the Agent pane takes its place in F5                  |
+| `RunsPane`     | The current run and the run history (F4), behind the Agent pane's "Run history" button          |
 
 `StEditor` and `ProblemsList` (`src/components/editor/`) and `StatusBar`
 (`src/components/shell/status-bar.tsx`, placed through `AppShell`'s `statusBar` slot) were built in
-F1 and are used by `/playground`; the others arrive with F4–F5.
+F1 and are used by `/playground`; the run components live in `src/components/run/` (F4) and the agent
+components in `src/components/agent/` (F5).
 
 ### Plant and trace components (added 17 Dec 2026, built in F2)
 

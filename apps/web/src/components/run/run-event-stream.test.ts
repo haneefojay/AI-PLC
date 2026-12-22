@@ -247,7 +247,8 @@ describe("RunEventStream", () => {
     const next = s.getSnapshot();
     expect(next.traces.size).toBe(0);
     expect(next.brokenTraces.size).toBe(0);
-    expect(next.live.log).toEqual(before.live.log);
+    expect(next.live.log.slice(0, -1)).toEqual(before.live.log);
+    expect(next.live.log.at(-1)?.message).toBe("Round 2");
     expect(next.live.lastSeq).toBe(before.live.lastSeq + 1);
     for (const event of events.slice(boundary + 1)) socket.send(event);
     expect(s.getSnapshot().traces.get("normal")?.getSnapshot().byName.get("motor")?.values).toEqual(

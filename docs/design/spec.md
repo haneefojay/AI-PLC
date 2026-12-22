@@ -1161,3 +1161,110 @@ the count resets; Autosave on or off with one line on what it does.
 The I/O spec, the agent and the workflow stages (F5); the ladder view (F6); comparing two runs
 (Candidate); exports (F8); choosing a seed (runs use seed 0, shown in provenance; Candidate);
 deleting programs, drafts' history or runs (Candidates).
+
+## 14. F5 in detail: describe, confirm the spec, agent runs
+
+**Status:** Follows the plan approved by Haneef on 22 Dec, written before the screens from the
+existing tokens and components, like §12 and §13. It traces to the F5 roadmap scope,
+[`io-spec.md`](../specs/io-spec.md), [`agent-tools.md`](../specs/agent-tools.md) and
+[`runs.md`](../specs/runs.md) §10. Where it differs from §3 or §5.6 and the mockup, this section wins.
+
+| Question | Decision (22 Dec) |
+| --- | --- |
+| Plant | Chosen first, in the run bar. The server pins its I/O and interlocks into the spec |
+| Stages | Three: Describe, Spec, Generate & verify. F9 adds Review & approve and Deploy when they work |
+| Program before a spec | Never locked. F4's manual path (write, Run) stays complete, so the centre switches between **Spec** and **Program** |
+| Confirm | Confirming locks the version, then starts the agent run (§3) |
+
+### 14.1 Bar
+
+`StageBar` · plant select · run stages and elapsed (F4) · main action. Stages follow §5.1: Describe
+is done once the spec has a draft; Spec needs you while the draft is not the latest confirmed
+version, and is done ("v2 confirmed") otherwise; Generate & verify is locked until a version is
+confirmed ("Confirm a spec first"), shows "round 2" while running, then the outcome. A stage button
+moves focus: Describe to the composer, Spec and Generate & verify to that centre view. When the bar
+is narrow the stage results give way first, then the run's stages show the current step only.
+
+The plant select adds **No plant** ("Level 1: scripted inputs, no plant physics") above the
+reference plants ("Level 3: simulated plant with injected faults"). With a draft, changing the plant
+asks first when it would replace the draft's I/O.
+
+Main action, at the right end:
+
+| Centre | Situation | Button |
+| --- | --- | --- |
+| Spec | Draft not confirmed | **Confirm spec vN** (`action`). Disabled, with the reason beside it: "Answer 2 questions first", "Fix 1 problem first", "Saving…" |
+| Spec | Latest version confirmed, no active run | **Generate and verify** (primary) |
+| Program | As F4 | **Run** |
+| Either | A run is active | **Stop run** |
+
+If the run is refused after confirming (limits, unverified email), the version stays confirmed and
+the reason of §13.2 appears beside **Generate and verify**.
+
+### 14.2 Agent pane (right)
+
+Header: "Agent", the month's AI budget ("US$0.42 of 10.00"; `warning` when used up) and **Run
+history**, which switches the pane to F4's Runs pane and back. Body, oldest first: the conversation,
+the spec block, then the rounds of the run on screen. Composer at the foot.
+
+- **Messages** have author and time, no bubbles; yours have a 2 px left rule. While a reply is
+  prepared: "Reading your description…". The reply is announced politely once, when complete.
+- **Open questions** of the draft are a block with one input each and one **Send answers** button.
+- **Spec block**: counts, the plant and level; "Needs you" until confirmed, then "v2 confirmed 09:12".
+- **Interrupted reply.** The spec is read again. If the turn was stored it is shown; otherwise the
+  text returns to the composer with "The reply was interrupted. Nothing was changed." and **Retry**.
+- **Failures** say what happened and that the draft is unchanged: budget used up, AI paused, provider
+  unavailable, a reply that was not a valid spec, too many messages (with the wait), a conflict
+  (the newer draft is loaded and the text kept), the conversation limit.
+- Messages may be sent during a run. A line says they change the draft for the next version, not
+  the running one. Nothing is queued.
+- Empty: what to include (inputs, outputs, sequence, what must never happen) and one example that
+  can be inserted.
+
+### 14.3 Spec review (centre)
+
+Toolbar: Spec | Program (`Alt Shift 3` / `Alt Shift 1`), version select ("Draft", "v2", "v1"), sync state.
+Sections: open questions, inputs, outputs, sequence, timers, interlocks, assumptions, checks,
+scripted scenarios. Text is edited in place; every cell is an input reached by Tab, with Add and
+Remove per row. An edit is sent about 0.8 s after typing stops, one request at a time.
+
+- The spec is read-only while a reply is prepared: the agent works from the draft it was sent.
+- A project without a program opens on Spec; with one, on Program.
+- A problem is shown at its cell and counted in the toolbar. A draft with a problem is not sent and
+  says so. Server errors with a location land on the same cells.
+- Renaming a tag renames it in interlocks, checks and scenarios.
+- With a plant, inputs, outputs and interlocks are read-only: "From Tank fill and drain". A note
+  says a reference run judges the plant's own checks and faults, not the spec's checks.
+- Scripted scenarios are read-only; ask the agent to change them.
+- **Conflict** (someone else, or the agent, changed the draft): a dialog offers the newer draft or
+  yours. Nothing is overwritten without this choice.
+- A confirmed version is read-only with a lock and "Edit the draft".
+
+The left pane shows the spec's groups with counts above F4's groups.
+
+### 14.4 Rounds and outcome
+
+One block per round: "Round 2 · v5", its state, the compile result (diagnostics unchanged), each
+failing check once with its rule and scenarios, and **Review changes**, which opens its program
+read-only in the diff view against the previous round. When the run ends, the kept program goes into
+the editor unless the editor holds unsaved edits. Live steps name the current activity. The round the run kept is marked
+"Kept". Only the kept round's traces are stored, so only its checks link to the trace.
+
+The explanation sits below the verdict, titled "The agent's explanation", with the draft label and
+"Written by the model; the result above comes from the checks." It is never styled as a result.
+
+| End | Words |
+| --- | --- |
+| Passed | F4's headline with the level reached |
+| Round cap | "Stopped after 5 rounds. The best attempt still fails 2 checks." then that attempt's report |
+| Budget | "Not enough AI budget is left this month. Nothing is concluded about the program." |
+| Paused | "AI is paused by Zoralogic. Nothing is concluded about the program." |
+| Provider | "The AI provider did not answer. Nothing is concluded about the program." |
+
+A **level 1** run shows its assertions and traces like any other, without the plant drawing:
+"No plant: scripted inputs only".
+
+### 14.5 Narrow windows
+
+Below 1024 px, read-only as in §13.9: the conversation, the spec's groups, the rounds and the report.
+

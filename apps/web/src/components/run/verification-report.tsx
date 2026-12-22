@@ -10,7 +10,7 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,10 @@ export interface VerificationReportProps {
   report: RunReport;
   /** The run's time limit, for the timed-out headline. */
   timeLimitSeconds?: number;
+  /** How an agent run ended, in place of the usual headline (design spec §14.4). */
+  headline?: string | null;
+  /** Below the verdict, above the scenarios: the agent's explanation. */
+  children?: ReactNode;
   /** Shown as a link per failure window when the trace can be opened here. */
   onShowInTrace?: (target: TraceTarget) => void;
   className?: string;
@@ -40,6 +44,7 @@ export interface VerificationReportProps {
 
 const LEVEL_WORDS: Record<string, string> = {
   reference_plant: "reference plant, level 3",
+  specification: "scripted inputs, level 1",
 };
 
 export function levelWords(level: string): string {
@@ -101,6 +106,8 @@ export function reportHeadline(report: RunReport, timeLimitSeconds?: number): st
 export function VerificationReport({
   report,
   timeLimitSeconds,
+  headline,
+  children,
   onShowInTrace,
   className,
 }: VerificationReportProps) {
@@ -126,8 +133,10 @@ export function VerificationReport({
           </h2>
           <OutcomeBadge status={report.status} failureCategory={report.failure_category} />
         </div>
-        <p className="text-body-md text-fg">{reportHeadline(report, timeLimitSeconds)}</p>
-        {report.error?.message && report.status !== "passed" ? (
+        <p className="text-body-md text-fg">
+          {headline ?? reportHeadline(report, timeLimitSeconds)}
+        </p>
+        {report.error?.message && report.status !== "passed" && !headline ? (
           <p className="text-body-md text-fg">{report.error.message}</p>
         ) : null}
         <div>
@@ -144,6 +153,8 @@ export function VerificationReport({
           {plural(summary.assertions_failed, "failed result")}
         </p>
       </header>
+
+      {children}
 
       {compileFailed ? (
         <section aria-labelledby="report-compile" className="flex flex-col gap-1">

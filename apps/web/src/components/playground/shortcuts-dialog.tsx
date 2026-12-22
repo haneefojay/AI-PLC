@@ -40,16 +40,18 @@ export const PLAYGROUND_SHORTCUTS: Shortcut[] = [
 
 /** The workspace's shortcuts (design spec §7, §13.12). */
 export const WORKSPACE_SHORTCUTS: Shortcut[] = [
-  { keys: [["Mod", "Shift", "Enter"]], action: "Run" },
+  { keys: [["Mod", "Enter"]], action: "Send the message to the agent" },
+  { keys: [["Mod", "Shift", "Enter"]], action: "Run, or in the Spec view confirm or generate" },
   { keys: [["Mod", "."]], action: "Stop run" },
   { keys: [["Mod", "S"]], action: "Save version" },
   { keys: [["Mod", "B"], ["F7"]], action: "Compile now" },
   { keys: [["Alt", "Shift", "1"]], action: "ST view; on a run, the report" },
   { keys: [["Alt", "Shift", "2"]], action: "Changes view; on a run, the program" },
+  { keys: [["Alt", "Shift", "3"]], action: "Spec view" },
   { keys: [["F6"], ["Shift", "F6"]], action: "Next / previous pane" },
   { keys: [["Ctrl", "Shift", "1"]], action: "Collapse or expand the Program pane" },
   { keys: [["Ctrl", "Shift", "2"]], action: "Collapse or expand the evidence dock" },
-  { keys: [["Ctrl", "Shift", "3"]], action: "Collapse or expand the Runs pane" },
+  { keys: [["Ctrl", "Shift", "3"]], action: "Collapse or expand the Agent pane" },
   ...EDITOR_SHORTCUTS,
 ];
 

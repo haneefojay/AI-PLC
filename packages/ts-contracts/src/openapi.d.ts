@@ -899,6 +899,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/spec/versions/{version_id}/bench": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bench
+         * @description The level 1 test bench of a confirmed version, with the fixed safety rules as applied.
+         */
+        get: operations["read_bench_v1_projects__project_id__spec_versions__version_id__bench_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/spec/messages": {
         parameters: {
             query?: never;
@@ -1101,14 +1121,9 @@ export interface components {
              * Format: uuid
              */
             program_id: string;
-            /** Compile */
-            compile: {
-                [key: string]: unknown;
-            } | null;
+            compile: components["schemas"]["ReportCompile"] | null;
             /** Failures */
-            failures: {
-                [key: string]: unknown;
-            }[];
+            failures: components["schemas"]["FailedCheck"][];
             /** Selected */
             selected: boolean;
         };
@@ -1260,6 +1275,11 @@ export interface components {
         Edit: {
             /** Revision */
             revision: number;
+            /**
+             * Plant Id
+             * @description Omitted keeps the chosen plant, null means no plant (level 1).
+             */
+            plant_id?: string | null;
             draft: components["schemas"]["IOSpec"];
         };
         /** ErrorBody */
@@ -1317,6 +1337,17 @@ export interface components {
             revision?: number | null;
             /** Code */
             code?: string | null;
+        };
+        /** FailedCheck */
+        FailedCheck: {
+            /** Scenario */
+            scenario: string;
+            /** Id */
+            id: string;
+            /** Text */
+            text?: string | null;
+            /** Failures */
+            failures: components["schemas"]["ReportFailure"][];
         };
         /**
          * FailureCategory
@@ -2455,6 +2486,11 @@ export interface components {
         Send: {
             /** Revision */
             revision: number;
+            /**
+             * Plant Id
+             * @description Omitted keeps the chosen plant, null means no plant (level 1).
+             */
+            plant_id?: string | null;
             /** Message */
             message: string;
         };
@@ -2553,6 +2589,8 @@ export interface components {
             /** Revision */
             revision: number;
             draft: components["schemas"]["IOSpec"] | null;
+            /** Plant Id */
+            plant_id: string | null;
             /** Messages */
             messages: components["schemas"]["Turn"][];
             /** Versions */
@@ -2798,10 +2836,18 @@ export interface components {
         };
         /** Turn */
         Turn: {
-            /** Role */
-            role: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
             /** Text */
             text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** UsageOut */
         UsageOut: {
@@ -2866,6 +2912,13 @@ export interface components {
              */
             id: string;
             spec: components["schemas"]["IOSpec"];
+            /** Plant Id */
+            plant_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -6581,6 +6634,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Version"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_bench_v1_projects__project_id__spec_versions__version_id__bench_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantDetail"];
                 };
             };
             /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */

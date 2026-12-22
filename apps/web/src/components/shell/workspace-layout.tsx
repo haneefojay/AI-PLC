@@ -219,7 +219,7 @@ export interface WorkspaceLayoutProps {
   left: ReactNode;
   /** Structured Text editor, report or ladder view. */
   centre: ReactNode;
-  /** Runs (F4); the agent from F5. */
+  /** The agent, or the run history. */
   right: ReactNode;
   /** The evidence dock under the editor. A `WorkspacePane` with `pane="bottom"` keeps its bar. */
   bottom: ReactNode;

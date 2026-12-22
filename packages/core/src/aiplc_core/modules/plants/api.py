@@ -57,6 +57,13 @@ def _summary(plant: Plant) -> PlantSummary:
     )
 
 
+def plant_detail(plant: Plant) -> PlantDetail:
+    """The ``plants.v1`` detail of a loaded plant or level 1 bench, with its fixed rules."""
+    return PlantDetail(
+        version=plant.version, definition=plant.spec, safety_rules=applied_safety_rules(plant)
+    )
+
+
 def applied_safety_rules(plant: Plant) -> list[AppliedSafetyRule]:
     """Every fixed rule, in the order runs report them, with its expression per scenario."""
     rules: dict[str, AppliedSafetyRule] = {}
@@ -100,9 +107,7 @@ def get_plant(
     if if_none_match is not None and etag in {tag.strip() for tag in if_none_match.split(",")}:
         return Response(status_code=304, headers={"ETag": etag})
     response.headers["ETag"] = etag
-    return PlantDetail(
-        version=plant.version, definition=plant.spec, safety_rules=applied_safety_rules(plant)
-    )
+    return plant_detail(plant)
 
 
 @router.get("/{plant_id}/reference-trace", responses=NOT_FOUND)

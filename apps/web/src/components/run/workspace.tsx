@@ -4,22 +4,56 @@ import type { ProgramVersionSummary, Project, Run } from "@aiplc/ts-contracts";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArchiveIcon,
+  BotIcon,
   CircleIcon,
+  ClipboardListIcon,
   FileQuestionIcon,
-  HistoryIcon,
   LockIcon,
   RotateCcwIcon,
   WifiOffIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 
+import { AgentPane } from "@/components/agent/agent-pane";
+import { AgentRounds, ProgramExplanation } from "@/components/agent/agent-rounds";
+import {
+  budgetWords,
+  confirmBlockedReason,
+  NO_PLANT,
+  specVersionLabel,
+  stages,
+  type Stage,
+} from "@/components/agent/agent-view";
+import { isConfirmed } from "@/components/agent/spec-model";
+import { SpecTree } from "@/components/agent/spec-tree";
+import {
+  CentreSwitch,
+  SpecConflictDialog,
+  SpecToolbar,
+  SpecView,
+  useFocusOnShow,
+  type CentreView,
+} from "@/components/agent/spec-view";
+import { StageBar } from "@/components/agent/stage-bar";
+import { useAgentRun } from "@/components/agent/use-agent-run";
+import { useSpec } from "@/components/agent/use-spec";
 import {
   ConnectionIndicator,
   type ConnectionStatus,
 } from "@/components/domain/connection-indicator";
+import { DRAFT_LABEL_TEXT, DraftLabel } from "@/components/domain/draft-label";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
 import { countDiagnostics } from "@/components/editor/diagnostics";
@@ -66,6 +100,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isApiError } from "@/lib/api/errors";
+import { benchQuery } from "@/lib/api/spec";
 import { plantQuery, plantsQuery } from "@/lib/api/plants";
 import { projectQuery } from "@/lib/api/projects";
 import {
@@ -92,8 +127,8 @@ import { DraftConflictDialog } from "./draft-conflict-dialog";
 import { EvidenceDock, type DockTab } from "./evidence-dock";
 import { EMPTY_LIVE_RUN } from "./live-run";
 import { shortSha } from "./outcome";
-import { NarrowProject, NarrowRun, PhoneProject, PhoneRun } from "./phone-views";
-import { ProgramPane } from "./program-pane";
+import { NarrowProject, NarrowRun, PhoneProject, PhoneRun, plantLabel } from "./phone-views";
+import { Group, ProgramPane } from "./program-pane";
 import { RunBar, type RunAction } from "./run-bar";
 import { RunLog } from "./run-log";
 import {
@@ -201,6 +236,9 @@ export function ProjectWorkspace({
 
 // --- plant choice, remembered per project in this browser -------------------------------------
 
+/** "No plant" as this browser remembers it; never a plant's id (those are kebab-case). */
+const NO_PLANT_CHOICE = "-";
+
 function plantKey(projectId: string) {
   return `zoralogic-plant:${projectId}`;
 }
@@ -284,22 +322,58 @@ function Workspace({
   const reportQ = useQuery({ ...reportQuery(shownId ?? ""), enabled: !!storedRun && terminal });
   const report = reportQ.data;
 
-  // Plant: the run's on the run route; else this browser's choice, else the latest run's.
+  // The spec: its draft, conversation and confirmed versions (design spec §14).
+  const spec = useSpec(userId, projectId);
+  const specSnap = spec.snapshot;
+  const specVersions = specSnap.server?.versions ?? [];
+
+  // Plant: the run's on the run route; else the spec draft's; else this browser's choice, else the
+  // latest run's. Null is "No plant" (level 1), undefined is "not chosen".
   const plants = useQuery(plantsQuery);
   const [chosenPlant, setChosenPlant] = useState<string | null>(() => readPlant(projectId));
-  const plantId = manualPlantId(
+  const benchRun = storedRun?.verification_level === "specification";
+  const known = manualPlantId(
     runId ? null : chosenPlant,
     runId ? storedRun : latestRun,
     plants.data?.items,
   );
-  const noPlantView = !!runId && !!storedRun && !!plants.data && !plantId;
+  const plantChoice: string | null | undefined =
+    !runId && specSnap.draft
+      ? specSnap.plantId
+      : (runId ? benchRun : chosenPlant === NO_PLANT_CHOICE)
+        ? null
+        : (known ?? undefined);
+  const plantId = plantChoice ?? null;
+  // Level 1 has no plant, but the bench of the spec version has I/O, checks and scenarios.
+  const lastVersion = specVersions.at(-1);
+  const benchVersion =
+    plantChoice !== null
+      ? null
+      : benchRun
+        ? (storedRun.spec_version_id ?? null)
+        : lastVersion?.plant_id === null
+          ? lastVersion.id
+          : null;
+  const noPlantView =
+    plantId || benchVersion
+      ? null
+      : runId && storedRun && plants.data
+        ? "This run has no plant view."
+        : plantChoice === null
+          ? "No plant. The checks of your spec appear here once it is confirmed."
+          : null;
   const plantQ = useQuery({ ...plantQuery(plantId ?? ""), enabled: !!plantId });
-  const plant = plantId ? plantQ.data : null;
-  const plantName = (id: string) => plants.data?.items.find((p) => p.id === id)?.name ?? id;
+  const benchQ = useQuery({
+    ...benchQuery(projectId, benchVersion ?? ""),
+    enabled: !!benchVersion,
+  });
+  const plant = plantId ? plantQ.data : benchVersion ? benchQ.data : null;
+  const plantName = (id: string) => plantLabel(id, plants.data?.items);
   const versionOf = (id: string) => versions.find((v) => v.id === id)?.version;
 
   // The run on screen belongs to the plant shown: its results only then.
-  const runMatchesPlant = !!run && run.plant_id === plantId;
+  const runMatchesPlant =
+    !!run && (benchRun ? !!benchVersion && plantChoice === null : run.plant_id === plantId);
   const results: AssertionResults | null = !runMatchesPlant
     ? null
     : report
@@ -320,9 +394,53 @@ function Workspace({
     },
   });
 
-  // --- centre: editor or the read-only version ------------------------------------------------
+  const agentRun = useAgentRun(run, events.live, report);
+
+  // --- centre: the spec, the editor or a read-only version --------------------------------------
 
   const viewingId = runId ? null : searchParams.get("version");
+  const againstId = viewingId ? searchParams.get("against") : null;
+  const againstQ = useQuery({ ...programQuery(againstId ?? ""), enabled: !!againstId });
+  // A project without a program opens on its spec. Decided once: a program that arrives later, from
+  // the agent, does not take the spec off the screen.
+  const [centreChoice, setCentreChoice] = useState<CentreView | null>(() =>
+    viewingId ? "program" : searchParams.get("view") === "spec" ? "spec" : null,
+  );
+  if (centreChoice === null && !runId) {
+    if (versions.length || programs.isError || snap.source !== "") setCentreChoice("program");
+    else if (!programs.isPending && snap.status !== "loading" && specSnap.status !== "loading")
+      setCentreChoice(specSnap.status === "error" ? "program" : "spec");
+  }
+  const [programShown, setProgramShown] = useState(false);
+  if (centreChoice === "program" && !programShown) setProgramShown(true);
+  const [specVersionId, setSpecVersionId] = useState<string | null>(null);
+  const [specGroup, setSpecGroup] = useState<string | null>(null);
+  const specGroupDone = useCallback(() => setSpecGroup(null), []);
+  useFocusOnShow(specGroup, centreChoice === "spec" && specSnap.status === "ready", specGroupDone);
+  const [rightChoice, setRightChoice] = useState<"agent" | "runs" | null>(null);
+  const rightView = rightChoice ?? (runId && storedRun?.mode === "manual" ? "runs" : "agent");
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const [askPlant, setAskPlant] = useState<string | null>(null);
+
+  const showSpec = (group: string | null = null) => {
+    if (runId) {
+      router.push(`/projects/${projectId}?view=spec`);
+      return;
+    }
+    setCentreChoice("spec");
+    if (group) {
+      setSpecVersionId(null);
+      setSpecGroup(group);
+    }
+  };
+  const showProgram = () => setCentreChoice("program");
+  const describe = () => {
+    setRightChoice("agent");
+    panelsRef.current?.open("right");
+    // The pane, or its sheet, is on screen after the next paint.
+    requestAnimationFrame(() => requestAnimationFrame(() => composerRef.current?.focus()));
+  };
+
   const viewingQ = useQuery({ ...programQuery(viewingId ?? ""), enabled: !!viewingId });
   const [view, setView] = useState<EditorView>("edit");
   const [diffAgainst, setDiffAgainst] = useState<string | null>(null);
@@ -420,6 +538,14 @@ function Workspace({
           };
   }
 
+  const choosePlant = (id: string | null) => {
+    const stored = id ?? NO_PLANT_CHOICE;
+    setChosenPlant(stored);
+    writePlant(projectId, stored);
+    spec.sync.choosePlant(id);
+    control.clearRefused();
+  };
+
   // --- actions ----------------------------------------------------------------------------------
 
   const active = !!storedRun && !terminal;
@@ -432,6 +558,54 @@ function Workspace({
     draftReady: snap.status === "ready",
     refused: control.refused,
   });
+  // What an agent run needs: the same limits, without a program or a plant.
+  const agentReason =
+    runDisabledReason({
+      online,
+      plantId: "any",
+      emailVerified,
+      usage: usage.data,
+      sourceEmpty: false,
+      draftReady: true,
+      refused: control.refused,
+    }) ?? (budgetWords(usage.data)?.none ? "AI budget used up" : null);
+  const confirmed = isConfirmed(specSnap.draft, specSnap.plantId ?? null, specVersions);
+  const generate = () => {
+    if (!lastVersion || agentReason !== null || archived) return;
+    void control.startAgent(lastVersion.id, lastVersion.plant_id);
+  };
+  const confirmAndGenerate = async () => {
+    try {
+      const version = await spec.sync.confirm();
+      if (!version) return;
+      if (agentReason === null) await control.startAgent(version.id, version.plant_id);
+      else toast(`Spec v${specVersions.length + 1} confirmed`, { description: agentReason });
+    } catch (error) {
+      toast.error("Could not confirm the spec", {
+        description: isApiError(error) ? error.message : undefined,
+      });
+    }
+  };
+  const specAction: RunAction = specSnap.confirming
+    ? { kind: "starting", label: "Confirming…" }
+    : confirmed
+      ? {
+          kind: "run",
+          label: "Generate and verify",
+          disabledReason: agentReason,
+          onRun: generate,
+          tooltip: `The agent writes a program for spec v${specVersions.length} and checks it (Ctrl Shift Enter)`,
+        }
+      : {
+          kind: "run",
+          confirm: true,
+          label: `Confirm spec v${specVersions.length + 1}`,
+          disabledReason: specVersionId
+            ? "Go back to the draft to confirm it"
+            : confirmBlockedReason(specSnap),
+          onRun: () => void confirmAndGenerate(),
+          tooltip: "Lock this version, then generate and verify a program (Ctrl Shift Enter)",
+        };
   const startRun = () => {
     if (archived || control.starting || disabledReason !== null || !plantId) return;
     void control.start(source, plantId);
@@ -449,6 +623,8 @@ function Workspace({
   )
     action = { kind: "stopping" };
   else if (active) action = { kind: "stop", onStop: stopRun };
+  else if (!runId && centreChoice === null) action = { kind: "none" };
+  else if (!runId && centreChoice === "spec") action = specAction;
   else
     action = {
       kind: "run",
@@ -482,7 +658,15 @@ function Workspace({
     }
   };
 
+  /** A round's program, read-only; with `against`, its changes from that program. */
+  const openProgram = (id: string, against: string | null) => {
+    const url = `/projects/${projectId}?version=${id}${against ? `&against=${against}` : ""}`;
+    setCentreChoice("program");
+    if (runId) router.push(url);
+    else router.replace(url, { scroll: false });
+  };
   const openVersion = (v: ProgramVersionSummary) => {
+    setCentreChoice("program");
     if (runId) {
       router.push(`/projects/${projectId}?version=${v.id}`);
       return;
@@ -507,6 +691,25 @@ function Workspace({
       return null;
     });
 
+  // The program an agent run kept goes into the editor, unless that would replace work in it.
+  const followedRun = useRef<string | null>(null);
+  const keepAgentProgram = useEffectEvent((programId: string) => {
+    if (runId || archived || edited) return;
+    void fetchVersion(programId).then((v) => {
+      if (v) draft.sync.loadVersion({ id: v.id, source: v.source });
+    });
+  });
+  const agentRunId = agentRun?.run.id ?? null;
+  const agentProgramId = agentRun?.run.program_id ?? null;
+  useEffect(() => {
+    if (!agentRunId) return;
+    if (!terminal) followedRun.current = agentRunId;
+    else if (followedRun.current === agentRunId) {
+      followedRun.current = null;
+      if (agentProgramId) keepAgentProgram(agentProgramId);
+    }
+  }, [agentRunId, agentProgramId, terminal]);
+
   const focusProblems = () => {
     setDockTab("problems");
     panelsRef.current?.expand("bottom");
@@ -521,7 +724,7 @@ function Workspace({
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.shiftKey && event.key === "Enter" && !inEditor) {
       event.preventDefault();
-      startRun();
+      if (action.kind === "run" && action.disabledReason === null) action.onRun();
     } else if (mod && !event.shiftKey && event.key === "." && !inEditor) {
       event.preventDefault();
       stopRun();
@@ -536,6 +739,9 @@ function Workspace({
     ) {
       event.preventDefault();
       compile.compile();
+    } else if (event.altKey && event.shiftKey && event.code === "Digit3" && !runId) {
+      event.preventDefault();
+      setCentreChoice("spec");
     } else if (
       event.altKey &&
       event.shiftKey &&
@@ -543,6 +749,7 @@ function Workspace({
     ) {
       event.preventDefault();
       const first = event.code === "Digit1";
+      if (!runId) setCentreChoice("program");
       if (runId) setCentreTab(first ? "report" : "program");
       else setView(first ? "edit" : "diff");
     } else if (
@@ -563,7 +770,9 @@ function Workspace({
 
   // --- announcements --------------------------------------------------------------------------
 
-  const polite = run ? politeAnnouncement(run) : "";
+  const polite = run
+    ? `${active && events.live.round ? `Round ${events.live.round}: ` : ""}${politeAnnouncement(run)}`
+    : "";
   const assertive = useOnce(report ? failureAnnouncement(report) : null, report?.run_id ?? null);
 
   // --- pieces ---------------------------------------------------------------------------------
@@ -641,8 +850,13 @@ function Workspace({
       openVersionId={runId ? (storedRun?.program_id ?? null) : viewingId}
       draftBaseId={snap.baseProgramId}
       onSelectVersion={openVersion}
-      plant={plantId ? plant : null}
-      plantError={plantQ.error}
+      spec={
+        <Group title="Spec" icon={ClipboardListIcon} count={null}>
+          <SpecTree spec={specSnap.draft} onOpen={showSpec} />
+        </Group>
+      }
+      plant={plant}
+      plantError={plantQ.error ?? benchQ.error}
       noPlantView={noPlantView}
       results={results}
       live={active}
@@ -795,8 +1009,11 @@ function Workspace({
             <VerificationReport
               report={report}
               timeLimitSeconds={storedRun?.time_limit_seconds}
-              onShowInTrace={plantId ? showInTrace : undefined}
-            />
+              headline={agentRun?.outcome}
+              onShowInTrace={runMatchesPlant ? showInTrace : undefined}
+            >
+              <ProgramExplanation text={agentRun?.explanation ?? null} />
+            </VerificationReport>
           ) : storedRun && !terminal ? (
             <div className="flex flex-col gap-2 p-4">
               <p className="text-body-md text-fg-muted">
@@ -855,7 +1072,10 @@ function Workspace({
       <div className="flex h-full min-h-0 flex-col bg-panel">
         <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2">
           <span className="font-mono text-code-md">{v ? `v${v.version}` : "…"}</span>
-          {v?.label ? <span className="truncate text-body-sm text-fg-muted">{v.label}</span> : null}
+          <DraftLabel className="shrink-0" />
+          {v?.label && v.label !== DRAFT_LABEL_TEXT ? (
+            <span className="truncate text-body-sm text-fg-muted">{v.label}</span>
+          ) : null}
           <span className="font-mono text-code-sm text-fg-muted" title={v?.sha256}>
             {v ? shortSha(v.sha256) : ""}
           </span>
@@ -882,10 +1102,18 @@ function Workspace({
           <StEditor
             path={`program/${v.id}`}
             value={v.source}
-            mode="readonly"
-            ariaLabel={`Structured Text: v${v.version} (read-only)`}
+            mode={againstId && againstQ.data ? "diff" : "readonly"}
+            diffBase={againstQ.data?.source ?? ""}
+            ariaLabel={
+              againstQ.data
+                ? `Changes from v${againstQ.data.version} to v${v.version} (read-only)`
+                : `Structured Text: v${v.version} (read-only)`
+            }
             banner={
               <Banner tone="neutral" icon={<LockIcon aria-hidden="true" />}>
+                {againstQ.data
+                  ? `Changes from v${againstQ.data.version} (left) to v${v.version} (right). `
+                  : ""}
                 Versions are read-only. Your draft is kept as it is.
               </Banner>
             }
@@ -899,6 +1127,46 @@ function Workspace({
     centre = <div className="flex h-full min-h-0 flex-col bg-panel">{draftEditor}</div>;
   }
 
+  // The run route shows the run; the project shows its spec or its program. The program view stays
+  // mounted while the spec is shown, so the editor keeps its undo history and position.
+  if (!runId) {
+    centre = (
+      <div className="flex h-full min-h-0 flex-col bg-panel">
+        <CentreSwitch
+          view={centreChoice ?? "spec"}
+          onChange={(next) => (next === "spec" ? showSpec() : showProgram())}
+        >
+          {centreChoice === "spec" ? (
+            <SpecToolbar
+              snapshot={specSnap}
+              archived={archived}
+              versionId={specVersionId}
+              onVersionChange={setSpecVersionId}
+            />
+          ) : null}
+        </CentreSwitch>
+        {centreChoice === null ? <EditorSkeleton /> : null}
+        {centreChoice === "spec" ? (
+          <SpecView
+            snapshot={specSnap}
+            sync={spec.sync}
+            archived={archived}
+            versionId={specVersionId}
+            onVersionChange={setSpecVersionId}
+            plantName={plantName}
+            onDescribe={describe}
+            onWriteProgram={showProgram}
+          />
+        ) : null}
+        {programShown ? (
+          <div className="min-h-0 flex-1" hidden={centreChoice !== "program"}>
+            {centre}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   const dock = (
     <EvidenceDock
       tab={dockTab}
@@ -906,7 +1174,7 @@ function Workspace({
       runLabel={runMatchesPlant ? runLabel : null}
       scenarioSelect={scenarioSelect}
       noPlantView={noPlantView}
-      plant={plantId ? plant : null}
+      plant={plant}
       results={results}
       live={active}
       scenariosTotal={scenariosTotal}
@@ -931,9 +1199,7 @@ function Workspace({
           />
         ) : (
           <p className="p-3 text-body-md text-fg-muted">
-            {noPlantView
-              ? "This run has no plant trace."
-              : "Choose a plant in the run bar to see its trace."}
+            {noPlantView ?? "Choose a plant in the run bar to see its trace."}
           </p>
         )
       }
@@ -953,17 +1219,84 @@ function Workspace({
     />
   );
 
-  const right = (
-    <RunsPane
-      projectId={projectId}
-      current={active ? run : null}
-      live={active ? events.live : EMPTY_LIVE_RUN}
-      scenarios={plant?.definition.scenarios ?? []}
-      selectedRunId={runId}
-      programId={snap.baseProgramId}
-      versionOf={versionOf}
-      plantName={plantName}
+  const agentPane = (
+    <AgentPane
+      snapshot={specSnap}
+      sync={spec.sync}
       usage={usage.data}
+      plantLabel={
+        specSnap.plantId
+          ? `${plantName(specSnap.plantId)} · level 3`
+          : `${NO_PLANT} · scripted inputs, level 1`
+      }
+      onBeforeSend={() => {
+        // Before a draft exists the choice is only on this screen: the message carries it.
+        if (!specSnap.draft && plantChoice !== undefined) spec.sync.choosePlant(plantChoice);
+      }}
+      readOnly={archived}
+      emailVerified={emailVerified}
+      online={online}
+      runActive={active}
+      onShowHistory={() => setRightChoice("runs")}
+      onOpenSpec={() => {
+        setSpecVersionId(null);
+        showSpec();
+      }}
+      composerRef={composerRef}
+    >
+      {agentRun ? (
+        <>
+          <AgentRounds
+            run={agentRun.run}
+            rounds={agentRun.rounds}
+            live={active ? events.live : null}
+            report={report}
+            specLabel={specVersionLabel(specVersions, agentRun.run.spec_version_id)}
+            versionOf={versionOf}
+            onOpenProgram={openProgram}
+            onShowInTrace={runMatchesPlant ? showInTrace : undefined}
+          />
+          {/* On the run route the report carries it, beside the verdict. */}
+          {runId ? null : <ProgramExplanation text={agentRun.explanation} />}
+        </>
+      ) : null}
+    </AgentPane>
+  );
+
+  const right =
+    rightView === "agent" ? (
+      agentPane
+    ) : (
+      <RunsPane
+        projectId={projectId}
+        current={active ? run : null}
+        live={active ? events.live : EMPTY_LIVE_RUN}
+        scenarios={plant?.definition.scenarios ?? []}
+        selectedRunId={runId}
+        programId={snap.baseProgramId}
+        versionOf={versionOf}
+        plantName={plantName}
+        usage={usage.data}
+        onShowAgent={() => setRightChoice("agent")}
+      />
+    );
+
+  const stageRun = agentRun?.run ?? null;
+  const stageBar = (
+    <StageBar
+      stages={stages({
+        draft: specSnap.draft,
+        plantId: specSnap.plantId,
+        versions: specVersions,
+        run: stageRun,
+        round: events.live.round,
+      })}
+      onSelect={(id: Stage["id"]) => {
+        if (id === "describe") describe();
+        else if (id === "spec") showSpec();
+        else if (runId) setCentreTab("report");
+        else showProgram();
+      }}
     />
   );
 
@@ -1047,7 +1380,7 @@ function Workspace({
           ) : null}
           {plant ? (
             <StatusBarItem className="border-r-0 border-l">
-              {plant.definition.name} · level 3
+              {plantId ? `${plant.definition.name} · level 3` : `${NO_PLANT} · level 1`}
             </StatusBarItem>
           ) : null}
         </>
@@ -1075,25 +1408,29 @@ function Workspace({
       <CompileAnnouncement outcome={compile.outcome} />
       <WorkspaceLayout
         panelsRef={panelsRef}
+        labels={{ right: "Agent" }}
         verifying={active || runId !== null}
         top={
           <RunBar
             plants={plants.data?.items ?? null}
-            plantId={plantId}
+            plantId={noPlantView && runId ? undefined : plantChoice}
             onPlantChange={
               runId
                 ? undefined
-                : (id) => {
-                    setChosenPlant(id);
-                    writePlant(projectId, id);
-                    control.clearRefused();
-                  }
+                : (id) =>
+                    // A plant's I/O replaces the draft's: that is asked first.
+                    specSnap.draft && id ? setAskPlant(id) : choosePlant(id)
             }
-            plantLocked={active || !!runId || archived}
-            run={runMatchesPlant || runId ? run : null}
+            plantLocked={active || !!runId || archived || (!!specSnap.draft && !spec.sync.editable)}
+            run={runMatchesPlant || runId || active ? run : null}
             action={action}
-            start={<WorkspacePaneOpener pane="left" />}
-            beforeAction={<WorkspacePaneOpener pane="right" icon={HistoryIcon} />}
+            start={
+              <>
+                <WorkspacePaneOpener pane="left" />
+                {stageBar}
+              </>
+            }
+            beforeAction={<WorkspacePaneOpener pane="right" icon={BotIcon} />}
           />
         }
         left={left}
@@ -1105,6 +1442,7 @@ function Workspace({
             <NarrowRun
               project={project}
               run={storedRun ? run : null}
+              live={events.live}
               error={runQ.error}
               onRetry={() => void runQ.refetch()}
               report={reportQ}
@@ -1176,6 +1514,32 @@ function Workspace({
           draft.sync.discardRecovery();
         }}
       />
+      <SpecConflictDialog snapshot={specSnap} sync={spec.sync} />
+      <AlertDialog
+        open={askPlant !== null}
+        onOpenChange={(open) => (open ? undefined : setAskPlant(null))}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Use {askPlant ? plantName(askPlant) : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Its inputs, outputs and interlocks replace the ones in your draft. Steps, checks and
+              scenarios stay as they are, so they may name tags this plant does not have.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (askPlant) choosePlant(askPlant);
+                setAskPlant(null);
+              }}
+            >
+              Use this plant
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <AlertDialogContent>
           <AlertDialogHeader>

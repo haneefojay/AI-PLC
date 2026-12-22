@@ -14,6 +14,7 @@ import {
   LockIcon,
   PlugIcon,
   TriangleAlertIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
@@ -44,9 +45,12 @@ export interface ProgramPaneProps {
   /** The version the draft started from. */
   draftBaseId: string | null;
   onSelectVersion: (version: ProgramVersionSummary) => void;
+  /** The spec's groups, above the programs (design spec §14.3). */
+  spec?: ReactNode;
   /** The chosen plant: undefined while it loads, null when none is chosen. */
   plant: PlantDetail | null | undefined;
-  noPlantView?: boolean;
+  /** Why there is no plant to show, in place of its I/O and assertions. */
+  noPlantView?: string | null;
   plantError?: unknown;
   /** Results of the run on screen, or null when there is none. */
   results: AssertionResults | null;
@@ -75,14 +79,19 @@ export function ProgramPane(props: ProgramPaneProps) {
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
+        {props.spec}
         <Group title="Programs" icon={FileCode2Icon} count={props.versions.items.length || null}>
           <Versions {...props} />
         </Group>
         {props.noPlantView ? (
-          <p className="px-3 text-body-sm text-fg-muted">This run has no plant view.</p>
+          <p className="px-3 py-2 text-body-sm text-fg-muted">{props.noPlantView}</p>
         ) : (
           <>
-            <Group title="Plant I/O" icon={PlugIcon} count={def ? def.io.length : null}>
+            <Group
+              title={def && !def.components.length ? "I/O" : "Plant I/O"}
+              icon={PlugIcon}
+              count={def ? def.io.length : null}
+            >
               <PlantIo {...props} />
             </Group>
             <Group title="Assertions" icon={ListChecksIcon} count={assertionCount}>
@@ -93,21 +102,23 @@ export function ProgramPane(props: ProgramPaneProps) {
       </div>
       {def ? (
         <p className="shrink-0 border-t border-border px-3 py-1.5 text-body-sm text-fg-muted">
-          Plant: {def.name} · reference plant (level 3)
+          {def.components.length
+            ? `Plant: ${def.name} · reference plant (level 3)`
+            : "No plant: scripted inputs only (level 1)"}
         </p>
       ) : null}
     </section>
   );
 }
 
-function Group({
+export function Group({
   title,
   icon: Icon,
   count,
   children,
 }: {
   title: string;
-  icon: typeof PlugIcon;
+  icon: LucideIcon;
   count: number | null;
   children: ReactNode;
 }) {

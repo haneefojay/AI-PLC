@@ -67,6 +67,7 @@ export const USAGE = {
     concurrent_limit: 1,
     resets_at: "2026-12-22T00:00:00Z",
   },
+  ai: { used_usd: 0.4, limit_usd: 10, remaining_usd: 9.6 },
 };
 
 /** Signed in: a session cookie for the proxy and a `/v1/me` answer for the app. */

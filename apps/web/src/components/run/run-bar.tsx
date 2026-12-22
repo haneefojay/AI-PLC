@@ -1,14 +1,17 @@
 "use client";
 
 import type { PlantSummary, Run } from "@aiplc/ts-contracts";
-import { LoaderCircleIcon, PlayIcon, SquareIcon } from "lucide-react";
+import { BadgeCheckIcon, LoaderCircleIcon, PlayIcon, SquareIcon } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 
+import { LEVEL_1, LEVEL_3, NO_PLANT } from "@/components/agent/agent-view";
 import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -27,10 +30,12 @@ export type RunAction =
       disabledReason: string | null;
       tooltip: string;
       onRun: () => void;
-      /** "Run" by default; "Run your draft" on the run route. */
+      /** "Run" by default; "Run your draft" on the run route, "Generate and verify". */
       label?: string;
+      /** The engineer must act: "Confirm spec v2" (design spec §14.1). */
+      confirm?: boolean;
     }
-  | { kind: "starting" }
+  | { kind: "starting"; label?: string }
   | { kind: "stop"; onStop: () => void }
   | { kind: "stopping" }
   | { kind: "none" };
@@ -41,17 +46,21 @@ export type RunBarRun = TimelineRun &
 export interface RunBarProps {
   /** The reference plants; null while they load. */
   plants: readonly PlantSummary[] | null;
-  plantId: string | null;
-  onPlantChange?: (plantId: string) => void;
+  /** Null: no plant (level 1). Undefined: not chosen yet. */
+  plantId: string | null | undefined;
+  onPlantChange?: (plantId: string | null) => void;
   /** No plant change while a run is active, or on the run route. */
   plantLocked: boolean;
   run: RunBarRun | null;
   action: RunAction;
-  /** At the start: opens the Program pane while it is collapsed. */
+  /** At the start: opens the Program pane while it is collapsed, then the stages. */
   start?: ReactNode;
   /** Before the main action: opens the Runs pane while it is collapsed. */
   beforeAction?: ReactNode;
 }
+
+/** The select's value for "No plant": Radix keeps "" for "nothing chosen". */
+const NONE = "none";
 
 /** Plant · stages · elapsed · Run or Stop run (design spec §13.2), 44 px. */
 export function RunBar({
@@ -70,44 +79,56 @@ export function RunBar({
       aria-label="Run"
       aria-orientation="horizontal"
       data-slot="run-bar"
-      className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-panel px-3"
+      className="@container/runbar shrink-0 border-b border-border bg-panel"
     >
-      {start}
-      <div className="flex shrink-0 items-center gap-2">
-        <label htmlFor="run-plant" className="text-label-md text-fg-muted">
-          Plant
-        </label>
-        <Select
-          value={plantId ?? ""}
-          onValueChange={(value) => onPlantChange?.(value)}
-          disabled={plantLocked || !plants || !onPlantChange}
-        >
-          <SelectTrigger id="run-plant" size="sm" className="w-52">
-            <SelectValue
-              placeholder={
-                !plants
-                  ? "Loading plants…"
-                  : run && !onPlantChange
-                    ? "No plant view"
-                    : "Choose a plant"
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {(plants ?? []).map((plant) => (
-              <SelectItem key={plant.id} value={plant.id}>
-                {plant.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex h-11 items-center gap-3 px-3 @max-[1240px]/runbar:gap-2">
+        {start}
+        <div className="flex shrink-0 items-center gap-2">
+          <label
+            htmlFor="run-plant"
+            className="text-label-md text-fg-muted @max-[1240px]/runbar:sr-only"
+          >
+            Plant
+          </label>
+          <Select
+            value={plantId === null ? NONE : (plantId ?? "")}
+            onValueChange={(value) => onPlantChange?.(value === NONE ? null : value)}
+            disabled={plantLocked || !plants || !onPlantChange}
+          >
+            <SelectTrigger id="run-plant" size="sm" className="w-52 @max-[1240px]/runbar:w-40">
+              <SelectValue
+                placeholder={
+                  !plants
+                    ? "Loading plants…"
+                    : run && !onPlantChange
+                      ? "No plant view"
+                      : "Choose a plant"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectLabel>{LEVEL_1}</SelectLabel>
+                <SelectItem value={NONE}>{NO_PLANT}</SelectItem>
+              </SelectGroup>
+              <SelectGroup>
+                <SelectLabel>{LEVEL_3}</SelectLabel>
+                {(plants ?? []).map((plant) => (
+                  <SelectItem key={plant.id} value={plant.id}>
+                    {plant.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="min-w-0 flex-1 overflow-x-auto">
+          <StageTimeline run={run} />
+        </div>
+        {run ? <Elapsed run={run} /> : null}
+        {beforeAction}
+        <MainAction action={action} />
       </div>
-      <div className="min-w-0 flex-1 overflow-x-auto">
-        <StageTimeline run={run} />
-      </div>
-      {run ? <Elapsed run={run} /> : null}
-      {beforeAction}
-      <MainAction action={action} />
     </div>
   );
 }
@@ -162,7 +183,7 @@ function MainAction({ action }: { action: RunAction }) {
             aria-hidden="true"
             className="animate-spin motion-reduce:animate-none"
           />
-          Starting…
+          {action.label ?? "Starting…"}
         </Button>
       );
     case "stopping":
@@ -202,11 +223,16 @@ function MainAction({ action }: { action: RunAction }) {
               <span tabIndex={disabled ? 0 : -1} className={cn(disabled && "cursor-not-allowed")}>
                 <Button
                   size="sm"
+                  variant={action.confirm ? "action" : "default"}
                   disabled={disabled}
                   aria-describedby={disabled ? "run-disabled-reason" : undefined}
                   onClick={action.onRun}
                 >
-                  <PlayIcon aria-hidden="true" />
+                  {action.confirm ? (
+                    <BadgeCheckIcon aria-hidden="true" />
+                  ) : (
+                    <PlayIcon aria-hidden="true" />
+                  )}
                   {action.label ?? "Run"}
                 </Button>
               </span>

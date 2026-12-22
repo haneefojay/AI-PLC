@@ -18,6 +18,7 @@ from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
 from aiplc_core.modules.runs.models import FailureCategory, Run, RunStatus
 from aiplc_core.modules.runs.module import RunsModule, build
 from aiplc_core.modules.runs.sandbox import RunTls, SandboxConfig, SandboxManager
+from aiplc_core.modules.runs.schemas import ReportCompile, ReportFailure
 from aiplc_core.modules.runs.service import EXECUTE_JOB
 from aiplc_core.modules.runs.ws import events_router
 
@@ -28,6 +29,8 @@ __all__ = [
     "ExecutorConfig",
     "FailureCategory",
     "Outbox",
+    "ReportCompile",
+    "ReportFailure",
     "Run",
     "RunExecutor",
     "RunJobContext",

@@ -368,6 +368,7 @@ TENANT_BODIES: dict[tuple[str, str], dict[str, Any] | None] = {
     ("GET", "/v1/projects/{project_id}/runs"): None,
     ("GET", "/v1/projects/{project_id}/spec"): None,
     ("PATCH", "/v1/projects/{project_id}/spec"): {"revision": 0, "draft": EXAMPLE},
+    ("GET", "/v1/projects/{project_id}/spec/versions/{version_id}/bench"): None,
     ("POST", "/v1/projects/{project_id}/spec/confirm"): {"revision": 0},
     ("POST", "/v1/projects/{project_id}/spec/messages"): {
         "revision": 0,
@@ -405,6 +406,7 @@ def test_another_organisations_resources_answer_404_on_every_route(harness: Harn
             user_id=ids["user_id"],
             invitation_id=ids["invitation_id"],
             project_id=ids["project_id"],
+            version_id=str(uuid.uuid4()),
         ) + TENANT_QUERIES.get((method, path), "")
         response = bob.request(method, url, json=body)
         assert response.status_code == 404, f"{method} {path} answered {response.status_code}"

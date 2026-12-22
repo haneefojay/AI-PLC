@@ -42,3 +42,30 @@ whose `data` fields are JSON objects conforming to the OpenAPI `Event` schema.
 The stream carries a question or draft reply as text deltas and ends with a done event
 with the new revision, or an error with a safe code. Reload with GET after interruption.
 Only complete turns become part of the conversation. Limit the history to 40 turns.
+
+## Reference plant (added in F5, 2026-12-22)
+
+A reference run needs the plant's exact I/O map and interlocks (see above), and neither a model nor
+an engineer should have to retype them. The chosen plant is therefore part of the draft.
+
+- `POST /messages` and `PATCH` accept an optional `plant_id`. Omitted keeps the current choice,
+  `null` means no plant (level 1), and a `plants.v1` id chooses that reference plant. An unknown
+  plant is 404.
+- While a plant is chosen the server **pins** its I/O and interlocks: the model receives them, and
+  they replace whatever the model or the client sent before the draft is stored. Choosing a plant
+  for an existing draft pins them at once. Checks and scripted scenarios that name a tag the plant
+  does not have are left as they are and are refused on confirmation.
+- The state and each version carry `plant_id` (a string or null). A confirmed version keeps the
+  choice it was confirmed with. `POST /v1/runs` still takes its own `plant_id` and still refuses a
+  plant whose map differs (422).
+- A reference run judges the **plant's** scenarios and checks with the fixed safety rules. The
+  process assertions of the spec are judged only in a level 1 run.
+
+## Fields for the review screen (added in F5, 2026-12-22)
+
+- Each message and each version carries `created_at` (UTC, from its time-ordered id).
+- `GET /versions/{version_id}/bench` returns the level 1 test bench of a confirmed version in the
+  `plants.v1` detail shape: I/O with IEC addresses, the scripted and the derived emergency stop
+  scenarios, the process assertions and the fixed safety rules as applied. It has no components.
+  An unknown version, or one of another project, is 404. It is read-only: nothing in it can be
+  changed through any route.

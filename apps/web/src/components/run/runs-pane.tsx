@@ -3,6 +3,7 @@
 import type { Run, Usage } from "@aiplc/ts-contracts";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
+  BotIcon,
   CircleCheckIcon,
   CircleIcon,
   HistoryIcon,
@@ -44,6 +45,8 @@ export interface RunsPaneProps {
   versionOf: (programId: string) => number | undefined;
   plantName: (plantId: string) => string;
   usage: Usage | undefined;
+  /** Back to the Agent pane (design spec §14.2); left out where there is none. */
+  onShowAgent?: () => void;
 }
 
 export function scenarioStates(
@@ -84,6 +87,12 @@ export function RunsPane(props: RunsPaneProps) {
               {runs.used_today} of {runs.daily_limit} today
               {none ? ` · next at ${formatTime(runs.resets_at)}` : ""}
             </span>
+          ) : null}
+          {props.onShowAgent ? (
+            <Button size="xs" variant="ghost" onClick={props.onShowAgent}>
+              <BotIcon aria-hidden="true" />
+              Agent
+            </Button>
           ) : null}
           <WorkspacePaneToggle pane="right" />
         </div>
