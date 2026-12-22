@@ -56,6 +56,7 @@ from aiplc_core.modules.runs.sandbox import RunTls, SandboxError
 from aiplc_core.modules.runs.service import RunService
 from aiplc_core.modules.runs.traces import TraceStore
 from aiplc_plc.compiler import CompiledProgram, CompileResult
+from aiplc_plc.errors import CompileTimeoutError
 from aiplc_simulator import __version__ as simulator_version
 from aiplc_simulator.driver.protocol import (
     MAX_INBOUND_LINE,
@@ -79,6 +80,10 @@ from aiplc_simulator.safety import estop_budget_ms
 from aiplc_simulator.trace import Trace, canonical_json, canonical_sha256
 
 log = get_logger("aiplc.runs.executor")
+
+COMPILE_TIMEOUT_MESSAGE = (
+    "The compiler did not finish in time. Nothing is concluded about the program; try again."
+)
 
 #: What each failure tells the member (never internals; docs/specs/runs.md section 6).
 MESSAGES: dict[FailureCategory, str] = {
@@ -138,17 +143,25 @@ Compile = Callable[[str], CompiledProgram | CompileResult]
 
 
 class RunEnded(Exception):  # noqa: N818 - control flow
-    """End the run with this status and category."""
+    """End the run with this status and category. ``message`` is what the member reads."""
 
-    def __init__(self, status: RunStatus, category: FailureCategory, detail: str = "") -> None:
+    def __init__(
+        self,
+        status: RunStatus,
+        category: FailureCategory,
+        detail: str = "",
+        *,
+        message: str | None = None,
+    ) -> None:
         super().__init__(detail or category.value)
         self.status = status
         self.category = category
         self.detail = detail
+        self.message = message or MESSAGES[category]
 
 
-def _error(category: FailureCategory, detail: str = "") -> RunEnded:
-    return RunEnded(RunStatus.ERROR, category, detail)
+def _error(category: FailureCategory, detail: str = "", *, message: str | None = None) -> RunEnded:
+    return RunEnded(RunStatus.ERROR, category, detail, message=message)
 
 
 @dataclass
@@ -352,6 +365,13 @@ class RunExecutor:
         started = time.monotonic()
         try:
             result = await asyncio.to_thread(self._compile, source)
+        except CompileTimeoutError as exc:
+            log.warning("run.compile_timeout", run_id=str(run.id))
+            raise _error(
+                FailureCategory.INTERNAL,
+                f"compiler: {type(exc).__name__}",
+                message=COMPILE_TIMEOUT_MESSAGE,
+            ) from exc
         except Exception as exc:
             log.exception("run.compile_failed", run_id=str(run.id))
             raise _error(FailureCategory.INTERNAL, f"compiler: {type(exc).__name__}") from exc
@@ -745,7 +765,7 @@ class RunExecutor:
                 run.id,
                 ended.status,
                 ended.category,
-                message=MESSAGES[ended.category],
+                message=ended.message,
                 worker_id=worker,
                 values={"provenance": await self._provenance(db, run, plant, progress)},
             )
@@ -761,7 +781,7 @@ class RunExecutor:
             async def bare(db: AsyncSession, outbox: Outbox) -> bool:
                 return await self._runs.finish(
                     db, outbox, run.id, ended.status, ended.category,
-                    message=MESSAGES[ended.category], worker_id=worker,
+                    message=ended.message, worker_id=worker,
                 )  # fmt: skip
 
             await self._tx(bare)

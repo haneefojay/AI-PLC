@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from aiplc_plc.compiler import MAX_SOURCE_BYTES, CompiledProgram, CompileResult, CompilerService
+from aiplc_plc.compiler import (
+    MAX_SOURCE_BYTES,
+    WARM_UP_TIMEOUT_SECONDS,
+    CompiledProgram,
+    CompileResult,
+    CompilerService,
+)
 from aiplc_plc.errors import (
     CompilerCrashedError,
     CompilerUnavailableError,
@@ -91,6 +97,21 @@ def test_timeout_becomes_a_timeout_error() -> None:
     )
     with pytest.raises(CompileTimeoutError):
         service(runner).compile("x")
+
+
+def test_warm_up_compiles_for_the_runtime_with_its_own_longer_limit() -> None:
+    document: dict[str, object] = {
+        "success": True,
+        "diagnostics": [],
+        "compiler": {"name": "strucpp", "version": "1.0.0"},
+        "files": {"generated.hpp": "x"},
+    }
+    runner = FakeRunner(ok(json.dumps(document).encode(), 9_000))
+    assert service(runner).warm_up() == 9_000
+    ((_, args, stdin, limits),) = runner.calls
+    assert args == ["bundle"]
+    assert "CONFIGURATION Config0" in json.loads(stdin)["source"]
+    assert limits.timeout_seconds == WARM_UP_TIMEOUT_SECONDS > 10
 
 
 def test_docker_missing_means_compiler_unavailable() -> None:

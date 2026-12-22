@@ -52,9 +52,11 @@ def runner(docker: str) -> DockerContainerRunner:
 def compiler(
     runner: DockerContainerRunner, compiler_image: str, settings: Settings
 ) -> CompilerService:
-    return CompilerService(
+    service = CompilerService(
         runner,
         image=compiler_image,
         timeout_seconds=settings.compile_timeout_seconds,
         test_timeout_seconds=settings.compile_test_timeout_seconds,
     )
+    service.warm_up()  # the first compile on a fresh machine can pass the compile limit
+    return service

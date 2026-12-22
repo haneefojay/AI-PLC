@@ -1,0 +1,47 @@
+"""The run worker's startup: the compiler is warm before the worker takes a run."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import pytest
+
+from aiplc_plc.errors import CompilerUnavailableError
+from aiplc_worker import runs as worker
+
+
+async def _start(monkeypatch: pytest.MonkeyPatch, warm_up: Any) -> list[str]:
+    """Run the startup hook without a database; returns what happened, in order."""
+    events: list[str] = []
+
+    async def no_maintenance(*_: object) -> None:
+        return None
+
+    def compiler() -> int:
+        events.append("warm_up")
+        return warm_up()
+
+    def ready(_context: object) -> None:
+        events.append("ready")
+
+    monkeypatch.setattr(worker, "_maintenance", no_maintenance)
+    monkeypatch.setattr(worker, "_state", {})
+    monkeypatch.setattr(worker.modules.toolchain.compiler, "warm_up", compiler)
+    monkeypatch.setattr(worker.queue, "set_context", ready)
+    await worker._startup()  # pyright: ignore[reportPrivateUsage]
+    await asyncio.sleep(0)
+    return events
+
+
+async def test_the_compiler_is_warmed_up_before_the_worker_is_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert await _start(monkeypatch, lambda: 1200) == ["warm_up", "ready"]
+
+
+async def test_a_failed_warm_up_does_not_stop_the_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail() -> int:
+        raise CompilerUnavailableError("The compiler is unavailable.")
+
+    assert await _start(monkeypatch, fail) == ["warm_up", "ready"]
