@@ -10,6 +10,7 @@ import {
   runButton,
   typeAtStart,
 } from "./fixtures/workspace";
+import { apiError } from "./fixtures/session";
 import failedRun from "./fixtures/runs/failed-run.json";
 
 // The ladder view (frontend roadmap F6, design spec §15) against a mocked API: the motor's ladder,
@@ -40,6 +41,18 @@ test("a ladder program opens on its ladder, with the recorded power flow", async
     diagram(page).getByRole("button", { name: /^FEEDBACK_TMR\.Q, .*, not recorded$/ }),
   ).toBeVisible();
   await expectNoSidewaysOverflow(page);
+});
+
+test("recorded internal values light the timer; the ladder shows one moment", async ({ page }) => {
+  await mockWorkspace(page, { ladder: true, timerSince: -5000 });
+  await open(page);
+  const timerBit = diagram(page).getByRole("button", {
+    name: /^FEEDBACK_TMR\.Q, .*, on, passes power$/,
+  });
+  await expect(timerBit.first()).toBeVisible();
+  await expect(diagram(page).getByRole("button", { name: /not recorded/ })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Power flow" })).not.toContainText("not recorded");
+  await expect(flow(page)).toContainText("Run of v2 · normal · 0.00 s");
 });
 
 test("one selection for the ladder, the strip and the text", async ({ page }) => {
@@ -176,4 +189,85 @@ test("the recorded text and the open project stay as they were", async ({ page }
   expect(LADDER_SOURCE).toContain("motor_control");
   expect(api.calls.puts).toEqual([]); // looking at a ladder saves nothing
   expect(page.url()).toContain(`/projects/${PROJECT}`);
+});
+
+const panel = (page: Page) => page.getByRole("region", { name: "Edit the ladder" });
+const timer = (page: Page) =>
+  diagram(page).getByRole("button", { name: /^FEEDBACK_TMR, on-delay timer/i });
+
+async function changePreset(page: Page, text: string) {
+  await timer(page).click();
+  const preset = panel(page).getByRole("textbox", { name: "Preset FEEDBACK_TMR" });
+  await preset.fill(text);
+  await preset.press("Enter");
+}
+
+test("a preset edit is previewed, saved as a ladder version, and not verified", async ({
+  page,
+}) => {
+  const api = await mockWorkspace(page, { ladder: true });
+  await open(page);
+  await changePreset(page, "3 s");
+  await expect(panel(page)).toContainText("1 edit not saved");
+  const strip = page.getByRole("region", { name: "Structured Text of the selected rung" });
+  await expect(strip).toContainText("T#2000ms");
+  await expect(strip).toContainText("T#3000ms");
+  await expect(flow(page)).toHaveText("Edited since it was saved. Run it to see its power flow.");
+
+  // The text cannot be edited at the same time, and says why.
+  await view(page, "ST").click();
+  await expect(page.getByText(/The ladder has edits that are not saved/)).toBeVisible();
+  await view(page, "Ladder").click();
+
+  await panel(page).getByRole("button", { name: "Save version" }).click();
+  await expect(page.getByText("Saved as v3")).toBeVisible();
+  expect(api.calls.kinds).toEqual(["ladder"]);
+  await expect(panel(page)).not.toContainText("not saved");
+  await expect(page.getByRole("region", { name: "Ladder", exact: true })).toContainText(
+    "Not verified",
+  );
+  await expect(flow(page)).toHaveText("The last run verified v2, not this program.");
+  await view(page, "ST").click();
+  await expect(editor(page)).toContainText("T#3000ms");
+});
+
+test("Run saves the ladder edits first and runs that version", async ({ page }) => {
+  const api = await mockWorkspace(page, { ladder: true });
+  await open(page);
+  await changePreset(page, "3 s");
+  await expect(panel(page)).toContainText("1 edit not saved");
+  await runButton(page).click();
+  await expect(page.getByRole("button", { name: "Stop run" })).toBeVisible();
+  expect(api.calls.kinds).toEqual(["ladder"]);
+  expect(api.calls.ran).toHaveLength(1);
+  expect(api.calls.ran[0]).not.toBe(failedRun.program_id);
+  await expect(diagram(page)).toBeVisible();
+});
+
+test("a refused edit is shown at its rung and cannot be saved or run", async ({ page }) => {
+  await mockWorkspace(page, {
+    ladder: true,
+    refuseLadder: apiError(422, "validation_error", "The ladder has problems.", [
+      { rung: "feedback_time", path: "rungs[1].block.preset_ms", message: "Too long.", type: "x" },
+    ]),
+  });
+  await open(page);
+  await changePreset(page, "3 s");
+  await expect(panel(page).getByRole("alert")).toContainText("feedback_time: Too long.");
+  await expect(panel(page).getByRole("button", { name: "Save version" })).toBeDisabled();
+  await expect(runButton(page)).toBeDisabled();
+  await panel(page).getByRole("button", { name: "Discard" }).click();
+  await expect(panel(page).getByRole("alert")).toHaveCount(0);
+  await expect(runButton(page)).toBeEnabled();
+});
+
+test("the ladder cannot be edited while the ST has edits", async ({ page }) => {
+  await mockWorkspace(page, { ladder: true });
+  await open(page);
+  await view(page, "ST").click();
+  await typeAtStart(page, "x");
+  await view(page, "Ladder").click();
+  await timer(page).click();
+  await expect(panel(page)).toContainText("The ST has edits.");
+  await expect(panel(page).getByRole("textbox")).toHaveCount(0);
 });

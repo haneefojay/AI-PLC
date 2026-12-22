@@ -28,9 +28,35 @@ function compiled(ladder: typeof motorLadder.ladder) {
   return motorLadder.source.replace("T#2000ms", `T#${block?.preset_ms}ms`);
 }
 
+/** What the PLC held inside during the recorded trace, with the timer running from `since`. */
+function internalValues(since: number) {
+  const t_ms = motorNormal.t_ms.map((t) => t + 6);
+  const { io, variables } = motorLadder.ladder;
+  const plain = [...io.map((p) => ({ ...p, name: p.tag })), ...variables].map(({ name, type }) => ({
+    name,
+    type,
+    values:
+      motorNormal.signals.find((s) => s.name === name)?.values ??
+      t_ms.map(() => (type === "BOOL" ? false : 0)),
+  }));
+  const elapsed = t_ms.map((t) => Math.min(2000, Math.max(0, t - since)));
+  return {
+    version: 1,
+    scenario: "normal",
+    t_ms,
+    values: [
+      ...plain,
+      { name: "FEEDBACK_TMR.Q", type: "BOOL", values: elapsed.map((ms) => ms === 2000) },
+      { name: "FEEDBACK_TMR.ET", type: "TIME", values: elapsed },
+    ],
+  };
+}
+
 export interface MockOptions {
   /** The latest version is a ladder program. */
   ladder?: boolean;
+  /** The run recorded the PLC's internal values; the timer has run since `at_ms`. */
+  timerSince?: number;
   /** `POST /v1/ladder/compile` answers this in place of a compilation. */
   refuseLadder?: ReturnType<typeof apiError>;
   archived?: boolean;
@@ -350,6 +376,8 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
       if (at("runs", failedRun.id)) return json(run);
       if (at("runs", failedRun.id, "report")) return json(report);
       if (at("runs", "*", "trace")) return json(motorNormal);
+      if (at("runs", "*", "internal-values") && options.timerSince !== undefined)
+        return json(internalValues(options.timerSince));
       return route.fulfill(apiError(404, "not_found", "Not found."));
     },
   );

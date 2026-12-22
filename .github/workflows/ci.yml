@@ -164,9 +164,10 @@ jobs:
         run: docker ps -a --filter label=io.zoralogic.run
 
   runs-browser:
-    # Roadmap F4 and F5: write, run, stop and reconnect, and describe, confirm and follow the agent
-    # from a browser, against the API, the run worker and real sandbox pairs. The model is scripted
-    # (AIPLC_AI_FAKE). Runs are real time: about fifteen minutes with the image builds.
+    # Roadmap F4 to F6: write, run, stop and reconnect, describe, confirm and follow the agent, and
+    # edit and run a ladder from a browser, against the API, the run worker and real sandbox pairs.
+    # The model is scripted (AIPLC_AI_FAKE). Runs are real time: about twenty minutes with the
+    # image builds.
     name: Run workspace end-to-end (Docker)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -224,7 +225,7 @@ jobs:
           AIPLC_MAILPIT_URL: http://localhost:8025
           AIPLC_RUN_WORKER: "1"
           AIPLC_AI_FAKE: "1"
-        run: pnpm --filter @aiplc/web exec playwright test runs.live agent.live --workers 1
+        run: pnpm --filter @aiplc/web exec playwright test runs.live agent.live ladder.live --workers 1
       - name: API and worker logs
         if: failure()
         run: tail -n 300 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/worker.log" "$RUNNER_TEMP/runs.log" || true
