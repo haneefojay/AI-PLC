@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProgramVersionSummary, Project, Run } from "@aiplc/ts-contracts";
+import type { ProgramVersion, ProgramVersionSummary, Project, Run } from "@aiplc/ts-contracts";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArchiveIcon,
@@ -147,6 +147,7 @@ import {
 import { RungStEditor } from "./rung-st-editor";
 import { RunsPane } from "./runs-pane";
 import { TracePanel, type TraceSource } from "./trace-panel";
+import { useLadderEdits } from "./use-ladder-edits";
 import { useProgramDraft, useAutosave } from "./use-program-draft";
 import { useRunControl } from "./use-run-control";
 import { useRunEvents } from "./use-run-events";
@@ -394,12 +395,21 @@ function Workspace({
   const usage = useQuery(usageQuery);
   const control = useRunControl({
     projectId,
-    onVersionSaved: (version) =>
-      draft.sync.versionSaved({ id: version.id, source: version.source }),
+    onVersionSaved: (version, kind) => draftSaved(version, kind),
     onStarted: (started) => {
       if (runId) router.push(`/projects/${projectId}/runs/${started.id}`);
     },
   });
+
+  /** The draft moves onto the version it was saved as. */
+  const draftSaved = async (version: ProgramVersion, kind: "st" | "ladder") => {
+    const saved = { id: version.id, source: version.source };
+    // An edited ladder has a new ST, which replaces the old text. ST is what was typed.
+    if (kind === "ladder" && ladderEdits.model) {
+      draft.sync.loadVersion(saved);
+      ladderEdits.discard();
+    } else await draft.sync.versionSaved(saved);
+  };
 
   const agentRun = useAgentRun(run, events.live, report);
 
@@ -454,6 +464,7 @@ function Workspace({
   const baseKind =
     base?.source_kind ?? versions.find((v) => v.id === snap.baseProgramId)?.source_kind;
   const hasLadder = baseKind === "ladder" && !!snap.baseProgramId;
+  const ladderEdits = useLadderEdits(userId, projectId, hasLadder ? snap.baseProgramId : null);
   const [viewChoice, setView] = useState<EditorView | null>(null);
   const view: EditorView =
     viewChoice === "ladder" || viewChoice === null ? (hasLadder ? "ladder" : "edit") : viewChoice;
@@ -515,6 +526,8 @@ function Workspace({
   const sameAsVersion = base && base.source === source ? base.version : null;
   const sync = syncBadge(snap.sync, { sameAsVersion, online });
   const edited = base ? base.source !== source : source !== "";
+  /** Something would be lost if another program replaced the draft. */
+  const unsaved = edited || ladderEdits.model !== null;
 
   // --- dock: tab, scenario, Show in trace -----------------------------------------------------
 
@@ -594,6 +607,7 @@ function Workspace({
       kind: "run",
       label: `${runProgramLabel(run, versionOf, "title")} · ${scenario}`,
       stored: traceSource.kind === "stored" ? { runId: run.id, scenario } : null,
+      live: traceSource.kind === "live" ? (events.internals.get(scenario) ?? null) : null,
     };
   };
   const ladderShown = runId
@@ -611,6 +625,7 @@ function Workspace({
     sourceEmpty: source.trim() === "",
     draftReady: snap.status === "ready",
     refused: control.refused,
+    ladderFaults: ladderEdits.faults.length > 0,
   });
   // What an agent run needs: the same limits, without a program or a plant.
   const agentReason =
@@ -663,7 +678,11 @@ function Workspace({
   const startRun = () => {
     if (archived || control.starting || disabledReason !== null || !plantId) return;
     void control.start(
-      base && !edited ? { kind: "saved", id: base.id } : { kind: "st", source },
+      ladderEdits.model
+        ? { kind: "ladder", ladder: ladderEdits.model }
+        : base && !edited
+          ? { kind: "saved", id: base.id }
+          : { kind: "st", source },
       plantId,
     );
   };
@@ -688,35 +707,40 @@ function Workspace({
       disabledReason,
       onRun: startRun,
       label: runId ? "Run your draft" : "Run",
-      tooltip: `${edited ? "Save the editor as a version and verify it" : "Verify this version"} against ${plant?.definition.name ?? "the plant"} (Ctrl Shift Enter)`,
+      tooltip: `${unsaved ? "Save the editor as a version and verify it" : "Verify this version"} against ${plant?.definition.name ?? "the plant"} (Ctrl Shift Enter)`,
     };
 
-  const saveVersion = async (label: string | null) => {
-    if (archived || savingVersion || snap.status !== "ready") return;
+  /** True when the editor is saved as a version. */
+  const saveVersion = async (label: string | null): Promise<boolean> => {
+    if (archived || savingVersion || snap.status !== "ready" || ladderEdits.faults.length)
+      return false;
     setSavingVersion(true);
     const known = new Set(versions.map((v) => v.id));
     try {
       // A ladder program that is unchanged is saved with its ladder, not as its ST alone.
-      const { ladder } =
-        hasLadder && base && !edited
-          ? await queryClient.fetchQuery(programLadderQuery(base.id))
-          : { ladder: null };
+      const ladder =
+        ladderEdits.model ??
+        (hasLadder && base && !edited
+          ? (await queryClient.fetchQuery(programLadderQuery(base.id))).ladder
+          : null);
       const version = ladder
         ? await saveLadder(projectId, ladder, label)
         : await saveProgram(projectId, { source, label });
-      await draft.sync.versionSaved({ id: version.id, source: version.source });
+      await draftSaved(version, ladder ? "ladder" : "st");
       await programs.refetch();
       toast(
         known.has(version.id)
           ? `Already saved as v${version.version}`
           : `Saved as v${version.version}`,
       );
+      return true;
     } catch (error) {
       if (!isApiError(error) || error.status !== 401) {
         toast.error("Could not save the version", {
           description: isApiError(error) ? error.message : undefined,
         });
       }
+      return false;
     } finally {
       setSavingVersion(false);
     }
@@ -742,11 +766,12 @@ function Workspace({
     const target = await fetchVersion(v.id);
     if (!target) return;
     setView(null);
+    ladderEdits.discard();
     draft.sync.loadVersion({ id: target.id, source: target.source });
     closeVersion();
   };
   const editVersion = (v: ProgramVersionSummary) => {
-    if (edited) setReplaceWith(v);
+    if (unsaved) setReplaceWith(v);
     else void loadVersion(v);
   };
   // A version's text, from the cache or the API.
@@ -759,7 +784,7 @@ function Workspace({
   // The program an agent run kept goes into the editor, unless that would replace work in it.
   const followedRun = useRef<string | null>(null);
   const keepAgentProgram = useEffectEvent((programId: string) => {
-    if (runId || archived || edited) return;
+    if (runId || archived || unsaved) return;
     void fetchVersion(programId).then((v) => {
       if (!v) return;
       setView(null);
@@ -1013,6 +1038,14 @@ function Workspace({
       </Banner>
     ) : null;
 
+  // The text and the ladder never both have edits: one would undo the other.
+  const stLocked = archived || ladderEdits.model !== null;
+  const ladderNotice = ladderEdits.model ? (
+    <Banner tone="neutral" icon={<LockIcon aria-hidden="true" />}>
+      The ladder has edits that are not saved. Save or discard them to edit the ST.
+    </Banner>
+  ) : null;
+
   const draftEditor =
     snap.status === "error" ? (
       <div className="p-4">
@@ -1039,7 +1072,7 @@ function Workspace({
           sync={sync}
           onSyncClick={snap.sync.kind === "conflict" ? () => setConflictOpen(true) : undefined}
           compileBadge={compileBadge}
-          canSave={!archived && source.trim() !== ""}
+          canSave={!archived && source.trim() !== "" && !ladderEdits.faults.length}
           saving={savingVersion}
           onSaveVersion={(label) => void saveVersion(label)}
           canCompile={compile.canCompile && !compile.compiling && !archived}
@@ -1047,9 +1080,12 @@ function Workspace({
           onCompile={compile.compile}
           autosave={autosave}
           onAutosaveChange={setAutosave}
-          canDiscard={snap.revision > 0 || edited}
+          canDiscard={snap.revision > 0 || unsaved}
           onDiscard={() => setConfirmDiscard(true)}
-          onOpenFile={() => fileInputRef.current?.click()}
+          onOpenFile={() => {
+            if (ladderEdits.model) toast.warning("Save or discard the ladder edits first");
+            else fileInputRef.current?.click();
+          }}
           onShowShortcuts={() => setShortcutsOpen(true)}
         />
         {ladderShown && view === "ladder" && !viewingId ? (
@@ -1063,6 +1099,16 @@ function Workspace({
               cursor={cursor}
               selection={ladderSelection}
               onShowInSt={(line) => revealInSt(line)}
+              editing={{
+                edits: ladderEdits,
+                disabledReason: archived
+                  ? "Archived projects are read-only."
+                  : edited
+                    ? "The ST has edits. Save them as a version, or undo them, to edit the ladder."
+                    : null,
+                onSave: () => void saveVersion(null),
+                saving: savingVersion || control.starting,
+              }}
               banner={
                 <>
                   {editorBanner}
@@ -1084,8 +1130,10 @@ function Workspace({
             ref={editorRef}
             path={`project/${projectId}/draft`}
             value={source}
-            onChange={archived ? undefined : (value) => draft.sync.setSource(value)}
-            mode={archived ? "readonly" : view === "diff" && diffQ.data ? "diff" : "edit"}
+            onChange={stLocked ? undefined : (value) => draft.sync.setSource(value)}
+            mode={
+              view === "diff" && diffQ.data && !archived ? "diff" : stLocked ? "readonly" : "edit"
+            }
             diffBase={diffQ.data?.source ?? ""}
             diagnostics={diagnostics}
             stale={compile.stale || compile.compiling || compile.failure !== null}
@@ -1100,6 +1148,7 @@ function Workspace({
               <>
                 {editorBanner}
                 {stEditsNotice}
+                {ladderNotice}
               </>
             }
             rungSelection={ladderSelection}
@@ -1193,6 +1242,7 @@ function Workspace({
               cursor={cursor}
               selection={ladderSelection}
               onShowInSt={() => setCentreTab("program")}
+              readOnlyReason="A run's program cannot be changed. Edit the ladder in your draft."
               draftLabel
             />
           </TabsContent>
@@ -1271,6 +1321,7 @@ function Workspace({
               cursor={cursor}
               selection={ladderSelection}
               onShowInSt={() => showView("edit")}
+              readOnlyReason={`Versions cannot be changed. Open v${v.version} to edit it.`}
               banner={
                 <Banner tone="neutral" icon={<LockIcon aria-hidden="true" />}>
                   Versions are read-only. Your draft is kept as it is.
@@ -1735,7 +1786,13 @@ function Workspace({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void draft.sync.discard()}>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                ladderEdits.discard();
+                void draft.sync.discard();
+              }}
+            >
               Discard draft
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1760,8 +1817,7 @@ function Workspace({
                 const target = replaceWith;
                 setReplaceWith(null);
                 if (!target) return;
-                await saveVersion(null);
-                await loadVersion(target);
+                if (await saveVersion(null)) await loadVersion(target);
               }}
             >
               Save draft as v{(versions[0]?.version ?? 0) + 1}, then open v{replaceWith?.version}

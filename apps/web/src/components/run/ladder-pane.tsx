@@ -3,7 +3,7 @@
 import type { LadderModel, ProgramLadder } from "@aiplc/ts-contracts";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { MinusIcon, MoveHorizontalIcon, PlusIcon, PrinterIcon } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
 import { ErrorState } from "@/components/domain/error-state";
@@ -15,29 +15,44 @@ import {
   MIN_ZOOM,
   type LadderDiagramHandle,
 } from "@/components/ladder/ladder-diagram";
+import { changedLines } from "@/components/ladder/ladder-edit";
+import { LadderEditPanel } from "@/components/ladder/ladder-edit-panel";
 import { rungRefs, type LadderSelection } from "@/components/ladder/ladder-model";
 import type { ReadValue } from "@/components/ladder/ladder-power";
 import { LadderPrint } from "@/components/ladder/ladder-print";
-import { StStrip } from "@/components/ladder/st-strip";
+import { StStrip, type StripLine } from "@/components/ladder/st-strip";
 import { formatSeconds } from "@/components/trace/trace-math";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { programLadderQuery } from "@/lib/api/ladder";
-import { programQuery, runListQuery, runTraceQuery } from "@/lib/api/runs";
+import { programQuery, runInternalsQuery, runListQuery, runTraceQuery } from "@/lib/api/runs";
 
 import { useTraceCursor, type CursorStore } from "./cursor-store";
+import {
+  readIndexAt,
+  storedInternals,
+  type InternalsLog,
+  type InternalsSnapshot,
+} from "./internals-log";
 import { selectedLines, useLadderSelection, type LadderSelectionStore } from "./ladder-selection";
 import { OutcomeBadge, outcomeLook } from "./outcome";
+import type { LadderEdits } from "./use-ladder-edits";
 
 /** Where the power flow comes from: a run of this very program, or why there is none. */
 export type PowerFlow =
   | { kind: "none"; message: string }
   /**
    * `label` names the run and its scenario; the values are those at the dock's trace cursor.
-   * `stored` is the trace the dock reads, null while the run is live.
+   * `stored` is the trace the dock reads, null while the run is live. `live` is what the PLC
+   * holds inside meanwhile.
    */
-  | { kind: "run"; label: string; stored: { runId: string; scenario: string } | null };
+  | {
+      kind: "run";
+      label: string;
+      stored: { runId: string; scenario: string } | null;
+      live: InternalsLog | null;
+    };
 
 export interface LadderPaneProps {
   projectId: string;
@@ -50,6 +65,16 @@ export interface LadderPaneProps {
   /** Opens the ST on the selected rung, whose first line this is. */
   onShowInSt: (line: number) => void;
   banner?: ReactNode;
+  /** The draft's ladder can be edited; a read-only version or a run has none. */
+  editing?: {
+    edits: LadderEdits;
+    /** Why it cannot be edited now. */
+    disabledReason: string | null;
+    onSave: () => void;
+    saving: boolean;
+  };
+  /** Why this ladder is never edited here, said when something is selected. */
+  readOnlyReason?: string;
   /** Where no toolbar above carries it (the run route). */
   draftLabel?: boolean;
 }
@@ -154,7 +179,7 @@ export function LadderSkeleton() {
 }
 
 function Loaded({
-  ladder,
+  ladder: saved,
   stored,
   projectId,
   projectName,
@@ -165,7 +190,12 @@ function Loaded({
   onShowInSt,
   banner,
   draftLabel,
+  editing,
+  readOnlyReason,
 }: LadderPaneProps & { ladder: LadderModel; stored: ProgramLadder }) {
+  const edits = editing?.edits;
+  const edited = edits?.model ?? null;
+  const ladder = edited ?? saved;
   const diagram = useRef<LadderDiagramHandle>(null);
   const [zoom, setZoomState] = useState(readZoom);
   const setZoom = (next: number) => {
@@ -181,16 +211,23 @@ function Loaded({
   const selection = chosen && ladder.rungs.some((r) => r.id === chosen.rung) ? chosen : null;
 
   const at = useTraceCursor(cursor);
-  const snapshot = flow.kind === "run" ? (at.store?.getSnapshot() ?? null) : null;
+  const snapshot = flow.kind === "run" && !edited ? (at.store?.getSnapshot() ?? null) : null;
   const hasSample = !!snapshot && at.index < snapshot.t.length;
-  const read: ReadValue | null = hasSample
-    ? (ref) => snapshot.byName.get(ref)?.values[at.index] ?? null
-    : null;
+  const recorded = flow.kind === "run" ? flow.stored : null;
+  const internals = useInternals(flow.kind === "run" ? flow : null);
+  const moment = hasSample ? snapshot.t[at.index] : 0;
+  const readAt = internals && hasSample ? readIndexAt(internals, moment) : null;
+  // One moment for the whole ladder (internal-values.md §4): every value from the same read, or,
+  // where there is none, the plant's I/O and "not recorded" for everything inside the PLC.
+  const read: ReadValue | null = !hasSample
+    ? null
+    : internals && readAt !== null
+      ? (ref) => internals.columns.get(ref)?.[readAt] ?? null
+      : (ref) => snapshot.byName.get(ref)?.values[at.index] ?? null;
   const refs = useMemo(() => [...new Set(ladder.rungs.flatMap(rungRefs))], [ladder]);
   const missing = read !== null && refs.some((ref) => read(ref) === null);
 
   // The dock's own query, to say here when it failed.
-  const recorded = flow.kind === "run" ? flow.stored : null;
   const trace = useQuery({
     ...runTraceQuery(recorded?.runId ?? "", recorded?.scenario ?? ""),
     enabled: recorded !== null,
@@ -201,8 +238,19 @@ function Loaded({
   const latest = runs.data?.pages[0]?.items[0] ?? null;
   const status = latest ? outcomeLook(latest.status, latest.failure_category).word : "Not verified";
 
-  const words =
-    flow.kind === "none"
+  const faults = edits?.faults;
+  const problems = useMemo(() => {
+    const byRung = new Map<string, string[]>();
+    for (const { rung, message } of faults ?? []) {
+      if (rung) byRung.set(rung, [...(byRung.get(rung) ?? []), message]);
+    }
+    return byRung;
+  }, [faults]);
+  const stripLines = editedStripLines(selection, stored, edits);
+
+  const words = edited
+    ? "Edited since it was saved. Run it to see its power flow."
+    : flow.kind === "none"
       ? flow.message
       : hasSample
         ? `${flow.label} · ${formatSeconds(snapshot.t[at.index])} s`
@@ -216,10 +264,13 @@ function Loaded({
       <div className="@container/ladder shrink-0 border-b border-border bg-panel">
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-0.5">
           {draftLabel ? <DraftLabel className="shrink-0" /> : null}
-          {latest ? (
+          {latest && !edited ? (
             <OutcomeBadge status={latest.status} failureCategory={latest.failure_category} />
           ) : (
-            <StatusBadge tone="warning" label={runs.isPending ? "Checking…" : "Not verified"} />
+            <StatusBadge
+              tone="warning"
+              label={runs.isPending && !edited ? "Checking…" : "Not verified"}
+            />
           )}
           <span data-testid="ladder-flow" className="min-w-0 text-body-sm text-fg-muted">
             {words}
@@ -269,13 +320,35 @@ function Loaded({
         onSelect={selectionStore.set}
         zoom={zoom}
         onZoom={setZoom}
+        edited={edits?.elements}
+        problems={problems}
         className="min-h-0 flex-1"
       />
+      {editing && edits ? (
+        <LadderEditPanel
+          model={ladder}
+          selection={selection}
+          disabledReason={editing.disabledReason}
+          onEdit={edits.edit}
+          edits={edits.count}
+          check={edits.check}
+          onRetryCheck={edits.retryCheck}
+          faults={edits.faults}
+          onDiscard={edits.discard}
+          onSave={editing.onSave}
+          saving={editing.saving}
+        />
+      ) : selection && readOnlyReason ? (
+        <p className="shrink-0 border-t border-border bg-panel px-2 py-1.5 text-body-sm text-fg-muted">
+          {readOnlyReason}
+        </p>
+      ) : null}
       <StStrip
         model={ladder}
         source={stored.source}
         sourceMap={stored.source_map ?? []}
         selection={selection}
+        lines={stripLines}
         onShowInSt={() => {
           const lines = selectedLines(selection, stored.source_map);
           if (lines) onShowInSt(lines[0]);
@@ -284,11 +357,49 @@ function Loaded({
       <LadderPrint
         model={ladder}
         project={projectName}
-        version={`v${program.version}`}
-        hash={program.sha256}
-        status={status}
+        version={edited ? `v${program.version}, edited` : `v${program.version}`}
+        hash={edited ? null : program.sha256}
+        status={edited ? "Not verified" : status}
       />
     </div>
+  );
+}
+
+const subscribeNothing = () => () => {};
+const none = () => null;
+
+/** The reads behind the ladder: the live ones, or the finished run's. Null when there are none. */
+function useInternals(flow: Extract<PowerFlow, { kind: "run" }> | null): InternalsSnapshot | null {
+  const live = flow?.live ?? null;
+  const stored = flow?.stored ?? null;
+  const query = useQuery({
+    ...runInternalsQuery(stored?.runId ?? "", stored?.scenario ?? ""),
+    enabled: stored !== null,
+  });
+  const reads = useSyncExternalStore<InternalsSnapshot | null>(
+    live?.subscribe ?? subscribeNothing,
+    live?.getSnapshot ?? none,
+    none,
+  );
+  const record = query.data;
+  const finished = useMemo(() => (record ? storedInternals(record) : null), [record]);
+  return stored ? finished : reads;
+}
+
+/** The selected rung's lines as an edit leaves them, or undefined when they are as saved. */
+function editedStripLines(
+  selection: LadderSelection | null,
+  stored: ProgramLadder,
+  edits: LadderEdits | undefined,
+): readonly StripLine[] | undefined {
+  const preview = edits?.preview;
+  if (!selection || !preview || !edits.elements.has(selection.rung)) return undefined;
+  const before = selectedLines(selection, stored.source_map);
+  const after = selectedLines(selection, preview.source_map);
+  if (!before || !after) return undefined;
+  return changedLines(
+    { source: stored.source, from: before[0], to: before[1] },
+    { source: preview.source, from: after[0], to: after[1] },
   );
 }
 

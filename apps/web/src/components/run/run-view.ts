@@ -56,6 +56,8 @@ export function runDisabledReason(input: {
   sourceEmpty: boolean;
   draftReady: boolean;
   refused: string | null;
+  /** The edited ladder has problems, so it cannot become a version. */
+  ladderFaults?: boolean;
 }): string | null {
   if (!input.online) return "Offline";
   if (!input.plantId) return "Choose a plant";
@@ -67,6 +69,7 @@ export function runDisabledReason(input: {
   if (runs && runs.active >= runs.concurrent_limit) return "A run is already active";
   if (!input.draftReady) return "Loading the program…";
   if (input.sourceEmpty) return "Write a program first";
+  if (input.ladderFaults) return "Fix the ladder's problems first";
   return input.refused;
 }
 
