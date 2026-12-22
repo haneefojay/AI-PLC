@@ -56,7 +56,7 @@ notes** are added when the phase closes.
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | IN PROGRESS |
-| B6  | Ladder Model & Compiler                   | 0005                           | F6            | NOT STARTED |
+| B6  | Ladder Model & Compiler                   | 0005                           | F6            | IN PROGRESS |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
@@ -1893,7 +1893,7 @@ Built on `feature/f5-agent-workspace`, contracts first ([io-spec.md](../specs/io
 
 # B6 — Ladder Model & Compiler
 
-**Status:** NOT STARTED · **Gating ADRs:** 0005 (**Proposed**, must be accepted first) · **Frontend pair:** F6 · **Target window:** 16–21 Feb
+**Status:** IN PROGRESS · **Gating ADRs:** 0005 (accepted 22 Dec) · **Frontend pair:** F6 · **Target window:** 16–21 Feb
 
 ## Objective
 
@@ -1973,7 +1973,7 @@ B5's loop and B2's reference plants.
 
 ## Definition of Done
 
-1. [ ] ADR-0005 accepted.
+1. [x] ADR-0005 accepted.
 2. [ ] Ladder spec and schema written and reviewed.
 3. [ ] Compiler covers every element in the schema with exact-output tests.
 4. [ ] Property tests pass; compiled ST always compiles.
