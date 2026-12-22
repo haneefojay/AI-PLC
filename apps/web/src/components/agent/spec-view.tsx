@@ -1,7 +1,7 @@
 "use client";
 
 import type { SpecVersion } from "@aiplc/ts-contracts";
-import { ArchiveIcon, FileTextIcon, LoaderCircleIcon, LockIcon, OctagonXIcon } from "lucide-react";
+import { FileTextIcon, LoaderCircleIcon, LockIcon, OctagonXIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/domain/empty-state";
@@ -233,9 +233,7 @@ export function SpecView(props: SpecViewProps) {
   const plantId = snapshot.plantId ?? null;
   return (
     <div className="min-h-0 flex-1 overflow-auto">
-      {archived ? (
-        <Note icon={<ArchiveIcon aria-hidden="true" />}>Archived projects are read-only.</Note>
-      ) : snapshot.pending ? (
+      {snapshot.pending ? (
         <Note icon={<LoaderCircleIcon aria-hidden="true" className="animate-spin" />}>
           The agent is preparing a reply. You can edit again when it is here.
         </Note>

@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- An archived project that opens on its spec says it is read-only and how to edit it again, as it does
+  on its program.
 - The first run after a run worker starts on a fresh machine could end "Something went wrong on our
   side", because the first compile is slow and passed the 10 s compile limit. The worker now compiles
   a small program before it takes a run, and a compile that does time out says so.

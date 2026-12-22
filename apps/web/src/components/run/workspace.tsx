@@ -871,10 +871,13 @@ function Workspace({
     />
   );
 
-  const editorBanner = archived ? (
+  const archivedBanner = archived ? (
     <Banner tone="warning" icon={<ArchiveIcon aria-hidden="true" />}>
       Archived projects are read-only. Restore it to edit or run.
     </Banner>
+  ) : null;
+  const editorBanner = archivedBanner ? (
+    archivedBanner
   ) : !online ? (
     <Banner tone="danger" icon={<WifiOffIcon aria-hidden="true" />}>
       You are offline. Keep editing: your changes are kept in this browser and saved when you are
@@ -1146,6 +1149,7 @@ function Workspace({
           ) : null}
         </CentreSwitch>
         {centreChoice === null ? <EditorSkeleton /> : null}
+        {centreChoice === "spec" ? archivedBanner : null}
         {centreChoice === "spec" ? (
           <SpecView
             snapshot={specSnap}

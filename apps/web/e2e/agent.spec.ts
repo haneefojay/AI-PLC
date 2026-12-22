@@ -339,9 +339,19 @@ test("a phone reads the conversation, the spec, the rounds and the report", asyn
   await expectNoSidewaysOverflow(page);
 });
 
+const ARCHIVED = "Archived projects are read-only. Restore it to edit or run.";
+
+test("an archived project without a spec or a program says it is read-only", async ({ page }) => {
+  await mockWorkspace(page, { archived: true, empty: true });
+  await open(page);
+  await expect(page.getByText("No spec yet", { exact: true })).toBeVisible();
+  await expect(page.getByText(ARCHIVED)).toBeVisible();
+});
+
 test("an archived project keeps its spec to read", async ({ page }) => {
   await mockWorkspace(page, { archived: true, empty: true, spec: CONFIRMED });
   await open(page);
+  await expect(page.getByText(ARCHIVED)).toBeVisible();
   await expect(page.getByRole("table", { name: "Inputs" })).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Confirm spec|Generate and verify/ })).toHaveCount(
