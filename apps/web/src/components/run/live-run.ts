@@ -35,6 +35,8 @@ export type LiveAssertion = RunEventOf<"assertion_result">;
 export interface LiveRun {
   /** The highest `seq` applied; reconnect with `after_seq` set to it. */
   lastSeq: number;
+  /** Null for manual runs and before the first round event. */
+  round: number | null;
   status: RunStatus | null;
   failureCategory: RunEventOf<"completed">["failure_category"];
   completed: boolean;
@@ -47,6 +49,7 @@ export interface LiveRun {
 
 export const EMPTY_LIVE_RUN: LiveRun = {
   lastSeq: 0,
+  round: null,
   status: null,
   failureCategory: null,
   completed: false,
@@ -115,7 +118,7 @@ function apply(state: LiveRun, event: RunEvent): LiveRun {
   const base = { ...state, lastSeq: event.seq };
   switch (event.type) {
     case "round_started":
-      return { ...base, scenarios: [], assertions: new Map() };
+      return { ...base, round: event.round, scenarios: [], assertions: new Map() };
     case "tool_call":
     case "tool_result":
     case "program_updated":

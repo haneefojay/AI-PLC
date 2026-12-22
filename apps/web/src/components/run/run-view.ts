@@ -11,14 +11,18 @@ import type { LiveRun } from "./live-run";
  */
 export function mergeLive(run: Run, live: LiveRun): Run {
   if (isTerminal(run.status)) return run;
+  // A stored run can still describe the previous round when the stream has moved on.
+  const inRound = live.round !== null;
   const done = live.scenarios.filter((s) => s.state === "passed" || s.state === "failed").length;
   return {
     ...run,
     status: live.status ?? run.status,
     failure_category: live.completed ? live.failureCategory : run.failure_category,
-    scenarios_done: Math.max(run.scenarios_done, done),
+    scenarios_done: inRound ? done : Math.max(run.scenarios_done, done),
     scenarios_total: run.scenarios_total || live.scenarios[0]?.total || 0,
-    current_scenario: live.scenarios.find((s) => s.state === "running")?.id ?? run.current_scenario,
+    current_scenario:
+      live.scenarios.find((s) => s.state === "running")?.id ??
+      (inRound ? null : run.current_scenario),
   };
 }
 
