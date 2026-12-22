@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,6 +40,41 @@ describe("Landing", () => {
     render(<Landing />);
     expect(screen.getByText("Does the code go straight onto my PLC?")).toBeInTheDocument();
     expect(screen.getByText(/it is not certified for safety-critical use/)).toBeInTheDocument();
+  });
+
+  it("marks what is not available yet, and only that", () => {
+    render(<Landing />);
+    const item = (title: string) => {
+      // The drawings repeat some of these words.
+      const [element] = screen
+        .getAllByText(title)
+        .filter((match) => !match.closest("figure"))
+        .map((match) => match.closest("li"));
+      if (!element) throw new Error(`${title} is not in a list`);
+      return within(element);
+    };
+    for (const title of [
+      "Describe",
+      "Confirm the spec",
+      "Generate",
+      "Approve and deploy",
+      "A spec you confirm",
+      "Ladder and Structured Text",
+      "A person approves every deploy",
+      "PLCopen XML",
+      "CODESYS import",
+    ]) {
+      expect(item(title).getByText("Coming soon")).toBeInTheDocument();
+    }
+    for (const title of [
+      "Verify",
+      "Faults tried for you",
+      "IEC 61131-3 Structured Text",
+      "OpenPLC runtime",
+    ]) {
+      expect(item(title).queryByText("Coming soon")).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(/Today you write the Structured Text/)).toBeInTheDocument();
   });
 
   it("sends a signed-in user on to their projects", () => {

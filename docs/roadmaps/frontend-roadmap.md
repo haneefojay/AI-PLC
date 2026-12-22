@@ -1018,6 +1018,7 @@ I/O specification, and watch the agent generate, verify and repair the program.
   history" button** (a view switch inside the right pane, as the workspace mockup shows; decided
   18 Dec at the start of F4). The run bar F4 built stays; the workflow stages are added on its
   left and its main action stays at the right end.
+- Landing page: remove the "Coming soon" labels listed for F5 in design spec §12.2.
 
 ## References
 
@@ -1106,6 +1107,7 @@ the Structured Text and alive during playback.
 - Keyboard navigation between elements; zoom; fit to width.
 - Light editing: toggle NO/NC, change a preset, edit a comment → compile preview → save as a new
   version (re-verification required).
+- Landing page: remove the "Coming soon" labels listed for F6 in design spec §12.2.
 
 ## References
 
@@ -1264,6 +1266,7 @@ Let users take verified programs and reports out of the product in standard form
 - Export menu: `.st`, PLCopen XML, with the program's verification status shown before download.
 - Print styles for the report and ladder diagram (A4, black on white, page breaks between
   sections).
+- Landing page: remove the "Coming soon" labels listed for F8 in design spec §12.2.
 
 ## References
 
@@ -1338,6 +1341,7 @@ Deploy verified programs to the rig deliberately and safely, with the approval a
 - On-site approval dialog per `ai-plc-ui` §5.6: program name, version hash, verification result,
   target, typed confirmation; never the default focus; only available on the site instance.
 - `/deployments`: status, stop, history, audit trail.
+- Landing page: remove the "Coming soon" labels listed for F9 in design spec §12.2.
 
 ## References
 
