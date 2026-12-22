@@ -75,7 +75,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | COMPLETE    |
-| F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | NOT STARTED |
+| F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | IN PROGRESS |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
@@ -1144,7 +1144,7 @@ sandbox containers it does not know, so stop `make worker` before running the Do
 
 # F6 — Ladder Diagram View
 
-**Status:** NOT STARTED · **Backend pair:** B6 · **Can start before backend:** renderer with schema fixtures · **Target window:** 20–25 Feb
+**Status:** IN PROGRESS · **Backend pair:** B6 · **Can start before backend:** renderer with schema fixtures · **Target window:** 20–25 Feb
 
 ## Objective
 

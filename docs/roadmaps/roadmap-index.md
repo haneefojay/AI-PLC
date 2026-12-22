@@ -95,6 +95,7 @@ tools follow the same steps by hand.
 | `B5`              | **IN PROGRESS** — merged in PR #16. CI passed. The recorded live-provider tank test is deferred until further notice. F5 can proceed with fixtures. |
 | `F5`              | **COMPLETE** 22 Dec on `feature/f5-agent-workspace`: describe, confirm the spec, agent runs at levels 1 and 3, checked against the real loop with the scripted model. P5 still waits for B5's paid live-provider test |
 | `B6`              | **PARTIAL** on `feature/b6-ladder-model` (22 Dec; `ladder.v1` published, the agent writes ladders, ADR-0005 accepted with two additions). **Item 5 is open**: the paid live check with a real model, required before B7 |
+| `F6`              | **IN PROGRESS** on `feature/f6-ladder-view` (started 22 Dec). Decided at the start: internal values are recorded for display only ([ADR-0019](../adr/0019-record-internal-values-for-display.md)), if its spike passes |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
@@ -234,6 +235,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | Architecture | [ADR-0017](../adr/0017-modular-monolith-backend.md) | Backend as a modular monolith; restructure before B4 | Accepted (18 Dec); restructure merged (PR #10) | B4 (met) |
 | Agent | [ADR-0006](../adr/0006-own-agent-loop-over-provider-sdks.md), [ADR-0012](../adr/0012-ai-provider-chosen-by-benchmark.md) | Own loop; provider by benchmark | Accepted | B5, B7, B11 |
 | Ladder | [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) | Ladder model as generation target; ST blocks for scaling and maths only | Accepted (22 Dec, B6) | B6 |
+| Ladder | [ADR-0019](../adr/0019-record-internal-values-for-display.md) | Internal values recorded for display only, if a spike passes | Proposed (22 Dec, F6) | F6 power flow |
 | Deploy | [ADR-0009](../adr/0009-deploy-through-runtime-adapter.md), [ADR-0011](../adr/0011-hardwired-emergency-stop-on-reference-rig.md) | Deploy via adapter with on-site approval; hardwired E-stop | Accepted | B9 |
 | Baseline | [ADR-0010](../adr/0010-product-grade-baseline.md) | Product-grade baseline | Accepted | B3, B4, B12 |
 | Operations | [ADR-0018](../adr/0018-platform-administration.md) | Platform administration console as its own module and phase pair; `usage` module from B4 | Accepted (18 Dec) | B4 and B5 (the `usage` module), B13, B12 |
@@ -401,9 +403,9 @@ reference plant, hardware deployment, and the §5 matrix.
    `make worker` (both workers); `make seed` queues a passed and a failed demo run. On the laptop,
    record the pair's start-up, reset and memory figures (§9 P4). Decide the taskiq-redis reclaim
    Candidate by B12 (backend roadmap, B4 notes).
-   **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **Next: F6** (ladder view), which
-   needs one decision first: how to show power flow through internal bits, which traces do not record
-   (frontend roadmap, F6). **Before B7:** approve a spending limit ($5 is suggested) and run the live
+   **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is in progress** (ladder view);
+   its open decision on power flow is taken in
+   [ADR-0019](../adr/0019-record-internal-values-for-display.md). **Before B7:** approve a spending limit ($5 is suggested) and run the live
    check (backend roadmap, B6 notes).
 5. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
    beside `runs`, B5 puts the ledger, budget and AI switch there, and B13/F13 build the console
