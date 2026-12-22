@@ -53,8 +53,9 @@
     },
     "scenarios": {
       "type": "array",
+      "description": "Scripted scenarios. The 16-scenario bench reserves one additional slot for each E-stop input, with at least one slot reserved.",
       "minItems": 1,
-      "maxItems": 16,
+      "maxItems": 15,
       "items": {
         "$ref": "#/$defs/scenario"
       }

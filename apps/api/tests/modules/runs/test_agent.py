@@ -13,6 +13,8 @@ from pydantic import SecretStr
 
 from aiplc_agent import providers
 from aiplc_agent.engine import EXAMPLE
+from aiplc_core.modules.agent.api import Event
+from aiplc_core.modules.agent.bench import bench
 
 from .conftest import BAD, BROKEN, GOOD, Runs
 
@@ -35,6 +37,14 @@ def new_run(r: Runs, c: TestClient) -> str:
     return str(response.json()["id"])
 
 
+def stream_events(text: str) -> list[Event]:
+    return [
+        Event.model_validate_json(line.removeprefix("data: "))
+        for line in text.splitlines()
+        if line.startswith("data: ")
+    ]
+
+
 def test_conversation_conflicts_and_tenancy(runs_harness: Runs) -> None:
     r = runs_harness
     r.harness.settings.ai_fake = True
@@ -44,8 +54,14 @@ def test_conversation_conflicts_and_tenancy(runs_harness: Runs) -> None:
     assert r.harness.user("outsider@example.com").get(route).status_code == 404
     for i, msg in enumerate(["Conveyor", "Yes"]):
         stream = c.post(route + "/messages", json={"revision": i, "message": msg})
-        assert '"done"' in stream.text, stream.text
-    assert c.post(route + "/messages", json={"revision": 0, "message": "Again"}).status_code == 409
+        assert stream.headers["content-type"].startswith("text/event-stream")
+        events = stream_events(stream.text)
+        assert events[0].type == "delta"
+        assert events[-1] == Event(type="done", revision=i + 1)
+    stale = c.post(route + "/messages", json={"revision": 0, "message": "Again"})
+    assert stale.status_code == 409
+    assert stale.headers["content-type"] == "application/json"
+    assert stale.json()["error"]["code"] == "conflict"
     state = c.get(route).json()
     assert len(state["messages"]) == 4 and state["draft"] == EXAMPLE
     assert (
@@ -61,6 +77,67 @@ def test_conversation_conflicts_and_tenancy(runs_harness: Runs) -> None:
         == 200
     )
     assert c.post(route + "/confirm", json={"revision": 3}).status_code == 422
+
+
+def test_bad_reply_is_a_stream_error_and_does_not_advance_the_draft(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    r.harness.settings.ai_fake = True
+
+    def invalid_reply(_: str) -> str:
+        return "invalid"
+
+    monkeypatch.setattr(r.harness.app.state.modules.agent, "fixture", invalid_reply)
+    c = r.harness.user("stream@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+    response = c.post(route + "/messages", json={"revision": 0, "message": "Start"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert stream_events(response.text) == [Event(type="error", code="invalid_reply")]
+    assert c.get(route).json()["revision"] == 0
+
+
+@pytest.mark.parametrize("stops", [1, 2])
+def test_draft_reserves_a_slot_per_emergency_stop(runs_harness: Runs, stops: int) -> None:
+    r = runs_harness
+    c = r.harness.user("capacity@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+    draft = deepcopy(EXAMPLE)
+    if stops == 2:
+        draft["io"].append({**draft["io"][1], "tag": "STOP2", "address": 2, "active": "low"})
+    draft["scenarios"] = [{**draft["scenarios"][0], "id": f"case-{i}"} for i in range(17 - stops)]
+    rejected = c.patch(route, json={"revision": 0, "draft": draft})
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["details"][0]["location"] == ["draft", "scenarios"]
+    assert c.get(route).json()["revision"] == 0
+    draft["scenarios"].pop()
+    assert c.patch(route, json={"revision": 0, "draft": draft}).status_code == 200
+    confirmed = c.post(route + "/confirm", json={"revision": 1})
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["spec"] == draft
+    assert len(bench(draft).spec.scenarios) == 16
+
+
+def test_emergency_scenarios_skip_user_ids_and_keep_process_assertion_scope() -> None:
+    draft = deepcopy(EXAMPLE)
+    draft["io"].append({**draft["io"][1], "tag": "STOP2", "address": 2, "active": "low"})
+    draft["scenarios"] = [
+        {**draft["scenarios"][0], "id": name} for name in ("emergency-0", "emergency-2")
+    ]
+    original = deepcopy(draft)
+    plant = bench(draft)
+    assert draft == original
+    assert bench(draft).version == plant.version
+    assert [s.id for s in plant.spec.scenarios] == [
+        "emergency-0",
+        "emergency-2",
+        "emergency-1",
+        "emergency-3",
+    ]
+    assert plant.spec.assertions[0].scenarios == ("emergency-0", "emergency-2")
+    stops = [scenario["actions"][-1] for scenario in plant.document["scenarios"][2:]]
+    assert [(stop["set"], stop["value"]) for stop in stops] == [("ESTOP", True), ("STOP2", False)]
 
 
 @pytest.mark.parametrize("sources", [[BROKEN, BROKEN], [BROKEN, GOOD], [BAD, GOOD], [BAD, BROKEN]])

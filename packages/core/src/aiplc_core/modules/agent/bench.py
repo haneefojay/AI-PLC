@@ -14,6 +14,7 @@ from aiplc_simulator.loader import Plant, load_plant_document
 
 DOCUMENT: dict[str, Any] = json.loads((ROOT / "schemas/io-spec.schema.json").read_text())
 SCHEMA = Draft202012Validator(DOCUMENT)
+MAX_BENCH_SCENARIOS = 16  # plants.v1, including the derived E-stop exercises
 
 
 def _inline(value: Any) -> Any:
@@ -34,15 +35,27 @@ type IOSpec = Annotated[dict[str, Any], WithJsonSchema(_inline(DOCUMENT))]
 def validate(spec: dict[str, Any]) -> None:
     error = next(SCHEMA.iter_errors(spec), None)  # pyright: ignore[reportUnknownMemberType]
     if error:
+        message = error.message[:300]
+        if error.validator == "maxItems" and list(error.path) == ["scenarios"]:
+            message = "Leave at least one scenario slot for the emergency stop."
         raise ValidationFailedError(
             "Invalid I/O specification.",
             details=[
                 {
                     "location": ["draft", *error.path],
-                    "message": error.message[:300],
+                    "message": message,
                     "type": error.validator,
                 }
             ],
+        )
+    stops = sum(point.get("role") == "estop" for point in spec["io"])
+    if len(spec["scenarios"]) + stops > MAX_BENCH_SCENARIOS:
+        message = (
+            f"The {MAX_BENCH_SCENARIOS}-scenario bench needs {stops} slots for emergency stops."
+        )
+        raise ValidationFailedError(
+            message,
+            details=[{"location": ["draft", "scenarios"], "message": message, "type": "maxItems"}],
         )
 
 
@@ -66,6 +79,8 @@ def bench(spec: dict[str, Any]) -> Plant:
         # Exercise each E-stop after the first scripted command. The original
         # scenarios keep all process checks. Extra stops test fixed rules only.
         original = [s.id for s in plant.spec.scenarios]
+        candidates = (f"emergency-{i}" for i in range(MAX_BENCH_SCENARIOS))
+        available = (name for name in candidates if name not in original)
         doc["assertions"] = [
             {**a, "scenarios": a.get("scenarios", original)} for a in spec["assertions"]
         ]
@@ -76,15 +91,15 @@ def bench(spec: dict[str, Any]) -> Plant:
             *spec["scenarios"],
             *[
                 dict(
-                    id=f"emergency-{i}",
+                    id=next(available),
                     description="Emergency stop during operation",
                     duration_s=max(5, t + 1),
                     actions=[
                         *[a for a in actions if a["at_s"] < t],
-                        {"at_s": t, "set": point.tag, "value": point.active != "low"},
+                        {"at_s": t, "set": point.tag, "value": point.estop_pressed_value},
                     ],
                 )
-                for i, point in enumerate(plant.spec.estop_inputs)
+                for point in plant.spec.estop_inputs
             ],
         ]
         return load_plant_document(doc)

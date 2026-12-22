@@ -22,7 +22,7 @@ from aiplc_core.kernel.errors import (
     ValidationFailedError,
 )
 from aiplc_core.kernel.http.deps import DbDep
-from aiplc_core.kernel.http.errors import responses_for
+from aiplc_core.kernel.http.errors import ERROR_RESPONSES, responses_for
 from aiplc_core.kernel.ratelimit import Window
 from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
 from aiplc_core.modules.runs import AgentStopError, Run
@@ -31,9 +31,8 @@ from .bench import IOSpec, bench, validate
 from .models import Conversation, LogEntry, Message, Round, Snapshot
 from .service import AgentService
 
-router = APIRouter(
-    prefix="/v1", tags=["agent"], responses=responses_for(401, 403, 404, 409, 422, 429)
-)
+AGENT_ERRORS = responses_for(401, 403, 404, 409, 422, 429)
+router = APIRouter(prefix="/v1", tags=["agent"], responses=AGENT_ERRORS)
 SPEC = "/projects/{project_id}/spec"
 
 
@@ -195,7 +194,20 @@ async def prepare_turn(
     return conversation, payload
 
 
-@router.post(SPEC + "/messages", response_class=EventSourceResponse)
+# FastAPI assigns the route's media type to additional response models. Errors
+# before the first event use the same JSON envelope as ordinary HTTP routes.
+MESSAGE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    code: {
+        "description": response["description"],
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}},
+    }
+    for code, response in (ERROR_RESPONSES | AGENT_ERRORS).items()
+}
+# Keep FastAPI's typed itemSchema and document the wire format for OpenAPI 3.1 clients.
+MESSAGE_RESPONSES[200] = {"content": {"text/event-stream": {"schema": {"type": "string"}}}}
+
+
+@router.post(SPEC + "/messages", response_class=EventSourceResponse, responses=MESSAGE_RESPONSES)
 async def send_message(
     project_id: uuid.UUID,
     body: Send,

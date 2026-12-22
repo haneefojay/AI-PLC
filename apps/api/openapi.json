@@ -4797,6 +4797,9 @@
                   "required": [
                     "data"
                   ]
+                },
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -4804,7 +4807,7 @@
           "422": {
             "description": "Invalid input, including password rules",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -4814,7 +4817,7 @@
           "default": {
             "description": "Error (see docs/specs/api-conventions.md)",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -4824,7 +4827,7 @@
           "401": {
             "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -4834,7 +4837,7 @@
           "403": {
             "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -4844,7 +4847,7 @@
           "404": {
             "description": "Not found (also: another organisation's resource)",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -4854,7 +4857,7 @@
           "409": {
             "description": "Conflicts with the current state",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -4864,7 +4867,7 @@
           "429": {
             "description": "Too many attempts; see Retry-After",
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -6428,8 +6431,9 @@
               ]
             },
             "type": "array",
-            "maxItems": 16,
-            "minItems": 1
+            "maxItems": 15,
+            "minItems": 1,
+            "description": "Scripted scenarios. The 16-scenario bench reserves one additional slot for each E-stop input, with at least one slot reserved."
           },
           "assertions": {
             "items": {

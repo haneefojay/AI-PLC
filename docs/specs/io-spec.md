@@ -11,7 +11,13 @@ expression languages. See [the example](../../schemas/examples/io-spec/valid-sta
 A draft may have unanswered questions. Confirmation requires all questions resolved,
 at least one actuator, a BOOL E-stop, unique addresses and tags, valid interlocks,
 and executable actions and checks. The server validates the component-free test bench
-and derives an emergency stop exercise. Fixed rules come from safety-rules.md.
+and derives one emergency stop exercise per E-stop input. The plant limit of 16
+scenarios includes these exercises. A draft may contain at most 15 scripted
+scenarios, or fewer when it declares multiple E-stops. A draft that leaves too
+few slots is rejected before it is saved. Generated exercises use the first
+unused IDs in the sequence `emergency-0`, `emergency-1`, … in input order.
+User IDs and process assertion scopes are preserved. The extra exercises run
+only the fixed rules from safety-rules.md.
 A reference run requires the same I/O map and interlocks as the selected plant.
 Confirmation never modifies an existing version. Subsequent edits affect only the draft.
 
@@ -30,6 +36,9 @@ an inaccessible project 404 and invalid input 422. Reload on conflict.
 | POST /messages | revision and message (1–4000 characters) | 200 text/event-stream with typed JSON data |
 
 For example, send `{"revision":0,"message":"Cycle the tank until STOP."}`.
+Before streaming, HTTP errors (including stale revisions) use the standard
+`application/json` error envelope. A successful 200 response is a `text/event-stream`
+whose `data` fields are JSON objects conforming to the OpenAPI `Event` schema.
 The stream carries a question or draft reply as text deltas and ends with a done event
 with the new revision, or an error with a safe code. Reload with GET after interruption.
 Only complete turns become part of the conversation. Limit the history to 40 turns.
