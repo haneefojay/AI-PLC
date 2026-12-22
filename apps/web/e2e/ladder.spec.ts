@@ -55,6 +55,35 @@ test("recorded internal values light the timer; the ladder shows one moment", as
   await expect(flow(page)).toContainText("Run of v2 · normal · 0.00 s");
 });
 
+test("Show in ST waits for an editor that is still loading", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let holding = false;
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("monaco-scrollable-element")) {
+      holding = true;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await mockWorkspace(page, { ladder: true });
+  await open(page);
+  await diagram(page)
+    .getByRole("button", { name: /^RUN_FB,/ })
+    .click();
+  await page
+    .getByRole("region", { name: "Structured Text of the selected rung" })
+    .getByRole("button", { name: "Show in ST" })
+    .click();
+  await expect(view(page, "ST")).toHaveAttribute("aria-pressed", "true");
+  expect(holding).toBe(true);
+  await expect(editor(page)).toHaveCount(0);
+
+  release();
+  await expect(page.getByText(/^Ln 16, Col 1$/)).toBeVisible();
+});
+
 test("one selection for the ladder, the strip and the text", async ({ page }) => {
   await mockWorkspace(page, { ladder: true });
   await open(page);

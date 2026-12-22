@@ -1263,7 +1263,17 @@ B6 generated ladder models in seed data.
   no ladder view, and the notice goes away when the text is the same again.
 
 **Fixed on the way:** Run always saved the text again, so an unchanged older ladder program would have
-become an ST version. Unchanged text now runs its own version, for ST programs too.
+become an ST version. Unchanged text now runs its own version, for ST programs too. "Show in ST" and a
+click on a problem did nothing while the editor was still loading; the position is now kept until it is
+ready.
+
+**CI job fixed:** the browser job with real runs (`runs-browser`) was failing on `main` since B6. A ladder
+request reserves more than the job's budget allowed, so the agent's first run stopped. The job now sets its
+own output limits and a budget measured from the ledger.
+
+**Tests:** unit and component tests for layout, power (against the shared `power-flow.json` vectors), words,
+edits and the values log; `ladder.spec.ts` (mocked) and `ladder.live.spec.ts` (real API, worker and
+sandbox); `test_ladder_values.py` on the real sandbox.
 
 **Backend work in this phase** (recorded under B2, B4 and B6 too): the driver's recorder, the runtime's
 debug reader, `run_internal_values`, one endpoint and one live event.
