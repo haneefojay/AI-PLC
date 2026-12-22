@@ -39,7 +39,9 @@ The stream is server to client only. Messages from the client are ignored.
 2. It sends every stored event with `seq > after_seq` (default 0: everything), in order.
 3. It then forwards live events, dropping any with a `seq` it already sent.
 4. After it sends `completed`, it closes the socket with code `1000`. Connecting to a finished
-   run replays the stored events and closes the same way.
+   run replays the stored events and closes the same way. If the cursor is at or
+   beyond the final sequence, the server closes with `1000` without sending a frame.
+   Reaching the latest sequence of a run still in progress keeps the socket open.
 
 Every event is stored before it is published, so steps 1 to 3 never lose an event in between.
 A client reconnects with the last `seq` it processed and receives exactly the events it missed.

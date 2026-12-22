@@ -26,6 +26,7 @@ from aiplc_core.modules.identity import IdentityModule
 from aiplc_core.modules.organizations import default_organization_id, membership_for
 from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.events import EventType
+from aiplc_core.modules.runs.models import RunStatus
 from aiplc_core.modules.runs.module import RunsModule
 
 log = get_logger("aiplc.runs.ws")
@@ -70,7 +71,8 @@ async def _reject(websocket: WebSocket, reject: _Reject) -> None:
 
 async def _authorize(
     websocket: WebSocket, run_id_text: str, after_seq_text: str | None
-) -> tuple[uuid.UUID, int]:
+) -> tuple[uuid.UUID, int] | None:
+    """Return the authorised cursor, or None when the client has the final event."""
     kernel: Kernel = websocket.app.state.kernel
     settings = kernel.settings
     origin = websocket.headers.get("origin")
@@ -107,9 +109,12 @@ async def _authorize(
         if organization_id is None:
             raise _Reject(ErrorCode.NOT_FOUND, "Run not found.")
         try:
-            await runs.runs.get(db, organization_id, run_id)
+            run = await runs.runs.get(db, organization_id, run_id)
         except NotFoundError:
             raise _Reject(ErrorCode.NOT_FOUND, "Run not found.") from None
+        # The terminal transition and its completed event commit together.
+        if RunStatus(run.status).terminal and after_seq >= run.last_event_seq:
+            return None
     return run_id, after_seq
 
 
@@ -177,9 +182,7 @@ async def _drain_client(websocket: WebSocket) -> None:
 async def run_events(websocket: WebSocket, run_id: str) -> None:
     await websocket.accept()
     try:
-        authorized_run, after_seq = await _authorize(
-            websocket, run_id, websocket.query_params.get("after_seq")
-        )
+        cursor = await _authorize(websocket, run_id, websocket.query_params.get("after_seq"))
     except _Reject as reject:
         await _reject(websocket, reject)
         return
@@ -188,6 +191,11 @@ async def run_events(websocket: WebSocket, run_id: str) -> None:
         await _reject(websocket, _Reject(ErrorCode.INTERNAL_ERROR))
         return
 
+    if cursor is None:
+        await websocket.close(code=1000)
+        return
+
+    authorized_run, after_seq = cursor
     kernel: Kernel = websocket.app.state.kernel
     stream = _Stream(websocket, kernel, authorized_run, after_seq)
     pubsub: PubSub = kernel.redis.pubsub()  # pyright: ignore[reportUnknownMemberType]
