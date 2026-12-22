@@ -624,19 +624,40 @@ note "Your session ended. Sign in again to continue."
 
 ### 12.2 Landing `/`
 
-Not a marketing page. The 40 px header (mark, "Zoralogic", theme, **Sign in**, **Create account**
-as the one primary button), then one left-aligned column (max 720 px) on `canvas`:
+Redesigned and approved by Haneef on 20 Dec 2026 (the interactive design was reviewed section by
+section). It replaces the earlier single-column page: the landing is the product's public front
+page, so it may use a larger type scale, more space and rounder shapes than the app (MASTER.md §12),
+while keeping the same tokens, fonts, logo, colour meanings and voice. It stays honest: no claim
+the product does not make elsewhere, "verified" never "proven", and the safety position in full.
 
-- `text-headline-lg`: "PLC logic, verified against a simulated plant before it runs."
-- Two sentences on what the engineer does: describe the process, review the I/O spec, get
-  IEC 61131-3 Structured Text that is compiled and run against a plant with injected faults, and
-  approve it before it is deployed.
-- A plain three-row table "How a program gets to the rig": Describe and confirm the spec · Generate
-  and verify against the plant · Review, approve and deploy on site. Each row a sentence, no icons
-  in circles, no illustrations.
-- Links: "Browse the reference plants" (`/plants`), "Try the Structured Text playground" (needs an
-  account; says so).
-- Footer line in `fg-muted`: "Generated logic is a draft until an engineer approves it."
+Signed-in visitors still go straight to `/projects` (§12.1). The page has its own header (mark and
+"Zoralogic", in-page links How it works · What you get · FAQ, Reference plants, theme, **Sign in**,
+**Create account**), then seven sections:
+
+1. **Hero.** A short teal line ("AI PLC programming, verified in simulation"), the headline "PLC
+   code, verified before it runs." (second half in `primary`), one sentence ("Describe your
+   process. Get Structured Text checked against a simulated plant, faults included."), **Browse
+   the plants** (`/plants`) and **Get started** (`/sign-up`), and "No hardware needed · Reference
+   plants open without an account". Below it, the run walkthrough: an illustrated, looping
+   six-step run of the workspace (§3) on the motor start-stop plant (describe, confirm the spec,
+   generate and compile, a fault fails A5, the agent repairs, all checks pass), with play/pause
+   and a step bar. With reduced motion it starts paused on the last step. It is a drawing, not a
+   recording; replace it with a screen recording once the run workspace (F4–F5) ships.
+2. **Why.** "A chat tool can write PLC code. It can't tell you whether it works." Two cards for
+   the same request: a chat tool's code ("Never compiled. Never run.") and Zoralogic's version 2
+   with its evidence (compiled, 3 scenarios, 2 faults injected, 6 of 6 checks passed).
+3. **How it works.** Five short steps in one row: Describe, Confirm the spec (needs you),
+   Generate, Verify (with the repair loop, "up to ~5 rounds"), Approve and deploy (needs you).
+4. **What you get.** Four one-line points beside a picture of a sentence turning into a spec
+   (inputs and outputs as tag chips, the 2 s timer, the E-stop interlock), with a static "Needs
+   you" tag. Nothing on the page looks clickable unless it is.
+5. **Works with your tools.** IEC 61131-3 Structured Text, PLCopen XML, CODESYS import, OpenPLC
+   runtime.
+6. **FAQ.** Six questions in `<details>`: whether code goes straight to the PLC, what "verified"
+   means, whether the agent can change safety rules, what happens if it cannot pass, which
+   controllers, whether hardware is needed.
+7. **Closing.** "Write your first program." on a `primary` block with **Get started** and
+   **Browse the plants**; then a footer with the draft and safety line.
 
 ### 12.3 Sign-in, sign-up and forgot-password
 

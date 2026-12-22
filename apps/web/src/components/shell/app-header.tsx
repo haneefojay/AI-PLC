@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ZoralogicMark } from "@/components/brand/zoralogic-mark";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 import { cn } from "@/lib/utils";
@@ -37,22 +38,5 @@ export function AppHeader({ breadcrumb }: AppHeaderProps) {
         <HeaderSession />
       </div>
     </header>
-  );
-}
-
-/** Product mark: a ladder rung between two power rails. Decorative: the name is next to it. */
-function ZoralogicMark() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 16"
-      className="h-4 w-5 text-primary"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="square"
-    >
-      <path d="M2 1v14M18 1v14M2 8h4M14 8h4M8 4v8M12 4v8" />
-    </svg>
   );
 }
