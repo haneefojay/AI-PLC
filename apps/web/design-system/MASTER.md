@@ -218,6 +218,17 @@ bottom. Pane sizes, states and shortcuts: `docs/design/spec.md` §3–§8.
 F1 and are used by `/playground`; the run components live in `src/components/run/` (F4) and the agent
 components in `src/components/agent/` (F5).
 
+### Ladder components (added 22 Dec 2026, built in F6)
+
+| Component         | Purpose                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `LadderDiagram`   | `ladder.v1` as an IEC 61131-3 diagram in SVG: rails, contacts, coils, blocks with pins, ST blocks; wraps long rungs; selection, zoom, arrow keys, print |
+| Power states      | On: `energised` and 3 px. Off: `fg-muted`, 1.5 px. **Not recorded: dashed, never drawn as off.** Each is also in the element's name |
+| `StStrip`         | The selected rung's ST lines under the ladder; collapsible, remembered                          |
+| `LadderEditPanel` | One row for the selected element: NO/NC, preset or comment, with compile preview and Save version |
+
+They live in `src/components/ladder/`. Behaviour, sizes and keys: `docs/design/spec.md` §15.
+
 ### Plant and trace components (added 17 Dec 2026, built in F2)
 
 | Component          | Purpose                                                                                       |
