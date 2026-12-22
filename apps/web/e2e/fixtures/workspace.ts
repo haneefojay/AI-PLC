@@ -337,7 +337,9 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
       }
       if (at("projects", PROJECT, "runs"))
         return json({
-          items: [...(live ? [live] : []), ...(options.empty ? [] : [run])],
+          items: [...(live ? [live] : []), ...(options.empty ? [] : [run])].filter((r) =>
+            [null, r.program_id].includes(new URL(request.url()).searchParams.get("program_id")),
+          ),
           next_cursor: null,
         });
       if (at("runs") && method === "POST") {

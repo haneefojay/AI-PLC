@@ -220,12 +220,10 @@ test("a preset edit is previewed, saved as a ladder version, and not verified", 
   await view(page, "Ladder").click();
 
   await panel(page).getByRole("button", { name: "Save version" }).click();
-  await expect(page.getByText("Saved as v3")).toBeVisible();
+  await expect(page.getByText("Saved as v3").first()).toBeVisible();
   expect(api.calls.kinds).toEqual(["ladder"]);
   await expect(panel(page)).not.toContainText("not saved");
-  await expect(page.getByRole("region", { name: "Ladder", exact: true })).toContainText(
-    "Not verified",
-  );
+  await expect(flow(page).locator("..")).toContainText("Not verified");
   await expect(flow(page)).toHaveText("The last run verified v2, not this program.");
   await view(page, "ST").click();
   await expect(editor(page)).toContainText("T#3000ms");

@@ -72,5 +72,8 @@ test("edit a preset, run it, and see its power flow live and stored", async ({ p
   );
   expect(record.status()).toBe(200);
   const { values } = (await record.json()) as { values: { name: string; values: unknown[] }[] };
-  expect(values.find((v) => v.name === "FEEDBACK_TMR.Q")?.values).toContain(true);
+  const recorded = (name: string) => values.find((v) => v.name === name)?.values ?? [];
+  // Q itself is on for one 20 ms scan here, which a read every 50 ms may miss (spec §4).
+  expect(Math.max(...(recorded("FEEDBACK_TMR.ET") as number[]))).toBeGreaterThan(1700);
+  expect(recorded("FAULT")).toContain(true);
 });
