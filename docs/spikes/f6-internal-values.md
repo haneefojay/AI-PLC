@@ -1,6 +1,6 @@
 # Spike F6: read a program's internal values while a scenario runs
 
-- **Date:** 2026-12-22 · **Phase:** F6 · **Outcome:** not decided yet, the measurement is running
+- **Date:** 2026-12-22 · **Phase:** F6 · **Outcome:** **passed**, every limit is met
 - **Supports:** [ADR-0019](../adr/0019-record-internal-values-for-display.md), whose §3 set the limits
   before anything was measured
 - **Environment:** the cloud development container (4 CPUs, Docker), OpenPLC Runtime v4.4.1 as pinned.
@@ -31,19 +31,34 @@ Read from the pinned image; upstream documents only that it exists.
 
 - **Verdicts:** every golden and known-bad ST program of both reference plants, all scenarios, three times
   with recording and three times without: 72 runs. Every variable of the program was recorded.
-- **Scan:** a test program that counts its scans on an output, with 4 variables and with 604, six runs of
+- **Scan:** a test program that counts its scans on an output, with 4 recorded values and with 404, six runs of
   each with and without recording.
 - **Lining up:** the golden ladder of each plant, three times with recording.
 - The runs used the driver and the client that ship (sandbox image 0.4.0), not a copy.
 
 ## 3. Results against the limits
 
-To be written when the measurement ends.
+| Limit (ADR-0019 §3) | Recording off | Recording on | Met |
+| --- | --- | --- | --- |
+| Scan rate within 1 % | 49.98 to 50.03 scans/s | 49.95 to 50.00 scans/s | Yes |
+| Longest gap inside the spread of the off runs | 4 scans in a 50 ms step, all runs | 4, all runs | Yes |
+| Modbus requests within 2 % | reference | 99.90 to 100.07 % per scenario | Yes |
+| No more late simulation steps | 0 in 126 scenarios | 0 in 126 scenarios | Yes |
+| Identical assertion results | 42 groups of program and scenario, 3 runs each | same results in all 42 | Yes |
+| Golden traces equivalent | | 63 of 63 pairs of on and off | Yes |
+| Compressed record at most twice its trace | | median 0.42, largest 1.50 | Yes |
+| Live traffic at most doubles (added at most 1.0 times) | | median 0.24, largest 0.44; 0.78 for the program with 404 values | Yes, after a change |
+
+The largest record, 1.50, is the scan program with 404 values. No read failed.
+
+**Live traffic first missed its limit.** Sending every value added at most 0.80 times the old traffic for the
+reference programs, but 7.42 times for the program with 404 values. Live events now carry only the values
+that changed, and at most 96 values. The figures above come from the recorded reads put through that code.
 
 ## 4. What went wrong on the way
 
-The first measurements used a separate test driver, and it had two defects. Both are kept here because one
-of them missed a limit.
+The first measurements used a separate test driver, and it had two defects. Both are kept here because they
+missed limits.
 
 - **Modbus requests rose by 30 %.** After each scenario the test driver waited 10 s for its connection to
   close, while the PLC went on polling. Requests per scan were equal. The client now waits 0.2 s at most.
@@ -54,7 +69,16 @@ of them missed a limit.
 
 ## 5. Time gap
 
-To be written when the measurement ends.
+Measured over all 159 scenarios with recording, with one read after each 50 ms step:
+
+| | 5 % | Median | 95 % | Largest |
+| --- | --- | --- | --- | --- |
+| Between two reads | 49 ms | 50 ms | 51 ms | 61 ms |
+| An input change is in the reads after the trace has it | 52 ms | 52 ms | 52 ms | 60 ms |
+| An output change is in the reads after the trace has it | 2 ms | 2 ms | 2 ms | 10 ms |
+
+The gap is steady and bounded. An input is one step late because the PLC has to poll it first. In 9 scenarios
+an output changed before the first read (52 ms), and one input pulse of 50 ms was not seen at all.
 
 **Two ways to line them up were compared** on the golden ladders: does the power that reaches a coil agree
 with the coil?

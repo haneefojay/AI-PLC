@@ -1,12 +1,12 @@
 # ADR-0019: Record a ladder's internal values for display only
 
-- **Status:** Proposed (2026-12-22). Accepted or Rejected by the result of the spike in §3
+- **Status:** Accepted (2026-12-22): the spike in §3 met every limit
 - **Date:** 2026-12-22
 - **Deciders:** Ojutalayo Haneef Abiola
 - **Related:** [ADR-0003](0003-strucpp-and-openplc-runtime.md) (runtime),
   [ADR-0005](0005-ladder-model-as-generation-target.md) (ladder model),
   [ADR-0016](0016-run-sandbox-and-trace-storage.md) (sandbox and trace storage)
-- **Evidence:** spike F6, `docs/spikes/f6-internal-values.md` (written by the spike)
+- **Evidence:** [spike F6](../spikes/f6-internal-values.md)
 
 ## Context
 
@@ -60,6 +60,10 @@ These limits were set before anything was measured.
 
 If a limit is missed, this ADR becomes Rejected, F6 ships option 3, and option 1 is recorded as
 deferred with what failed.
+
+**Result:** every limit is met. Two were missed on the way, by a separate test driver and by the first form
+of the live events. The limits were not changed; the causes were fixed and measured again
+([spike §3 and §4](../spikes/f6-internal-values.md#3-results-against-the-limits)).
 
 ### 4. A separate, display-only record
 

@@ -1,6 +1,6 @@
 # Internal values of a ladder run (`internal-values.v1`)
 
-- **Version:** 1 · **Status:** Proposed (2026-12-22), until the spike of ADR-0019 is judged · **Phase:** F6 · **Consumed by:** web (ladder power
+- **Version:** 1 · **Status:** Accepted (2026-12-22) · **Phase:** F6 · **Consumed by:** web (ladder power
   flow, F6; reports F7, F8)
 - **Source of truth for shapes:** `InternalValues` in [`apps/api/openapi.json`](../../apps/api/openapi.json)
 - **Related:** [ADR-0019](../adr/0019-record-internal-values-for-display.md) ·
@@ -66,9 +66,9 @@ A read is complete or absent. A failed read leaves no entry, so there are no nul
 ## 4. Lining the values up with the trace
 
 The values and the plant's I/O are not read at the same moment. The spike measured how far they are apart
-([§5 there](../spikes/f6-internal-values.md#5-time-gap)): an input reaches the PLC 14 to 86 ms after the
-plant's sample, because the PLC first has to poll it. A rung that mixed the two would look wrong on almost
-every change. So:
+([§5 there](../spikes/f6-internal-values.md#5-time-gap)): an input change is in the reads about 52 ms after
+the trace has it, because the PLC first has to poll it, and an output change about 2 ms after. A rung
+that mixed the two can contradict its own coil when nothing is wrong. So:
 
 1. **One rung, one moment.** Every value on the ladder, I/O tags included, comes from the same read.
 2. **The read shown** is the one nearest in time to the trace cursor, at most **100 ms** away (reads are 50 ms
@@ -89,7 +89,12 @@ What this means for the reader:
 ## 5. Live
 
 `run-events.v1` carries the reads as `internal_sample` events, at most 10 a second, sent about every 500 ms.
-A value that did not change within an event is sent once instead of once per read.
+They carry **changes**, in `seq` order: the first event of a scenario names every value, later ones only
+those that changed since the event before. A value that is constant within an event is sent once instead
+of once per read.
+
+Only the first **96** values of a ladder are sent live, which keeps live traffic below twice what it was. The
+rest show "not recorded" until the run has finished and the stored record is read.
 
 ## 6. Endpoint
 
