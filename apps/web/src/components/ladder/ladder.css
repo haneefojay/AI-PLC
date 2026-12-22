@@ -42,6 +42,13 @@
 }
 
 @media print {
+  /* Paper is white in the dark theme too, also when the browser prints backgrounds. */
+  :root:has(> body > .ladder-print),
+  body:has(> .ladder-print) {
+    background: none;
+    color-scheme: light;
+  }
+
   body:has(> .ladder-print) > *:not(.ladder-print) {
     display: none;
   }

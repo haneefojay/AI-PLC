@@ -269,28 +269,42 @@ export function StEditor({
     rungTo: rungLines?.[1] ?? null,
   });
 
+  /** A position asked for before Monaco was ready: shown as soon as it is. */
+  const pendingReveal = useRef<{ line: number | null; column?: number | null } | null>(null);
+  const revealPosition = useCallback(
+    (line: number | null, column?: number | null) => {
+      // In diff mode the problem is revealed in the modified (current) side.
+      const target = editor ?? diffEditor?.getModifiedEditor();
+      const model = target?.getModel();
+      if (!target || !model) {
+        pendingReveal.current = { line, column };
+        return;
+      }
+      pendingReveal.current = null;
+      const lineNumber =
+        line === null ? model.getLineCount() : Math.min(line, model.getLineCount());
+      const columnNumber =
+        line === null ? model.getLineMaxColumn(lineNumber) : Math.max(1, column ?? 1);
+      target.setPosition({ lineNumber, column: columnNumber });
+      target.revealLineInCenterIfOutsideViewport(lineNumber);
+      target.focus();
+    },
+    [editor, diffEditor],
+  );
+  useEffect(() => {
+    const pending = pendingReveal.current;
+    if (pending) revealPosition(pending.line, pending.column);
+  }, [revealPosition, modelVersion]);
+
   useImperativeHandle(
     ref,
     () => ({
-      revealPosition(line, column) {
-        // In diff mode the problem is revealed in the modified (current) side.
-        const target = editor ?? diffEditor?.getModifiedEditor();
-        if (!target) return;
-        const model = target.getModel();
-        if (!model) return;
-        const lineNumber =
-          line === null ? model.getLineCount() : Math.min(line, model.getLineCount());
-        const columnNumber =
-          line === null ? model.getLineMaxColumn(lineNumber) : Math.max(1, column ?? 1);
-        target.setPosition({ lineNumber, column: columnNumber });
-        target.revealLineInCenterIfOutsideViewport(lineNumber);
-        target.focus();
-      },
+      revealPosition,
       focus() {
         (editor ?? diffEditor?.getModifiedEditor())?.focus();
       },
     }),
-    [editor, diffEditor],
+    [editor, diffEditor, revealPosition],
   );
 
   const options = useMemo<Monaco.editor.IStandaloneEditorConstructionOptions>(

@@ -75,7 +75,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F3  | Authentication & Projects Workspace           | B3           | No                                 | COMPLETE    |
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | COMPLETE    |
-| F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | IN PROGRESS |
+| F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | COMPLETE    |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
@@ -1144,7 +1144,7 @@ sandbox containers it does not know, so stop `make worker` before running the Do
 
 # F6 — Ladder Diagram View
 
-**Status:** IN PROGRESS · **Backend pair:** B6 · **Can start before backend:** renderer with schema fixtures · **Target window:** 20–25 Feb
+**Status:** COMPLETE (22 Dec) · **Backend pair:** B6 · **Can start before backend:** renderer with schema fixtures · **Target window:** 20–25 Feb
 
 ## Objective
 
@@ -1226,10 +1226,10 @@ B6 generated ladder models in seed data.
 
 ## Definition of Done
 
-1. [ ] Every element in the ladder schema renders correctly.
-2. [ ] Cross-highlighting and power flow work.
-3. [ ] Light editing creates a new version and requires re-verification.
-4. [ ] Printable at A4 landscape (used by F8).
+1. [x] Every element in the ladder schema renders correctly.
+2. [x] Cross-highlighting and power flow work.
+3. [x] Light editing creates a new version and requires re-verification.
+4. [x] Printable at A4 landscape (used by F8).
 5. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
@@ -1239,6 +1239,43 @@ B6 generated ladder models in seed data.
 ## Deferred items
 
 - Full ladder editing (drag-and-drop rungs) — candidate after the FYP.
+- A "new ladder" button. Ladder programs come from the agent or the API only (candidate).
+- Showing pulses shorter than the 50 ms between reads (candidate; it needs a trigger in the runtime).
+
+## Implementation notes (22 Dec, `feature/f6-ladder-view`)
+
+**Built** ([design spec §15](../design/spec.md)):
+
+- `apps/web/src/components/ladder/`: `<LadderDiagram>` (layout, power, symbols, words, print sheet),
+  the ST strip and `<LadderEditPanel>`. A ladder program opens on **Ladder**, `Alt Shift 4`.
+- One selection for the ladder, the strip and the ST view. The strip collapses and remembers it.
+- Power flow in three states. "Not recorded" is dashed and named, never drawn as off.
+- Edits stay in the tab until **Save version** or **Run**, which saves first. The new version says "Not
+  verified". The ladder and the ST cannot both have edits.
+
+**Decisions** (developer, 22 Dec):
+
+- Internal values are recorded from the runtime for display only
+  ([ADR-0019](../adr/0019-record-internal-values-for-display.md),
+  [`internal-values.v1`](../specs/internal-values.md)), after a [spike](../spikes/f6-internal-values.md)
+  that met limits set beforehand. They are never calculated in the browser.
+- The ladder sits above a collapsible ST strip. Editing the ST of a ladder program says that the result has
+  no ladder view, and the notice goes away when the text is the same again.
+
+**Fixed on the way:** Run always saved the text again, so an unchanged older ladder program would have
+become an ST version. Unchanged text now runs its own version, for ST programs too.
+
+**Backend work in this phase** (recorded under B2, B4 and B6 too): the driver's recorder, the runtime's
+debug reader, `run_internal_values`, one endpoint and one live event.
+
+**Known gaps:**
+
+- A change that lasts under 50 ms may not show. In the motor's `feedback-lost` scenario the timer's `Q` is on
+  for one scan, so usually only its elapsed time and the latched fault are seen.
+- Runs from before this phase show their I/O only.
+- No screen reader was used. Checked in Chromium at 1440 and 1024 px, light and dark at 1440, and as an
+  A4 landscape PDF.
+- Recording was measured in the cloud container, not on the laptop.
 
 ---
 

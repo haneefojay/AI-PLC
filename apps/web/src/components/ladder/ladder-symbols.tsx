@@ -316,7 +316,7 @@ function BlockSymbol({
   return (
     <>
       <text x={x + width / 2} y={wire - 29} {...LABEL} className="fill-fg font-mono">
-        {edited ? `${block.name} · edited` : block.name}
+        {block.name}
       </text>
       <rect
         x={x}
@@ -338,6 +338,7 @@ function BlockSymbol({
         className="fill-fg font-mono"
       >
         {block.type.toUpperCase()}
+        {edited ? <tspan fontWeight={400}> · edited</tspan> : null}
       </text>
       {pins.map((pin) => {
         const [name, ...rest] = (pin.left ?? "").split(" ");

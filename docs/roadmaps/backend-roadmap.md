@@ -605,6 +605,12 @@ B1's adapter and test plant.
     `tank-fill-drain/stuck-high-switch` names an `actual_signal` (`LS_HIGH` → `LSH.active`).
   - `make openapi`: the `Trace` schema gains the field; TS contracts regenerated.
 
+## Post-completion addition (2026-12-22, from F6): recording internal values
+
+The sandbox driver can read a program's variables after each step (`driver/internals.py`,
+`aiplc_plc.debug`), in a task of its own. The engine, `trace.v1` and the simulator version are unchanged.
+See B4's note and [ADR-0019](../adr/0019-record-internal-values-for-display.md).
+
 ---
 
 # B3 — Accounts, Organisations & Projects
@@ -1633,6 +1639,18 @@ deploy.
 - A compile timeout in a run keeps `error` / `internal` and gets its own message. The compile limit
   is unchanged.
 
+## Post-completion addition (2026-12-22, from F6): internal values of a ladder run
+
+For display only ([`internal-values.v1`](../specs/internal-values.md), ADR-0019): no verdict reads them, and
+every failure is logged while the run goes on.
+
+- Sandbox protocol: `job.watch` and the `internals` message; image `aiplc/sandbox:0.4.0` (adds
+  `websockets`). `RunExecutor` builds the watch list from the ladder and the compiler's debug map, checks every
+  chunk again and stores the record after the trace, in a savepoint.
+- `GET /v1/runs/{id}/internal-values`, event `internal_sample`, table `run_internal_values` (migration
+  `0007`, reversible, immutable rows).
+- Retention joins the traces' in B12.
+
 ---
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
@@ -2064,6 +2082,10 @@ suggested**: the budget guard stops the test before a call that could pass it.
 ## Deferred items
 
 - Function Block Diagram and Sequential Function Chart (product overview: Later).
+
+## Post-completion addition (2026-12-22, from F6)
+
+`value_names(model)` lists every value a ladder view can show; the run worker records those.
 
 ---
 

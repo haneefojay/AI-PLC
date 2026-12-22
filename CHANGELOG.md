@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Running or saving a program that was not changed keeps its own version. An older ladder program could
+  have been saved again as Structured Text and lost its ladder.
 - An archived project that opens on its spec says it is read-only and how to edit it again, as it does
   on its program.
 - The first run after a run worker starts on a fresh machine could end "Something went wrong on our
@@ -22,6 +24,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase F6: the ladder view ([interface design §15](docs/design/spec.md)).
+  - **Diagram.** Ladder programs open as an IEC 61131-3 ladder, with the selected rung's Structured Text
+    under it, arrow keys, zoom and an A4 landscape print.
+  - **Power flow.** Live and in playback, from what the PLC held during the run. A value that was not recorded
+    says so and is never drawn as off.
+  - **Light editing.** Change a contact, a preset or a comment, see the changed Structured Text, and save it as a
+    new version that must be verified again.
+  - **Internal values.** Ladder runs record timers, counters and step bits, for display only
+    ([internal-values.v1](docs/specs/internal-values.md), ADR-0019): `GET /v1/runs/{id}/internal-values`, event
+    `internal_sample`, migration `0007`. Needs the sandbox image `0.4.0` (`make sandbox-image`).
 - Phase B6 (partial): programs as ladder models ([ladder.v1](docs/specs/ladder-model.md)).
   - **Compiler.** A ladder model is checked and compiled to readable Structured Text by our own
     deterministic compiler, with a map from each rung to its lines. ST blocks are for scaling and maths
