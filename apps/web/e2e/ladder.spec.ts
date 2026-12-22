@@ -198,7 +198,9 @@ test("prints on A4 landscape, alone and with the draft label", async ({ page }) 
   await open(page);
   await expect(diagram(page)).toBeVisible();
   await page.emulateMedia({ media: "print", colorScheme: "dark" });
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // White paper also from the dark theme.
+  for (const element of ["html", "body"])
+    await expect(page.locator(element)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const sheet = page.locator(".ladder-print");
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("Motor start/stop · motor_control · v2");
