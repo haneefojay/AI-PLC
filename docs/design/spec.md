@@ -1240,7 +1240,7 @@ The explanation sits below the verdict, titled "The agent's explanation", with t
 | --- | --- |
 | Passed | F4's headline with the level reached |
 | Round cap | "Stopped after 5 rounds. The best attempt still fails 2 checks." then that attempt's report |
-| Budget | "Your AI budget for this month is used up. Nothing is concluded about the program." |
+| Budget | "Not enough AI budget is left this month. Nothing is concluded about the program." |
 | Paused | "AI is paused by Zoralogic. Nothing is concluded about the program." |
 | Provider | "The AI provider did not answer. Nothing is concluded about the program." |
 

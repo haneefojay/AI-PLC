@@ -92,11 +92,12 @@ export function AgentPane(props: AgentPaneProps) {
                   : null;
 
   return (
-    <section aria-labelledby="agent-pane-title" className="flex h-full min-h-0 flex-col bg-panel">
-      <div
-        data-workspace-pane-header=""
-        className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3"
-      >
+    // Clipped, so that nothing of a folded pane shows or widens the page.
+    <section
+      aria-labelledby="agent-pane-title"
+      className="relative flex h-full min-h-0 flex-col overflow-hidden bg-panel"
+    >
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3">
         <h2 id="agent-pane-title" className="text-title-sm">
           Agent
         </h2>
@@ -194,7 +195,7 @@ export function AgentPane(props: AgentPaneProps) {
             runActive
               ? "Changes the draft for the next version, not the run in progress."
               : budget?.none
-                ? "Your AI budget for this month is used up."
+                ? "Not enough AI budget is left this month."
                 : null
           }
           first={!messages.length && !draft}

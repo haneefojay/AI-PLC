@@ -42,6 +42,9 @@ export function StageBar({
               data-stage={stage.id}
               data-state={stage.state}
               onClick={() => (locked ? undefined : onSelect(stage.id))}
+              aria-label={[stage.name, STATE_WORDS[stage.state], stage.detail]
+                .filter(Boolean)
+                .join(", ")}
               className={cn(
                 "flex h-7 items-center gap-1 rounded-sm px-1.5 text-label-md whitespace-nowrap",
                 stage.state === "current" ? "text-fg" : "text-fg-muted",
@@ -50,7 +53,6 @@ export function StageBar({
             >
               <Icon aria-hidden="true" className="size-3.5 shrink-0" />
               {stage.name}
-              <span className="sr-only">, {STATE_WORDS[stage.state]}</span>
               {stage.detail ? (
                 <span className="text-body-sm text-fg-muted @max-[1240px]/runbar:sr-only">
                   · {stage.detail}

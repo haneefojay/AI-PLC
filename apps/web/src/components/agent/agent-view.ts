@@ -35,7 +35,7 @@ export function failureWords(why: TurnFailure): { title: string; detail: string 
   switch (why.code) {
     case "budget_exhausted":
       return {
-        title: "Your AI budget for this month is used up.",
+        title: "Not enough AI budget is left this month.",
         detail: `${unchanged} You can still edit the spec and write the program yourself.`,
       };
     case "ai_paused":
@@ -73,8 +73,12 @@ export function budgetWords(usage: Usage | undefined): { words: string; none: bo
 /** Why the spec cannot be confirmed now, in the order the engineer can act; null when it can. */
 export function confirmBlockedReason(snapshot: SpecSnapshot): string | null {
   const { draft, problems, sync, pending } = snapshot;
-  if (!draft) return "Describe your process first";
   if (pending) return "Waiting for the agent's reply";
+  if (!draft) {
+    return snapshot.server?.messages.length
+      ? "Answer the agent first"
+      : "Describe your process first";
+  }
   if (sync.kind === "conflict") return "Choose which draft to keep";
   if (draft.open_questions.length) {
     return `Answer ${count(draft.open_questions.length, "question")} first`;
@@ -205,7 +209,7 @@ export function agentOutcome(
   const nothing = "Nothing is concluded about the program.";
   switch (run.failure_category) {
     case "budget_exhausted":
-      return `Your AI budget for this month is used up. ${nothing}`;
+      return `Not enough AI budget is left this month. ${nothing}`;
     case "ai_paused":
       return `AI is paused by Zoralogic. ${nothing}`;
     case "provider_error":

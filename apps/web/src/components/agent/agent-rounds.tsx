@@ -76,7 +76,9 @@ export function AgentRounds(props: AgentRoundsProps) {
             <Mark tone="working" />
             <span className="font-medium">Round {live?.round ?? 1}</span>
             <span className="text-fg-muted">
-              {run.status === "queued" && !live?.round ? "Queued" : activityWords(live!.activity)}
+              {run.status === "queued" && !live?.round
+                ? "Queued"
+                : activityWords(live?.activity ?? null)}
             </span>
           </li>
         ) : null}

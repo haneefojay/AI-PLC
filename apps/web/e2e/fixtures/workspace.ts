@@ -1,0 +1,355 @@
+import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
+
+import clean from "./compile/clean.json";
+import motorDetail from "./plants/motor-start-stop.json";
+import motorNormal from "./plants/motor-start-stop.normal.trace.json";
+import plants from "./plants/plants.json";
+import failedReport from "./runs/failed-report.json";
+import failedRun from "./runs/failed-run.json";
+import programs from "./runs/programs.json";
+import { apiError, mockSignedIn, ORG_ID, USAGE, USER_ID } from "./session";
+import toolchainInfo from "./toolchain-info.json";
+
+// A mocked API for the workspace that keeps state; reports, runs and versions are recorded from
+// the real API.
+
+export const PROJECT = failedRun.project_id;
+export const LIVE_RUN = "01a29a00-0000-7000-8000-000000000001";
+export const SOURCE = programs[1].source; // v2, the known-bad program: the latest version here
+export const TS = "2026-12-21T10:00:00Z";
+
+export interface MockOptions {
+  archived?: boolean;
+  bench?: boolean;
+  exhausted?: boolean;
+  /** No version and no run yet. */
+  empty?: boolean;
+  usage?: Record<string, unknown>;
+  /** Answer to `POST /v1/runs` in place of a new run. */
+  refuseRun?: ReturnType<typeof apiError>;
+  /** `GET …/spec`; nothing described when left out. */
+  spec?: Record<string, unknown>;
+  /** Answers to `POST …/spec/messages`, in order: the events of the stream, or a refusal. */
+  replies?: {
+    events?: string;
+    refuse?: ReturnType<typeof apiError>;
+    then?: Record<string, unknown>;
+  }[];
+  /** `PATCH …/spec` conflicts once: the state another tab left. */
+  specConflict?: Record<string, unknown>;
+  /** The latest run is this agent run, with its report and rounds. */
+  agentRun?: {
+    run: Record<string, unknown>;
+    report?: Record<string, unknown>;
+    rounds: Record<string, unknown>[];
+    explanation?: string;
+  };
+  /** `GET …/versions/{id}/bench`, the level 1 plant of a confirmed version. */
+  specBench?: Record<string, unknown>;
+  ai?: { used_usd: number; limit_usd: number; remaining_usd: number };
+  /** Another tab saved a draft: the first PUT conflicts with this text. */
+  conflictWith?: string;
+}
+
+export async function mockWorkspace(page: Page, options: MockOptions = {}) {
+  await mockSignedIn(page);
+  const calls = {
+    saves: 0,
+    runs: [] as (string | undefined)[],
+    puts: [] as string[],
+    cancels: 0,
+    messages: [] as Record<string, unknown>[],
+    patches: [] as Record<string, unknown>[],
+  };
+  let spec: Record<string, unknown> = options.spec ?? {
+    revision: 0,
+    draft: null,
+    plant_id: null,
+    messages: [],
+    versions: [],
+  };
+  const replies = [...(options.replies ?? [])];
+  let specConflict = options.specConflict;
+  const exhausted = { status: "error", failure_category: "budget_exhausted" };
+  const run = options.agentRun
+    ? { ...failedRun, mode: "agent", ...options.agentRun.run }
+    : options.exhausted
+      ? {
+          ...failedRun,
+          ...exhausted,
+          mode: "agent",
+          program_id: null,
+          program_sha256: null,
+          scenarios_done: 0,
+        }
+      : options.bench
+        ? {
+            ...failedRun,
+            mode: "agent",
+            plant_id: "spec-bench",
+            verification_level: "specification",
+          }
+        : failedRun;
+  const report = options.agentRun
+    ? { ...failedReport, ...options.agentRun.report }
+    : options.exhausted
+      ? {
+          ...failedReport,
+          ...exhausted,
+          program: null,
+          error: { message: "The run reached its budget." },
+          compile: { ok: false, diagnostics: [] },
+          summary: {
+            scenarios_total: 3,
+            scenarios_passed: 0,
+            scenarios_not_run: 3,
+            assertions_checked: 0,
+            assertions_failed: 0,
+          },
+          scenarios: failedReport.scenarios.map((scenario) => ({
+            ...scenario,
+            outcome: "not_run",
+            assertions: [],
+            trace_sha256: null,
+          })),
+        }
+      : options.bench
+        ? {
+            ...failedReport,
+            verification_level: "specification",
+            plant: { ...failedReport.plant, id: "spec-bench", name: "Specification bench" },
+          }
+        : failedReport;
+  const versions = options.empty ? [] : [programs[1], programs[2]];
+  let draft: Record<string, unknown> | null = null;
+  let revision = 0;
+  let live: Record<string, unknown> | null = null;
+  let socket: WebSocketRoute | null = null;
+  let seq = 0;
+  let liveRounds: Record<string, unknown>[] = [];
+
+  const makeDraft = (source: string, base: unknown) => {
+    revision += 1;
+    return {
+      project_id: PROJECT,
+      source,
+      sha256: "0".repeat(64),
+      size_bytes: source.length,
+      base_program_id: base,
+      revision,
+      updated_at: TS,
+    };
+  };
+  if (options.conflictWith !== undefined) revision = 4;
+
+  await page.routeWebSocket(/\/api\/v1\/runs\/.*\/events/, (ws) => {
+    socket = ws;
+  });
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/") && url.pathname !== "/api/v1/me",
+    async (route: Route) => {
+      const request = route.request();
+      const method = request.method();
+      const parts = new URL(request.url()).pathname.split("/").slice(3);
+      const at = (...want: string[]) =>
+        parts.length === want.length && want.every((w, i) => w === "*" || w === parts[i]);
+      const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+
+      if (at("me", "usage"))
+        return json({
+          runs: { ...USAGE.runs, active: live && !live.finished_at ? 1 : 0, ...options.usage },
+          ai: options.ai ?? USAGE.ai,
+        });
+      if (at("projects", PROJECT, "spec")) {
+        if (method === "GET") return json(spec);
+        const body = request.postDataJSON() as Record<string, unknown>;
+        calls.patches.push(body);
+        if (specConflict) {
+          spec = specConflict;
+          specConflict = undefined;
+          return route.fulfill(apiError(409, "conflict", "The draft changed."));
+        }
+        spec = {
+          ...spec,
+          draft: body.draft,
+          ...("plant_id" in body ? { plant_id: body.plant_id } : {}),
+          revision: Number(spec.revision) + 1,
+        };
+        return json(spec);
+      }
+      if (at("projects", PROJECT, "spec", "messages")) {
+        calls.messages.push(request.postDataJSON() as Record<string, unknown>);
+        const reply = replies.shift();
+        if (reply?.then) spec = reply.then;
+        if (!reply || reply.refuse)
+          return route.fulfill(reply?.refuse ?? apiError(500, "internal", "No reply is set."));
+        return route.fulfill({ contentType: "text/event-stream", body: reply.events ?? "" });
+      }
+      if (at("projects", PROJECT, "spec", "confirm")) {
+        const versions = spec.versions as Record<string, unknown>[];
+        const version = {
+          id: `01a29a00-0000-7000-8000-0000000001${String(versions.length + 1).padStart(2, "0")}`,
+          spec: spec.draft,
+          plant_id: spec.plant_id,
+          created_at: TS,
+        };
+        spec = { ...spec, versions: [...versions, version], revision: Number(spec.revision) + 1 };
+        return json(version, 201);
+      }
+      if (parts.at(-1) === "bench")
+        return options.specBench
+          ? json(options.specBench)
+          : route.fulfill(apiError(404, "not_found", "Not found."));
+      if (at("runs", "*", "rounds"))
+        return json(parts[1] === LIVE_RUN ? liveRounds : (options.agentRun?.rounds ?? []));
+      if (at("runs", "*", "explanation"))
+        return json({ explanation: options.agentRun?.explanation ?? null });
+      if (at("plants")) return json(plants);
+      if (at("plants", "motor-start-stop")) return json(motorDetail);
+      if (at("toolchain", "info")) return json(toolchainInfo);
+      if (at("toolchain", "compile")) return json(clean.response);
+      if (at("projects", PROJECT))
+        return json({
+          id: PROJECT,
+          organization_id: ORG_ID,
+          name: "Motor start/stop",
+          description: "",
+          created_by_user_id: USER_ID,
+          created_at: "2026-12-10T09:00:00Z",
+          updated_at: "2026-12-17T15:30:00Z",
+          archived_at: options.archived ? TS : null,
+        });
+      if (at("projects", PROJECT, "programs")) {
+        if (method === "POST") {
+          calls.saves += 1;
+          const { source } = request.postDataJSON() as { source: string };
+          if (versions[0]?.source === source) return json(versions[0]);
+          const saved = { ...programs[0], source, version: (versions[0]?.version ?? 0) + 1 };
+          versions.unshift(saved);
+          return json(saved, 201);
+        }
+        return json({ items: versions, next_cursor: null });
+      }
+      if (at("programs", "*")) {
+        const found = [...versions, ...programs].find((p) => p.id === parts[1]);
+        return found ? json(found) : route.fulfill(apiError(404, "not_found", "Not found."));
+      }
+      if (at("projects", PROJECT, "program-draft")) {
+        if (method === "GET") return json({ draft });
+        if (method === "DELETE") {
+          draft = null;
+          return route.fulfill({ status: 204 });
+        }
+        const body = request.postDataJSON() as Record<string, unknown>;
+        calls.puts.push(String(body.source));
+        if (options.conflictWith !== undefined && body.revision !== revision) {
+          return route.fulfill(
+            apiError(409, "conflict", "The draft changed elsewhere.", [
+              {
+                current: {
+                  ...makeDraft(options.conflictWith, versions[0]?.id ?? null),
+                  revision: (revision = 5),
+                },
+              },
+            ]),
+          );
+        }
+        draft = makeDraft(String(body.source), body.base_program_id);
+        return json(draft);
+      }
+      if (at("projects", PROJECT, "runs"))
+        return json({
+          items: [...(live ? [live] : []), ...(options.empty ? [] : [run])],
+          next_cursor: null,
+        });
+      if (at("runs") && method === "POST") {
+        calls.runs.push(request.headers()["idempotency-key"]);
+        if (options.refuseRun) return route.fulfill(options.refuseRun);
+        const asked = request.postDataJSON() as Record<string, unknown>;
+        live = {
+          ...failedRun,
+          ...(asked.spec_version_id
+            ? { mode: "agent", program_id: null, spec_version_id: asked.spec_version_id }
+            : {}),
+          id: LIVE_RUN,
+          status: "queued",
+          failure_category: null,
+          queue_position: 1,
+          scenarios_done: 0,
+          last_event_seq: 0,
+          created_at: new Date().toISOString(),
+          started_at: null,
+          finished_at: null,
+        };
+        return json(live, 201);
+      }
+      if (at("runs", LIVE_RUN) && live) return json(live);
+      if (at("runs", LIVE_RUN, "cancel")) {
+        calls.cancels += 1;
+        live = { ...live, cancel_requested_at: TS };
+        return json(live);
+      }
+      if (at("runs", LIVE_RUN, "report"))
+        return live?.finished_at
+          ? json({ ...failedReport, run_id: LIVE_RUN })
+          : route.fulfill(apiError(409, "conflict", "The run has not finished."));
+      if (at("runs", failedRun.id)) return json(run);
+      if (at("runs", failedRun.id, "report")) return json(report);
+      if (at("runs", "*", "trace")) return json(motorNormal);
+      return route.fulfill(apiError(404, "not_found", "Not found."));
+    },
+  );
+
+  return {
+    calls,
+    /** Sends run events on the open socket, numbered in order. */
+    async emit(...events: Record<string, unknown>[]) {
+      await expect.poll(() => socket !== null).toBe(true);
+      for (const event of events) socket!.send(JSON.stringify({ ...event, seq: ++seq, ts: TS }));
+    },
+    setRounds(rounds: Record<string, unknown>[]) {
+      liveRounds = rounds;
+    },
+    finish() {
+      live = {
+        ...live,
+        status: "failed",
+        failure_category: "assertions_failed",
+        scenarios_done: 3,
+        started_at: TS,
+        finished_at: TS,
+      };
+    },
+  };
+}
+
+export const editor = (page: Page) => page.locator(".monaco-editor").first();
+export const runButton = (page: Page) => page.getByRole("button", { name: "Run", exact: true });
+
+export async function open(page: Page, path = "") {
+  await page.goto(`/projects/${PROJECT}${path}`);
+}
+
+export async function typeAtStart(page: Page, text: string) {
+  await editor(page).locator(".view-lines").click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.type(text);
+}
+
+/** The Agent pane is first; the run history is one press away (design spec §14.2). */
+export async function openHistory(page: Page) {
+  await page.getByRole("button", { name: "Run history" }).click();
+}
+
+/** Nothing is cut off sideways: not the page, the run bar, the editor toolbar or a pane's bar. */
+export async function expectNoSidewaysOverflow(page: Page) {
+  const over = await page.evaluate(() =>
+    [
+      document.documentElement,
+      ...document.querySelectorAll('[role="toolbar"], [data-workspace-pane-header]'),
+    ]
+      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .map((el) => el.getAttribute("aria-label") ?? el.tagName),
+  );
+  expect(over).toEqual([]);
+}

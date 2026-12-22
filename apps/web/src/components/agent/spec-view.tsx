@@ -202,6 +202,7 @@ export function SpecView(props: SpecViewProps) {
     );
   }
   if (!snapshot.draft) {
+    const asked = !!snapshot.server?.messages.length;
     return (
       <EmptyState
         icon={FileTextIcon}
@@ -209,12 +210,16 @@ export function SpecView(props: SpecViewProps) {
         description={
           archived
             ? "Nothing was described before this project was archived."
-            : "Describe your process to the agent. Its inputs, outputs, sequence and checks appear here for you to correct and confirm."
+            : asked
+              ? "Answer the agent's question to get a spec. Its inputs, outputs, sequence and checks appear here for you to correct and confirm."
+              : "Describe your process to the agent. Its inputs, outputs, sequence and checks appear here for you to correct and confirm."
         }
         action={
           archived ? undefined : (
             <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={props.onDescribe}>Describe your process</Button>
+              <Button onClick={props.onDescribe}>
+                {asked ? "Answer the agent" : "Describe your process"}
+              </Button>
               <Button variant="outline" onClick={props.onWriteProgram}>
                 Write the program yourself
               </Button>

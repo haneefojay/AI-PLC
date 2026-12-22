@@ -354,8 +354,8 @@ function Section({
     <section aria-labelledby={id} className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-baseline gap-2 border-b border-border pb-1">
         <h3 id={id} tabIndex={-1} className="scroll-mt-3 text-title-sm">
-          {title}
-          <span className="ml-1.5 rounded-xs bg-sunken px-1 font-mono text-code-sm font-normal text-fg-muted">
+          {title}{" "}
+          <span className="ml-1 rounded-xs bg-sunken px-1 font-mono text-code-sm font-normal text-fg-muted">
             {count}
           </span>
         </h3>

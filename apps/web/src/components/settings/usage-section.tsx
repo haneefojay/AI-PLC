@@ -66,7 +66,7 @@ export function UsageSection() {
           </dl>
           <p className={ai.none ? "text-body-sm text-warning-text" : "text-body-sm text-fg-muted"}>
             {ai.none
-              ? "Your AI budget for this month is used up. You can still edit specs, write programs and run them."
+              ? "Not enough AI budget is left this month. You can still edit specs, write programs and run them."
               : "Messages to the agent and agent runs use this budget. Your own programs do not."}
           </p>
         </>
