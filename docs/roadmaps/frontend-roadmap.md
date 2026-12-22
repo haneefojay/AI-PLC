@@ -1209,6 +1209,21 @@ colour-only.
 
 B6 generated ladder models in seed data.
 
+### From B6 (22 Dec), read before starting
+
+- **Decision needed at the start of F6: power flow through internal bits.** Traces record the plant's
+  I/O only, not step bits, `T1.Q` or counter values, so the live state of many rungs cannot be read from
+  a trace. Options to weigh: record the internal values in the trace (`trace.v1` change, driver and
+  size), or evaluate the ladder in the browser from the recorded I/O (approximate between samples).
+- The exact evaluation rules are in [ladder-model.md](../specs/ladder-model.md), with shared test vectors
+  in `schemas/examples/ladder-vectors/`.
+- `GET /v1/programs/{id}/ladder` returns the model and the source map (rung to ST lines) for
+  cross-highlighting. For an ST program `ladder` is null: show the ST.
+- `POST /v1/ladder/validate` and `/compile` need a session and are rate-limited; problems name the rung
+  and path. Saving an edited ladder uses `source_kind: "ladder"`.
+- `make seed` creates the project "Ladder examples" with three ladder programs.
+- B6 already added the activity words "Writing the ladder".
+
 ## Definition of Done
 
 1. [ ] Every element in the ladder schema renders correctly.

@@ -94,7 +94,7 @@ tools follow the same steps by hand.
 | `F4`              | **COMPLETE** on `feature/f4-run-workspace` (21 Dec; P4 passes from the browser against real runs, new `runs-browser` CI job; server drafts added to `runs.v1` and the live signal header to `run-events.v1`, recorded under B4) |
 | `B5`              | **IN PROGRESS** — merged in PR #16. CI passed. The recorded live-provider tank test is deferred until further notice. F5 can proceed with fixtures. |
 | `F5`              | **COMPLETE** 22 Dec on `feature/f5-agent-workspace`: describe, confirm the spec, agent runs at levels 1 and 3, checked against the real loop with the scripted model. P5 still waits for B5's paid live-provider test |
-| `B6`              | **IN PROGRESS** on `feature/b6-ladder-model` (started 22 Dec; ADR-0005 accepted with two additions) |
+| `B6`              | **PARTIAL** on `feature/b6-ladder-model` (22 Dec; `ladder.v1` published, the agent writes ladders, ADR-0005 accepted with two additions). **Item 5 is open**: the paid live check with a real model, required before B7 |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | Everything else   | NOT STARTED                                                                                                   |
@@ -213,6 +213,9 @@ B0 ─► B1 ─► B2 ─► B3 ─► B4 ─► B5 ─► B6 ─► B7 ─► 
                                                └─► B8, B10, B13 → B12 (as time allows; see §11 cut list)
 ```
 
+**Before B7:** the paid live-provider check (B5 item 5 and B6 item 5: motor, tank and a four-step
+sequence) must pass. It needs a spending limit approved by the developer.
+
 B1 (can we drive a real PLC runtime from our code?) and B4/B5 (is the verification trustworthy?)
 carry the most risk. B1 is first on purpose: everything else assumes it works.
 
@@ -286,7 +289,7 @@ A backend phase is ready for its frontend pair when:
 | P1 | Cloud sessions cannot pull Docker Hub images | **Did not block B1:** Docker Hub and GHCR pulls worked in the cloud session once `dockerd` ran; image builds need the session proxy's CA (`make compiler-image EXTRA_CA=…`) |
 | P3 | Owning authentication (ADR-0013) means owning its security | Proven libraries for every primitive; ASVS 5.0 L2 checklist in B3; security tests per flow; review before beta (B12) |
 | P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally. Cloud figures recorded in B4 (pair ready in 2–3 s, reset about 3.8 s per scenario, runtime about 115 MiB); laptop figures still to record |
-| P5 | Model quality on step-bit ladder sequences | Measured in B6/B7 benchmark; hybrid fallback noted in ADR-0005 |
+| P5 | Model quality on step-bit ladder sequences | First seen in the live check before B7, then measured in B7's benchmark. First fallback: a sequence element our compiler expands into rungs; hybrid is the last resort (ADR-0005) |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
 | P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
 | P9 | Rig parts not bought or not working in time | Hardware track starts right after the proposal seminar (§10) |
@@ -398,9 +401,10 @@ reference plant, hardware deployment, and the §5 matrix.
    `make worker` (both workers); `make seed` queues a passed and a failed demo run. On the laptop,
    record the pair's start-up, reset and memory figures (§9 P4). Decide the taskiq-redis reclaim
    Candidate by B12 (backend roadmap, B4 notes).
-   **F5 is complete** (22 Dec). **B6 is in progress** (22 Dec); ADR-0005 (ladder) is accepted with
-   two additions. The deferred B5 smoke test does not block work that can be verified
-   with fixtures.
+   **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **Next: F6** (ladder view), which
+   needs one decision first: how to show power flow through internal bits, which traces do not record
+   (frontend roadmap, F6). **Before B7:** approve a spending limit ($5 is suggested) and run the live
+   check (backend roadmap, B6 notes).
 5. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
    beside `runs`, B5 puts the ledger, budget and AI switch there, and B13/F13 build the console
    after F11 and before B12.
