@@ -1,0 +1,123 @@
+{
+  "variables": [
+    {
+      "name": "START_NEW",
+      "type": "BOOL",
+      "description": "START was pressed in this scan"
+    },
+    {
+      "name": "START_HELD",
+      "type": "BOOL",
+      "description": "START in the previous scan"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "new_press",
+      "kind": "logic",
+      "comment": "True for one scan when START is pressed, so a held button counts once.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "START_HELD"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_NEW"
+        }
+      ]
+    },
+    {
+      "id": "button_held",
+      "kind": "logic",
+      "comment": "Remember START for the next scan.",
+      "logic": {
+        "type": "no",
+        "tag": "START_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_HELD"
+        }
+      ]
+    },
+    {
+      "id": "motor",
+      "kind": "logic",
+      "comment": "A new press starts the run. The timer, STOP or the emergency stop ends it.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_NEW"
+              },
+              {
+                "type": "no",
+                "tag": "MOTOR"
+              }
+            ]
+          },
+          {
+            "type": "nc",
+            "tag": "RUN_TIME.Q"
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MOTOR"
+        }
+      ]
+    },
+    {
+      "id": "run_time",
+      "kind": "logic",
+      "comment": "Time the run from the last press of START.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "MOTOR"
+          },
+          {
+            "type": "nc",
+            "tag": "START_NEW"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "RUN_TIME",
+        "preset_ms": 5000
+      },
+      "outputs": []
+    }
+  ]
+}

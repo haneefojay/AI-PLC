@@ -1071,6 +1071,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/benchmark/summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Benchmark Summaries
+         * @description The published summaries, newest first. Empty until a paid run has been published.
+         */
+        get: operations["list_benchmark_summaries_v1_benchmark_summaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/benchmark/summaries/{summary_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Benchmark Summary
+         * @description One published summary: settings, stages, comparisons, dropped repeats and every task.
+         */
+        get: operations["get_benchmark_summary_v1_benchmark_summaries__summary_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/usage": {
         parameters: {
             query?: never;
@@ -1122,6 +1162,35 @@ export interface components {
              * Format: uuid
              */
             organization_id: string;
+        };
+        /** AgentEffort */
+        AgentEffort: {
+            /** Rounds */
+            rounds: number;
+            /**
+             * Calls
+             * @description Answers asked for: every round and every corrected ladder.
+             */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /**
+             * Cost Usd
+             * @description An unsettled charge counts in full.
+             */
+            cost_usd: number;
+            /**
+             * Seconds
+             * @description Wall-clock time of the run, with simulation.
+             */
+            seconds: number;
+            /**
+             * Limit Reached
+             * @description The run reached its time limit; its best completed round was scored.
+             */
+            limit_reached: boolean;
         };
         /** AgentRunCreate */
         AgentRunCreate: {
@@ -1235,8 +1304,27 @@ export interface components {
             /** Selected */
             selected: boolean;
         };
+        /** BaselineEffort */
+        BaselineEffort: {
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+        };
         "Block-Input": components["schemas"]["Timer"] | components["schemas"]["UpCounter-Input"] | components["schemas"]["DownCounter-Input"];
         "Block-Output": components["schemas"]["Timer"] | components["schemas"]["UpCounter-Output"] | components["schemas"]["DownCounter-Output"];
+        /**
+         * Changed
+         * @description Task repeats (``task#repeat``) that pass in only one of two stages.
+         */
+        Changed: {
+            /** Gained */
+            gained: string[];
+            /** Lost */
+            lost: string[];
+        };
         /** CodeRequest */
         CodeRequest: {
             /** Code */
@@ -1279,6 +1367,21 @@ export interface components {
              * @description An INT name or number, or milliseconds when left is a timer's ET.
              */
             right: string | number;
+        };
+        /** Comparison */
+        Comparison: {
+            /**
+             * Before
+             * @enum {string}
+             */
+            before: "first_answer" | "validated" | "repaired" | "structured_text";
+            /**
+             * After
+             * @enum {string}
+             */
+            after: "first_answer" | "validated" | "repaired" | "structured_text";
+            held_out: components["schemas"]["Changed"];
+            visible: components["schemas"]["Changed"];
         };
         /** CompileRequest */
         CompileRequest: {
@@ -1475,6 +1578,18 @@ export interface components {
             /** Feedback */
             feedback?: string | null;
         };
+        /** Dropped */
+        Dropped: {
+            /** Task */
+            task: string;
+            /** Repeat */
+            repeat: number;
+            /**
+             * Reason
+             * @description The fault that stayed after the retries; not the model's.
+             */
+            reason: string;
+        };
         /** Edit */
         Edit: {
             /** Revision */
@@ -1485,6 +1600,44 @@ export interface components {
              */
             plant_id?: string | null;
             draft: components["schemas"]["IOSpec"];
+        };
+        /**
+         * Effort
+         * @description Totals over the scored repeats, and the average rounds and time of an agent run.
+         */
+        Effort: {
+            /** Mean Rounds */
+            mean_rounds: number | null;
+            /** Mean Seconds */
+            mean_seconds: number | null;
+            /** Agent Calls */
+            agent_calls: number;
+            /** Agent Tokens */
+            agent_tokens: number;
+            /** Agent Cost Usd */
+            agent_cost_usd: number;
+            /** Baseline Tokens */
+            baseline_tokens: number;
+            /** Baseline Cost Usd */
+            baseline_cost_usd: number;
+            /**
+             * Total Cost Usd
+             * @description Every charge of the benchmark, dropped ones too.
+             */
+            total_cost_usd: number;
+        };
+        /** Environment */
+        Environment: {
+            /** Simulator Version */
+            simulator_version: string;
+            /** Sandbox Image */
+            sandbox_image: string;
+            /** Runtime Image */
+            runtime_image: string;
+            /** Runtime Version */
+            runtime_version: string;
+            /** Compiler */
+            compiler: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1557,7 +1710,7 @@ export interface components {
          * FailureCategory
          * @enum {string}
          */
-        FailureCategory: "compile_error" | "assertions_failed" | "cancelled" | "time_limit" | "sandbox_error" | "runtime_error" | "plant_not_polled" | "trace_invalid" | "worker_lost" | "worker_shutdown" | "internal" | "provider_error" | "ai_paused" | "budget_exhausted";
+        FailureCategory: "compile_error" | "assertions_failed" | "cancelled" | "time_limit" | "sandbox_error" | "runtime_error" | "plant_not_polled" | "trace_invalid" | "worker_lost" | "worker_shutdown" | "internal" | "provider_error" | "ai_paused" | "budget_exhausted" | "no_usable_program";
         /** FaultEvent */
         FaultEvent: {
             /** T Ms */
@@ -2092,6 +2245,33 @@ export interface components {
             /** Recovery Codes Remaining */
             recovery_codes_remaining: number;
         };
+        /** ModelInfo */
+        ModelInfo: {
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Input Usd Per Million */
+            input_usd_per_million: string;
+            /** Output Usd Per Million */
+            output_usd_per_million: string;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Timeout Seconds */
+            timeout_seconds: number;
+            /** Round Cap */
+            round_cap: number;
+            /** Ladder Retries */
+            ladder_retries: number;
+            /** Prompt Version */
+            prompt_version: number;
+            /** Prompt Sha256 */
+            prompt_sha256: string;
+            /** St Prompt Version */
+            st_prompt_version: number;
+            /** St Prompt Sha256 */
+            st_prompt_sha256: string;
+        };
         /** MotorParams */
         MotorParams: {
             /**
@@ -2197,6 +2377,25 @@ export interface components {
             type: "parallel";
             /** Items */
             items: components["schemas"]["Logic-Output"][];
+        };
+        /**
+         * Part
+         * @description A stage's program on the visible scenarios, or on the held-out one.
+         */
+        Part: {
+            /** Passed */
+            passed: boolean;
+            /**
+             * Reason
+             * @description Why it failed; null when it passed.
+             */
+            reason: ("refused_format" | "compile_error" | "safety_rule" | "failed_check") | null;
+            /** Failed Checks */
+            failed_checks: string[];
+            /** Fault Scenarios */
+            fault_scenarios: number;
+            /** Fault Scenarios Passed */
+            fault_scenarios_passed: number;
         };
         /** PasswordChange */
         PasswordChange: {
@@ -2593,6 +2792,21 @@ export interface components {
             params: components["schemas"]["PumpParams"];
             bind: components["schemas"]["DriveBind"];
         };
+        /**
+         * Rate
+         * @description A percentage never stands alone: ``passed`` of ``total`` task repeats.
+         */
+        Rate: {
+            /** Passed */
+            passed: number;
+            /** Total */
+            total: number;
+            /**
+             * Rate
+             * @description 0 to 1; null when nothing was counted.
+             */
+            rate: number | null;
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /**
@@ -2641,6 +2855,14 @@ export interface components {
             password: string;
             /** Display Name */
             display_name: string;
+        };
+        /** RepeatResult */
+        RepeatResult: {
+            /** Repeat */
+            repeat: number;
+            stages: components["schemas"]["StageOutcomes"];
+            agent: components["schemas"]["AgentEffort"];
+            baseline: components["schemas"]["BaselineEffort"];
         };
         /** ReportAssertion */
         ReportAssertion: {
@@ -2715,6 +2937,7 @@ export interface components {
             id: string;
             /** Description */
             description: string;
+            initial: components["schemas"]["ScenarioStart"];
             /** Faults */
             faults: string[];
             /** Duration Ms */
@@ -2865,7 +3088,7 @@ export interface components {
              * Verification Level
              * @enum {string}
              */
-            verification_level: "reference_plant" | "specification";
+            verification_level: "reference_plant" | "specification" | "benchmark_task";
             /**
              * Draft Label
              * @constant
@@ -3199,6 +3422,40 @@ export interface components {
             /** St */
             st: string;
         };
+        /** StageOutcome */
+        StageOutcome: {
+            visible: components["schemas"]["Part"];
+            held_out: components["schemas"]["Part"];
+        };
+        /** StageOutcomes */
+        StageOutcomes: {
+            first_answer: components["schemas"]["StageOutcome"];
+            validated: components["schemas"]["StageOutcome"];
+            repaired: components["schemas"]["StageOutcome"];
+            structured_text: components["schemas"]["StageOutcome"];
+        };
+        /** StageSummary */
+        StageSummary: {
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "first_answer" | "validated" | "repaired" | "structured_text";
+            /** @description The headline. */
+            held_out: components["schemas"]["Rate"];
+            visible: components["schemas"]["Rate"];
+            compiled: components["schemas"]["Rate"];
+            /** @description Visible scenarios with a fault. */
+            fault_scenarios: components["schemas"]["Rate"];
+            /** Reasons Visible */
+            reasons_visible: {
+                [key: string]: number;
+            };
+            /** Reasons Held Out */
+            reasons_held_out: {
+                [key: string]: number;
+            };
+        };
         /** State */
         State: {
             /** Revision */
@@ -3231,6 +3488,113 @@ export interface components {
             target: string;
             /** Value */
             value: boolean | number;
+        };
+        /** Summary */
+        Summary: {
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+            /**
+             * Benchmark Id
+             * Format: uuid
+             */
+            benchmark_id: string;
+            task_set: components["schemas"]["TaskSetInfo"];
+            model: components["schemas"]["ModelInfo"];
+            environment: components["schemas"]["Environment"] | null;
+            /** Seed */
+            seed: number;
+            /** Repeats */
+            repeats: number;
+            /**
+             * Scored
+             * @description Task repeats that were scored.
+             */
+            scored: number;
+            /**
+             * Planned
+             * @description Tasks times repeats.
+             */
+            planned: number;
+            /**
+             * Descriptive Only
+             * @description True with one repeat: the numbers describe this run and prove no difference.
+             */
+            descriptive_only: boolean;
+            /**
+             * Not Publishable
+             * @description Why this cannot be published; empty if it can.
+             */
+            not_publishable: string[];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Stages */
+            stages: components["schemas"]["StageSummary"][];
+            /** Comparisons */
+            comparisons: components["schemas"]["Comparison"][];
+            effort: components["schemas"]["Effort"];
+            /** Dropped */
+            dropped: components["schemas"]["Dropped"][];
+            /** Tasks */
+            tasks: components["schemas"]["TaskResult"][];
+        };
+        /**
+         * SummaryDetail
+         * @description ``GET /v1/benchmark/summaries/{summary_id}``.
+         */
+        SummaryDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            summary: components["schemas"]["Summary"];
+        };
+        /** SummaryItem */
+        SummaryItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            task_set: components["schemas"]["TaskSetInfo"];
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Repeats */
+            repeats: number;
+            /** Scored */
+            scored: number;
+            /** Planned */
+            planned: number;
+            /** Descriptive Only */
+            descriptive_only: boolean;
+            /** Stages */
+            stages: components["schemas"]["StageSummary"][];
+        };
+        /** SummaryList */
+        SummaryList: {
+            /** Items */
+            items: components["schemas"]["SummaryItem"][];
         };
         /**
          * Table
@@ -3270,6 +3634,31 @@ export interface components {
              */
             type: "tank";
             params: components["schemas"]["TankParams"];
+        };
+        /** TaskResult */
+        TaskResult: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Level */
+            level: number;
+            /** Plant */
+            plant: string;
+            /**
+             * Results
+             * @description The scored repeats; dropped ones are not here.
+             */
+            results: components["schemas"]["RepeatResult"][];
+        };
+        /** TaskSetInfo */
+        TaskSetInfo: {
+            /** Version */
+            version: string;
+            /** Sha256 */
+            sha256: string;
+            /** Tasks */
+            tasks: number;
         };
         /** Timer */
         Timer: {
@@ -8067,6 +8456,111 @@ export interface operations {
             };
             /** @description Too many attempts; see Retry-After */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_benchmark_summaries_v1_benchmark_summaries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryList"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_benchmark_summary_v1_benchmark_summaries__summary_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                summary_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryDetail"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,74 @@
+{
+  "variables": [
+    {
+      "name": "FILLING",
+      "type": "BOOL",
+      "description": "Fill request"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "request",
+      "kind": "logic",
+      "comment": "START latches the fill request until the tank is full or the emergency stop.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_PB"
+              },
+              {
+                "type": "no",
+                "tag": "FILLING"
+              }
+            ]
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "FILLING"
+        }
+      ]
+    },
+    {
+      "id": "inlet",
+      "kind": "logic",
+      "comment": "The inlet is open while filling, but not while STOP is pressed.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "FILLING"
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "INLET"
+        }
+      ]
+    }
+  ]
+}

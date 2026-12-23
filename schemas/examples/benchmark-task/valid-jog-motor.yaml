@@ -1,0 +1,34 @@
+version: 1
+id: jog-motor
+title: Jog a motor
+level: 1
+plant: motor-start-stop
+description:
+  - The motor runs while START_PB is pressed and stops within 0.5 s of its release.
+checks:
+  - id: A1
+    text: The motor starts within 0.5 s of START.
+    expression: "eventually(MOTOR, within: 500ms) after START_PB"
+    from: { requirements: [1], io: [START_PB, MOTOR] }
+visible:
+  scenarios:
+    - id: one-press
+      description: One press of 2 s.
+      duration_s: 6
+      actions:
+        - { at_s: 2, press: START_PB, hold_s: 2 }
+held_out:
+  scenario:
+    id: two-presses
+    description: Two presses of different length.
+    duration_s: 10
+    actions:
+      - { at_s: 2, press: START_PB, hold_s: 3 }
+      - { at_s: 7, press: START_PB, hold_s: 1 }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: The motor never starts.
+    scenario: one-press
+    fails: A1

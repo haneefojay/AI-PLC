@@ -1,0 +1,111 @@
+version: 1
+id: motor-timed-run
+title: Run a motor for a fixed time
+level: 2
+plant: motor-start-stop
+description:
+  - Pressing START_PB while the motor is off starts the motor within 0.5 s. START_PB does nothing while STOP_PB or the emergency stop is pressed.
+  - The motor then runs for 5 s and stops by itself. A run of 4.8 s to 5.3 s is accepted.
+  - Pressing START_PB while the motor runs has no effect. It does not make the run longer.
+  - One press of START_PB gives one run, even when the button stays pressed past the end of the run. After a run the motor stays off until START_PB is released and pressed again. Every new run lasts the full 5 s.
+  - Pressing STOP_PB stops the motor within 0.3 s and ends the run. The motor stays off until START_PB is pressed again. If START_PB is still pressed when STOP_PB is released, it must be released and pressed again.
+  - The emergency stop also ends the run. After it is released, the motor stays off until START_PB is pressed again. If START_PB is still pressed at that moment, it must be released and pressed again.
+  - RUN_FB and the fault lamp are not used in this task. Keep FAULT off.
+checks:
+  - id: A1
+    text: The motor starts within 0.5 s of START, unless STOP or the emergency stop is pressed.
+    expression: "eventually(MOTOR or STOP_PB or ESTOP, within: 500ms) after START_PB"
+    from: { requirements: [1], io: [START_PB, MOTOR] }
+  - id: A2
+    text: A run lasts at least 4.8 s unless STOP or the emergency stop ends it.
+    expression: "holds(MOTOR, for: 4800ms) after MOTOR until STOP_PB or ESTOP"
+    from: { requirements: [2, 4, 5, 6], io: [MOTOR] }
+  - id: A3
+    text: A run ends by itself after 5.3 s at the latest, also when START is pressed again.
+    expression: "after(MOTOR, within: 5300ms) not MOTOR"
+    from: { requirements: [2, 3], io: [MOTOR] }
+  - id: A4
+    text: Once the motor is off, it stays off until START is pressed again.
+    expression: "once(not MOTOR, within: 100ms) not MOTOR until START_PB"
+    from: { requirements: [3, 4, 5, 6], io: [START_PB, MOTOR] }
+  - id: A5
+    text: STOP stops the motor within 0.3 s. The motor is off while STOP is pressed, also when START is pressed.
+    expression: "after(STOP_PB, within: 300ms) not MOTOR"
+    from: { requirements: [1, 5], io: [START_PB, STOP_PB, MOTOR] }
+  - id: A6
+    text: The fault lamp stays off.
+    expression: never(FAULT)
+    from: { requirements: [7], io: [FAULT] }
+  - id: A7
+    text: After STOP and the emergency stop are released, the motor stays off until a new press of START.
+    expression: "once(not STOP_PB and not ESTOP, within: 150ms) not MOTOR until START_PB"
+    from: { requirements: [1, 5, 6], io: [START_PB, STOP_PB, ESTOP, MOTOR] }
+visible:
+  faults:
+    - id: estop-in-second-run
+      type: estop
+      description: The operator presses the emergency stop for 2 s during the second run.
+      at_s: 9
+      duration_s: 2
+  scenarios:
+    - id: two-full-runs
+      description: Two short presses of START, the second one after the first run has ended.
+      duration_s: 15
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 8.5, press: START_PB }
+    - id: start-during-run
+      description: START is pressed again 3 s after the run began.
+      duration_s: 12
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5, press: START_PB }
+    - id: runs-cut-short
+      description: >-
+        STOP ends the first run and the emergency stop ends the second. START is pressed briefly
+        during the emergency stop. The third run is a full one.
+      duration_s: 18.5
+      faults: [estop-in-second-run]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5, press: STOP_PB }
+        - { at_s: 6.5, press: START_PB }
+        - { at_s: 9.8, press: START_PB }
+        - { at_s: 12, press: START_PB }
+held_out:
+  faults:
+    - id: estop-with-start-held
+      type: estop
+      description: The operator presses the emergency stop for 1 s while START is still held.
+      at_s: 19.7
+      duration_s: 1
+    - id: estop-while-stopped
+      type: estop
+      description: The operator presses the emergency stop for 1.5 s while the motor is off.
+      at_s: 29.5
+      duration_s: 1.5
+  scenario:
+    id: long-start-presses
+    description: >-
+      START is held for longer than a run, then pressed late in a run and held past its end, then
+      held through an emergency stop. STOP ends the last run while START is still held. At the end
+      START is pressed briefly during a STOP and during an emergency stop.
+    duration_s: 33
+    faults: [estop-with-start-held, estop-while-stopped]
+    actions:
+      - { at_s: 2.3, press: START_PB, hold_s: 7 }
+      - { at_s: 10.8, press: START_PB }
+      - { at_s: 14.6, press: START_PB, hold_s: 2.5 }
+      - { at_s: 18.5, press: START_PB, hold_s: 3 }
+      - { at_s: 22.6, press: START_PB, hold_s: 3 }
+      - { at_s: 24.2, press: STOP_PB, hold_s: 0.5 }
+      - { at_s: 26.6, press: STOP_PB, hold_s: 1.6 }
+      - { at_s: 27.2, press: START_PB, hold_s: 0.4 }
+      - { at_s: 30, press: START_PB, hold_s: 0.4 }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: Every press of START restarts the timer, so a press during the run makes the run longer.
+    scenario: start-during-run
+    fails: A3

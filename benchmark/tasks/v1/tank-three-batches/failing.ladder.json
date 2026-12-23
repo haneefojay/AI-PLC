@@ -1,0 +1,283 @@
+{
+  "variables": [
+    {
+      "name": "RUNNING",
+      "type": "BOOL",
+      "description": "A run of three batches is active"
+    },
+    {
+      "name": "FILLING",
+      "type": "BOOL",
+      "description": "Step: fill the tank"
+    },
+    {
+      "name": "EMPTYING",
+      "type": "BOOL",
+      "description": "Step: drain the tank"
+    },
+    {
+      "name": "START_EDGE",
+      "type": "BOOL",
+      "description": "START was just pressed"
+    },
+    {
+      "name": "START_OLD",
+      "type": "BOOL",
+      "description": "START in the last scan"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "start_edge",
+      "kind": "logic",
+      "comment": "START counts once per press.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "START_OLD"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_EDGE"
+        }
+      ]
+    },
+    {
+      "id": "start_old",
+      "kind": "logic",
+      "comment": "Remember START for the next scan.",
+      "logic": {
+        "type": "no",
+        "tag": "START_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_OLD"
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "kind": "logic",
+      "comment": "START begins a run with filling.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_EDGE"
+          },
+          {
+            "type": "nc",
+            "tag": "RUNNING"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "RUNNING"
+        },
+        {
+          "type": "set",
+          "tag": "FILLING"
+        }
+      ]
+    },
+    {
+      "id": "full",
+      "kind": "logic",
+      "comment": "The high switch ends the filling and starts the draining.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "FILLING"
+          },
+          {
+            "type": "no",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "FILLING"
+        },
+        {
+          "type": "set",
+          "tag": "EMPTYING"
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "kind": "logic",
+      "comment": "Count a batch when the draining reaches the low switch.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "EMPTYING"
+          },
+          {
+            "type": "no",
+            "tag": "LS_LOW"
+          }
+        ]
+      },
+      "block": {
+        "type": "ctu",
+        "name": "BATCHES",
+        "preset": 3,
+        "reset": {
+          "type": "parallel",
+          "items": [
+            {
+              "type": "no",
+              "tag": "STOP_PB"
+            },
+            {
+              "type": "nc",
+              "tag": "ESTOP"
+            }
+          ]
+        }
+      },
+      "outputs": []
+    },
+    {
+      "id": "next",
+      "kind": "logic",
+      "comment": "The next filling follows a complete batch.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "EMPTYING"
+          },
+          {
+            "type": "no",
+            "tag": "LS_LOW"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "EMPTYING"
+        },
+        {
+          "type": "set",
+          "tag": "FILLING"
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "kind": "logic",
+      "comment": "Three batches, STOP or the emergency stop end the run.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "BATCHES.Q"
+          },
+          {
+            "type": "no",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "RUNNING"
+        },
+        {
+          "type": "reset",
+          "tag": "FILLING"
+        },
+        {
+          "type": "reset",
+          "tag": "EMPTYING"
+        }
+      ]
+    },
+    {
+      "id": "inlet",
+      "kind": "logic",
+      "comment": "Open the inlet while filling.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "FILLING"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "INLET"
+        }
+      ]
+    },
+    {
+      "id": "drain",
+      "kind": "logic",
+      "comment": "Run the drain pump while draining.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "EMPTYING"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_LOW"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DRAIN"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "variables": [
+    {
+      "name": "RUN_REQUEST",
+      "type": "BOOL"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "request",
+      "kind": "logic",
+      "comment": "START latches the request until STOP.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_PB"
+              },
+              {
+                "type": "no",
+                "tag": "RUN_REQUEST"
+              }
+            ]
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "RUN_REQUEST"
+        }
+      ]
+    },
+    {
+      "id": "motor",
+      "kind": "logic",
+      "comment": "The request drives the motor.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUN_REQUEST"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MOTOR"
+        }
+      ]
+    }
+  ]
+}

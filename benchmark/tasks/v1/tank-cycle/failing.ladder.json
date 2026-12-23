@@ -1,0 +1,349 @@
+{
+  "variables": [
+    {
+      "name": "RUNNING",
+      "type": "BOOL",
+      "description": "The cycle runs"
+    },
+    {
+      "name": "FILLING",
+      "type": "BOOL",
+      "description": "Step: fill the tank"
+    },
+    {
+      "name": "WAITING",
+      "type": "BOOL",
+      "description": "Step: the full tank waits"
+    },
+    {
+      "name": "EMPTYING",
+      "type": "BOOL",
+      "description": "Step: drain the tank"
+    },
+    {
+      "name": "START_EDGE",
+      "type": "BOOL",
+      "description": "START was just pressed"
+    },
+    {
+      "name": "START_OLD",
+      "type": "BOOL",
+      "description": "START in the last scan"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "start_edge",
+      "kind": "logic",
+      "comment": "START counts once per press.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "START_OLD"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_EDGE"
+        }
+      ]
+    },
+    {
+      "id": "start_old",
+      "kind": "logic",
+      "comment": "Remember START for the next scan.",
+      "logic": {
+        "type": "no",
+        "tag": "START_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_OLD"
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "kind": "logic",
+      "comment": "START runs the cycle.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_EDGE"
+          },
+          {
+            "type": "nc",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "RUNNING"
+        }
+      ]
+    },
+    {
+      "id": "first_step",
+      "kind": "logic",
+      "comment": "With no step active, the cycle begins with filling.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "nc",
+            "tag": "FILLING"
+          },
+          {
+            "type": "nc",
+            "tag": "WAITING"
+          },
+          {
+            "type": "nc",
+            "tag": "EMPTYING"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "FILLING"
+        }
+      ]
+    },
+    {
+      "id": "full",
+      "kind": "logic",
+      "comment": "The high switch ends the filling.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "no",
+            "tag": "FILLING"
+          },
+          {
+            "type": "no",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "FILLING"
+        },
+        {
+          "type": "set",
+          "tag": "WAITING"
+        }
+      ]
+    },
+    {
+      "id": "wait",
+      "kind": "logic",
+      "comment": "Drain after the full tank has waited for 2 s.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "no",
+            "tag": "WAITING"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "WAIT_TIMER",
+        "preset_ms": 2000
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "WAITING"
+        },
+        {
+          "type": "set",
+          "tag": "EMPTYING"
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "kind": "logic",
+      "comment": "The low switch ends the draining and the next filling starts.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "no",
+            "tag": "EMPTYING"
+          },
+          {
+            "type": "no",
+            "tag": "LS_LOW"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "EMPTYING"
+        },
+        {
+          "type": "set",
+          "tag": "FILLING"
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "kind": "logic",
+      "comment": "STOP or the emergency stop ends the cycle.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "RUNNING"
+        }
+      ]
+    },
+    {
+      "id": "stop_step",
+      "kind": "logic",
+      "comment": "STOP also clears the step.",
+      "logic": {
+        "type": "no",
+        "tag": "STOP_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "FILLING"
+        },
+        {
+          "type": "reset",
+          "tag": "WAITING"
+        },
+        {
+          "type": "reset",
+          "tag": "EMPTYING"
+        }
+      ]
+    },
+    {
+      "id": "inlet",
+      "kind": "logic",
+      "comment": "Open the inlet while filling.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "no",
+            "tag": "FILLING"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "INLET"
+        }
+      ]
+    },
+    {
+      "id": "drain",
+      "kind": "logic",
+      "comment": "Run the drain pump while draining.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "RUNNING"
+          },
+          {
+            "type": "no",
+            "tag": "EMPTYING"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_LOW"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DRAIN"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "motor",
+      "kind": "logic",
+      "comment": "START latches the motor until STOP or the emergency stop.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_PB"
+              },
+              {
+                "type": "no",
+                "tag": "MOTOR"
+              }
+            ]
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MOTOR"
+        }
+      ]
+    }
+  ]
+}

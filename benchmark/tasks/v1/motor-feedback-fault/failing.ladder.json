@@ -1,0 +1,183 @@
+{
+  "variables": [
+    {
+      "name": "START_NEW",
+      "type": "BOOL",
+      "description": "START was pressed in this scan"
+    },
+    {
+      "name": "START_HELD",
+      "type": "BOOL",
+      "description": "START in the previous scan"
+    },
+    {
+      "name": "CONFIRMED",
+      "type": "BOOL",
+      "description": "RUN_FB came on after this start"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "new_press",
+      "kind": "logic",
+      "comment": "True for one scan when START is pressed, so a held button counts once.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "START_HELD"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_NEW"
+        }
+      ]
+    },
+    {
+      "id": "button_held",
+      "kind": "logic",
+      "comment": "Remember START for the next scan.",
+      "logic": {
+        "type": "no",
+        "tag": "START_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_HELD"
+        }
+      ]
+    },
+    {
+      "id": "confirmed",
+      "kind": "logic",
+      "comment": "Remember that the motor has confirmed this start.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "MOTOR"
+          },
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "RUN_FB"
+              },
+              {
+                "type": "no",
+                "tag": "CONFIRMED"
+              }
+            ]
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "CONFIRMED"
+        }
+      ]
+    },
+    {
+      "id": "fault",
+      "kind": "logic",
+      "comment": "The motor did not confirm its start within 1.5 s: store the fault.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "MOTOR"
+          },
+          {
+            "type": "nc",
+            "tag": "CONFIRMED"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "NO_CONFIRM",
+        "preset_ms": 1500
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "FAULT"
+        }
+      ]
+    },
+    {
+      "id": "clear_fault",
+      "kind": "logic",
+      "comment": "Only STOP clears the fault.",
+      "logic": {
+        "type": "no",
+        "tag": "STOP_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "FAULT"
+        }
+      ]
+    },
+    {
+      "id": "motor",
+      "kind": "logic",
+      "comment": "A new press of START latches the motor. STOP, the emergency stop or a fault drops it.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_NEW"
+              },
+              {
+                "type": "no",
+                "tag": "MOTOR"
+              }
+            ]
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "FAULT"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MOTOR"
+        }
+      ]
+    }
+  ]
+}

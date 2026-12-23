@@ -1,0 +1,47 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "inlet",
+      "kind": "logic",
+      "comment": "START latches the inlet until the tank is full, STOP or the emergency stop.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_PB"
+              },
+              {
+                "type": "no",
+                "tag": "INLET"
+              }
+            ]
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_HIGH"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "INLET"
+        }
+      ]
+    }
+  ]
+}

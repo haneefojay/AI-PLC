@@ -1,0 +1,136 @@
+{
+  "variables": [
+    {
+      "name": "START_EDGE",
+      "type": "BOOL",
+      "description": "START was just pressed"
+    },
+    {
+      "name": "START_OLD",
+      "type": "BOOL",
+      "description": "START in the last scan"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "start_edge",
+      "kind": "logic",
+      "comment": "START counts once per press.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "START_OLD"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_EDGE"
+        }
+      ]
+    },
+    {
+      "id": "start_old",
+      "kind": "logic",
+      "comment": "Remember START for the next scan.",
+      "logic": {
+        "type": "no",
+        "tag": "START_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "START_OLD"
+        }
+      ]
+    },
+    {
+      "id": "alarm",
+      "kind": "logic",
+      "comment": "The level reached 90 % during filling, so the high switch has failed.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "INLET"
+          },
+          {
+            "type": "compare",
+            "op": ">=",
+            "left": "LEVEL",
+            "right": 9000
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "inlet",
+      "kind": "logic",
+      "comment": "START latches the inlet until the tank is full, STOP, the emergency stop or a level of 90 %.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_EDGE"
+              },
+              {
+                "type": "no",
+                "tag": "INLET"
+              }
+            ]
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "LS_HIGH"
+          },
+          {
+            "type": "compare",
+            "op": "<",
+            "left": "LEVEL",
+            "right": 9000
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "INLET"
+        }
+      ]
+    }
+  ]
+}

@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).parents[3]
 SCHEMAS = ROOT / "schemas"
 EXAMPLES = SCHEMAS / "examples"
-KINDS = ["io-spec", "ladder", "plant", "trace", "run-event", "sandbox-message"]
+KINDS = ["io-spec", "ladder", "plant", "trace", "run-event", "sandbox-message", "benchmark-task"]
 
 
 def _load(path: Path) -> Any:
