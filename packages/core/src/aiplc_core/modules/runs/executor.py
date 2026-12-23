@@ -47,12 +47,14 @@ from aiplc_core.modules.runs.limits import (
     sample_every_steps,
 )
 from aiplc_core.modules.runs.models import (
+    OWN_PLANT,
     AssertionResultRow,
     FailureCategory,
     ProgramOrigin,
     Run,
     RunScenario,
     RunStatus,
+    VerificationLevel,
 )
 from aiplc_core.modules.runs.programs import ProgramService
 from aiplc_core.modules.runs.sandbox import RunTls, SandboxError
@@ -108,11 +110,23 @@ MESSAGES: dict[FailureCategory, str] = {
     FailureCategory.TRACE_INVALID: "A recorded trace failed its integrity checks.",
     FailureCategory.WORKER_LOST: "The run worker stopped responding during the run.",
     FailureCategory.WORKER_SHUTDOWN: "The run worker shut down during the run.",
-    FailureCategory.PROVIDER_ERROR: "The model could not return a valid response.",
+    FailureCategory.PROVIDER_ERROR: "The model provider could not be reached.",
     FailureCategory.BUDGET_EXHAUSTED: "AI budget exhausted.",
     FailureCategory.AI_PAUSED: "AI calls are paused.",
+    FailureCategory.NO_USABLE_PROGRAM: "The model gave no program that could be used.",
     FailureCategory.INTERNAL: "Something went wrong on our side.",
 }
+
+#: Faults of the sandbox, not of the program: a benchmark round may simulate again (section 11).
+SANDBOX_FAULTS = frozenset(
+    {
+        FailureCategory.SANDBOX_ERROR,
+        FailureCategory.RUNTIME_ERROR,
+        FailureCategory.PLANT_NOT_POLLED,
+        FailureCategory.TRACE_INVALID,
+    }
+)
+MAX_SIMULATION_RETRIES = 2
 
 DRIVER_ERRORS: dict[str, FailureCategory] = {
     "plant_mismatch": FailureCategory.INTERNAL,
@@ -190,6 +204,22 @@ class _Progress:
     judged: list[_Judged] = field(default_factory=list[_Judged])
     runtime_version: str | None = None
     round_number: int = 0
+
+
+@dataclass(frozen=True)
+class _Attempt:
+    """A round of an agent run whose program was compiled and, if it compiles, simulated."""
+
+    number: int
+    program_id: uuid.UUID
+    sha256: str
+    compile: dict[str, Any]
+    failures: int
+    progress: _Progress
+
+    @property
+    def score(self) -> int:
+        return self.failures if self.compile["ok"] else 10**9
 
 
 @dataclass(frozen=True)
@@ -346,7 +376,7 @@ class RunExecutor:
     # --- the run ------------------------------------------------------------------------------
 
     def _plant(self, run: Run) -> Plant:
-        if run.verification_level == "specification":
+        if run.verification_level in OWN_PLANT:
             return load_plant_document(run.plan["bench"])
         return self._plants.get(run.plant_id)
 
@@ -360,7 +390,7 @@ class RunExecutor:
             raise _error(FailureCategory.INTERNAL)
         worker = self._config.worker_id
         feedback: dict[str, Any] = {}
-        best: tuple[int, uuid.UUID, str, dict[str, Any], _Progress] | None = None
+        best: _Attempt | None = None
         for number in range(1, 6):
             await self._raise_if_cancelled(run.id)
             await self._emit(run.id, (EventType.ROUND_STARTED, {"round": number}))
@@ -375,7 +405,12 @@ class RunExecutor:
                 written = await agent.generate(run, number, feedback)
             except AgentStopError as exc:
                 await self._raise_if_cancelled(run.id)
-                raise _error(FailureCategory(str(exc))) from None
+                category = FailureCategory(str(exc))
+                if category is FailureCategory.NO_USABLE_PROGRAM and best is not None:
+                    # The verified attempts still count: the run ends with the best of them.
+                    await self._conclude(run, plant, best, best.number, "no_usable_answer")
+                    return
+                raise _error(category) from None
             await activity(EventType.TOOL_RESULT, "render_ladder")
             await self._raise_if_cancelled(run.id)
             progress = _Progress(round_number=number)
@@ -409,7 +444,7 @@ class RunExecutor:
 
             await activity(EventType.TOOL_CALL, "compile_program")
             try:
-                pair = await self._execute(run, progress)
+                pair, progress = await self._round(run, progress)
             except RunEnded as exc:
                 if exc.category != FailureCategory.COMPILE_ERROR:
                     raise
@@ -439,9 +474,9 @@ class RunExecutor:
                 record = current.compile_result
                 result = {"compile": record, "failures": failures}
                 selected = await agent.evaluate(db, run, number, result)
-            score = len(failures) if record["ok"] else 10**9
-            if best is None or score < best[0]:
-                best = (score, version.id, version.sha256, record, progress)
+            attempt = _Attempt(number, version.id, version.sha256, record, len(failures), progress)
+            if best is None or attempt.score < best.score:
+                best = attempt
             if selected is None:
                 feedback = {
                     "ladder": {
@@ -455,31 +490,97 @@ class RunExecutor:
                 if record["ok"]:
                     await self._move(run.id, RunStatus.COMPILING)
                 continue
-            _, program_id, digest, chosen, evidence = best
-            if chosen["ok"] and not record["ok"]:
-                await self._move(run.id, RunStatus.SIMULATING)
-            provenance = {
-                **current.provenance,
-                "program_sha256": digest,
-                "selected_round": selected,
-                "stop_reason": "round_cap" if best[0] else "passed",
-            }
-            async with self._sessions.begin() as db:
-                await self._runs.update_progress(
-                    db,
-                    run.id,
-                    worker_id=worker,
-                    program_id=program_id,
-                    program_sha256=digest,
-                    compile_result=chosen,
-                    provenance=provenance,
-                    scenarios_done=len(evidence.judged),
-                )
-            if not chosen["ok"]:
-                raise RunEnded(RunStatus.FAILED, FailureCategory.COMPILE_ERROR)
-            await self._store(run, plant, evidence)
+            await self._conclude(
+                run,
+                plant,
+                best,
+                selected,
+                "round_cap" if best.score else "passed",
+                simulating=bool(record["ok"]),
+            )
             return
         raise _error(FailureCategory.INTERNAL)
+
+    async def _round(self, run: Run, progress: _Progress) -> tuple[Any, _Progress]:
+        """Compile and simulate this round's program. In a benchmark a sandbox fault, which says
+        nothing about the program, may be tried again (docs/specs/runs.md section 11)."""
+        retries = 0
+        while True:
+            try:
+                return await self._execute(run, progress), progress
+            except RunEnded as ended:
+                benchmark = run.verification_level == VerificationLevel.BENCHMARK_TASK
+                if (
+                    not benchmark
+                    or ended.category not in SANDBOX_FAULTS
+                    or retries == MAX_SIMULATION_RETRIES
+                ):
+                    raise
+                retries += 1
+                log.warning(
+                    "run.simulation_retried",
+                    run_id=str(run.id),
+                    category=ended.category.value,
+                    detail=ended.detail[:300],
+                )
+                self._pair = None
+                progress = _Progress(round_number=progress.round_number)
+                await self._count_retry(run)
+                await self._move(run.id, RunStatus.COMPILING)
+
+    async def _count_retry(self, run: Run) -> None:
+        async with self._sessions.begin() as db:
+            current = await self._runs.get_any(db, run.id)
+            provenance = dict(current.provenance) if current else {}
+            provenance["simulation_retries"] = provenance.get("simulation_retries", 0) + 1
+            run.provenance = provenance  # the next round starts from it
+            await self._runs.update_progress(
+                db,
+                run.id,
+                worker_id=self._config.worker_id,
+                provenance=provenance,
+                scenarios_done=0,
+                current_scenario=None,
+            )
+
+    async def _conclude(
+        self,
+        run: Run,
+        plant: Plant,
+        best: _Attempt,
+        selected: int,
+        reason: str,
+        *,
+        simulating: bool = False,
+    ) -> None:
+        """End an agent run with one of its verified attempts.
+
+        ``simulating`` is whether the run is in that status now; otherwise it is ``compiling``.
+        """
+        if best.compile["ok"] and not simulating:
+            await self._move(run.id, RunStatus.SIMULATING)
+        async with self._sessions.begin() as db:
+            current = await self._runs.get_any(db, run.id)
+            if current is None:
+                raise _error(FailureCategory.INTERNAL)
+            await self._runs.update_progress(
+                db,
+                run.id,
+                worker_id=self._config.worker_id,
+                program_id=best.program_id,
+                program_sha256=best.sha256,
+                compile_result=best.compile,
+                provenance={
+                    **current.provenance,
+                    "program_sha256": best.sha256,
+                    "selected_round": selected,
+                    "stop_reason": reason,
+                },
+                scenarios_done=len(best.progress.judged),
+            )
+        if not best.compile["ok"]:
+            raise RunEnded(RunStatus.FAILED, FailureCategory.COMPILE_ERROR)
+        await self._store(run, plant, best.progress)
 
     @staticmethod
     def _by_rung(record: dict[str, Any], source_map: list[dict[str, Any]]) -> dict[str, Any]:

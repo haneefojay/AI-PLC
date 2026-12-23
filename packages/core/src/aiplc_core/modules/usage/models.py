@@ -56,12 +56,17 @@ class Charge(IdMixin, Base):
     """Usage keeps subject identifiers without cascading deletes, like usage_limits."""
 
     __tablename__ = "usage_ledger"
-    __table_args__ = (Index("ix_usage_month_user", "month", "user_id"),)
+    __table_args__ = (
+        Index("ix_usage_month_user", "month", "user_id"),
+        Index("ix_usage_benchmark", "benchmark_id", postgresql_where="benchmark_id IS NOT NULL"),
+    )
     month: Mapped[date]
     organization_id: Mapped[uuid.UUID]
     user_id: Mapped[uuid.UUID]
     run_id: Mapped[uuid.UUID | None]
     conversation_id: Mapped[uuid.UUID | None]
+    # The benchmark run it was spent on, which has its own ceiling (benchmark.md section 6).
+    benchmark_id: Mapped[uuid.UUID | None]
     provider: Mapped[str]
     model: Mapped[str]
     reserved: Mapped[int] = mapped_column(BigInteger)

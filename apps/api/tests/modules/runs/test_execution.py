@@ -58,6 +58,7 @@ def test_a_correct_program_passes_with_a_full_report(runs_harness: Runs) -> None
 
     # The stored trace matches the report's hash, plain and gzip.
     scenario = report["scenarios"][0]
+    assert scenario["initial"] == {"inputs": {}, "levels_l": {}}
     plain = ada.get(
         f"/v1/runs/{run['id']}/trace",
         params={"scenario": "short"},

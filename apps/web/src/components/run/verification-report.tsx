@@ -13,6 +13,7 @@ import {
 import { useState, type ReactNode } from "react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
+import { startText } from "@/components/plant/plant-model";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ export interface VerificationReportProps {
 const LEVEL_WORDS: Record<string, string> = {
   reference_plant: "reference plant, level 3",
   specification: "scripted inputs, level 1",
+  benchmark_task: "benchmark task, simulated plant",
 };
 
 export function levelWords(level: string): string {
@@ -224,6 +226,7 @@ function ScenarioSection({
   // Plant assertions first, the fixed safety rules last (runs.md §6 keeps this order).
   const plantRules = scenario.assertions.filter((a) => !a.fixed);
   const safetyRules = scenario.assertions.filter((a) => a.fixed);
+  const start = startText(scenario);
   return (
     <li className="rounded-sm border border-border bg-panel" data-outcome={scenario.outcome}>
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
@@ -234,7 +237,14 @@ function ScenarioSection({
         </span>
       </div>
       <div className="flex flex-col gap-2 px-3 py-2">
-        <p className="text-body-sm text-fg-muted">{scenario.description}</p>
+        <p className="text-body-sm text-fg-muted">
+          {scenario.description}
+          {start ? (
+            <span className="block">
+              Starts with <span className="font-mono">{start}</span>
+            </span>
+          ) : null}
+        </p>
         {scenario.faults.length ? (
           <p className="flex flex-wrap items-center gap-1.5 text-body-sm">
             <span className="text-fg-muted">

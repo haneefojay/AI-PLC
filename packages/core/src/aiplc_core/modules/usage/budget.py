@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -20,6 +21,14 @@ class BudgetError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class Ceiling:
+    """The most one benchmark run may spend in all, on top of the monthly ceilings."""
+
+    benchmark: uuid.UUID
+    limit_usd_micros: int
+
+
 def micros(amount: float) -> int:
     return int(Decimal(str(amount)) * 1_000_000)
 
@@ -30,6 +39,14 @@ async def spent(db: AsyncSession, user: uuid.UUID | None) -> int:
     )
     if user is not None:
         stmt = stmt.where(Charge.user_id == user)
+    return int(await db.scalar(stmt) or 0)
+
+
+async def spent_on_benchmark(db: AsyncSession, benchmark: uuid.UUID) -> int:
+    """All its charges, whatever the month; a charge that was never settled counts in full."""
+    stmt = select(func.sum(func.coalesce(Charge.cost, Charge.reserved))).where(
+        Charge.benchmark_id == benchmark
+    )
     return int(await db.scalar(stmt) or 0)
 
 
@@ -52,6 +69,7 @@ class BudgetGuard:
         provider: str,
         model: str,
         maximum: int,
+        ceiling: Ceiling | None = None,
     ) -> uuid.UUID:
         settings = self.kernel.settings
         async with self.kernel.session_factory.begin() as db:
@@ -73,12 +91,17 @@ class BudgetGuard:
                 db, user
             ) > micros(settings.ai_monthly_budget_usd):
                 raise BudgetError("budget_exhausted")
+            if ceiling is not None:
+                already = await spent_on_benchmark(db, ceiling.benchmark)
+                if maximum + already > ceiling.limit_usd_micros:
+                    raise BudgetError("budget_exhausted")
             entry = Charge(
                 month=utcnow().date().replace(day=1),
                 organization_id=org,
                 user_id=user,
                 run_id=run,
                 conversation_id=conversation,
+                benchmark_id=ceiling.benchmark if ceiling else None,
                 provider=provider,
                 model=model,
                 reserved=maximum,
@@ -86,6 +109,22 @@ class BudgetGuard:
             db.add(entry)
             await db.flush()
             return entry.id
+
+    async def headroom(self, db: AsyncSession, user: uuid.UUID) -> int:
+        """What the monthly ceilings still allow this user, in millionths of USD."""
+        settings = self.kernel.settings
+        budget = await db.get(Budget, 1)
+        if budget is not None and budget.paused:
+            return 0
+        overall = (
+            budget.limit_usd_micros
+            if budget is not None
+            else micros(settings.ai_global_monthly_budget_usd)
+        )
+        return min(
+            overall - await spent(db, None),
+            micros(settings.ai_monthly_budget_usd) - await spent(db, user),
+        )
 
     async def settle(self, key: uuid.UUID, inputs: int, outputs: int, cost: int) -> None:
         async with self.kernel.session_factory.begin() as db:

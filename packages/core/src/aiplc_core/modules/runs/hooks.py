@@ -27,6 +27,7 @@ class AgentProgram:
 
 
 class AgentHooks(Protocol):
+    def pins(self) -> dict[str, Any]: ...
     async def prepare(
         self, db: AsyncSession, org: uuid.UUID, spec_id: uuid.UUID, plant_id: str | None
     ) -> tuple[uuid.UUID, Plant]: ...

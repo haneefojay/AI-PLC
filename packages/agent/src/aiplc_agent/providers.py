@@ -6,13 +6,26 @@ import json
 from dataclasses import dataclass
 from typing import Any, cast
 
-from .engine import PROMPT, TOOLS
+from .engine import TOOLS, Inputs, SubmitInput
 
 LADDER_TOOL = "render_ladder"
+ST_TOOL = "submit_program"
 DESCRIPTIONS = {
     LADDER_TOOL: "Submit the complete ladder program. It is validated, compiled to Structured"
-    " Text and tested on the bench. Call it once, with every variable and rung of the program."
+    " Text and tested on the bench. Call it once, with every variable and rung of the program.",
+    ST_TOOL: "Submit the complete Structured Text program. It is compiled and tested on the bench."
+    " Call it once, with the whole program.",
 }
+SCHEMAS: dict[str, type[Inputs]] = {**TOOLS, ST_TOOL: SubmitInput}
+
+
+@dataclass(frozen=True)
+class Request:
+    """One question to a model. ``tool`` is the one tool the answer must call, if any."""
+
+    system: str
+    content: str
+    tool: str | None = None
 
 
 @dataclass(frozen=True)
@@ -38,7 +51,7 @@ def definitions(provider: str, names: tuple[str, ...] = tuple(TOOLS)) -> list[di
     found: list[dict[str, Any]] = []
     for name in names:
         about = {"name": name, "description": DESCRIPTIONS.get(name, name)}
-        schema = TOOLS[name].model_json_schema()
+        schema = SCHEMAS[name].model_json_schema()
         if provider == "anthropic":
             found.append({**about, "input_schema": schema})
         else:
@@ -46,47 +59,43 @@ def definitions(provider: str, names: tuple[str, ...] = tuple(TOOLS)) -> list[di
     return found
 
 
-def writes_program(content: str) -> bool:
-    return content.startswith("{") and json.loads(content)["stage"] in ("generate", "repair")
-
-
-def request_bytes(content: str) -> int:
+def request_bytes(request: Request) -> int:
     """An upper bound of the input tokens: no token is shorter than a byte."""
-    tools = json.dumps(definitions("openai", (LADDER_TOOL,))) if writes_program(content) else ""
-    return len((PROMPT + content + tools).encode())
+    tools = json.dumps(definitions("openai", (request.tool,))) if request.tool else ""
+    return len((request.system + request.content + tools).encode())
 
 
 async def complete(
-    provider: str, key: str, model: str, content: str, limit: int, timeout_seconds: float = 300
+    provider: str, key: str, model: str, request: Request, limit: int, timeout_seconds: float = 300
 ) -> Completion:
     """Stream into a bounded buffer. Only complete answers leave the adapter."""
     if provider == "anthropic":
-        return await _anthropic(key, model, content, limit, timeout_seconds)
+        return await _anthropic(key, model, request, limit, timeout_seconds)
     if provider == "openai":
-        return await _openai(key, model, content, limit, timeout_seconds)
+        return await _openai(key, model, request, limit, timeout_seconds)
     raise ValueError("Unknown provider")
 
 
 async def _anthropic(
-    key: str, model: str, content: str, limit: int, timeout_seconds: float
+    key: str, model: str, request: Request, limit: int, timeout_seconds: float
 ) -> Completion:
     from anthropic import AsyncAnthropic
 
-    writing = writes_program(content)
+    writing = request.tool
     # Current models refuse a forced tool call, so the prompt asks for it and the answer is
     # checked. Their thinking counts as output: `limit` must leave room for it.
     tools = {
-        "tools": definitions("anthropic", (LADDER_TOOL,)),
+        "tools": definitions("anthropic", (writing,) if writing else ()),
         "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
     }
     async with (
         AsyncAnthropic(api_key=key, max_retries=0, timeout=timeout_seconds) as client,
         client.messages.stream(
             model=model,
-            system=PROMPT,
+            system=request.system,
             **cast(Any, tools if writing else {}),
             max_tokens=limit,
-            messages=[{"role": "user", "content": content}],
+            messages=[{"role": "user", "content": request.content}],
         ) as stream,
     ):
         message = await stream.get_final_message()
@@ -95,7 +104,7 @@ async def _anthropic(
         unusable = str(message.stop_reason)
     elif writing:
         calls = [b for b in message.content if b.type == "tool_use"]
-        if len(calls) == 1 and calls[0].name == LADDER_TOOL:
+        if len(calls) == 1 and calls[0].name == writing:
             text = json.dumps(calls[0].input)
         else:
             unusable = "tool_calls"
@@ -105,14 +114,14 @@ async def _anthropic(
 
 
 async def _openai(
-    key: str, model: str, content: str, limit: int, timeout_seconds: float
+    key: str, model: str, request: Request, limit: int, timeout_seconds: float
 ) -> Completion:
     from openai import AsyncOpenAI
 
-    writing = writes_program(content)
+    writing = request.tool
     tools = {
-        "tools": definitions("openai", (LADDER_TOOL,)),
-        "tool_choice": {"type": "function", "function": {"name": LADDER_TOOL}},
+        "tools": definitions("openai", (writing,) if writing else ()),
+        "tool_choice": {"type": "function", "function": {"name": writing}},
         "parallel_tool_calls": False,
     }
     parts: list[str] = []
@@ -124,7 +133,10 @@ async def _openai(
         chunks = await sdk.chat.completions.create(
             model=model,
             max_completion_tokens=limit,
-            messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": content}],
+            messages=[
+                {"role": "system", "content": request.system},
+                {"role": "user", "content": request.content},
+            ],
             stream=True,
             stream_options={"include_usage": True},
             **cast(Any, tools if writing else {"response_format": {"type": "json_object"}}),
@@ -149,7 +161,7 @@ async def _openai(
     # A forced call ends with "stop", a free one with "tool_calls".
     if finish not in ("stop", "tool_calls"):
         unusable = str(finish)
-    elif writing and (several or "".join(names) != LADDER_TOOL):
+    elif writing and (several or "".join(names) != writing):
         unusable = "tool_calls"
     text = "" if unusable else "".join(parts)
     return Completion(text, usage.prompt_tokens, usage.completion_tokens, unusable)

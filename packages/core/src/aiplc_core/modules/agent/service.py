@@ -7,39 +7,41 @@ import hashlib
 import json
 import math
 import uuid
-from dataclasses import asdict
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_agent import engine, providers
 from aiplc_core.kernel.app import Kernel
-from aiplc_core.kernel.config import Environment
 from aiplc_core.kernel.errors import NotFoundError, ValidationFailedError
 from aiplc_core.kernel.logging import get_logger
 from aiplc_core.modules.plants import simulator_errors
 from aiplc_core.modules.projects import ProjectService
-from aiplc_core.modules.runs import AgentProgram, AgentStopError, Run, RunsModule
-from aiplc_core.modules.usage import BudgetError, BudgetGuard
+from aiplc_core.modules.runs import AgentProgram, AgentStopError, Run, RunsModule, plan_for
+from aiplc_core.modules.usage import BudgetError, BudgetGuard, Ceiling
 from aiplc_ladder import LadderInvalidError, LadderTooLargeError
 from aiplc_ladder.building import coil, nc, no, parallel, rung, series
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.registry import PlantRegistry
 
-from .bench import bench
+from .bench import bench, validate
+from .config import AgentConfig, conversation, generation, provider_key, scripted_allowed
 from .models import LogEntry, Round, Snapshot
 
 log = get_logger("aiplc.agent")
 
-# Extra calls a run may spend on ladders that the validator refused (agent.v1).
-MAX_LADDER_RETRIES = 3
+# The most text kept of a first answer that no program version could hold.
+MAX_KEPT_ANSWER = 256 * 1024
 
 # The scripted model (AIPLC_AI_FAKE, agent.v1): development and CI only.
 FAIL_FIRST = "first attempt fails"
 FIXTURE_BAD = {
     "tank-fill-drain": "known-bad/stuck-switch-ignored.ladder.json",
     "motor-start-stop": "known-bad/no-latch.ladder.json",
+    "wastewater-sbr": "known-bad/sensor-always-trusted.ladder.json",
 }
 # A sequence without a plant: its specification and the ladder that passes its bench.
 MIXER_SPEC = json.loads(
@@ -76,6 +78,9 @@ FIXTURE_CHECKS = {
     "motor-start-stop": _start_check(
         "Run the motor from START until STOP.", "The motor starts promptly", "MOTOR"
     ),
+    "wastewater-sbr": _start_check(
+        "Feed, aerate, settle, decant and desludge.", "START begins the feed", "P1_FEED"
+    ),
 }
 
 
@@ -96,6 +101,59 @@ def _reference(path: str, about: str) -> dict[str, Any]:
     return {"variables": ladder["variables"], "rungs": ladder["rungs"], "explanation": about}
 
 
+@dataclass(frozen=True)
+class Answer:
+    """What a model said, how often it was asked and what the last call cost."""
+
+    text: str
+    unusable: str | None
+    attempts: int
+    inputs: int
+    outputs: int
+    cost_usd_micros: int
+
+
+@dataclass(frozen=True)
+class StAnswer:
+    """The plain ST baseline's one answer: a program, or why there is none."""
+
+    program: engine.StCandidate | None
+    reason: str | None
+    answer: Answer
+
+
+@dataclass(frozen=True)
+class RoundRecord:
+    number: int
+    program_id: uuid.UUID
+    result: dict[str, Any] | None
+
+
+@dataclass(frozen=True)
+class CallRecord:
+    round: int
+    #: ``accepted``, ``refused``, ``unusable`` or the category that stopped the run.
+    result: str | None
+    attempts: int
+
+
+@dataclass(frozen=True)
+class AgentHistory:
+    """What an agent run did, for the evaluation module."""
+
+    calls: tuple[CallRecord, ...]
+    rounds: tuple[RoundRecord, ...]
+
+
+@dataclass(frozen=True)
+class TaskScript:
+    """What the scripted model answers for a benchmark task (development and CI only)."""
+
+    first: dict[str, Any]
+    repaired: dict[str, Any]
+    source: str
+
+
 class AgentService:
     def __init__(
         self, kernel: Kernel, projects: ProjectService, plants: PlantRegistry, runs: RunsModule
@@ -105,7 +163,29 @@ class AgentService:
         self.plants = plants
         self.runs = runs
         self.budget = BudgetGuard(kernel)
-        self.baseline = kernel.settings.ai_baseline
+        #: Set by the evaluation module, which owns the benchmark tasks.
+        self.task_script: Callable[[str], TaskScript | None] = lambda plant_id: None
+
+    def pins(self) -> dict[str, Any]:
+        """The settings a new run keeps to its end."""
+        return self.config().model_dump(mode="json")
+
+    def config(self) -> AgentConfig:
+        return generation(self.kernel.settings)
+
+    def _config_of(self, run: Run) -> AgentConfig:
+        # Runs created before the pins existed follow the server's settings.
+        return AgentConfig.model_validate(run.agent_config) if run.agent_config else self.config()
+
+    async def store_task(
+        self, db: AsyncSession, org: uuid.UUID, project: uuid.UUID, spec: dict[str, Any]
+    ) -> uuid.UUID:
+        """A benchmark task's specification as a confirmed version."""
+        validate(spec)
+        snap = Snapshot(project_id=project, organization_id=org, spec=spec, suspicious=False)
+        db.add(snap)
+        await db.flush()
+        return snap.id
 
     async def prepare(
         self, db: AsyncSession, org: uuid.UUID, spec_id: uuid.UUID, plant_id: str | None
@@ -160,7 +240,9 @@ class AgentService:
             said = str([*data["messages"], data["message"]]).lower()
             chosen: dict[str, Any] = data.get("plant") or {}
             plant_id: str | None = chosen.get("id")
-            if plant_id is None and "tank" in said:
+            if plant_id is None and "wastewater" in said:
+                plant_id = "wastewater-sbr"
+            elif plant_id is None and "tank" in said:
                 plant_id = "tank-fill-drain"
             spec = engine.EXAMPLE
             if plant_id in FIXTURE_CHECKS:
@@ -172,9 +254,11 @@ class AgentService:
             return engine.Reply(text="Review the I/O and sequence.", draft=spec).model_dump_json()
         return json.dumps(self._fixture_ladder(request["stage"], data))
 
-    @staticmethod
-    def _fixture_ladder(stage: str, data: dict[str, Any]) -> dict[str, Any]:
+    def _fixture_ladder(self, stage: str, data: dict[str, Any]) -> dict[str, Any]:
         plant = data["plant"]
+        script = self.task_script(plant) if plant else None
+        if script is not None:
+            return script.first if stage == "generate" else script.repaired
         fail = stage == "generate" and FAIL_FIRST in str(data["spec"]["assumptions"])
         if plant in FIXTURE_BAD:
             file = FIXTURE_BAD[plant] if fail else "golden.ladder.json"
@@ -183,28 +267,45 @@ class AgentService:
             return _reference(MIXER_LADDER, "Fill, heat, mix and drain, one step at a time.")
         return _conveyor(stops=not fail)
 
+    def _fixture_source(self, payload: str) -> str:
+        script = self.task_script(json.loads(payload)["data"]["plant"])
+        if script is None:
+            raise AgentStopError("provider_error")
+        return json.dumps({"source": script.source, "explanation": "Scripted baseline."})
+
+    async def converse(
+        self, org: uuid.UUID, user: uuid.UUID, payload: str, conversation_id: uuid.UUID
+    ) -> str:
+        """One answer of the specification conversation; empty when it cannot be used."""
+        config = conversation(self.kernel.settings)
+        request = providers.Request(engine.system_prompt(config.prompt_version), payload)
+        answer = await self.call(org, user, request, config, conversation=conversation_id)
+        return answer.text
+
     async def call(
         self,
         org: uuid.UUID,
         user: uuid.UUID,
-        payload: str,
+        request: providers.Request,
+        config: AgentConfig,
         *,
         conversation: uuid.UUID | None = None,
         run: uuid.UUID | None = None,
-    ) -> str:
+        benchmark: uuid.UUID | None = None,
+    ) -> Answer:
+        """Ask once, and again (twice at most) when the provider fails. Raises AgentStopError."""
         s = self.kernel.settings
-        fake = s.ai_fake and s.env != Environment.PRODUCTION
-        provider = "fixture" if fake else s.ai_provider.value
-        model = "scripted" if fake else (s.ai_spec_model if conversation else None) or s.ai_model
-        key = s.openai_api_key if provider == "openai" else s.anthropic_api_key
-        ip, op = s.ai_input_usd_per_million, s.ai_output_usd_per_million
-        if conversation and model != s.ai_model:
-            ip, op = s.ai_spec_input_usd_per_million, s.ai_spec_output_usd_per_million
-        if not model or (not fake and (not key or not key.get_secret_value() or not ip or not op)):
+        model, key = config.model, provider_key(s, config.provider)
+        ip, op = config.input_usd_per_million, config.output_usd_per_million
+        allowed = scripted_allowed(s) if config.scripted else bool(key)
+        if not model or not config.ready or not allowed:
             raise AgentStopError("provider_error")
-        limit = s.ai_spec_max_output_tokens if conversation else s.ai_max_output_tokens
+        limit = config.max_output_tokens
         # The scripted model is charged at the configured prices too (0 unless set).
-        maximum = math.ceil((providers.request_bytes(payload) + 4096) * ip + limit * op)
+        maximum = math.ceil((providers.request_bytes(request) + 4096) * ip + limit * op)
+        ceiling = None
+        if benchmark is not None and config.spending_limit_usd_micros is not None:
+            ceiling = Ceiling(benchmark, config.spending_limit_usd_micros)
         for attempt in range(3):
             if run is not None and attempt:
                 async with self.kernel.session_factory() as db:
@@ -216,24 +317,21 @@ class AgentService:
                     org=org,
                     run=run,
                     conversation=conversation,
-                    provider=provider,
+                    provider=config.provider,
                     model=model,
                     maximum=maximum,
+                    ceiling=ceiling,
                 )
             except BudgetError as exc:
                 raise AgentStopError(str(exc)) from None
-            if fake:
-                text = await asyncio.to_thread(self.fixture, payload)
-                answer = providers.Completion(text, len(payload) // 4, len(text) // 4)
+            if config.scripted:
+                script = self._fixture_source if request.tool == providers.ST_TOOL else self.fixture
+                text = await asyncio.to_thread(script, request.content)
+                found = providers.Completion(text, len(request.content) // 4, len(text) // 4)
             else:
                 try:
-                    answer = await providers.complete(
-                        provider,
-                        key.get_secret_value() if key else "",
-                        model,
-                        payload,
-                        limit,
-                        s.ai_timeout_seconds,
+                    found = await providers.complete(
+                        config.provider, key, model, request, limit, config.timeout_seconds
                     )
                 except Exception as exc:
                     status = getattr(exc, "status_code", None)
@@ -245,17 +343,65 @@ class AgentService:
                         raise AgentStopError("provider_error") from None
                     await asyncio.sleep(2**attempt)
                     continue
-            await self.budget.settle(
-                ref,
-                answer.inputs,
-                answer.outputs,
-                math.ceil(answer.inputs * ip + answer.outputs * op),
-            )
-            if answer.unusable:
+            cost = math.ceil(found.inputs * ip + found.outputs * op)
+            await self.budget.settle(ref, found.inputs, found.outputs, cost)
+            if found.unusable:
                 # Never repaired by guessing; an empty answer fails its parser.
-                log.warning("agent.answer_unusable", reason=answer.unusable, model=model)
-            return answer.text
+                log.warning("agent.answer_unusable", reason=found.unusable, model=model)
+            return Answer(
+                found.text, found.unusable, attempt + 1, found.inputs, found.outputs, cost
+            )
         raise AgentStopError("provider_error")
+
+    @staticmethod
+    def _request_data(
+        spec: dict[str, Any], plant_id: str, scenarios: Sequence[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """What the first request of every program holds, for the agent and for the ST baseline.
+
+        The fields of a scenario are put in a fixed order: a plan read back from the database has
+        another one, and the two requests must hold the same bytes (benchmark.md section 2).
+        """
+        fields = ("id", "description", "faults", "duration_ms")
+        return {
+            "spec": spec,
+            "plant": plant_id,
+            "scenarios": [{name: scenario[name] for name in fields} for scenario in scenarios],
+            "feedback": {},
+        }
+
+    async def structured_text(
+        self,
+        db: AsyncSession,
+        *,
+        org: uuid.UUID,
+        user: uuid.UUID,
+        spec_id: uuid.UUID,
+        plant: Plant,
+        config: AgentConfig,
+        benchmark: uuid.UUID,
+    ) -> StAnswer:
+        """The benchmark's plain ST baseline: the agent's first request, one answer in ST."""
+        snap = await db.scalar(
+            select(Snapshot).where(Snapshot.id == spec_id, Snapshot.organization_id == org)
+        )
+        if snap is None:
+            raise NotFoundError()
+        request = providers.Request(
+            engine.st_prompt(engine.ST_PROMPT_VERSION),
+            engine.prompt(
+                "generate",
+                **self._request_data(snap.spec, plant.id, plan_for(plant)["scenarios"]),
+            ),
+            providers.ST_TOOL,
+        )
+        answer = await self.call(org, user, request, config, benchmark=benchmark)
+        if answer.unusable:
+            return StAnswer(None, answer.unusable, answer)
+        try:
+            return StAnswer(engine.structured_text(answer.text), None, answer)
+        except (ValueError, RecursionError):
+            return StAnswer(None, "unreadable", answer)
 
     async def generate(self, run: Run, number: int, feedback: dict[str, Any]) -> AgentProgram:
         """A valid ladder for this round. A refused one is asked again with its problems."""
@@ -274,37 +420,75 @@ class AgentService:
         faults = tuple(f for scenario in run.plan["scenarios"] for f in scenario["faults"])
         for fault in faults:
             engine.tool("inject_fault", {"fault_id": fault}, stage="inject_fault", faults=faults)
-        data: dict[str, Any] = {
-            "spec": snap.spec,
-            "plant": run.plant_id,
-            "scenarios": run.plan["scenarios"],
-            "feedback": feedback,
-        }
+        config = self._config_of(run)
+        data = self._request_data(snap.spec, run.plant_id, run.plan["scenarios"])
+        data["feedback"] = feedback
         io = engine.ladder_io(snap.spec["io"])
         while True:
             payload = engine.prompt("generate" if number == 1 else "repair", **data)
             entry: dict[str, Any] = {
                 "round": number,
                 "suspicious": snap.suspicious,
-                "prompt_version": engine.PROMPT_VERSION,
+                "prompt_version": config.prompt_version,
                 "prompt_sha256": hashlib.sha256(payload.encode()).hexdigest(),
             }
+            first = number == 1 and "rejected" not in data
             if "rejected" in data:
                 entry["ladder_problems"] = [p["code"] for p in data["rejected"]["problems"]]
             async with self.kernel.session_factory.begin() as db:
-                db.add(LogEntry(run_id=run.id, entry=entry))
-            raw = await self.call(run.organization_id, user, payload, run=run.id)
+                row = LogEntry(run_id=run.id, entry=entry)
+                db.add(row)
+            request = providers.Request(
+                engine.system_prompt(config.prompt_version), payload, providers.LADDER_TOOL
+            )
             try:
-                candidate = engine.render_ladder(raw, io)
-                return AgentProgram(candidate.ladder, candidate.explanation)
+                answer = await self.call(
+                    run.organization_id,
+                    user,
+                    request,
+                    config,
+                    run=run.id,
+                    benchmark=run.benchmark_id,
+                )
+            except AgentStopError as exc:
+                await self._log_result(row.id, {**entry, "result": str(exc)})
+                raise
+            entry["attempts"] = answer.attempts
+            kept = answer.text if first else None
+            if answer.unusable:
+                entry |= {"result": "unusable", "reason": answer.unusable}
+                await self._log_result(row.id, entry)
+                raise AgentStopError("no_usable_program")
+            try:
+                candidate = engine.render_ladder(answer.text, io)
             except LadderInvalidError as error:
-                await self._allow_retry(run.id)
                 problems = [asdict(problem) for problem in error.problems[:20]]
-                data["rejected"] = {"answer": json.loads(raw), "problems": problems}
-            except (ValueError, RecursionError, LadderTooLargeError):
-                raise AgentStopError("provider_error") from None
+                entry |= {"result": "refused", "problems": [p["code"] for p in problems]}
+                await self._log_result(row.id, entry, kept)
+                await self._allow_retry(run.id, config.ladder_retries)
+                data["rejected"] = {"answer": json.loads(answer.text), "problems": problems}
+            except (ValueError, RecursionError, LadderTooLargeError) as error:
+                reason = "too_large" if isinstance(error, LadderTooLargeError) else "unreadable"
+                entry |= {"result": "unusable", "reason": reason}
+                await self._log_result(row.id, entry, kept)
+                raise AgentStopError("no_usable_program") from None
+            else:
+                await self._log_result(row.id, {**entry, "result": "accepted"})
+                return AgentProgram(candidate.ladder, candidate.explanation)
 
-    async def _allow_retry(self, run_id: uuid.UUID) -> None:
+    async def _log_result(
+        self, entry_id: uuid.UUID, entry: dict[str, Any], answer: str | None = None
+    ) -> None:
+        if answer is not None:
+            # Postgres stores neither NUL nor half of a surrogate pair.
+            readable = answer.replace("\0", "\ufffd").encode("utf-8", "replace")[:MAX_KEPT_ANSWER]
+            answer = readable.decode("utf-8", "ignore")
+        async with self.kernel.session_factory.begin() as db:
+            await db.execute(
+                update(LogEntry).where(LogEntry.id == entry_id).values(entry=entry, answer=answer)
+            )
+
+    async def _allow_retry(self, run_id: uuid.UUID, allowed: int) -> None:
         """Whether the run may still ask for another ladder. The log holds the count."""
         async with self.kernel.session_factory() as db:
             if await self.runs.runs.cancel_requested(db, run_id):
@@ -314,9 +498,23 @@ class AgentService:
                 .select_from(LogEntry)
                 .where(LogEntry.run_id == run_id, LogEntry.entry.has_key("ladder_problems"))
             )
-        if (used or 0) >= MAX_LADDER_RETRIES:
+        if (used or 0) >= allowed:
             log.warning("agent.ladder_retries_used", run_id=str(run_id))
-            raise AgentStopError("provider_error")
+            raise AgentStopError("no_usable_program")
+
+    async def history(self, db: AsyncSession, run_id: uuid.UUID) -> AgentHistory:
+        entries = await db.scalars(
+            select(LogEntry.entry).where(LogEntry.run_id == run_id).order_by(LogEntry.id)
+        )
+        rounds = await db.scalars(
+            select(Round).where(Round.run_id == run_id).order_by(Round.number)
+        )
+        return AgentHistory(
+            calls=tuple(
+                CallRecord(e["round"], e.get("result"), e.get("attempts", 0)) for e in entries
+            ),
+            rounds=tuple(RoundRecord(r.number, r.program_id, r.result) for r in rounds),
+        )
 
     async def record(
         self, db: AsyncSession, run: Run, number: int, program: uuid.UUID, explanation: str
@@ -330,9 +528,7 @@ class AgentService:
         rows = list(
             await db.scalars(select(Round).where(Round.run_id == run.id).order_by(Round.number))
         )
-        controller = engine.LoopController(
-            self.kernel.settings.ai_round_cap, baseline=self.baseline
-        )
+        controller = engine.LoopController(self._config_of(run).round_cap)
         for row in rows[:-1]:
             if row.result is None:
                 raise AgentStopError("internal")

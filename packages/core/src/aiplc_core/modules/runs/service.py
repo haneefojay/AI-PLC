@@ -41,10 +41,12 @@ from aiplc_core.modules.runs.models import (
     RunEvent,
     RunMode,
     RunStatus,
+    VerificationLevel,
 )
 from aiplc_core.modules.runs.programs import ARCHIVED, ProgramService
 from aiplc_core.modules.usage import UsageKey, UsageService, next_reset, utc_day
 from aiplc_simulator.loader import Plant
+from aiplc_simulator.model import ScenarioStart
 from aiplc_simulator.registry import PlantRegistry
 
 NOT_FOUND = "Run not found."
@@ -71,6 +73,7 @@ def plan_for(plant: Plant) -> dict[str, Any]:
             {
                 "id": scenario.id,
                 "description": scenario.description,
+                "initial": (scenario.initial or ScenarioStart()).model_dump(mode="json"),
                 "faults": list(scenario.faults),
                 "duration_ms": round(scenario.duration_s * 1000),
             }
@@ -223,6 +226,11 @@ class RunService:
         plan = plan_for(plant)
         if plant_id is None:
             plan["bench"] = plant.document
+        level = (
+            VerificationLevel.SPECIFICATION
+            if plant_id is None
+            else VerificationLevel.REFERENCE_PLANT
+        )
 
         # One creation at a time per user, so the concurrent limit cannot be raced past.
         await db.execute(
@@ -230,35 +238,17 @@ class RunService:
         )
         await self._check_quotas(db, user_id=user_id, organization_id=organization_id)
 
-        now = utcnow()
-        run = Run(
+        run = self._new_run(
+            plant,
+            plan,
+            level,
             organization_id=organization_id,
             project_id=project_id,
+            user_id=user_id,
             spec_version_id=spec_version_id,
-            verification_level="specification" if plant_id is None else "reference_plant",
-            program_id=program_id,
-            program_sha256=digest,
-            plant_id=plant.id,
-            plant_version=plant.version,
-            mode=mode.value,
-            status=RunStatus.QUEUED.value,
+            program=None if program_id is None or digest is None else (program_id, digest),
             seed=seed,
-            time_limit_seconds=self._cap
-            if spec_version_id
-            else time_limit_seconds(plant, cap_seconds=self._cap),
-            scenarios_total=len(plant.spec.scenarios),
-            scenarios_done=0,
-            last_event_seq=0,
-            attempt=0,
-            plan=plan,
-            provenance={
-                "program_sha256": digest,
-                "plant_version": plant.version,
-                "seed": seed,
-            },
-            created_by_user_id=user_id,
-            created_at=now,
-            enqueued_at=now,
+            agent_config=self.agent.pins() if self.agent and mode == RunMode.AGENT else None,
         )
         db.add(run)
         await db.flush()
@@ -272,6 +262,111 @@ class RunService:
         )
         uow.enqueue_after_commit(EXECUTE_JOB, {"run_id": str(run.id)})
         return run
+
+    def _new_run(
+        self,
+        plant: Plant,
+        plan: dict[str, Any],
+        level: VerificationLevel,
+        *,
+        organization_id: uuid.UUID,
+        project_id: uuid.UUID,
+        user_id: uuid.UUID,
+        spec_version_id: uuid.UUID | None,
+        program: tuple[uuid.UUID, str] | None,
+        seed: int,
+        agent_config: dict[str, Any] | None,
+        benchmark_id: uuid.UUID | None = None,
+    ) -> Run:
+        """An agent run for ``spec_version_id``, or a manual one of ``program`` (id and hash)."""
+        program_id, digest = program or (None, None)
+        now = utcnow()
+        return Run(
+            organization_id=organization_id,
+            project_id=project_id,
+            spec_version_id=spec_version_id,
+            verification_level=level.value,
+            program_id=program_id,
+            program_sha256=digest,
+            plant_id=plant.id,
+            plant_version=plant.version,
+            mode=(RunMode.AGENT if spec_version_id else RunMode.MANUAL).value,
+            status=RunStatus.QUEUED.value,
+            seed=seed,
+            time_limit_seconds=self._cap
+            if spec_version_id
+            else time_limit_seconds(plant, cap_seconds=self._cap),
+            scenarios_total=len(plant.spec.scenarios),
+            scenarios_done=0,
+            last_event_seq=0,
+            attempt=0,
+            plan=plan,
+            agent_config=agent_config,
+            benchmark_id=benchmark_id,
+            provenance={
+                "program_sha256": digest,
+                "plant_version": plant.version,
+                "seed": seed,
+            },
+            created_by_user_id=user_id,
+            created_at=now,
+            enqueued_at=now,
+        )
+
+    async def create_benchmark(
+        self,
+        uow: UnitOfWork,
+        *,
+        benchmark_id: uuid.UUID,
+        organization_id: uuid.UUID,
+        project_id: uuid.UUID,
+        user_id: uuid.UUID,
+        plant: Plant,
+        seed: int,
+        spec_version_id: uuid.UUID | None = None,
+        program_id: uuid.UUID | None = None,
+        agent_config: dict[str, Any] | None = None,
+    ) -> Run:
+        """A run of the benchmark (section 11): its own plant, no member quota. Internal: only
+        the evaluation module calls it, and no route reaches it."""
+        db = uow.session
+        if (spec_version_id is None) == (program_id is None) or (
+            (spec_version_id is None) != (agent_config is None)
+        ):
+            raise ValueError("Give a specification with its model settings, or a program")
+        program = None
+        if program_id is not None:
+            version = await self._programs.get(db, organization_id, program_id)
+            if version.project_id != project_id:
+                raise NotFoundError()
+            program = (version.id, version.sha256)
+        run = self._new_run(
+            plant,
+            {**plan_for(plant), "bench": plant.document},
+            VerificationLevel.BENCHMARK_TASK,
+            organization_id=organization_id,
+            project_id=project_id,
+            user_id=user_id,
+            spec_version_id=spec_version_id,
+            program=program,
+            seed=seed,
+            agent_config=agent_config,
+            benchmark_id=benchmark_id,
+        )
+        db.add(run)
+        await db.flush()
+        uow.enqueue_after_commit(EXECUTE_JOB, {"run_id": str(run.id)})
+        return run
+
+    async def members_waiting(self, db: AsyncSession) -> int:
+        """Members' runs that are queued or running: the benchmark lets them go first."""
+        count = await db.scalar(
+            select(func.count())
+            .select_from(Run)
+            .where(Run.benchmark_id.is_(None))
+            .where(Run.status.in_(_values(ACTIVE)))
+        )
+        return int(count or 0)
 
     async def _check_quotas(
         self, db: AsyncSession, *, user_id: uuid.UUID, organization_id: uuid.UUID

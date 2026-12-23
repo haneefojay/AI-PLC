@@ -75,7 +75,6 @@ class Settings(BaseSettings):
     # Render emails but do not connect to SMTP (tests).
     mail_suppress_send: bool = False
 
-    ai_baseline: bool = False
     ai_fake: bool = False
     ai_global_monthly_budget_usd: float = Field(default=0, ge=0, allow_inf_nan=False)
     ai_input_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)

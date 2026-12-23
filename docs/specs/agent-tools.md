@@ -33,7 +33,8 @@ In the generate and repair stages the model has one tool, `render_ladder`.
 - **An invalid ladder is asked again** with its problems (code, message, rung, path) before anything is
   compiled. It is not a round: nothing ran, so there is no evidence to repair. A run may use at most
   **3** such extra calls in total. Each one is reserved against the budget like any other call and
-  written to the run log. When they are used up, the run ends as `provider_error`.
+  written to the run log. When they are used up, the model has given no usable program
+  ([`runs.v1`](runs.md) §10a).
 - **Repair evidence** carries the previous `variables` and `rungs`, not only the ST. A compiler
   diagnostic names the rung it belongs to when the source map covers its line.
 - **Limits.** One call may produce `AIPLC_AI_MAX_OUTPUT_TOKENS` (16,000; the conversation 8,000) and
@@ -44,7 +45,7 @@ In the generate and repair stages the model has one tool, `render_ladder`.
   tool and the adapter checks the answer. OpenAI models are still forced. The rung schema is recursive,
   which neither provider's strict mode takes, so the validator is the check.
 - An answer that was cut off, refused, or that does not hold exactly one complete tool call is
-  unusable. It is never repaired by guessing; the run ends as `provider_error`.
+  unusable. It is never repaired by guessing; it counts as no usable program ([`runs.v1`](runs.md) §10a).
 - The live progress events name the tool as `render_ladder`.
 
 ## Run reads
@@ -72,3 +73,27 @@ the chosen plant and answers with that plant's reference ladder (B6). A descript
 program, so the repair loop, its diff and its evidence can be exercised (added in F5). Its calls
 are reserved and charged at the configured prices (0 by default), so a budget stop goes through the
 same guard as a real provider's.
+
+## Prompt versions and the answer log (added in B7, 2026-12-23)
+
+- **Prompts are versioned files** (`packages/agent/prompts/v<n>.txt`). A run pins the version it was created
+  with. `v3` is current: its polarity rule covers every input that may be normally closed, not only the
+  emergency stop. An old version is never edited.
+- **No prompt holds a line of a reference or benchmark program.** Prompts teach the format with an example that
+  belongs to no plant. A test compares every statement in the prompts with every program in `plants/` and
+  `benchmark/`, with the names of tags replaced, so a renamed copy is found too.
+- **Every call is logged** with its round, prompt version, prompt hash and result: `accepted`, `refused` (with
+  the problem codes), `unusable` (with the reason) or `provider_error`, and how many attempts the call took. The
+  run's first answer is also kept as text when it was refused, because no program version holds it. The text is
+  never returned by an endpoint.
+
+## Plain Structured Text answers (benchmark only, added in B7, 2026-12-23)
+
+The benchmark's second baseline asks the same model for one program in plain Structured Text. It is not a mode of
+the product: the agent writes ladders ([ADR-0005](../adr/0005-ladder-model-as-generation-target.md)).
+
+- The request is byte for byte the first request of the agent run: the same stage, specification, scenarios
+  and settings. Only the system prompt (`packages/agent/prompts/st-v1.txt`) and the tool differ.
+- The tool is `submit_program`, with `source` (ST, 1 byte to 64 KiB) and `explanation`. Each provider is asked for
+  it in the same way as for `render_ladder`, so a formatting habit counts against neither.
+- There is one answer and no correction.

@@ -1,6 +1,6 @@
 # `runs.v1`: program versions, verification runs and reports
 
-- **Version:** 1 · **Status:** Accepted (2026-12-18; §1a program drafts added in F4; ladder programs added in B6) · **Phase:** B4 · **Consumed by:** web (F4),
+- **Version:** 1 · **Status:** Accepted (2026-12-18; §1a program drafts added in F4; ladder programs added in B6; §10a and §11 added in B7) · **Phase:** B4 · **Consumed by:** web (F4),
   agent (B5, through `RunService`)
 - **Related:** [`run-events.v1`](run-events.md) (live progress) · [`trace.v1`](trace-format.md) ·
   [`plants.v1`](plants.md) · [`safety-rules.md`](safety-rules.md) · [`projects.v1`](projects.md) ·
@@ -158,7 +158,7 @@ worker crash, a lost worker, a sandbox failure or an invalid trace end the run `
 | `failed` | `compile_error`, `assertions_failed` |
 | `cancelled` | `cancelled` |
 | `timed_out` | `time_limit` |
-| `error` | `sandbox_error`, `runtime_error`, `plant_not_polled`, `trace_invalid`, `worker_lost`, `worker_shutdown`, `internal` |
+| `error` | `sandbox_error`, `runtime_error`, `plant_not_polled`, `trace_invalid`, `worker_lost`, `worker_shutdown`, `internal`; agent runs also `provider_error`, `ai_paused`, `budget_exhausted` and `no_usable_program` (§10a) |
 
 **Compile timeout.** A compile that passes the compiler's own limit
 ([toolchain.v1 §4](toolchain.md#4-limits)) ends the run `error` / `internal`, and the message says
@@ -237,6 +237,7 @@ largest possible cost would pass the caller's or the global limit, so that can h
     {
       "id": "stuck-high-switch",
       "description": "…",
+      "initial": { "inputs": {}, "levels_l": {} },
       "faults": ["stuck-high-switch"],
       "duration_ms": 20000,
       "outcome": "failed",
@@ -271,7 +272,7 @@ largest possible cost would pass the caller's or the global limit, so that can h
 | `verification_level` | `reference_plant`: the plant is a hand-built reference plant with a golden program that passes and known-bad programs that fail. Further levels arrive with B5 and B10 ([ADR-0008](../adr/0008-verification-levels-for-general-processes.md), level 1 accepted); the field is a string so they are additive. |
 | `draft_label` | Always present, always this text. A program is a draft until an engineer approves it (B9). |
 | `compile` | `ok` and the compiler diagnostics (the shape of `toolchain.v1`). A program that does not compile ends `failed` / `compile_error` with no scenarios run. |
-| `scenarios[]` | Every required scenario and fault case of the plant, in plant order. `outcome` is `passed`, `failed` or `not_run` (when the run ended before it). `assertions` lists the plant assertions that apply to the scenario, then the fixed safety rules, exactly as in `trace.v1`; safety rules are never filtered out. |
+| `scenarios[]` | Every required scenario and fault case of the plant, in plant order. `initial` is where the scenario starts when that is not the plant's rest state (`inputs` by tag, `levels_l` by tank; both empty for runs created before B7). `outcome` is `passed`, `failed` or `not_run` (when the run ended before it). `assertions` lists the plant assertions that apply to the scenario, then the fixed safety rules, exactly as in `trace.v1`; safety rules are never filtered out. |
 | `provenance` | Written at creation (program, plant, seed) and completed by the worker (compiler, runtime, simulator, sandbox image, worker, timing). No endpoint edits it. `trace_sha256` per scenario is the SHA-256 of the stored trace's canonical JSON. |
 | `error` | For `error`, `timed_out` and `cancelled`: `{"message": "…"}`, safe to show (no internals). Null otherwise. |
 
@@ -310,5 +311,42 @@ draft version labelled “Draft — requires engineer review”. At most five ro
 At the cap select the compiled attempt with fewest failing checks (earliest tie),
 or the first compile failure if none compiled. Report its real result with
 `provenance.stop_reason=round_cap`. A blocked call ends in error with budget_exhausted,
-ai_paused or provider_error. Never issue a verdict on missing evidence.
+ai_paused or provider_error (§10a). Never issue a verdict on missing evidence.
 See [agent.v1](agent-tools.md) for reads and [io-spec.v1](io-spec.md) for confirmation.
+
+## 10a. Pinned model settings and unusable answers (added in B7, 2026-12-23)
+
+**Pinned settings.** An agent run stores the settings it was created with in `agent_config`: provider, model,
+prices, prompt version, output limit, call timeout, round cap and ladder retries. Every call and every
+decision of the run reads them, so changing the server's settings while a run waits or works does not change
+that run. They are written once; a database trigger rejects any change. `agent_config` is internal: no
+endpoint returns it. A run created before B7 has none and uses the server's current settings.
+
+**A model that gives no usable program** is not an outage, and the two are reported apart:
+
+| What happened | Category |
+| --- | --- |
+| The provider could not be reached, timed out or refused the request, after its retries | `provider_error` |
+| The provider answered, but no answer could be used: cut off, refused by the model, not one complete tool call, not readable, or still an invalid ladder after the run's three extra calls | `no_usable_program` |
+
+- In round 1 there is no program, so the run ends `error` / `no_usable_program`. Nothing is concluded about a
+  program.
+- In a later round the run already has verified attempts. It then ends with the best of them, chosen as at the
+  round cap, with its real result and `provenance.stop_reason=no_usable_answer`. Such a run is `failed`, never
+  `passed`: a passing attempt would have ended the run earlier.
+
+## 11. Benchmark runs (internal, added in B7, 2026-12-23)
+
+The benchmark ([`benchmark.v1`](benchmark.md)) uses the same queue, executor, sandboxes and judge as every
+other run. Its tasks are not in the plant catalogue, so the runs module has one more way in,
+`RunService.create_benchmark`, called only by the evaluation module:
+
+- It takes a loaded, checked plant definition and stores it with the run. The run is verified against exactly
+  that document, whose hash is `plant_version`.
+- `verification_level` is `benchmark_task`.
+- It does not count against a member's run quotas. The evaluation module runs one benchmark at a time and
+  submits a run only when no member's run is queued.
+- An agent run may retry a round's simulation up to two times after a sandbox, runtime or trace failure, with
+  the same program. The count is in `provenance.simulation_retries`. A member's run still ends `error` at once,
+  as §3 says.
+- No route creates one, and `POST /v1/runs` has no field that reaches this path.

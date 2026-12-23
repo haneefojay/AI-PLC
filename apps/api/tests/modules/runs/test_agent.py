@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from aiplc_agent import providers
 from aiplc_agent.engine import EXAMPLE, ROOT
@@ -206,7 +208,8 @@ def test_repair(runs_harness: Runs, sources: list[str], monkeypatch: pytest.Monk
     log = c.get(route + "/agent-log").json()
     called = [t["tool"] for t in log["tools"] if t["type"] == "tool_call"]
     assert called[:3] == ["get_scenario", "render_ladder", "compile_program"]
-    assert log["entries"][0]["prompt_version"] == 2
+    assert log["entries"][0]["prompt_version"] == 3
+    assert [e["result"] for e in log["entries"]] == ["accepted", "accepted"]
     assert log["entries"][0]["suspicious"]
     assert len(log["usage"]) == 2
     assert r.harness.user("outsider@example.com").get(route + "/agent-log").status_code == 404
@@ -246,8 +249,6 @@ def test_budget_and_retry(runs_harness: Runs, limit: int, monkeypatch: pytest.Mo
 
 @pytest.mark.parametrize("blocked", ["user", "paused", "provider"])
 def test_call_guards(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, blocked: str) -> None:
-    from sqlalchemy import text
-
     r = runs_harness
     s = r.harness.settings
     s.ai_model = "fixture"
@@ -484,9 +485,95 @@ def test_a_run_has_three_extra_ladder_calls_in_all_its_rounds(
     run = new_run(r, c)
     r.execute(run)
     found = c.get(f"/v1/runs/{run}").json()
-    assert (found["status"], found["failure_category"]) == ("error", "provider_error")
+    # Round 1 did not compile and no program came after it, so the run ends with round 1.
+    assert (found["status"], found["failure_category"]) == ("failed", "compile_error")
     assert len(prompts) == 5
-    assert len(c.get(f"/v1/runs/{run}/rounds").json()) == 1
+    [only] = c.get(f"/v1/runs/{run}/rounds").json()
+    assert only["selected"]
+    report = c.get(f"/v1/runs/{run}/report").json()
+    assert report["provenance"]["stop_reason"] == "no_usable_answer"
+    results = [e["result"] for e in c.get(f"/v1/runs/{run}/agent-log").json()["entries"]]
+    assert results == ["refused", "refused", "accepted", "refused", "refused"]
+
+
+def test_a_repair_that_gives_no_program_reports_the_best_verified_attempt(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    prompts = _answers(r, monkeypatch, ladder(BAD), ladder(BROKEN), "no JSON")
+    c = r.harness.user("best@example.com")
+    run = new_run(r, c)
+    r.execute(run)
+    report = c.get(f"/v1/runs/{run}/report").json()
+    assert (report["status"], report["failure_category"]) == ("failed", "assertions_failed")
+    assert report["provenance"]["stop_reason"] == "no_usable_answer"
+    assert report["provenance"]["selected_round"] == 1
+    assert report["summary"]["assertions_failed"] > 0
+    assert len(prompts) == 3
+    rounds = c.get(f"/v1/runs/{run}/rounds").json()
+    assert [x["selected"] for x in rounds] == [True, False]
+    assert report["program"]["id"] == rounds[0]["program_id"]
+
+
+def test_a_first_answer_that_stays_refused_is_no_usable_program(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    prompts = _answers(r, monkeypatch, *[UNDECLARED] * 4)
+    c = r.harness.user("refused@example.com")
+    run = new_run(r, c)
+    r.execute(run)
+    found = c.get(f"/v1/runs/{run}").json()
+    assert (found["status"], found["failure_category"]) == ("error", "no_usable_program")
+    assert len(prompts) == 4
+    log = c.get(f"/v1/runs/{run}/agent-log")
+    assert [e["result"] for e in log.json()["entries"]] == ["refused"] * 4
+    assert log.json()["entries"][0]["problems"] == ["unknown_name"]
+    # The first answer is kept, and never returned.
+    assert "GHOST" not in log.text
+    with r.harness.db.connect() as conn:
+        kept = conn.execute(
+            text("SELECT answer FROM agent_log_entries WHERE run_id = :run ORDER BY id"),
+            {"run": run},
+        ).scalars()
+        assert [None if a is None else json.loads(a) for a in kept] == [
+            json.loads(json.dumps(UNDECLARED)),
+            None,
+            None,
+            None,
+        ]
+
+
+def test_a_run_keeps_the_settings_it_was_created_with(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    s = r.harness.settings
+    prompts = _answers(r, monkeypatch, *[ladder(BAD)] * 5)
+    s.ai_round_cap = 2
+    c = r.harness.user("pinned@example.com")
+    run = new_run(r, c)
+    s.ai_round_cap = 4
+    s.ai_input_usd_per_million = s.ai_output_usd_per_million = Decimal(100)
+    r.execute(run)
+    assert len(prompts) == 2
+    assert c.get("/v1/me/usage").json()["ai"]["used_usd"] == 0
+    with r.harness.db.connect() as conn:
+        pins = conn.execute(
+            text("SELECT agent_config FROM runs WHERE id = :run"), {"run": run}
+        ).scalar_one()
+    assert (pins["round_cap"], pins["prompt_version"], pins["model"]) == (2, 3, "scripted")
+    assert "agent_config" not in c.get(f"/v1/runs/{run}").json()
+    other = new_run(r, r.harness.user("pinned2@example.com"))
+    for column, value in (("agent_config", "'{}'"), ("benchmark_id", "gen_random_uuid()")):
+        with (
+            r.harness.db.connect() as conn,
+            pytest.raises(DBAPIError, match="pinned settings"),
+        ):
+            conn.execute(
+                text(f"UPDATE runs SET {column} = {value} WHERE id = :run"),  # noqa: S608
+                {"run": other},
+            )
 
 
 @pytest.mark.parametrize(
@@ -503,9 +590,11 @@ def test_an_unreadable_answer_ends_the_run_without_a_program(
     run = new_run(r, c)
     r.execute(run)
     report = c.get(f"/v1/runs/{run}/report").json()
-    assert report["failure_category"] == "provider_error"
+    assert report["failure_category"] == "no_usable_program"
     assert report["program"] is None
     assert len(prompts) == 1
+    [entry] = c.get(f"/v1/runs/{run}/agent-log").json()["entries"]
+    assert (entry["result"], entry["reason"]) == ("unusable", "unreadable")
 
 
 def test_a_tag_that_no_program_can_declare_is_refused(runs_harness: Runs) -> None:

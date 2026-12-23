@@ -52,5 +52,6 @@ verdicts, without credentials, to `var/live-agent.json`. It is disabled in CI.
 
 The adapter lets current models choose to call the tool (`tool_choice: auto`), because they
 refuse a forced call, and accepts only one complete call. Their thinking counts as output, so
-`AIPLC_AI_MAX_OUTPUT_TOKENS` must leave room for it. Benchmark mode
-`AIPLC_AI_BASELINE=true` makes one attempt with the same verification checks.
+`AIPLC_AI_MAX_OUTPUT_TOKENS` must leave room for it. The benchmark
+([`benchmark.v1`](../../docs/specs/benchmark.md)) compares the agent with its own first answer and
+with one answer in plain Structured Text.
