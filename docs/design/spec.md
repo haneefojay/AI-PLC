@@ -561,7 +561,7 @@ the flow figure, so reduced motion changes nothing here.
 ### 11.6 Tabs
 
 - **I/O map**: tag chip, type, direction, Modbus table, address and function code, role (operator,
-  operator normally closed, plant, E-stop active low, actuator, indicator), scale, description, and the value at the cursor;
+  operator normally closed, plant, E-stop normally closed, actuator, indicator), scale, description, and the value at the cursor;
   a faulted row has a `warning` edge and a "FAULT INJECTED" badge. Cells never wrap; the
   description truncates first, with its full text on hover.
 - **Scenarios and faults**: scenarios (id, what happens, where it starts if that is not
@@ -1129,7 +1129,9 @@ shows "Live" (`ConnectionIndicator`): connecting, connected (neutral), reconnect
 updates paused · the run continues on the server"), offline (danger). Events are merged by `seq`; a
 duplicate is dropped. A close with `1000` or a `completed` event re-reads the run and its report.
 A run that finished while the page was disconnected shows its stored report as soon as the page
-reconnects. `4404` shows "Run not found"; `4401` runs the expired-session flow (§12.1).
+reconnects. `4404` shows "Run not found"; `4401` runs the expired-session flow (§12.1). Every event is applied
+as it arrives, and the page redraws at most every 50 ms, so that opening a run with thousands of stored events
+does not freeze it.
 
 ### 13.11 Status bar
 
@@ -1407,3 +1409,90 @@ sentences are the diagram's text equivalent. Values are not announced as they ch
 - 1024 px: as above. Below 1024 px, read-only on the run route: the ladder without editing or strip.
 - **Print, A4 landscape:** light colours, 100 % or smaller, header with project, version, hash, status
   and the draft label, every address shown, no controls. A rung is never split across pages.
+
+## 16. F7 in detail: report, benchmark, scripted runs, plant drawing
+
+Everything here follows the F7 scope in the [frontend roadmap](../roadmaps/frontend-roadmap.md),
+[`runs.md`](../specs/runs.md) §6 and §10b, [`benchmark.md`](../specs/benchmark.md) and
+[`plant-format.md`](../specs/plant-format.md) §8. There is no mockup: the pages are made of the parts of §11, §13 and §15.
+
+### 16.1 "Scripted model"
+
+A neutral badge with a clapperboard icon and the words **Scripted model**. It informs; it is not a warning and not a
+result, so it uses no semantic colour. It stands beside the outcome wherever one is shown:
+
+| Place | What shows |
+| --- | --- |
+| Agent pane, run route, phone view | The badge in the "Agent run" header |
+| Run history | The badge on the row |
+| Version lists, read-only version, ladder print | "Scripted model" beside the version |
+| Report and its printout | The badge under the verdict, with one sentence |
+| Explanation | "Stored text of the scripted model, not written by an AI." in place of "Written by the model…" |
+
+Sentences in the report: "The agent's answers in this run were stored programs, not the work of an AI model." For a
+manual run of such a program: "Program v3 was written by the scripted model, not by an AI model." When the value is
+null: **Model not recorded**, "This run is from before Zoralogic recorded the model." Nothing is shown for a real model or
+a program an engineer wrote.
+
+### 16.2 Report: `/reports/[run]`
+
+A page to read, link to and print, for members of the run's organisation. Nothing on it changes anything.
+
+- **Access.** Signed out: to `/sign-in?next=…` and back. A run that does not exist and a run of an organisation the
+  reader does not work in give the same page, word for word: "Report not found".
+- **Order**, one scrolling column: project name (h1), program version, plant, time and hash; links to the sections;
+  the verification report (§13.7) with the agent's explanation; **Plant and trace**; **Ladder**, when the program has
+  one; **Structured Text**, every line, numbered. Two buttons: **Open in the workspace**, **Print**.
+- **Plant and trace** is the dock's panel (§13.6) with a scenario choice. It opens at the first failure, or on the first
+  scenario. "Show in trace" in the report moves there. The ladder shows power flow at the same cursor.
+- **Links to it:** "Open report page" in the header of a finished run's report, also on a phone.
+
+| State | What shows |
+| --- | --- |
+| Loading | Static skeleton |
+| Failed to load | `ErrorState` with Retry, per section; the others still work |
+| Not found | "Report not found", with a link to the projects |
+| Still running | "This run has not finished yet.", its stage, and a link to the run. The page follows the run and shows the report when it ends |
+| Did not compile | The report with its diagnostics; "No scenario was run, so there is no trace."; the Structured Text |
+| Cancelled, timed out, error | The report as it is stored; the trace of the scenarios that ran |
+| No usable program | The report; "No program was generated." in place of trace and program |
+| Plant changed since the run | A note over the drawing: "The plant's description has changed since this run. The drawing shows the current one; the recorded values and results are the run's own." The same note is in the workspace |
+| Plant no longer available | "This plant can no longer be drawn." The report stays |
+| Phone | The report and the program; the trace needs a larger screen |
+
+### 16.3 Printing the report
+
+A copy made for paper replaces the page, as for the ladder (§15.9), in light colours without controls. Portrait: project,
+draft label, verdict, scripted label, program version and full hash; every scenario and assertion; provenance; every line
+of Structured Text, wrapped with its number. The ladder follows on landscape pages. The page foot repeats the draft label
+and the page number. The plant and trace are not printed: the hash of each trace is. Anything that had not loaded is
+named as missing. PDF export is F8.
+
+### 16.4 Benchmark: `/benchmark`
+
+In the navigation rail for signed-in users.
+
+- **Nothing published:** "No benchmark result yet", what the benchmark will measure, and that nothing is shown before a
+  real model has run it. Never a sample number. The methodology is shown under it.
+- **Headline:** the held-out pass rate of the agent's final program, with the visible rate beside it and the same pair for
+  the Structured Text baseline. Every rate carries its counts: "6 of 10 · 60 %".
+- **One repeat:** "One repeat: these numbers describe this run and prove no difference.", beside the headline.
+- **By stage:** a bar for held out and one for visible per stage, and the same numbers in a table with compiled first time,
+  fault scenarios and why programs failed. Held out is the filled bar, visible the outlined one; no pass or fail colours,
+  because a rate is neither.
+- **Gained and lost** between stages, both directions, named by task. **Dropped** repeats with their cause.
+- **Per task:** level, plant and for each stage held out and visible as icon and word, with the reason of a failure.
+- **Effort and cost**, the settings, and **How it was measured** with its limits ([benchmark.md](../specs/benchmark.md) §8).
+- An older result can be chosen when there is more than one.
+
+States: loading, error with Retry, empty, one result. Phone: one column; tables scroll sideways.
+
+### 16.5 Plant drawing
+
+- **Passive items** (the filter column) are drawn in `fg-muted` with a label that says "not simulated". They have no state,
+  so they never look energised, running or faulty. The drawing's text equivalent names them last.
+- **Enlarge** in the header of the plant panel opens the drawing in a dialog of nearly the window's size, at the same
+  cursor and with the time and faults in its header. `Esc` closes it. This is for the workspace, the report and `/plants/[id]`,
+  where text in a large plant is small.
+- **One wording:** an input that reads FALSE while pressed is "normally closed" everywhere, the E-stop included.
+- The catalogue shows where a scenario starts, as text under its name, when that is not the plant's rest state.

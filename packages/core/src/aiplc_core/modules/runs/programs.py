@@ -43,11 +43,13 @@ class ProgramService:
         label: str | None,
         created_by: uuid.UUID,
         origin: ProgramOrigin = ProgramOrigin.MANUAL,
+        scripted: bool | None = False,
     ) -> tuple[ProgramVersion, bool]:
         """Save ``source`` or ``ladder`` as a new version.
 
         Returns the version and whether it was created (False: same as the latest). A ladder is
-        compiled here, so its ST can never disagree with it.
+        compiled here, so its ST can never disagree with it. ``scripted`` is the value of the run
+        that wrote it (runs.md section 10b).
         """
         if (source is None) == (ladder is None):
             raise ValueError("Save either a source or a ladder")
@@ -89,6 +91,7 @@ class ProgramService:
             version=(latest.version + 1) if latest is not None else 1,
             label=label,
             origin=origin.value,
+            scripted=scripted,
             sha256=sha,
             size_bytes=size,
             source=source,

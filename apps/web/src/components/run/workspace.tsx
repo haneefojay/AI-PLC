@@ -55,6 +55,7 @@ import {
   type ConnectionStatus,
 } from "@/components/domain/connection-indicator";
 import { DRAFT_LABEL_TEXT, DraftLabel } from "@/components/domain/draft-label";
+import { ScriptedLabel } from "@/components/domain/scripted-label";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
 import { countDiagnostics } from "@/components/editor/diagnostics";
@@ -99,7 +100,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { isApiError } from "@/lib/api/errors";
+import { isApiError, isNotFound } from "@/lib/api/errors";
 import { benchQuery } from "@/lib/api/spec";
 import { plantQuery, plantsQuery } from "@/lib/api/plants";
 import { projectQuery } from "@/lib/api/projects";
@@ -128,6 +129,7 @@ import { DraftConflictDialog } from "./draft-conflict-dialog";
 import { EvidenceDock, type DockTab } from "./evidence-dock";
 import { LadderPane, LadderSkeleton, type PowerFlow } from "./ladder-pane";
 import { LadderSelectionStore } from "./ladder-selection";
+import { PlantChangedNote } from "./plant-changed-note";
 import { EMPTY_LIVE_RUN } from "./live-run";
 import { shortSha } from "./outcome";
 import { NarrowProject, NarrowRun, PhoneProject, PhoneRun, plantLabel } from "./phone-views";
@@ -151,12 +153,8 @@ import { useLadderEdits } from "./use-ladder-edits";
 import { useProgramDraft, useAutosave } from "./use-program-draft";
 import { useRunControl } from "./use-run-control";
 import { useRunEvents } from "./use-run-events";
-import { VerificationReport, type TraceTarget } from "./verification-report";
+import { ReportPageLink, VerificationReport, type TraceTarget } from "./verification-report";
 import { syncBadge, ViewSwitch, WorkspaceToolbar, type EditorView } from "./workspace-toolbar";
-
-function isNotFound(error: unknown): boolean {
-  return isApiError(error) && (error.code === "not_found" || error.code === "validation_error");
-}
 
 export function ProjectWorkspaceRoute({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -1203,8 +1201,9 @@ function Workspace({
               timeLimitSeconds={storedRun?.time_limit_seconds}
               headline={agentRun?.outcome}
               onShowInTrace={runMatchesPlant ? showInTrace : undefined}
+              action={<ReportPageLink runId={report.run_id} />}
             >
-              <ProgramExplanation text={agentRun?.explanation ?? null} />
+              <ProgramExplanation text={agentRun?.explanation ?? null} scripted={report.scripted} />
             </VerificationReport>
           ) : storedRun && !terminal ? (
             <div className="flex flex-col gap-2 p-4">
@@ -1282,6 +1281,7 @@ function Workspace({
         <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2">
           <span className="font-mono text-code-md">{v ? `v${v.version}` : "…"}</span>
           <DraftLabel className="shrink-0" />
+          <ScriptedLabel scripted={v?.scripted} className="shrink-0" />
           {v?.label && v.label !== DRAFT_LABEL_TEXT ? (
             <span className="truncate text-body-sm text-fg-muted">{v.label}</span>
           ) : null}
@@ -1425,13 +1425,20 @@ function Workspace({
       keepTrace={ladderShown}
       trace={
         plant ? (
-          <TracePanel
-            key={`${run?.id ?? "none"}:${scenario}:${traceSource.kind}:${seek?.nonce ?? 0}`}
-            plant={plant}
-            source={traceSource}
-            initialMs={seek?.ms}
-            cursor={cursor}
-          />
+          <div className="flex h-full min-h-0 flex-col">
+            {run && runMatchesPlant ? (
+              <PlantChangedNote ran={run.plant_version} now={plant.version} />
+            ) : null}
+            <div className="min-h-0 flex-1">
+              <TracePanel
+                key={`${run?.id ?? "none"}:${scenario}:${traceSource.kind}:${seek?.nonce ?? 0}`}
+                plant={plant}
+                source={traceSource}
+                initialMs={seek?.ms}
+                cursor={cursor}
+              />
+            </div>
+          </div>
         ) : (
           <p className="p-3 text-body-md text-fg-muted">
             {noPlantView ?? "Choose a plant in the run bar to see its trace."}
@@ -1492,7 +1499,9 @@ function Workspace({
             onShowInTrace={runMatchesPlant ? showInTrace : undefined}
           />
           {/* On the run route the report carries it, beside the verdict. */}
-          {runId ? null : <ProgramExplanation text={agentRun.explanation} />}
+          {runId ? null : (
+            <ProgramExplanation text={agentRun.explanation} scripted={agentRun.run.scripted} />
+          )}
         </>
       ) : null}
     </AgentPane>

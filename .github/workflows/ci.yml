@@ -217,13 +217,24 @@ jobs:
         run: docker ps -a --filter label=io.zoralogic.run
 
   runs-browser:
-    # Roadmap F4 to F6: write, run, stop and reconnect, describe, confirm and follow the agent, and
+    # Roadmap F4 to F7: write, run, stop and reconnect, describe, confirm and follow the agent, and
     # edit and run a ladder from a browser, against the API, the run worker and real sandbox pairs.
     # The model is scripted (AIPLC_AI_FAKE). Runs are real time: about twenty minutes with the
-    # image builds.
-    name: Run workspace end-to-end (Docker)
+    # image builds. The wastewater demonstration has two rounds of ten scenarios, so it runs beside
+    # the others on its own machine.
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Run workspace end-to-end (Docker)
+            specs: runs.live agent.live ladder.live
+            budget: "10.9"
+          - name: Wastewater demonstration end-to-end (Docker)
+            specs: demo.live
+            budget: "100"
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -259,11 +270,12 @@ jobs:
           # limit. A budget of US$10.90 covers the first three rounds of agent.live.spec.ts and stops
           # its last run after one more: that round needs about 10.2 and its repair about 11.6. The
           # output limit is fixed here so that a new default cannot use up the budget, and input is
-          # cheap so that the length of the prompt hardly counts.
+          # cheap so that the length of the prompt hardly counts. The demonstration must not be
+          # stopped: its larger programs cost more, so its limit is far above what it uses.
           AIPLC_AI_MAX_OUTPUT_TOKENS: "1000"
           AIPLC_AI_INPUT_USD_PER_MILLION: "20"
           AIPLC_AI_OUTPUT_USD_PER_MILLION: "5000"
-          AIPLC_AI_MONTHLY_BUDGET_USD: "10.9"
+          AIPLC_AI_MONTHLY_BUDGET_USD: ${{ matrix.budget }}
           AIPLC_AI_GLOBAL_MONTHLY_BUDGET_USD: "1000"
         # The venv's tools, not `uv run`: see the integration job.
         run: |
@@ -282,7 +294,7 @@ jobs:
           AIPLC_MAILPIT_URL: http://localhost:8025
           AIPLC_RUN_WORKER: "1"
           AIPLC_AI_FAKE: "1"
-        run: pnpm --filter @aiplc/web exec playwright test runs.live agent.live ladder.live --workers 1
+        run: pnpm --filter @aiplc/web exec playwright test ${{ matrix.specs }} --workers 1
       - name: API and worker logs
         if: failure()
         run: tail -n 300 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/worker.log" "$RUNNER_TEMP/runs.log" || true

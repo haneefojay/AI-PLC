@@ -7,7 +7,8 @@
   "program": {
     "id": "01a29a95-9eba-76cd-9455-1b4f20fba36f",
     "version": 3,
-    "sha256": "88d7f2dbb023cf119e276abbb3bf7f052ca7b389216e366aa7515959f33db3c8"
+    "sha256": "88d7f2dbb023cf119e276abbb3bf7f052ca7b389216e366aa7515959f33db3c8",
+    "scripted": false
   },
   "plant": {
     "id": "motor-start-stop",
@@ -21,7 +22,10 @@
     "assertions_checked": 21,
     "assertions_failed": 0
   },
-  "compile": { "ok": true, "diagnostics": [] },
+  "compile": {
+    "ok": true,
+    "diagnostics": []
+  },
   "scenarios": [
     {
       "id": "normal",
@@ -245,12 +249,20 @@
   ],
   "provenance": {
     "seed": 0,
-    "timing": { "poll_ms": 20, "scan_ms": 20, "step_ms": 50, "estop_budget_ms": 150 },
+    "timing": {
+      "poll_ms": 20,
+      "scan_ms": 20,
+      "step_ms": 50,
+      "estop_budget_ms": 150
+    },
     "runtime": {
       "image": "ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:01190a7eb7409c4ac874d9cc91b469c85c7de94f2fa53aadf3ba403111849095",
       "version": "v4.4.1"
     },
-    "compiler": { "name": "strucpp", "version": "1.0.0" },
+    "compiler": {
+      "name": "strucpp",
+      "version": "1.0.0"
+    },
     "plant_version": "sha256:ea0f305ea77d67b4e5e92288531c4f81e289b6102cfde32cadad55f356515da0",
     "sandbox_image": "aiplc/sandbox:0.3.0@sha256:09d97b6e887326faac54d06a65daef1480c16454e2867094326ad45125f3b1bd",
     "program_sha256": "88d7f2dbb023cf119e276abbb3bf7f052ca7b389216e366aa7515959f33db3c8",
@@ -260,5 +272,6 @@
   "error": null,
   "created_at": "2026-12-21T21:50:29.806000Z",
   "started_at": "2026-12-21T21:50:29.816000Z",
-  "finished_at": "2026-12-21T21:51:33.986000Z"
+  "finished_at": "2026-12-21T21:51:33.986000Z",
+  "scripted": false
 }

@@ -15,6 +15,7 @@ from aiplc_simulator.loader import (
     load_plant_document,
     version_hash,
 )
+from aiplc_simulator.model import PassiveItem
 
 ROOT = Path(__file__).parents[3]
 EXAMPLES = ROOT / "schemas" / "examples" / "plant"
@@ -63,6 +64,57 @@ def test_schema_errors_come_first_and_name_the_field() -> None:
     document["scenarios"][0]["duration_s"] = 500
     problems = problems_of(document)
     assert any(p.startswith("scenarios/0/duration_s") for p in problems)
+
+
+PASSIVE: dict[str, Any] = {
+    "passive": True,
+    "id": "FILTER",
+    "symbol": "filter_column",
+    "x": 10,
+    "y": 10,
+    "label": "Filter, not simulated",
+}
+
+
+def test_a_passive_item_is_drawn_and_nothing_else() -> None:
+    document = example()
+    document["diagram"]["items"].append(PASSIVE)
+    document["diagram"]["links"].append({"from": "T1", "to": "FILTER", "kind": "pipe"})
+    plant = load_plant_document(document)
+    assert plant.spec.diagram is not None
+    assert isinstance(plant.spec.diagram.items[-1], PassiveItem)
+    # Nothing the simulation or the checks read knows it.
+    without = plant.spec.model_dump(exclude={"diagram"})
+    assert "FILTER" not in str(without)
+    assert without == load_plant_document(example()).spec.model_dump(exclude={"diagram"})
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"ref": "T1"},
+        {"tag": "LS1"},
+        {"component": "T1"},
+        {"state": "running"},
+        {"bind": {"output": "LS1"}},
+        {"symbol": "tank"},
+        {"passive": False},
+        {"label": None},
+        {"id": None},
+    ],
+    ids=lambda change: next(iter(change)),
+)
+def test_a_passive_item_cannot_be_given_a_meaning(change: dict[str, Any]) -> None:
+    document = example()
+    item = {k: v for k, v in (PASSIVE | change).items() if v is not None}
+    document["diagram"]["items"].append(item)
+    assert any(p.startswith("diagram/items/") for p in problems_of(document))
+
+
+def test_a_passive_symbol_needs_the_flag() -> None:
+    document = example()
+    document["diagram"]["items"][0]["symbol"] = "filter_column"
+    assert any(p.startswith("diagram/items/0/symbol") for p in problems_of(document))
 
 
 def test_the_hash_ignores_formatting_but_not_content() -> None:
@@ -152,6 +204,15 @@ def _mutate(change: str) -> dict[str, Any]:
             document["assertions"][1]["id"] = "A1"
         case "diagram unknown ref":
             document["diagram"]["items"][0]["ref"] = "NOPE"
+        case "passive id is a tag":
+            document["diagram"]["items"].append(PASSIVE | {"id": "ESTOP"})
+        case "passive id is a component":
+            document["diagram"]["items"].append(PASSIVE | {"id": "T1"})
+        case "passive twice":
+            document["diagram"]["items"] += [PASSIVE, PASSIVE]
+        case "signal to a passive item":
+            document["diagram"]["items"].append(PASSIVE)
+            document["diagram"]["links"].append({"from": "T1", "to": "FILTER", "kind": "signal"})
         case "diagram bad link":
             document["diagram"]["links"][0]["to"] = "ESTOP"
         case _:
@@ -191,6 +252,10 @@ def _mutate(change: str) -> dict[str, Any]:
         ("duplicate assertion", "duplicate or reserved"),
         ("diagram unknown ref", "unknown ref"),
         ("diagram bad link", "joins unknown items"),
+        ("passive id is a tag", "is a tag or a component"),
+        ("passive id is a component", "is a tag or a component"),
+        ("passive twice", "each passive id appears once"),
+        ("signal to a passive item", "only a pipe joins a passive item"),
     ],
 )
 def test_semantic_rules(change: str, expected: str) -> None:

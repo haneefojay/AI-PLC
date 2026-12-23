@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { startText } from "@/components/plant/plant-model";
 import { plantsQuery } from "@/lib/api/plants";
 
 import { shortHash } from "./format";
@@ -93,6 +94,11 @@ export function PlantCatalogue() {
                   <li key={s.id} title={s.description}>
                     <span className="font-mono">{s.id}</span>{" "}
                     <span className="text-fg-muted">{s.duration_s.toFixed(0)} s</span>
+                    {startText(s) ? (
+                      <div className="pl-3 whitespace-normal text-fg-muted">
+                        Starts with {startText(s)}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

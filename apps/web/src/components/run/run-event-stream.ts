@@ -62,6 +62,12 @@ export interface RunEventStreamOptions {
 
 export const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000] as const;
 
+/**
+ * Subscribers hear of changes at most this often. Opening a run replays its whole history, thousands
+ * of events for a long agent run; a render for each of them would freeze the page.
+ */
+export const NOTIFY_MS = 50;
+
 type Listener = () => void;
 
 export class RunEventStream {
@@ -76,6 +82,9 @@ export class RunEventStream {
   private readonly options: RunEventStreamOptions;
   private socket: SocketLike | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Running after a notification: changes until it ends are told together. */
+  private quiet: ReturnType<typeof setTimeout> | null = null;
+  private untold = false;
   private attempt = 0;
   private stopped = true;
   /** Set when this client closed the socket on purpose to resume after a gap. */
@@ -253,6 +262,17 @@ export class RunEventStream {
 
   private set(patch: Partial<RunStreamSnapshot>): void {
     this.snapshot = { ...this.snapshot, ...patch };
+    if (this.quiet === null) this.notify();
+    else this.untold = true;
+  }
+
+  /** The first change is told at once, the ones after it together when the quiet time ends. */
+  private notify(): void {
+    this.untold = false;
+    this.quiet = setTimeout(() => {
+      this.quiet = null;
+      if (this.untold) this.notify();
+    }, NOTIFY_MS);
     for (const listener of this.listeners) listener();
   }
 }

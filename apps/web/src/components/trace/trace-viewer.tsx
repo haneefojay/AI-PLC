@@ -384,7 +384,15 @@ function Rows({
     );
 
   return (
-    <div ref={scrollRef} data-part="rows" className="relative z-[1] min-h-0 flex-1 overflow-y-auto">
+    // Focusable so that the keyboard can scroll a long list; the plot's own keys still work here.
+    <div
+      ref={scrollRef}
+      role="group"
+      aria-label="Signals"
+      tabIndex={0}
+      data-part="rows"
+      className="relative z-[1] min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2"
+    >
       {virtual ? (
         <div role="list" style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {virtualizer.getVirtualItems().map((v) => {

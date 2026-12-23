@@ -83,10 +83,12 @@ class ReportService:
             "failure_category": run.failure_category,
             "verification_level": run.verification_level,
             "draft_label": DRAFT_LABEL,
+            "scripted": run.scripted,
             "program": {
                 "id": str(program.id),
                 "version": program.version,
                 "sha256": program.sha256,
+                "scripted": program.scripted,
             }
             if program
             else None,

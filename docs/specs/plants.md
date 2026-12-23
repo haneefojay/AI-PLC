@@ -17,7 +17,7 @@ from the catalogue.
 
 | Endpoint                                              | Purpose                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------ |
-| `GET /v1/plants`                                      | Catalogue: id, name, description, version, I/O count, scenarios |
+| `GET /v1/plants`                                      | Catalogue: id, name, description, version, I/O count, scenarios (`initial`: where one starts when that is not the plant's rest state, added in F7) |
 | `GET /v1/plants/{plant_id}`                           | Full definition with the fixed safety rules applied           |
 | `GET /v1/plants/{plant_id}/reference-trace?scenario=` | The golden program's committed trace for one scenario (`trace.v1`) |
 
@@ -34,7 +34,7 @@ All three are unauthenticated while the API runs locally and require authenticat
       "description": "…",
       "version": "sha256:3f…",
       "io_count": 10,
-      "scenarios": [{ "id": "normal", "description": "Start, fill, drain, fill again, stop.", "duration_s": 33 }]
+      "scenarios": [{ "id": "normal", "description": "Start, fill, drain, fill again, stop.", "duration_s": 33, "initial": null }]
     }
   ],
   "next_cursor": null

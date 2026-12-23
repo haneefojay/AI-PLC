@@ -38,6 +38,8 @@ export type AssertionSpec = Schemas["AssertionSpec"];
 export type Interlock = Schemas["Interlock"];
 export type Diagram = Schemas["Diagram"];
 export type DiagramItem = Schemas["DiagramItem"];
+/** Equipment drawn for orientation only: it has no `ref`, so nothing can read a state for it. */
+export type PassiveItem = Schemas["PassiveItem"];
 export type DiagramSymbol = DiagramItem["symbol"];
 export type DiagramLink = Schemas["DiagramLink"];
 export type AppliedSafetyRule = Schemas["AppliedSafetyRule"];
@@ -125,3 +127,12 @@ export type FailedCheck = Schemas["FailedCheck"];
 export type RunEvent = RunEventRunEventsV1;
 export type RunEventType = RunEvent["type"];
 export type RunEventOf<T extends RunEventType> = Extract<RunEvent, { type: T }>;
+
+// --- benchmark.v1 (docs/specs/benchmark.md section 7) -------------------------------------------
+
+export type BenchmarkSummary = Schemas["Summary"];
+export type BenchmarkSummaryDetail = Schemas["SummaryDetail"];
+export type BenchmarkSummaryItem = Schemas["SummaryItem"];
+export type BenchmarkStage = Schemas["StageSummary"]["stage"];
+export type BenchmarkRate = Schemas["Rate"];
+export type BenchmarkPart = Schemas["Part"];

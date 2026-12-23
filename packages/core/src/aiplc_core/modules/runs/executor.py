@@ -438,6 +438,7 @@ class RunExecutor:
                     label="Draft — requires engineer review",
                     created_by=user,
                     origin=ProgramOrigin.AGENT,
+                    scripted=run.scripted,
                 )
                 run.program_id = version.id
                 run.program_sha256 = version.sha256

@@ -9,13 +9,16 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from aiplc_simulator.model import PlantSpec
+from aiplc_simulator.model import PlantSpec, ScenarioStart
 
 
 class ScenarioSummary(BaseModel):
     id: str
     description: str
     duration_s: float
+    initial: ScenarioStart | None = Field(
+        default=None, description="Where it starts, when that is not the plant's rest state."
+    )
 
 
 class PlantSummary(BaseModel):

@@ -68,6 +68,11 @@ describe("TraceViewer", () => {
     expect(value("LEVEL")).toMatch(/^value \d+, \d+\.\d %$/);
   });
 
+  it("lets the keyboard reach the list of signals to scroll it", () => {
+    show(tankNormal as Trace);
+    expect(screen.getByRole("group", { name: "Signals" })).toHaveAttribute("tabindex", "0");
+  });
+
   it("draws BOOL as steps, outputs energised, and analog as lines", () => {
     show(tankNormal as Trace);
     const inlet = row("INLET");

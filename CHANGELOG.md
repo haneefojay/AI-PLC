@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A free call of the scripted model no longer stores the global AI spending limit. It could fix the limit at zero, and
+  a later change in `.env` had no effect. Migration `0011` removes such a zero.
+- Opening a finished run with a long history no longer freezes the page. The workspace drew itself once per stored event.
+- The trace's list of signals can be scrolled with the keyboard.
 - A program that compiles but cannot run on the PLC (no `CONFIGURATION Config0`, or a named constant as a `CASE`
   label) ended "Something went wrong" as if the product had failed. It now ends "Did not compile" and says why.
 - An AI provider that answers with an error status is no longer counted against the budget.
@@ -28,6 +32,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase F7 (partial): reports, the benchmark page and the demonstration ([interface design §16](docs/design/spec.md)).
+  - **Report.** `/reports/[run]` shows a run's verdict, checks, trace, ladder, Structured Text and provenance to members
+    of its organisation, and prints cleanly from the browser with the draft label.
+  - **Benchmark.** `/benchmark` shows published results with their counts, and says so when there are none yet.
+  - **Scripted model.** Runs, reports, printouts and program versions say when stored answers stood in for an AI model
+    (`scripted`, migration `0010`).
+  - **Plant drawing.** The wastewater filter column is drawn as "not simulated", **Enlarge** opens the drawing at window
+    size, and the catalogue shows where scenarios start. Needs the sandbox image `0.6.0` (`make sandbox-image`).
+  - **Demonstration.** `make seed` adds a wastewater project, and the [guide](docs/guides/demo.md) holds the script.
+  - **Open:** the rehearsal on the presentation laptop and the backup video.
 - Phase B7 (partial): the wastewater plant and the benchmark.
   - **Wastewater plant** (`plants/wastewater-sbr/`): feed, aerate, settle, decant and desludge, by hand or
     automatically, with the rig's I/O map and every control rule of the design draft as a check. Ten scenarios with

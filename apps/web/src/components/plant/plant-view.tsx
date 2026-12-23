@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import {
   activeFaultIds,
   deviceStates,
+  isPassive,
   plantDescription,
   type DeviceState,
   type PlantModel,
@@ -19,6 +20,7 @@ import {
   isTank,
   itemBox,
   labelRight,
+  PassiveSymbol,
   SymbolLabels,
   SymbolShape,
   type Box,
@@ -59,9 +61,14 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
   }
 
   const byRef = new Map(states.map((s) => [s.ref, s]));
-  const boxes = new Map(diagram.items.map((it) => [it.ref, itemBox(it, byRef.get(it.ref)!.tag)]));
+  const passive = diagram.items.filter(isPassive);
+  const devices = diagram.items.filter((it) => !isPassive(it));
+  const boxes = new Map([
+    ...devices.map((it) => [it.ref, itemBox(it, byRef.get(it.ref)!.tag)] as const),
+    ...passive.map((it) => [it.id, itemBox(it)] as const),
+  ]);
   const ends = new Map(
-    diagram.items.map((it) => [it.ref, labelRight(it, byRef.get(it.ref)!, boxes.get(it.ref)!)]),
+    devices.map((it) => [it.ref, labelRight(it, byRef.get(it.ref)!, boxes.get(it.ref)!)]),
   );
 
   return (
@@ -81,7 +88,7 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
           return (
             <path
               key={`${link.from}-${link.to}`}
-              d={linkPath(link, a, b, ends.get(link.from)!, plant)}
+              d={linkPath(link, a, b, ends.get(link.from) ?? a.x + a.w, plant)}
               fill="none"
               className="stroke-fg-muted"
               strokeWidth={link.kind === "pipe" ? 2 : 1}
@@ -90,7 +97,10 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
           );
         })}
       </g>
-      {diagram.items.map((item) => {
+      {passive.map((item) => (
+        <PassiveSymbol key={item.id} item={item} box={boxes.get(item.id)!} />
+      ))}
+      {devices.map((item) => {
         const state = byRef.get(item.ref)!;
         const box = boxes.get(item.ref)!;
         const comp = plant.components.get(item.ref);

@@ -2,6 +2,7 @@ import type {
   DiagramItem,
   DiagramSymbol,
   IoPoint,
+  PassiveItem,
   PlantComponent,
   PlantFault,
   PlantSpec,
@@ -260,19 +261,32 @@ function shouldRead(
   return actual ? "TRUE" : "FALSE";
 }
 
-/** Every item's state at the cursor, in diagram order. */
+/** Passive items are drawn only: they never get a `DeviceState` (plant-format.md §8). */
+export function isPassive(item: DiagramItem | PassiveItem): item is PassiveItem {
+  return "passive" in item;
+}
+
+/** The label of a passive item, which always says that it is not simulated. */
+export function passiveLabel({ label }: Pick<PassiveItem, "label">): string {
+  return /not simulated/i.test(label) ? label : `${label}, not simulated`;
+}
+
+/** Every device's state at the cursor, in diagram order. */
 export function deviceStates(
   model: PlantModel,
   byName: ReadonlyMap<string, TraceSignal>,
   k: number,
   active: readonly string[],
 ): DeviceState[] {
-  return (model.spec.diagram?.items ?? []).map((item) =>
-    deviceState(item, model, byName, k, active),
+  return (model.spec.diagram?.items ?? []).flatMap((item) =>
+    isPassive(item) ? [] : [deviceState(item, model, byName, k, active)],
   );
 }
 
-/** The plant drawing's text equivalent: every device and its state, faults included. */
+/**
+ * The plant drawing's text equivalent: every device and its state, faults included, then what is
+ * only drawn.
+ */
 export function plantDescription(
   plant: PlantModel,
   seconds: string,
@@ -284,6 +298,9 @@ export function plantDescription(
     if (s.shouldRead) text += `, should read ${s.shouldRead}`;
     return text;
   });
+  for (const item of plant.spec.diagram?.items ?? []) {
+    if (isPassive(item)) parts.push(passiveLabel(item));
+  }
   return `${plant.spec.name} at ${seconds} s: ${parts.join("; ")}.`;
 }
 

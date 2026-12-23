@@ -4,7 +4,13 @@
  */
 
 /** Pages that need a session. Everything below each prefix is protected too. */
-export const PROTECTED_PREFIXES = ["/projects", "/settings", "/playground"] as const;
+export const PROTECTED_PREFIXES = [
+  "/projects",
+  "/settings",
+  "/playground",
+  "/reports",
+  "/benchmark",
+] as const;
 
 /** Where a signed-in user lands when there is no usable `next`. */
 export const HOME_PATH = "/projects";

@@ -163,6 +163,7 @@ describe("LadderDiagram", () => {
         version="v1"
         hash={null}
         status="Not verified"
+        scripted={null}
       />,
     );
     const drawn = [...container.ownerDocument.querySelectorAll("li[data-rung] svg")].map(

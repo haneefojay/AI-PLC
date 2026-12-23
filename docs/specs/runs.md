@@ -29,7 +29,7 @@ cancel runs ([`organizations.v1`](organizations.md) §2, `work_on_projects`).
 
 `ProgramVersion`: `id`, `project_id`, `organization_id`, `version` (1, 2, 3 … per project),
 `label` (string or null), `origin` (who wrote it: `manual` or `agent`), `source_kind` (what it was
-written in: `st` or `ladder`, added in B6), `sha256` (lowercase hex of the source as UTF-8), `size_bytes`, `source`, `created_by_user_id`,
+written in: `st` or `ladder`, added in B6), `scripted` (§10b), `sha256` (lowercase hex of the source as UTF-8), `size_bytes`, `source`, `created_by_user_id`,
 `created_at`. `ProgramVersionSummary` is the same without `source`.
 
 **Rules.** Versions are immutable: no endpoint edits or deletes one, and the database rejects
@@ -233,7 +233,8 @@ largest possible cost would pass the caller's or the global limit, so that can h
   "failure_category": "assertions_failed",
   "verification_level": "reference_plant",
   "draft_label": "Draft — requires engineer review",
-  "program": { "id": "…", "version": 3, "sha256": "9f2c…" },
+  "scripted": false,
+  "program": { "id": "…", "version": 3, "sha256": "9f2c…", "scripted": false },
   "plant": { "id": "tank-fill-drain", "name": "Tank fill and drain", "version": "sha256:3f…" },
   "summary": {
     "scenarios_total": 4, "scenarios_passed": 3, "scenarios_not_run": 0,
@@ -278,6 +279,7 @@ largest possible cost would pass the caller's or the global limit, so that can h
 | --- | --- |
 | `verification_level` | `reference_plant`: the plant is a hand-built reference plant with a golden program that passes and known-bad programs that fail. Further levels arrive with B5 and B10 ([ADR-0008](../adr/0008-verification-levels-for-general-processes.md), level 1 accepted); the field is a string so they are additive. |
 | `draft_label` | Always present, always this text. A program is a draft until an engineer approves it (B9). |
+| `scripted` | Whether the scripted model stood in for a real one in this run; `program.scripted` says the same of the program (§10b). A manual run of a program that the scripted model wrote is `false` and its program `true`. |
 | `compile` | `ok` and the compiler diagnostics (the shape of `toolchain.v1`). A program that does not compile ends `failed` / `compile_error` with no scenarios run. |
 | `scenarios[]` | Every required scenario and fault case of the plant, in plant order. `initial` is where the scenario starts when that is not the plant's rest state (`inputs` by tag, `levels_l` by tank; both empty for runs created before B7). `outcome` is `passed`, `failed` or `not_run` (when the run ended before it). `assertions` lists the plant assertions that apply to the scenario, then the fixed safety rules, exactly as in `trace.v1`; safety rules are never filtered out. |
 | `provenance` | Written at creation (program, plant, seed) and completed by the worker (compiler, runtime, simulator, sandbox image, worker, timing). No endpoint edits it. `trace_sha256` per scenario is the SHA-256 of the stored trace's canonical JSON. |
@@ -341,6 +343,24 @@ endpoint returns it. A run created before B7 has none and uses the server's curr
 - In a later round the run already has verified attempts. It then ends with the best of them, chosen as at the
   round cap, with its real result and `provenance.stop_reason=no_usable_answer`. Such a run is `failed`, never
   `passed`: a passing attempt would have ended the run earlier.
+
+## 10b. Scripted model (added in F7, 2026-12-23)
+
+The scripted model ([agent.v1](agent-tools.md), development and CI only) answers from stored programs. A
+result made with it says nothing about an AI, so the product always says so. `scripted` is a boolean or null on
+a run (`GET /v1/runs`, `GET /v1/runs/{id}`), on its report, on the report's program and on every program version:
+
+| Value | Meaning on a run | Meaning on a program version |
+| --- | --- | --- |
+| `true` | Created with the scripted model | Written by the scripted model |
+| `false` | Manual, or created with a real model | Written by an engineer or a real model |
+| `null` | An agent run from before the settings were pinned (B7) | Written in such a run |
+
+- **Fixed at creation.** A run's value comes from its pinned `agent_config` (§10a), never from the server's
+  current settings. A program version stores its own value when the run saves it, because it can outlive the
+  run. Both are protected by the database triggers that already keep runs and versions from changing.
+- **Null is shown as "Model not recorded".** It is never read as "a real model".
+- Migration `0010` filled the value of existing versions from the runs and benchmark runs that wrote them.
 
 ## 11. Benchmark runs (internal, added in B7, 2026-12-23)
 

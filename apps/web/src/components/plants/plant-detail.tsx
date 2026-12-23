@@ -15,6 +15,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { use, useCallback, useMemo, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
+import { EnlargePlant } from "@/components/plant/enlarge-plant";
 import { activeFaultIds, plantModel, type PlantModel } from "@/components/plant/plant-model";
 import { PlantView } from "@/components/plant/plant-view";
 import { StatusBarItem } from "@/components/shell/status-bar";
@@ -234,10 +235,20 @@ function PlantDetailLoaded({ detail, scenario }: { detail: PlantDetail; scenario
             <h2 className="text-title-sm">Plant</h2>
             {trace ? <span className="text-fg-muted">at {seconds} s</span> : null}
             {faultsNow ? (
-              <Badge variant="warning" className="ml-auto">
+              <Badge variant="warning">
                 <TriangleAlertIcon aria-hidden="true" />
                 {faultsNow} {faultsNow === 1 ? "fault" : "faults"} injected
               </Badge>
+            ) : null}
+            {trace ? (
+              <div className="ml-auto">
+                <EnlargePlant
+                  plant={plant}
+                  snapshot={snapshot}
+                  cursorMs={playback.cursorMs}
+                  faults={faultsNow}
+                />
+              </div>
             ) : null}
           </header>
           <div className="min-h-0 flex-1 p-1.5">

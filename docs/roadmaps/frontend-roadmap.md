@@ -76,7 +76,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | COMPLETE    |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | COMPLETE    |
-| F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
+| F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | PARTIAL     |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
 | F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
@@ -1292,7 +1292,7 @@ debug reader, `run_internal_values`, one endpoint and one live event.
 
 # F7 — Reports, Benchmark View & Demo Readiness
 
-**Status:** NOT STARTED · **Backend pair:** B7 · **Can start before backend:** no · **Target window:** 25–28 Feb
+**Status:** PARTIAL (item 3 open) · **Backend pair:** B7 · **Can start before backend:** no · **Target window:** 25–28 Feb
 
 ## Objective
 
@@ -1301,8 +1301,8 @@ shareable reports and the first benchmark results.
 
 ## Scope
 
-- `/reports/[run]`: read-only report page (owner or shared link) with plant, trace, ladder, ST and
-  assertions.
+- `/reports/[run]`: read-only report page for organisation members, with plant, trace, ladder, ST and
+  assertions. It prints cleanly from the browser.
 - `/benchmark`: benchmark v0 summary (agent versus baseline), per-task table, methodology notes.
 - Wastewater plant symbols (settling tank, filter column, air pump, turbidity probe).
 - Demo readiness: seeded demo project, demo script in `docs/guides/demo.md`, offline-safe assets
@@ -1320,7 +1320,7 @@ shareable reports and the first benchmark results.
 
 | Route / component  | Purpose                              |
 | ------------------ | ------------------------------------ |
-| `/reports/[run]`   | Shareable report                     |
+| `/reports/[run]`   | Report for organisation members      |
 | `/benchmark`       | Benchmark results                    |
 | New plant symbols  | Wastewater components                |
 
@@ -1354,10 +1354,12 @@ B7 benchmark summary published.
 
 ## Definition of Done
 
-1. [ ] Report page and benchmark page complete with all states.
-2. [ ] Wastewater plant renders and animates.
+1. [x] Report page and benchmark page complete with all states.
+2. [x] Wastewater plant renders and animates.
 3. [ ] Demo script written and rehearsed; backup video recorded.
-4. [ ] `ai-plc-ui` checklist passes.
+       **Open:** the script is written and was rehearsed on the real stack in a cloud container. The timed rehearsal on
+       the presentation laptop and the backup video are the developer's.
+4. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -1365,7 +1367,7 @@ B7 benchmark summary published.
 
 ## Deferred items
 
-- Public share links with expiry (candidate for B12).
+- Public share links: a Candidate in [B12](./backend-roadmap.md) with its conditions. PDF export is F8.
 
 ## Prepared by B7 (23 Dec 2026)
 
@@ -1379,11 +1381,68 @@ Work on the web app that B7 needed for a correct result, and what it leaves to t
   published (B7 item 4). Every rate comes with its counts, and `descriptive_only` marks a single repeat: show
   both. The held-out rate is the headline; the visible rate stands beside it, never instead of it.
 - **The filter column is not in the plant.** It has no I/O and no effect on the simulation, so the diagram leaves
-  it out. This phase draws it, or drops it from its scope.
+  it out. This phase draws it, or drops it from its scope. **Done:** drawn as a passive item.
 - **Text in the plant view is small** on the wastewater diagram, most of all in the workspace's evidence dock.
-  Consider a larger or expandable plant panel.
+  Consider a larger or expandable plant panel. **Done:** Enlarge.
 - **Two wordings for one idea:** the I/O table says "E-stop, active low" and "operator, normally closed". Choose one.
-- The catalogue shows a scenario's description as hover text without its starting conditions.
+  **Done:** "normally closed" everywhere.
+- The catalogue shows a scenario's description as hover text without its starting conditions. **Done:** shown as text.
+
+## Implementation notes (23 Dec, `feature/f7-reports-benchmark-demo`)
+
+**Built** ([design spec §16](../design/spec.md)):
+
+- **`/reports/[run]`** for organisation members: verdict, checks, plant and trace, ladder, Structured Text and provenance.
+  A signed-out member goes to sign-in and back to the report. Anyone outside the organisation gets the same page as for
+  a run that does not exist. Prints from the browser: portrait report, landscape ladder, the draft label on every page.
+- **`/benchmark`** with its empty state. With a result: the held-out rate first with its counts, the visible rate beside
+  it, stages, tasks gained and lost, dropped tasks, cost, and a table for every chart. Sample numbers exist only in tests.
+- **"Scripted model"** on the run, runs list, versions, report and printout, from what was stored when the run was created.
+- **Plant drawing:** the filter column as a passive symbol, **Enlarge**, one wording for normally closed inputs, and
+  scenario starts in the catalogue.
+- **Demonstration:** a seeded wastewater project (golden passes; the known-bad program fails A15) and the
+  [demonstration guide](../guides/demo.md) with the script, permitted claims, fallbacks and the video checklist.
+
+**Decisions** (developer, 23 Dec):
+
+- Report links are for organisation members. Public share links are a Candidate in B12.
+- The demonstration opens with real verification of hand-written programs. The agent run comes second and is called scripted.
+- The benchmark page stays empty until a paid result is published.
+- The filter column is drawn and never simulated; the validator refuses a passive item with a tag, state or component.
+
+**Backend work in this phase** (recorded under B7 too): `scripted` on runs, reports and program versions (migration
+`0010`), passive diagram items, `initial` on catalogue scenarios, sandbox image `0.6.0`, and the AI ceiling fix.
+
+**Older plant versions.** A run or report made with another plant version opens unchanged and says that the drawing is the
+current one. Tested on both sides.
+
+**Tests:** `report.spec.ts` and `benchmark.spec.ts` (mocked, all states, print, phone), `demo.live.spec.ts` (the whole
+wastewater flow on real containers, on its own CI machine, and that no page asks another host), and unit tests.
+
+**Rehearsal** (cloud container, scripted model): the golden and the known-bad wastewater program took 3 min 13 s
+and 3 min 14 s, the two agent rounds 6 min 31 s from start to verified. No page asked another host. It found and fixed:
+
+- An older sandbox image refused the new plant file, so the image has a new version.
+- A free scripted call fixed the global AI limit at zero, so a later real model would have been refused.
+- **Opening a finished wastewater agent run froze the page for more than ten seconds.** Its 1,995 stored events were
+  replayed with one render of the workspace each. Events are still applied one by one, and the page now redraws at most
+  every 50 ms ([design spec §13.10](../design/spec.md)). This was there before F7; shorter runs hid it.
+- The seed password is read from the shell, not from `.env`; the guide says so.
+
+**Open before the proposal seminar:**
+
+- Item 3: rehearse on the presentation laptop with a clock, and record the backup video.
+- The live model check (B5 item 5, B6 item 5), then a rehearsal with the real model.
+- The paid benchmark run (B7 item 4).
+
+**Accessibility:** axe (WCAG 2.1 A and AA) finds nothing on the plant page, in light and dark. On the report it found that
+the trace's list of signals could not be scrolled with the keyboard; it can now.
+
+**Known gaps and candidates:**
+
+- No screen reader was used; checked in Chromium only. The laptop's offline check is part of the open rehearsal.
+- **Candidate:** the organisation and account menus in the header have accessible names that do not contain their visible
+  text (WCAG 2.5.3, from F3).
 
 ---
 

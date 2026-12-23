@@ -6,13 +6,16 @@ import {
   CircleCheckIcon,
   CircleIcon,
   CopyIcon,
+  FileTextIcon,
   LockIcon,
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
+import { ScriptedLabel } from "@/components/domain/scripted-label";
 import { startText } from "@/components/plant/plant-model";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/time";
@@ -36,6 +39,8 @@ export interface VerificationReportProps {
   timeLimitSeconds?: number;
   /** How an agent run ended, in place of the usual headline (design spec §14.4). */
   headline?: string | null;
+  /** At the right of the title, not printed. */
+  action?: ReactNode;
   /** Below the verdict, above the scenarios: the agent's explanation. */
   children?: ReactNode;
   /** Shown as a link per failure window when the trace can be opened here. */
@@ -109,6 +114,7 @@ export function VerificationReport({
   report,
   timeLimitSeconds,
   headline,
+  action,
   children,
   onShowInTrace,
   className,
@@ -134,6 +140,7 @@ export function VerificationReport({
             Verification report
           </h2>
           <OutcomeBadge status={report.status} failureCategory={report.failure_category} />
+          {action ? <div className="ml-auto print:hidden">{action}</div> : null}
         </div>
         <p className="text-body-md text-fg">
           {headline ?? reportHeadline(report, timeLimitSeconds)}
@@ -141,8 +148,9 @@ export function VerificationReport({
         {report.error?.message && report.status !== "passed" && !headline ? (
           <p className="text-body-md text-fg">{report.error.message}</p>
         ) : null}
-        <div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <DraftLabel />
+          <ScriptedNote report={report} />
         </div>
         <p className="text-body-sm text-fg-muted">
           {report.program
@@ -207,6 +215,43 @@ export function VerificationReport({
 
       <Provenance report={report} />
     </article>
+  );
+}
+
+/** From a run to its report page, to read, link to or print (design spec §16.2). */
+export function ReportPageLink({ runId }: { runId: string }) {
+  return (
+    <Button size="sm" variant="outline" asChild>
+      <Link href={`/reports/${runId}`}>
+        <FileTextIcon aria-hidden="true" />
+        Open report page
+      </Link>
+    </Button>
+  );
+}
+
+/** Who really answered, when it was not a model or is not known (design spec §16.1). */
+function ScriptedNote({ report }: { report: RunReport }) {
+  const { program } = report;
+  const [scripted, words] =
+    report.scripted === true
+      ? [true, "The agent's answers in this run were stored programs, not the work of an AI model."]
+      : report.scripted === null
+        ? [null, "This run is from before Zoralogic recorded the model."]
+        : program?.scripted === true
+          ? [
+              true,
+              `Program v${program.version} was written by the scripted model, not by an AI model.`,
+            ]
+          : program?.scripted === null
+            ? [null, `Program v${program.version} is from before Zoralogic recorded the model.`]
+            : [false, ""];
+  if (scripted === false) return null;
+  return (
+    <>
+      <ScriptedLabel scripted={scripted} />
+      <span className="text-body-sm">{words}</span>
+    </>
   );
 }
 
@@ -432,6 +477,7 @@ function CopyButton({ value, name }: { value: string; name: string }) {
     <Button
       variant="ghost"
       size="icon-xs"
+      className="print:hidden"
       aria-label={copied ? `${name} copied` : `Copy ${name.toLowerCase()}`}
       onClick={() => {
         void navigator.clipboard?.writeText(value).then(() => {

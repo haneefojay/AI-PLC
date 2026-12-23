@@ -55,7 +55,7 @@ notes** are added when the phase closes.
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
-| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | IN PROGRESS |
+| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | PARTIAL     |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
@@ -1660,7 +1660,7 @@ every failure is logged while the run goes on.
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
 
-**Status:** IN PROGRESS · **Gating ADRs:** 0006, 0008 (accepted for level 1), 0012, 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
+**Status:** PARTIAL (the live-provider tank test is open) · **Gating ADRs:** 0006, 0008 (accepted for level 1), 0012, 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.agent`, wrapping the `aiplc_agent` engine.
 With ADR-0018 it also extends `aiplc_core.modules.usage` with the ledger, the global budget and
@@ -2326,6 +2326,21 @@ that: about $13 at 4 / 20. Requests are 9 to 32 kB; output is an estimate of 8,0
   circuit diagram, so that a broken wire reads as the safe state.
 - A program that hangs the PLC runtime ends as a sandbox fault, so its repeat is dropped and counted, not scored.
 
+### Added in F7 (23 Dec 2026)
+
+- **Scripted model.** Runs, reports and program versions say whether the scripted model wrote them (`scripted`: true,
+  false, or null when it was not recorded). It is read from the settings pinned on the run; program versions store it
+  (migration `0010`, filled in for existing versions). [`runs.md`](../specs/runs.md) §10b.
+- **Passive diagram items** ([`plant-format.md`](../specs/plant-format.md) §8): drawing only. The loader refuses a tag,
+  state or component on one. The filter column gives the wastewater plant a new version. Its ten reference traces were
+  recorded again and are equivalent to the old ones; besides the plant version, only the count of Modbus requests in the
+  run statistics differs. `benchmark/tasks/v1/lock.json` is unchanged.
+- **Sandbox image `0.6.0`.** The driver in `0.5.0` refuses the new plant file, so every wastewater run would end as an
+  internal error. Rebuild with `make sandbox-image`.
+- **The AI ceiling** is stored by the first call that can cost money. A free scripted call used to store it, at zero by
+  default, and every real call after that was refused. Migration `0011` removes such a zero from existing databases.
+- `initial` on the scenarios of `GET /v1/plants`.
+
 ---
 
 # B8 — Export & Interoperability
@@ -2832,6 +2847,9 @@ Hosting account and budget agreed with the team.
 ## Deferred items
 
 - Billing and SSO (product overview: Later). Teams arrived in B3.
+- **Candidate (from F7, 23 Dec): public share links for a report.** For readers outside the organisation. Each link
+  expires, can be revoked, and its creation, use and revocation are audited. The sharer chooses whether the program is
+  included or only the results. Reports are for organisation members until then.
 
 ---
 

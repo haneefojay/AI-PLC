@@ -287,6 +287,40 @@ def test_call_guards(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, blocke
     assert "do-not-log" not in c.get(f"/v1/runs/{run}/agent-log").text
 
 
+def test_a_real_model_after_free_scripted_work_is_a_settings_change_only(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """docs/guides/demo.md: a free scripted rehearsal must not store a ceiling of zero."""
+    r = runs_harness
+    s = r.harness.settings
+    s.ai_fake = True
+    c = r.harness.user("switch@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+    said = {"revision": 0, "message": "Run a conveyor"}
+    assert c.post(route + "/messages", json=said).status_code == 200
+    with r.harness.db.begin() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM usage_ledger")) == 1
+        assert conn.scalar(text("SELECT count(*) FROM usage_budget")) == 0
+
+    s.ai_fake = False
+    s.ai_model = "fixture"
+    s.anthropic_api_key = SecretStr("fixture")
+    s.ai_global_monthly_budget_usd = 10
+    s.ai_input_usd_per_million = Decimal(1)
+    s.ai_output_usd_per_million = Decimal(2)
+
+    async def ask(*_: Any) -> providers.Completion:
+        return providers.Completion(json.dumps(ladder(GOOD)), 10, 5)
+
+    monkeypatch.setattr(providers, "complete", ask)
+    run = new_run(r, r.harness.user("real@example.com"))
+    r.execute(run)
+    with r.harness.db.begin() as conn:
+        assert conn.scalar(text("SELECT limit_usd_micros FROM usage_budget")) == 10_000_000
+        charged = text("SELECT cost FROM usage_ledger WHERE run_id = :run")
+        assert conn.scalar(charged, {"run": run}) == 20
+
+
 def test_spec_prices(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch) -> None:
     r = runs_harness
     settings = r.harness.settings
@@ -588,6 +622,57 @@ def test_a_run_keeps_the_settings_it_was_created_with(
                 text(f"UPDATE runs SET {column} = {value} WHERE id = :run"),  # noqa: S608
                 {"run": other},
             )
+
+
+def test_a_run_and_its_program_say_for_good_that_the_model_was_scripted(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    s = r.harness.settings
+    _answers(r, monkeypatch, ladder(GOOD))
+    c = r.harness.user("scripted@example.com")
+    run = new_run(r, c)
+    r.execute(run)
+    # The server moves to a real model afterwards.
+    s.ai_fake = False
+
+    created = c.get(f"/v1/runs/{run}").json()
+    report = c.get(f"/v1/runs/{run}/report").json()
+    project = created["project_id"]
+    program = c.get(f"/v1/programs/{created['program_id']}").json()
+    assert created["status"] == "passed"
+    assert created["scripted"] is report["scripted"] is program["scripted"] is True
+    assert report["program"]["scripted"] is True
+    assert c.get(f"/v1/projects/{project}/runs").json()["items"][0]["scripted"] is True
+    assert c.get(f"/v1/projects/{project}/programs").json()["items"][0]["scripted"] is True
+
+    # An engineer's own version of it is theirs.
+    edited = {"source": program["source"] + "\n(* checked *)\n"}
+    saved = c.post(f"/v1/projects/{project}/programs", json=edited).json()
+    assert (saved["origin"], saved["scripted"]) == ("manual", False)
+    # The database keeps both marks as they are.
+    for statement, error in (
+        ("UPDATE runs SET agent_config = '{}' WHERE id = :id", "cannot change"),
+        ("UPDATE program_versions SET scripted = false WHERE id = :id", "is immutable"),
+    ):
+        row = run if "runs" in statement else program["id"]
+        with r.harness.db.connect() as conn, pytest.raises(DBAPIError, match=error):
+            conn.execute(text(statement), {"id": row})
+
+
+def test_a_run_from_before_the_settings_were_pinned_says_nothing_about_its_model(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    _answers(r, monkeypatch, ladder(GOOD))
+    c = r.harness.user("before-b7@example.com")
+    run = new_run(r, c)
+    with r.harness.db.begin() as conn:
+        conn.execute(text("SET LOCAL session_replication_role = replica"))
+        conn.execute(text("UPDATE runs SET agent_config = NULL WHERE id = :run"), {"run": run})
+    r.execute(run)
+    report = c.get(f"/v1/runs/{run}/report").json()
+    assert report["scripted"] is None and report["program"]["scripted"] is None
 
 
 @pytest.mark.parametrize(

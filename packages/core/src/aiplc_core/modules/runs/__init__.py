@@ -15,7 +15,13 @@ from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.executor import Compile, ExecutorConfig, RunExecutor, SandboxStarter
 from aiplc_core.modules.runs.hooks import AgentProgram, AgentStopError
 from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
-from aiplc_core.modules.runs.models import FailureCategory, ProgramOrigin, Run, RunStatus
+from aiplc_core.modules.runs.models import (
+    SCRIPTED_PROVIDER,
+    FailureCategory,
+    ProgramOrigin,
+    Run,
+    RunStatus,
+)
 from aiplc_core.modules.runs.module import RunsModule, build
 from aiplc_core.modules.runs.sandbox import RunTls, SandboxConfig, SandboxManager
 from aiplc_core.modules.runs.schemas import ReportCompile, ReportFailure
@@ -24,6 +30,7 @@ from aiplc_core.modules.runs.ws import events_router
 
 __all__ = [
     "EXECUTE_JOB",
+    "SCRIPTED_PROVIDER",
     "AgentProgram",
     "AgentStopError",
     "Compile",

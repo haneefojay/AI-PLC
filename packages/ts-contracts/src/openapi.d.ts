@@ -1510,7 +1510,7 @@ export interface components {
             /** Height */
             height: number;
             /** Items */
-            items: components["schemas"]["DiagramItem"][];
+            items: (components["schemas"]["DiagramItem"] | components["schemas"]["PassiveItem"])[];
             /**
              * Links
              * @default []
@@ -2397,6 +2397,30 @@ export interface components {
             /** Fault Scenarios Passed */
             fault_scenarios_passed: number;
         };
+        /**
+         * PassiveItem
+         * @description Equipment drawn for orientation only: no tag, component or state, and not simulated.
+         */
+        PassiveItem: {
+            /**
+             * Passive
+             * @constant
+             */
+            passive: true;
+            /** Id */
+            id: string;
+            /**
+             * Symbol
+             * @constant
+             */
+            symbol: "filter_column";
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Label */
+            label: string;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -2640,6 +2664,11 @@ export interface components {
             label: string | null;
             /** @description Who wrote it. */
             origin: components["schemas"]["ProgramOrigin"];
+            /**
+             * Scripted
+             * @description True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b).
+             */
+            scripted: boolean | null;
             /** @description What it was written in. */
             source_kind: components["schemas"]["SourceKind"];
             /** Sha256 */
@@ -2679,6 +2708,11 @@ export interface components {
             label: string | null;
             /** @description Who wrote it. */
             origin: components["schemas"]["ProgramOrigin"];
+            /**
+             * Scripted
+             * @description True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b).
+             */
+            scripted: boolean | null;
             /** @description What it was written in. */
             source_kind: components["schemas"]["SourceKind"];
             /** Sha256 */
@@ -2930,6 +2964,11 @@ export interface components {
             version: number;
             /** Sha256 */
             sha256: string;
+            /**
+             * Scripted
+             * @description True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b).
+             */
+            scripted: boolean | null;
         };
         /** ReportScenario */
         ReportScenario: {
@@ -3038,6 +3077,11 @@ export interface components {
             /** Plant Version */
             plant_version: string;
             mode: components["schemas"]["RunMode"];
+            /**
+             * Scripted
+             * @description True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b).
+             */
+            scripted: boolean | null;
             status: components["schemas"]["RunStatus"];
             failure_category: components["schemas"]["FailureCategory"] | null;
             /** Seed */
@@ -3094,6 +3138,11 @@ export interface components {
              * @constant
              */
             draft_label: "Draft — requires engineer review";
+            /**
+             * Scripted
+             * @description True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b).
+             */
+            scripted: boolean | null;
             program: components["schemas"]["ReportProgram"] | null;
             plant: components["schemas"]["ReportPlant"];
             summary: components["schemas"]["ReportSummary"];
@@ -3230,6 +3279,8 @@ export interface components {
             description: string;
             /** Duration S */
             duration_s: number;
+            /** @description Where it starts, when that is not the plant's rest state. */
+            initial?: components["schemas"]["ScenarioStart"] | null;
         };
         /** Send */
         Send: {

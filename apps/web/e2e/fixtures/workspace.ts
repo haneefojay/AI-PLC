@@ -1,3 +1,4 @@
+import type { BenchmarkSummaryDetail } from "@aiplc/ts-contracts";
 import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 
 import clean from "./compile/clean.json";
@@ -87,6 +88,12 @@ export interface MockOptions {
   /** `GET …/versions/{id}/bench`, the level 1 plant of a confirmed version. */
   specBench?: Record<string, unknown>;
   ai?: { used_usd: number; limit_usd: number; remaining_usd: number };
+  /** `scripted` of the latest version, as stored with it. */
+  scriptedProgram?: boolean | null;
+  /** The plant's description has another version than the one the run used. */
+  plantVersion?: string;
+  /** The published benchmark results; none when left out. */
+  benchmark?: BenchmarkSummaryDetail[];
   /** Another tab saved a draft: the first PUT conflicts with this text. */
   conflictWith?: string;
 }
@@ -170,6 +177,8 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
       ? [{ ...programs[1], source_kind: "ladder", label: null, source: LADDER_SOURCE }, programs[2]]
       : [programs[1], programs[2]];
   const ladders = new Map([[programs[1].id, motorLadder.ladder]]);
+  if (options.scriptedProgram !== undefined && versions[0])
+    versions[0] = { ...versions[0], scripted: options.scriptedProgram as boolean };
   let draft: Record<string, unknown> | null = null;
   let revision = 0;
   let live: Record<string, unknown> | null = null;
@@ -254,7 +263,27 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
       if (at("runs", "*", "explanation"))
         return json({ explanation: options.agentRun?.explanation ?? null });
       if (at("plants")) return json(plants);
-      if (at("plants", "motor-start-stop")) return json(motorDetail);
+      if (at("plants", "motor-start-stop"))
+        return json({ ...motorDetail, version: options.plantVersion ?? motorDetail.version });
+      if (at("benchmark", "summaries"))
+        return json({
+          items: (options.benchmark ?? []).map(({ id, published_at, summary }) => ({
+            id,
+            published_at,
+            task_set: summary.task_set,
+            provider: summary.model.provider,
+            model: summary.model.model,
+            repeats: summary.repeats,
+            scored: summary.scored,
+            planned: summary.planned,
+            descriptive_only: summary.descriptive_only,
+            stages: summary.stages,
+          })),
+        });
+      if (at("benchmark", "summaries", "*")) {
+        const found = options.benchmark?.find((b) => b.id === parts[2]);
+        return found ? json(found) : route.fulfill(apiError(404, "not_found", "Not found."));
+      }
       if (at("toolchain", "info")) return json(toolchainInfo);
       if (at("toolchain", "compile")) return json(clean.response);
       if (at("projects", PROJECT))

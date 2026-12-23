@@ -62,4 +62,5 @@ verify a cycle that long is an open question for B9.
   fixes them.
 - **Turbidity scale.** Raw value = NTU, 0 to 1000, until the sensor is chosen. Its range and its behaviour in
   clay-laden water are still to be confirmed.
-- **Filter column.** It has no input or output, so the simulation leaves it out.
+- **Filter column.** It has no input or output, so the simulation leaves it out. The plant drawing shows it on the
+  pipe from P2 to T3 as a passive item, labelled as not simulated ([plant format](../../docs/specs/plant-format.md) §8).

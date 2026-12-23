@@ -93,6 +93,11 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError;
 }
 
+/** The API's 404, and an id it could not even read: to a person both mean "not found". */
+export function isNotFound(error: unknown): boolean {
+  return isApiError(error) && (error.code === "not_found" || error.code === "validation_error");
+}
+
 /** Narrow an unknown parsed body to the canonical error envelope. */
 export function isErrorResponse(body: unknown): body is ErrorResponse {
   if (typeof body !== "object" || body === null || !("error" in body)) return false;

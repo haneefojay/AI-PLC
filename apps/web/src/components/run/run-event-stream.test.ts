@@ -2,7 +2,13 @@ import type { RunEvent } from "@aiplc/ts-contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EMPTY_LIVE_RUN, mergeEvents, parseFrame } from "./live-run";
-import { BACKOFF_MS, RunEventStream, runEventsUrl, type SocketLike } from "./run-event-stream";
+import {
+  BACKOFF_MS,
+  NOTIFY_MS,
+  RunEventStream,
+  runEventsUrl,
+  type SocketLike,
+} from "./run-event-stream";
 
 const TS = "2026-12-18T10:00:00Z";
 
@@ -227,6 +233,23 @@ describe("RunEventStream", () => {
       }
     });
   }
+
+  it("applies a replayed history at once and tells subscribers in batches", () => {
+    const s = stream();
+    const told = vi.fn();
+    s.start();
+    sockets[0].open();
+    vi.advanceTimersByTime(NOTIFY_MS * 2);
+    s.subscribe(told);
+    for (const event of agentScript()) sockets[0].send(event);
+    // Nothing waits to be applied; the first change is told at once and the rest together.
+    expect(s.getSnapshot().live.completed).toBe(true);
+    expect(told).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(NOTIFY_MS);
+    expect(told).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(NOTIFY_MS * 5);
+    expect(told).toHaveBeenCalledTimes(2);
+  });
 
   it("drops traces and drawing errors at a round boundary, keeping the log and sequence", () => {
     const s = stream();

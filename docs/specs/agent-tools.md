@@ -74,6 +74,11 @@ program, so the repair loop, its diff and its evidence can be exercised (added i
 are reserved and charged at the configured prices (0 by default), so a budget stop goes through the
 same guard as a real provider's.
 
+Every run and program version made with it is marked `scripted`, at creation and for good
+([runs.v1](runs.md) §10b, added in F7). Using a real model instead is a settings change only
+(`AIPLC_AI_FAKE`, provider, model, prices, budgets and key); the screens and steps are the same. Calls that can
+cost nothing do not store the global ceiling, so scripted work at price 0 never fixes it at zero (F7).
+
 ## Prompt versions and the answer log (added in B7, 2026-12-23)
 
 - **Prompts are versioned files** (`packages/agent/prompts/v<n>.txt`). A run pins the version it was created
