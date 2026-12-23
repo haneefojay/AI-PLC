@@ -88,6 +88,7 @@ flowchart TB
     end
 
     subgraph modules["aiplc_core.modules (one vertical slice each)"]
+        evaluation[evaluation]
         runs[runs]
         projects[projects]
         organizations[organizations]
@@ -110,6 +111,7 @@ flowchart TB
 
     apiapp --> modules
     workerapp --> modules
+    evaluation --> runs
     runs --> projects
     runs --> plants
     runs --> toolchain
@@ -139,7 +141,8 @@ flowchart TB
   `toolchain` use `identity` and their engine; `usage` (limits and counters,
   [ADR-0018](../adr/0018-platform-administration.md)) depends only on the kernel and `audit`;
   `runs` (B4) is the first module allowed to use `projects`, `plants`, `toolchain` and `usage`
-  together. Where a lower module must call a higher one
+  together; `evaluation` (B7, [`benchmark.v1`](../specs/benchmark.md)) drives the agent and `runs` for the
+  benchmark, and no module depends on it. Where a lower module must call a higher one
   (registration creates the personal organisation), the lower one defines a protocol in
   `hooks.py` and `build_modules` injects the implementation.
 - **Composition roots**: `apps/api` builds the kernel, calls `build_modules(kernel)` and mounts
