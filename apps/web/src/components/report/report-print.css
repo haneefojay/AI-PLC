@@ -1,0 +1,89 @@
+/* Print: a copy of the report made for paper replaces the page (report-print.tsx). */
+.report-print {
+  display: none;
+}
+
+@page report {
+  size: A4 portrait;
+  margin: 14mm 14mm 18mm;
+
+  @bottom-left {
+    content: "Draft — requires engineer review";
+    font: 8pt sans-serif;
+  }
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font: 8pt sans-serif;
+  }
+}
+
+@page report-ladder {
+  size: A4 landscape;
+  margin: 12mm 12mm 16mm;
+
+  @bottom-left {
+    content: "Draft — requires engineer review";
+    font: 8pt sans-serif;
+  }
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font: 8pt sans-serif;
+  }
+}
+
+@media print {
+  :root:has(> body > .report-print),
+  body:has(> .report-print) {
+    background: none;
+    color-scheme: light;
+  }
+
+  body:has(> .report-print) > *:not(.report-print) {
+    display: none;
+  }
+
+  .report-print {
+    display: block;
+    page: report;
+    background: none;
+    color: var(--fg);
+    print-color-adjust: exact;
+  }
+
+  .report-print .ladder-print {
+    page: report-ladder;
+  }
+
+  .report-print [data-slot="verification-report"] {
+    /* A flex column may not break across pages. */
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+
+  .report-print [data-slot="verification-report"] > * {
+    margin-top: 1rem;
+  }
+
+  .report-print [data-slot="verification-report"] ol {
+    display: block;
+  }
+
+  .report-print li[data-outcome] {
+    margin-top: 0.75rem;
+  }
+
+  .report-print li[data-outcome] li,
+  .report-print dl > *,
+  .report-print .st-listing > li {
+    break-inside: avoid;
+  }
+
+  .report-print h2,
+  .report-print h3,
+  .report-print h4 {
+    break-after: avoid;
+  }
+}

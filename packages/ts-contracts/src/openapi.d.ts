@@ -3279,6 +3279,8 @@ export interface components {
             description: string;
             /** Duration S */
             duration_s: number;
+            /** @description Where it starts, when that is not the plant's rest state. */
+            initial?: components["schemas"]["ScenarioStart"] | null;
         };
         /** Send */
         Send: {

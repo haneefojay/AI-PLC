@@ -51,7 +51,9 @@ def _summary(plant: Plant) -> PlantSummary:
         version=plant.version,
         io_count=len(spec.io),
         scenarios=[
-            ScenarioSummary(id=s.id, description=s.description, duration_s=s.duration_s)
+            ScenarioSummary(
+                id=s.id, description=s.description, duration_s=s.duration_s, initial=s.initial
+            )
             for s in spec.scenarios
         ],
     )

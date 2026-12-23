@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
+import { ScriptedLabel, type Scripted } from "@/components/domain/scripted-label";
 import { OutcomeBadge } from "@/components/run/outcome";
 import type { AgentActivity } from "@/components/run/live-run";
 import { reportHeadline, type TraceTarget } from "@/components/run/verification-report";
@@ -55,6 +56,7 @@ export function AgentRounds(props: AgentRoundsProps) {
           Agent run
         </h3>
         <span className="text-body-sm text-fg-muted">{props.specLabel}</span>
+        <ScriptedLabel scripted={run.scripted} />
         <OutcomeBadge
           status={run.status}
           failureCategory={run.failure_category}
@@ -254,9 +256,12 @@ function Round({
  */
 export function ProgramExplanation({
   text,
+  scripted,
   className,
 }: {
   text: string | null;
+  /** The run's own mark: a stored text is never passed off as a model's words. */
+  scripted: Scripted;
   className?: string;
 }) {
   if (!text) return null;
@@ -270,7 +275,12 @@ export function ProgramExplanation({
         The agent&apos;s explanation
       </h3>
       <p className="text-body-sm text-fg-muted">
-        Written by the model; the result above comes from the checks.
+        {scripted
+          ? "Stored text of the scripted model, not written by an AI."
+          : scripted === null
+            ? "Written in an agent run; the model was not recorded."
+            : "Written by the model."}{" "}
+        The result above comes from the checks.
       </p>
       <p className="text-body-md break-words whitespace-pre-wrap">{text}</p>
       <div>

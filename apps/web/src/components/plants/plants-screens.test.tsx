@@ -168,7 +168,7 @@ describe("plant tabs", () => {
     const role = (tag: string) => ioRole(plant.io.get(tag)!, plant);
     expect(role("START_PB")).toBe("operator");
     expect(role("STOP_PB")).toBe("operator, normally closed");
-    expect(role("ESTOP")).toBe("E-stop, active low");
+    expect(role("ESTOP")).toBe("E-stop, normally closed");
     expect(role("TURBIDITY")).toBe("plant");
     expect(role("AIR_PUMP")).toBe("actuator");
   });

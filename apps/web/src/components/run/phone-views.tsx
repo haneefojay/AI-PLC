@@ -24,7 +24,7 @@ import { mergeLive, runProgramLabel } from "./run-view";
 import { RunsPane } from "./runs-pane";
 import { StageTimeline } from "./stage-timeline";
 import { useRunEvents } from "./use-run-events";
-import { VerificationReport } from "./verification-report";
+import { ReportPageLink, VerificationReport } from "./verification-report";
 import { Crumbs } from "./crumbs";
 
 const LARGER_SCREEN = "Open on a larger screen to see traces and edit the program.";
@@ -141,8 +141,9 @@ export function NarrowRun({ project, run, live, report, ...props }: NarrowRunPro
               report={report.data}
               timeLimitSeconds={run.time_limit_seconds}
               headline={agent?.outcome}
+              action={<ReportPageLink runId={report.data.run_id} />}
             >
-              <ProgramExplanation text={agent?.explanation ?? null} />
+              <ProgramExplanation text={agent?.explanation ?? null} scripted={run.scripted} />
             </VerificationReport>
           ) : terminal && report.isError ? (
             <div className="p-3">

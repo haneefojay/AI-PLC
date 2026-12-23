@@ -182,6 +182,7 @@ semantic colours plus `neutral` and `outline`.
 | `StatusBadge`         | Tone + icon + text; optional busy spinner                                      |
 | `VerificationBadge`   | Outcome and level 1–3 (ADR-0008, Proposed; labels may change in B5)            |
 | `DraftLabel`          | "Draft — requires engineer review"                                            |
+| `ScriptedLabel`       | "Scripted model" or "Model not recorded", neutral, beside an outcome or a version (F7, design spec §16.1) |
 | `EmptyState`          | What is missing and the next step                                              |
 | `ErrorState`          | Message, code with HTTP status, copyable request id, Retry only if retryable  |
 | `ConnectionIndicator` | Connected (neutral), connecting, reconnecting (warning), offline (danger)     |
@@ -240,6 +241,9 @@ They live in `src/components/ladder/`. Behaviour, sizes and keys: `docs/design/s
 | `TraceStore`       | Columnar trace for the viewers: whole trace or appended chunks (F4's live stream), read with `useSyncExternalStore` |
 | `usePlayback`      | The one clock shared by the plant, the trace and the I/O table                                |
 
+| `PassiveSymbol`    | Equipment that is drawn and not simulated (filter column): `fg-muted`, no state, says "not simulated" (F7) |
+| `EnlargePlant`     | Button and dialog that show the plant drawing at nearly the window's size, at the same cursor (F7) |
+
 They live in `src/components/plant/` and `src/components/trace/`, are used by `/plants/[id]` and
 are reused by the evidence dock's "Trace and plant" tab (F4). The workbench shows every symbol in
 every state and a recorded trace with a fault, the ghost line and a failure window. Behaviour,
@@ -247,6 +251,17 @@ sizes and keys: `docs/design/spec.md` §11.
 
 The trace's failure window is a flat `danger-surface` tint with a `danger` edge (no hatching or
 gradients).
+
+### Report and benchmark components (added 23 Dec 2026, built in F7)
+
+| Component       | Purpose                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `ReportPage`    | `/reports/[run]`: the verification report, plant and trace, ladder and Structured Text in one read-only column |
+| `ReportPrint`   | The report made for paper; replaces the page while printing                                     |
+| `StListing`     | Every line of a program, numbered, as plain text that can be selected and printed               |
+| `RateChart`     | Rates as horizontal bars on one 0–100 % scale: held out filled, visible outlined, both neutral, each with its counts; always beside its table |
+
+They live in `src/components/report/` and `src/components/benchmark/`. Behaviour: `docs/design/spec.md` §16.
 
 ### States
 

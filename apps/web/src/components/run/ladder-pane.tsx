@@ -1,11 +1,12 @@
 "use client";
 
-import type { LadderModel, ProgramLadder } from "@aiplc/ts-contracts";
+import type { FailureCategory, LadderModel, ProgramLadder, RunStatus } from "@aiplc/ts-contracts";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { MinusIcon, MoveHorizontalIcon, PlusIcon, PrinterIcon } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
+import { ScriptedLabel, scriptedWords, type Scripted } from "@/components/domain/scripted-label";
 import { ErrorState } from "@/components/domain/error-state";
 import { StatusBadge } from "@/components/domain/status-badge";
 import {
@@ -58,7 +59,7 @@ export interface LadderPaneProps {
   projectId: string;
   projectName: string;
   /** The program version drawn. */
-  program: { id: string; version: number; sha256: string };
+  program: { id: string; version: number; sha256: string; scripted: Scripted };
   flow: PowerFlow;
   cursor: CursorStore;
   selection: LadderSelectionStore;
@@ -77,6 +78,11 @@ export interface LadderPaneProps {
   readOnlyReason?: string;
   /** Where no toolbar above carries it (the run route). */
   draftLabel?: boolean;
+  /**
+   * On the report: this run's own outcome, in place of the version's latest run. The report prints
+   * its own copy, so this one has neither a print button nor a printout.
+   */
+  outcome?: { status: RunStatus; failureCategory: FailureCategory | null };
 }
 
 const ZOOM_KEY = "zoralogic-ladder-zoom";
@@ -134,6 +140,7 @@ export function NarrowLadder({ programId }: { programId: string }) {
       <div className="flex flex-wrap items-center gap-2 px-3">
         <h2 className="text-title-sm">Ladder of v{program.data.version}</h2>
         <DraftLabel />
+        <ScriptedLabel scripted={program.data.scripted} />
       </div>
       {ladder ? (
         <LadderDiagram
@@ -192,6 +199,7 @@ function Loaded({
   draftLabel,
   editing,
   readOnlyReason,
+  outcome,
 }: LadderPaneProps & { ladder: LadderModel; stored: ProgramLadder }) {
   const edits = editing?.edits;
   const edited = edits?.model ?? null;
@@ -234,9 +242,12 @@ function Loaded({
   });
 
   // The version's own latest run says whether it is verified, whatever run is on screen.
-  const runs = useInfiniteQuery(runListQuery(projectId, program.id));
-  const latest = runs.data?.pages[0]?.items[0] ?? null;
-  const status = latest ? outcomeLook(latest.status, latest.failure_category).word : "Not verified";
+  const runs = useInfiniteQuery({ ...runListQuery(projectId, program.id), enabled: !outcome });
+  const newest = runs.data?.pages[0]?.items[0];
+  const latest =
+    outcome ??
+    (newest ? { status: newest.status, failureCategory: newest.failure_category } : null);
+  const status = latest ? outcomeLook(latest.status, latest.failureCategory).word : "Not verified";
 
   const faults = edits?.faults;
   const problems = useMemo(() => {
@@ -265,7 +276,7 @@ function Loaded({
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-0.5">
           {draftLabel ? <DraftLabel className="shrink-0" /> : null}
           {latest && !edited ? (
-            <OutcomeBadge status={latest.status} failureCategory={latest.failure_category} />
+            <OutcomeBadge status={latest.status} failureCategory={latest.failureCategory} />
           ) : (
             <StatusBadge
               tone="warning"
@@ -305,9 +316,11 @@ function Loaded({
             >
               <MoveHorizontalIcon aria-hidden="true" />
             </BarButton>
-            <BarButton label="Print the ladder (A4 landscape)" onClick={() => window.print()}>
-              <PrinterIcon aria-hidden="true" />
-            </BarButton>
+            {outcome ? null : (
+              <BarButton label="Print the ladder (A4 landscape)" onClick={() => window.print()}>
+                <PrinterIcon aria-hidden="true" />
+              </BarButton>
+            )}
           </div>
         </div>
       </div>
@@ -354,13 +367,16 @@ function Loaded({
           if (lines) onShowInSt(lines[0]);
         }}
       />
-      <LadderPrint
-        model={ladder}
-        project={projectName}
-        version={edited ? `v${program.version}, edited` : `v${program.version}`}
-        hash={edited ? null : program.sha256}
-        status={edited ? "Not verified" : status}
-      />
+      {outcome ? null : (
+        <LadderPrint
+          model={ladder}
+          project={projectName}
+          version={edited ? `v${program.version}, edited` : `v${program.version}`}
+          hash={edited ? null : program.sha256}
+          status={edited ? "Not verified" : status}
+          scripted={scriptedWords(program.scripted)}
+        />
+      )}
     </div>
   );
 }

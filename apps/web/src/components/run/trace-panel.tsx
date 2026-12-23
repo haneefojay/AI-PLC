@@ -6,6 +6,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
+import { EnlargePlant } from "@/components/plant/enlarge-plant";
 import { activeFaultIds, faultTarget, plantModel } from "@/components/plant/plant-model";
 import { PlantView } from "@/components/plant/plant-view";
 import { Badge } from "@/components/ui/badge";
@@ -120,11 +121,19 @@ function TraceLoaded({
               <h3 className="text-title-sm">Plant</h3>
               <span className="text-fg-muted">at {formatSeconds(playback.cursorMs)} s</span>
               {active.length ? (
-                <Badge variant="warning" className="ml-auto">
+                <Badge variant="warning">
                   <TriangleAlertIcon aria-hidden="true" />
                   {active.length} {active.length === 1 ? "fault" : "faults"} injected
                 </Badge>
               ) : null}
+              <div className="ml-auto">
+                <EnlargePlant
+                  plant={plant}
+                  snapshot={snapshot}
+                  cursorMs={playback.cursorMs}
+                  faults={active.length}
+                />
+              </div>
             </header>
             <div className="min-h-0 flex-1 p-1.5">
               {snapshot.t.length ? (

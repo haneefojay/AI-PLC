@@ -44,7 +44,8 @@ const TABLE_NAMES: Record<IoPoint["table"], [string, number]> = {
 
 /** What an I/O point is for, in words (design spec §11.6). */
 export function ioRole(point: IoPoint, plant: PlantModel): string {
-  if (point.role === "estop") return `E-stop, active ${point.active ?? "high"}`;
+  if (point.role === "estop")
+    return `E-stop, normally ${point.active === "low" ? "closed" : "open"}`;
   if (point.class) return point.class;
   if (point.direction === "output") return "";
   const bound = plant.spec.components.some(

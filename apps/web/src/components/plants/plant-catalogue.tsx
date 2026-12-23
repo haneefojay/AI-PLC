@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { startText } from "@/components/plant/plant-model";
 import { plantsQuery } from "@/lib/api/plants";
 
 import { shortHash } from "./format";
@@ -90,7 +91,12 @@ export function PlantCatalogue() {
             <TableCell className="py-2 align-top text-body-sm">
               <ul>
                 {p.scenarios.map((s) => (
-                  <li key={s.id} title={s.description}>
+                  <li
+                    key={s.id}
+                    title={[s.description, startText(s) && `Starts with ${startText(s)}`]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
                     <span className="font-mono">{s.id}</span>{" "}
                     <span className="text-fg-muted">{s.duration_s.toFixed(0)} s</span>
                   </li>

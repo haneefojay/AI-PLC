@@ -1320,7 +1320,7 @@ shareable reports and the first benchmark results.
 
 | Route / component  | Purpose                              |
 | ------------------ | ------------------------------------ |
-| `/reports/[run]`   | Shareable report                     |
+| `/reports/[run]`   | Report for organisation members      |
 | `/benchmark`       | Benchmark results                    |
 | New plant symbols  | Wastewater components                |
 
@@ -1365,7 +1365,7 @@ B7 benchmark summary published.
 
 ## Deferred items
 
-- Public share links with expiry (candidate for B12).
+- Public share links: a Candidate in [B12](./backend-roadmap.md) with its conditions. PDF export is F8.
 
 ## Prepared by B7 (23 Dec 2026)
 

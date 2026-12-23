@@ -1,0 +1,28 @@
+import type { BenchmarkSummaryDetail, BenchmarkSummaryItem } from "@aiplc/ts-contracts";
+import { queryOptions } from "@tanstack/react-query";
+
+import { api, unwrap } from "./client";
+
+/** `benchmark.v1` (docs/specs/benchmark.md §7): published results only, read only. */
+
+/** Newest first. Empty until a paid run has been published. */
+export const benchmarkListQuery = queryOptions({
+  queryKey: ["benchmark", "list"] as const,
+  queryFn: async ({ signal }): Promise<BenchmarkSummaryItem[]> =>
+    (await unwrap(api.GET("/v1/benchmark/summaries", { signal }))).items,
+});
+
+/** A published result never changes. */
+export function benchmarkQuery(id: string) {
+  return queryOptions({
+    queryKey: ["benchmark", "detail", id] as const,
+    queryFn: ({ signal }): Promise<BenchmarkSummaryDetail> =>
+      unwrap(
+        api.GET("/v1/benchmark/summaries/{summary_id}", {
+          params: { path: { summary_id: id } },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
+  });
+}

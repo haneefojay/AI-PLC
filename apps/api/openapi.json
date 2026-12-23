@@ -11690,6 +11690,17 @@
           "duration_s": {
             "type": "number",
             "title": "Duration S"
+          },
+          "initial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioStart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it starts, when that is not the plant's rest state."
           }
         },
         "type": "object",

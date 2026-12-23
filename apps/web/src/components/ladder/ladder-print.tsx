@@ -23,6 +23,8 @@ export interface LadderPrintProps {
   hash: string | null;
   /** The verification status in words, for example "Passed" or "Not verified". */
   status: string;
+  /** "Scripted model", when an AI did not write it; null when there is nothing to say. */
+  scripted: string | null;
 }
 
 /**
@@ -37,7 +39,7 @@ export function LadderPrint(props: LadderPrintProps) {
 
 const nothing = () => {};
 
-export function LadderSheet({ model, project, version, hash, status }: LadderPrintProps) {
+export function LadderSheet({ model, project, version, hash, status, scripted }: LadderPrintProps) {
   const locations = useMemo(() => ioLocations(model), [model]);
   // Smaller only as far as it stays readable; longer rungs wrap.
   const widest = Math.max(...model.rungs.map(naturalWidth));
@@ -50,6 +52,7 @@ export function LadderSheet({ model, project, version, hash, status }: LadderPri
         </h1>
         <p className="text-body-sm">
           Draft — requires engineer review · {status}
+          {scripted ? ` · ${scripted}` : null}
           {hash ? (
             <>
               {" · sha256 "}
@@ -84,7 +87,7 @@ export function LadderSheet({ model, project, version, hash, status }: LadderPri
 }
 
 /** True while the browser lays the page out for paper. */
-function usePrinting(): boolean {
+export function usePrinting(): boolean {
   return useSyncExternalStore(
     subscribePrinting,
     () => printing || Boolean(window.matchMedia?.("print").matches),

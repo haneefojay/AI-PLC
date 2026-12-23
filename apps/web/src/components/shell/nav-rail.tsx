@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChartColumnIcon,
   CodeXmlIcon,
   FactoryIcon,
   FlaskConicalIcon,
@@ -29,7 +30,7 @@ function visibleItems(signedIn: boolean): NavItem[] {
 
 /**
  * Primary navigation. Only routes that exist are listed (frontend-complete rule 4: unavailable
- * actions are not offered); later phases add Benchmark here. An item is current on its own route
+ * actions are not offered). An item is current on its own route
  * and the routes below it (`/plants/tank-fill-drain` is under Plants). A project is the workspace
  * (`/projects/[id]`, F4), so there is no separate Workspace item.
  */
@@ -37,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/playground", label: "Playground", icon: CodeXmlIcon },
   { href: "/plants", label: "Plants", icon: FactoryIcon },
+  { href: "/benchmark", label: "Benchmark", icon: ChartColumnIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   ...(process.env.NODE_ENV !== "production"
     ? [{ href: "/workbench", label: "Component workbench", icon: FlaskConicalIcon }]

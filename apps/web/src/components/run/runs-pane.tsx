@@ -16,6 +16,7 @@ import { useState } from "react";
 
 import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
+import { ScriptedLabel } from "@/components/domain/scripted-label";
 import { WorkspacePaneToggle } from "@/components/shell/workspace-layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -122,6 +123,7 @@ function CurrentRun({
           Current run
         </h3>
         <OutcomeBadge status={current.status} failureCategory={current.failure_category} />
+        <ScriptedLabel scripted={current.scripted} />
       </div>
       <p className="mt-1 text-body-md">
         <Link
@@ -259,6 +261,7 @@ function History({
                       {relativeTime(run.created_at, now)}
                     </time>
                     {duration ? <span className="font-mono tabular-nums">{duration}</span> : null}
+                    <ScriptedLabel scripted={run.scripted} />
                     {failedNote ? (
                       <span className="text-danger-text">assertions failed</span>
                     ) : null}

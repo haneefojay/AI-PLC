@@ -2832,6 +2832,9 @@ Hosting account and budget agreed with the team.
 ## Deferred items
 
 - Billing and SSO (product overview: Later). Teams arrived in B3.
+- **Candidate (from F7, 23 Dec): public share links for a report.** For readers outside the organisation. Each link
+  expires, can be revoked, and its creation, use and revocation are audited. The sharer chooses whether the program is
+  included or only the results. Reports are for organisation members until then.
 
 ---
 

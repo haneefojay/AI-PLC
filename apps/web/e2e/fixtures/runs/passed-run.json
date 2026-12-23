@@ -20,5 +20,6 @@
   "created_by_user_id": "01a28af1-c6b0-7675-9432-54f338cb8dc6",
   "created_at": "2026-12-21T21:50:29.806548Z",
   "started_at": "2026-12-21T21:50:29.816280Z",
-  "finished_at": "2026-12-21T21:51:33.986354Z"
+  "finished_at": "2026-12-21T21:51:33.986354Z",
+  "scripted": false
 }

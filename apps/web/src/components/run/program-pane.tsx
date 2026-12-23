@@ -19,6 +19,7 @@ import {
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
+import { ScriptedLabel } from "@/components/domain/scripted-label";
 import { TagChip } from "@/components/domain/tag-chip";
 import { Button } from "@/components/ui/button";
 import { WorkspacePaneToggle } from "@/components/shell/workspace-layout";
@@ -241,6 +242,7 @@ function Versions({ versions, openVersionId, draftBaseId, onSelectVersion }: Pro
                 <span className="font-mono text-code-sm" title={v.sha256}>
                   {shortSha(v.sha256)}
                 </span>
+                <ScriptedLabel scripted={v.scripted} />
               </span>
             </button>
           </li>
