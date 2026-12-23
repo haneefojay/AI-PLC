@@ -129,7 +129,7 @@ test("describe a tank, confirm its spec, and get a program verified at level 3",
   await expect(view).toHaveAttribute("data-status", "passed");
   await expect(view).toContainText("level 3");
   await expect(view.locator('[data-slot="program-explanation"]')).toContainText(
-    "Written by the model",
+    "Stored text of the scripted model",
   );
   await expect(view).toContainText("Draft — requires engineer review");
   await page.close();

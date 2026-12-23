@@ -54,9 +54,10 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
   `AIPLC_SESSION_COOKIE_SECURE=false` is needed over plain http. `AIPLC_SECRETS_KEY` may stay
   empty in development (a fixed development key is used, with a warning); production requires it.
 - **Seed.** `make seed` prints the demo user's password once (or uses `AIPLC_SEED_PASSWORD`)
-  and the link of a pending invitation, and queues two verification runs in the "Motor
-  start/stop" project (the golden program and a known-bad one). The run worker executes them
-  for real: one ends `passed`, the other `failed`. Running it again changes nothing.
+  and the link of a pending invitation, and queues two verification runs in each of the "Wastewater
+  treatment (SBR)" and "Motor start/stop" projects (the golden program and a known-bad one). The
+  run worker executes them for real, in about 9 minutes: in each project one ends `passed`, the
+  other `failed`. Running it again changes nothing. The [demonstration guide](demo.md) uses them.
 - **Compiles need a session.** Sign in (the seed user, or an account you register and verify
   through Mailpit) before using the playground. The anonymous development flag was removed in F3.
 
@@ -128,6 +129,7 @@ make integration-runs                     # runs on real containers (about 25 mi
 | Web end-to-end tests (Playwright, production build) | `make e2e` (first run: `pnpm --filter @aiplc/web exec playwright install chromium`) |
 | Live end-to-end tests against the real API (Playwright) | Build the compiler image; `make services migrate`; `AIPLC_SEED_PASSWORD=<any> make seed`; start the API with `AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]'` and `make worker`; then `AIPLC_API_URL=http://localhost:8000 AIPLC_SEED_PASSWORD=<same> pnpm --filter @aiplc/web exec playwright test live` (skipped when `AIPLC_API_URL` is unset; CI runs them in the Docker integration job). Sign-up and email checks read Mailpit at `AIPLC_MAILPIT_URL` (default http://localhost:8025) |
 | Live run workspace tests (about 6 minutes of real runs) | As above, plus `make compiler-image sandbox-image`, the runtime image and both workers (`make worker`); add `AIPLC_RUN_WORKER=1` and run `playwright test runs.live` (skipped without it; CI runs them in the `runs-browser` job) |
+| Live wastewater demonstration (about 8 minutes) | As the live run workspace tests, with the API and the run worker started with `AIPLC_AI_FAKE=true`; set `AIPLC_AI_FAKE=true` for the test too and run `playwright test demo.live` (CI: the same job, on its own machine) |
 | Playwright with an already-installed Chromium | Set `PLAYWRIGHT_CHROMIUM_PATH` to its executable |
 | Export the OpenAPI document and regenerate TypeScript contracts after API changes | `make openapi` (CI fails if either is stale) |
 

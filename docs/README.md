@@ -13,6 +13,7 @@
 | [Interface design](design/spec.md) | Approved workspace layout, F1 editor and playground: mockups, states, shortcuts, focus order |
 | [Specifications](specs/README.md) | Contracts written before the code that depends on them |
 | [Development guide](guides/development.md) | Setting up, running and testing the project locally; adding a backend module |
+| [Demonstration guide](guides/demo.md) | The proposal seminar demonstration: set-up, script with timings, what may be claimed, fallbacks |
 | [Glossary](glossary.md) | PLC, automation and project terms |
 
 ## Conventions

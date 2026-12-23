@@ -7,11 +7,13 @@ Idempotent: running it again changes nothing that already exists. Refused in pro
 - The user's personal organisation, and a team organisation they own.
 - A pending invitation to the team for ``teammate@zoralogic.example`` (its link is printed once).
 - Demo projects in both organisations, one of them archived.
-- A "Motor start/stop" project with two saved program versions (the reference plant's golden
-  program and its "no latch" known-bad program) and a verification run of each, queued on the
-  run stream. The run worker (``make worker``) executes them for real: the golden run ends
-  ``passed`` and the known-bad run ``failed``. Nothing about a run's outcome is written here.
-  So both can wait in the queue together, the demo user's concurrent-run limit is raised to 2.
+- A "Motor start/stop" and a "Wastewater treatment (SBR)" project, each with two saved program
+  versions (the reference plant's golden program and one of its known-bad programs) and a
+  verification run of each, queued on the run stream. The run worker (``make worker``) executes
+  them for real: the golden run ends ``passed`` and the known-bad run ``failed``. Nothing about a
+  run's outcome is written here. So all of them can wait in the queue together, the demo user's
+  concurrent-run limit is raised to their number. The demonstration opens with the wastewater
+  project (docs/guides/demo.md).
 - The reference plants' golden ladders and the batch mixer example as ladder programs, without a
   run, in a "Ladder examples" project.
 
@@ -27,8 +29,8 @@ import json
 import os
 import secrets
 import sys
-import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import select
@@ -41,7 +43,7 @@ from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.db.engine import create_engine, create_session_factory
 from aiplc_core.kernel.http.request import RequestMeta
 from aiplc_core.kernel.uow import UnitOfWork
-from aiplc_core.modules import build_modules, register_jobs
+from aiplc_core.modules import Modules, build_modules, register_jobs
 from aiplc_core.modules.identity import PasswordHasher, User, check_password, normalize_email
 from aiplc_core.modules.organizations import INVITATION_LIFETIME, Membership, Organization, Role
 from aiplc_core.modules.organizations.models import Invitation
@@ -66,13 +68,39 @@ TEAM_PROJECTS: list[tuple[str, str | None]] = [
     ("Wastewater treatment rig", "The reference plant: feed, aerate, settle, decant and desludge."),
     ("Old pump station", "Superseded by the treatment rig."),
 ]
-MOTOR_PROJECT = "Motor start/stop"
-MOTOR_PLANT = "motor-start-stop"
-# (file in the plant's directory, version label); runs are created in this order.
-MOTOR_PROGRAMS: list[tuple[str, str]] = [
-    ("golden.st", "Golden program"),
-    ("known-bad/no-latch.st", "Known-bad: no latch"),
-]
+
+
+@dataclass(frozen=True)
+class RunDemo:
+    """A project with hand-written programs of a reference plant and a run of each."""
+
+    project: str
+    description: str
+    plant: str
+    #: (file in the plant's directory, version label); runs are created in this order.
+    programs: tuple[tuple[str, str], ...]
+
+
+RUN_DEMOS: tuple[RunDemo, ...] = (
+    RunDemo(
+        project="Wastewater treatment (SBR)",
+        description="The wastewater reference plant: a passed and a failed run.",
+        plant="wastewater-sbr",
+        programs=(
+            ("golden.st", "Golden program"),
+            ("known-bad/sensor-always-trusted.st", "Known-bad: turbidity sensor always trusted"),
+        ),
+    ),
+    RunDemo(
+        project="Motor start/stop",
+        description="The motor start/stop reference plant: a passed and a failed run.",
+        plant="motor-start-stop",
+        programs=(
+            ("golden.st", "Golden program"),
+            ("known-bad/no-latch.st", "Known-bad: no latch"),
+        ),
+    ),
+)
 
 LADDER_PROJECT = "Ladder examples"
 # (file from the repository root, version label).
@@ -278,61 +306,79 @@ async def seed_runs(settings: Settings) -> list[str]:
             personal = await _personal_organization(db, user)
             if user is None or personal is None:
                 return ["The demo user has no personal organisation; no demo runs queued."]
-            exists = await db.scalar(
-                select(Project.id).where(
-                    Project.organization_id == personal.id, Project.name == MOTOR_PROJECT
-                )
+            existing = set(
+                await db.scalars(select(Project.name).where(Project.organization_id == personal.id))
             )
-            if exists is not None:
-                return [f"Project {MOTOR_PROJECT!r} already exists; its runs are left unchanged."]
-            project = Project(
-                organization_id=personal.id,
-                name=MOTOR_PROJECT,
-                description="The motor start/stop reference plant: a passed and a failed run.",
-                created_by_user_id=user.id,
-            )
-            db.add(project)
-            await db.flush()
-            plant = modules.plants.registry.get(MOTOR_PLANT)
-            if plant.directory is None:
-                raise SystemExit(f"The {MOTOR_PLANT} plant has no directory.")
-            program_ids: list[uuid.UUID] = []
-            for file, label in MOTOR_PROGRAMS:
-                source = (plant.directory / file).read_text(encoding="utf-8")
-                program, _ = await modules.runs.programs.save(
-                    db, personal.id, project.id, source=source, label=label, created_by=user.id
-                )
-                program_ids.append(program.id)
+            lines = [
+                f"Project {demo.project!r} already exists; its runs are left unchanged."
+                for demo in RUN_DEMOS
+                if demo.project in existing
+            ]
+            new = [demo for demo in RUN_DEMOS if demo.project not in existing]
+            if not new:
+                return lines
             await modules.usage.usage.set_limit(
                 db,
                 UsageKey.RUNS_CONCURRENT,
                 scope=LimitScope.USER,
                 subject_id=user.id,
-                value=len(program_ids),
+                value=sum(len(demo.programs) for demo in RUN_DEMOS),
                 reason="Seed: the demo runs are queued together",
             )
             uow = UnitOfWork(session=db, queue=kernel.jobs)
             outbox = Outbox()
-            for program_id in program_ids:
-                await modules.runs.runs.create(
-                    uow,
-                    outbox,
-                    RequestMeta(user_agent="aiplc_api.seed"),
-                    organization_id=personal.id,
-                    user_id=user.id,
-                    program_id=program_id,
-                    plant_id=MOTOR_PLANT,
-                    seed=0,
+            for demo in new:
+                await _queue_demo(uow, outbox, modules, personal, user, demo)
+                lines.append(
+                    f"Project {demo.project!r}: {len(demo.programs)} demo runs queued "
+                    "(golden and known-bad)."
                 )
             await uow.commit()
         await outbox.publish(kernel.redis)
     finally:
         await kernel.shutdown()
     return [
-        f"Project {MOTOR_PROJECT!r}: {len(program_ids)} demo runs queued (golden and known-bad).",
+        *lines,
         "Start the run worker to execute them: make worker (needs make compiler-image "
         "sandbox-image and the runtime image).",
     ]
+
+
+async def _queue_demo(
+    uow: UnitOfWork,
+    outbox: Outbox,
+    modules: Modules,
+    organization: Organization,
+    user: User,
+    demo: RunDemo,
+) -> None:
+    db = uow.session
+    project = Project(
+        organization_id=organization.id,
+        name=demo.project,
+        description=demo.description,
+        created_by_user_id=user.id,
+    )
+    db.add(project)
+    await db.flush()
+    plant = modules.plants.registry.get(demo.plant)
+    if plant.directory is None:
+        raise SystemExit(f"The {demo.plant} plant has no directory.")
+    for file, label in demo.programs:
+        source = (plant.directory / file).read_text(encoding="utf-8")
+        program, _ = await modules.runs.programs.save(
+            db, organization.id, project.id, source=source, label=label, created_by=user.id
+        )
+        await modules.runs.runs.create(
+            uow,
+            outbox,
+            RequestMeta(user_agent="aiplc_api.seed"),
+            organization_id=organization.id,
+            user_id=user.id,
+            program_id=program.id,
+            plant_id=demo.plant,
+            seed=0,
+        )
 
 
 def main() -> None:
