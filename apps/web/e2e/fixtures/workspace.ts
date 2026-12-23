@@ -1,11 +1,13 @@
-import type { BenchmarkSummaryDetail } from "@aiplc/ts-contracts";
+import type { BenchmarkSummaryDetail, ProgramExports } from "@aiplc/ts-contracts";
 import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 
 import clean from "./compile/clean.json";
 import motorLadder from "./ladder/motor-start-stop.json";
+import wastewaterLadder from "./ladder/wastewater-sbr.json";
 import motorDetail from "./plants/motor-start-stop.json";
 import motorNormal from "./plants/motor-start-stop.normal.trace.json";
 import plants from "./plants/plants.json";
+import exportFiles from "./runs/exports.json";
 import failedReport from "./runs/failed-report.json";
 import failedRun from "./runs/failed-run.json";
 import programs from "./runs/programs.json";
@@ -54,8 +56,10 @@ function internalValues(since: number) {
 }
 
 export interface MockOptions {
-  /** The latest version is a ladder program. */
-  ladder?: boolean;
+  /** The latest version is a ladder program: the motor's, or the long one of the wastewater plant. */
+  ladder?: boolean | "wastewater";
+  /** `GET …/exports` answers with this over what was recorded for the failed program. */
+  exports?: Partial<ProgramExports>;
   /** The run recorded the PLC's internal values; the timer has run since `at_ms`. */
   timerSince?: number;
   /** `POST /v1/ladder/compile` answers this in place of a compilation. */
@@ -110,6 +114,7 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
     puts: [] as string[],
     cancels: 0,
     messages: [] as Record<string, unknown>[],
+    exports: [] as string[],
     patches: [] as Record<string, unknown>[],
   };
   let spec: Record<string, unknown> = options.spec ?? {
@@ -171,12 +176,18 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
             plant: { ...failedReport.plant, id: "spec-bench", name: "Specification bench" },
           }
         : failedReport;
+  const ladderFile = (
+    options.ladder === "wastewater" ? wastewaterLadder : motorLadder
+  ) as typeof motorLadder;
   const versions = options.empty
     ? []
     : options.ladder
-      ? [{ ...programs[1], source_kind: "ladder", label: null, source: LADDER_SOURCE }, programs[2]]
+      ? [
+          { ...programs[1], source_kind: "ladder", label: null, source: ladderFile.source },
+          programs[2],
+        ]
       : [programs[1], programs[2]];
-  const ladders = new Map([[programs[1].id, motorLadder.ladder]]);
+  const ladders = new Map([[programs[1].id, ladderFile.ladder]]);
   if (options.scriptedProgram !== undefined && versions[0])
     versions[0] = { ...versions[0], scripted: options.scriptedProgram as boolean };
   let draft: Record<string, unknown> | null = null;
@@ -325,6 +336,20 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
         const { ladder } = request.postDataJSON() as { ladder: typeof motorLadder.ladder };
         return json({ source: compiled(ladder), source_map: motorLadder.source_map });
       }
+      if (at("programs", "*", "exports"))
+        return json({
+          ...exportFiles.described,
+          program_id: parts[1],
+          written_as: options.ladder ? "ladder" : "st",
+          version: versions.find((p) => p.id === parts[1])?.version ?? 1,
+          ...options.exports,
+        });
+      if (at("programs", "*", "export")) {
+        const format = new URL(request.url()).searchParams.get("format") as "st" | "plcopen-xml";
+        calls.exports.push(format);
+        const { headers, body } = exportFiles.files[format];
+        return route.fulfill({ headers, body });
+      }
       if (at("programs", "*", "ladder")) {
         const found = versions.find((p) => p.id === parts[1]);
         if (!found) return route.fulfill(apiError(404, "not_found", "Not found."));
@@ -334,7 +359,7 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
           source_kind: found.source_kind,
           source: found.source,
           ladder: isLadder ? ladders.get(found.id) : null,
-          source_map: isLadder ? motorLadder.source_map : null,
+          source_map: isLadder ? ladderFile.source_map : null,
         });
       }
       if (at("programs", "*")) {

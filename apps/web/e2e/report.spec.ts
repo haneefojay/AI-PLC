@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import failedRun from "./fixtures/runs/failed-run.json";
+import { print } from "./fixtures/pdf";
 import { apiError, mockSignedOut } from "./fixtures/session";
 import { LIVE_RUN, mockWorkspace, open, PROJECT, runButton } from "./fixtures/workspace";
 
@@ -242,6 +243,22 @@ test("the printout replaces the page with everything a reader needs", async ({ p
   await expect(page.getByRole("link")).toHaveCount(0);
   // The ladder of the workspace has its own printout, which stays away here.
   await expect(page.locator("body > .ladder-print")).toHaveCount(0);
+
+  // On paper: the report and the program upright, the ladder on its side, each on a new page.
+  const pages = await print(page);
+  const upright = pages.filter((sheet) => sheet.width === 210 && sheet.height === 297);
+  const sideways = pages.filter((sheet) => sheet.width === 297 && sheet.height === 210);
+  expect(upright.length + sideways.length).toBe(pages.length);
+  expect(pages.slice(-sideways.length)).toEqual(sideways);
+  expect(sideways.length).toBeGreaterThan(0);
+  pages.forEach((sheet, i) => {
+    expect(sheet.text).toContain("Draft — requires engineer review");
+    expect(sheet.text).toContain(`Page ${i + 1} of ${pages.length}`);
+  });
+  const program = pages.findIndex((sheet) => sheet.text.includes("END_PROGRAM"));
+  expect(program).toBeGreaterThan(0);
+  expect(pages[program].text).toContain("Structured Text of v2");
+  expect(pages[program].text).not.toContain("Provenance");
 
   await page.emulateMedia({ media: "screen" });
   await expect(paper).toHaveCount(0);

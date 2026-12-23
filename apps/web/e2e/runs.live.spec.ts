@@ -4,6 +4,7 @@ import path from "node:path";
 import type { BrowserContext, Page, WebSocketRoute } from "@playwright/test";
 
 import { API_URL, apiPost, expect, newVerifiedUser, signIn, test } from "./fixtures/auth";
+import { savedProgram, saveBoth, words } from "./fixtures/exports";
 
 // Roadmap F4 Definition of Done against the real API, run worker and sandbox pair: golden and
 // known-bad programs, stopping, losing the connection mid-run, tenancy and the server draft.
@@ -125,6 +126,25 @@ test("the golden program passes, and the connection may drop on the way", async 
   for (const scenario of report.scenarios) {
     for (const assertion of scenario.assertions) await expect(view).toContainText(assertion.text);
   }
+
+  // Both files say that it passed, and the .st file holds the saved program byte for byte.
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const { dialog, st, xml } = await saveBoth(page, 1);
+  await expect(dialog.getByRole("region", { name: "Verification" })).toContainText("Verified");
+  expect(st.name).toMatch(/-v1\.st$/);
+  expect(xml.name).toMatch(/-v1\.plcopen\.xml$/);
+  for (const { text } of [st, xml]) {
+    expect(words(text)).toContain("PASSED. 3 of 3 scenarios passed on the simulated plant");
+    expect(text).toContain("Draft — requires engineer review");
+    expect(text).toContain(id);
+  }
+  const { program_id } = await json(page, `/runs/${id}`);
+  const saved = await json(page, `/programs/${program_id}`);
+  expect(savedProgram(st.text)).toEqual({ source: saved.source, sha256: report.program.sha256 });
+  // The editor may save the other kind of line end; the program is the one that was pasted.
+  expect(saved.source.replaceAll("\r\n", "\n")).toBe(GOLDEN);
+  expect(xml.text).toContain("http://www.plcopen.org/xml/tc6_0200");
+  await page.keyboard.press("Escape");
 
   // Another account gets the not-found screen for the run, and 404 from the API.
   const other = await browser.newContext();
