@@ -101,6 +101,7 @@ tools follow the same steps by hand.
 | `B7`              | **PARTIAL** on `feature/b7-wastewater-benchmark` (23 Dec): wastewater plant, hardware profile draft, ten benchmark tasks with the runner, and `benchmark.v1`. **Item 4 is open**: the paid benchmark run needs the deferred live check and an approved spending limit |
 | `F7`              | **PARTIAL** on `feature/f7-reports-benchmark-demo` (23 Dec): report page with print, benchmark page (empty until a result is published), complete wastewater drawing, seeded demonstration and its [guide](../guides/demo.md). **Item 3 is open**: the timed rehearsal on the presentation laptop and the backup video |
 | `B8`              | **PARTIAL** on `feature/b8-export-interoperability` (23 Dec): `export.v1` published, `.st` and PLCopen XML (Structured Text) with provenance headers, schema check in CI. **Item 3 is open**: the CODESYS import on the developer's laptop ([checklist](../evaluation/codesys-import.md)); it does not hold up F8 |
+| `F8`              | **IN PROGRESS** on `feature/f8-export-print` (started 23 Dec) |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |

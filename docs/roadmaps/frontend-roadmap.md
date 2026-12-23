@@ -77,7 +77,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | COMPLETE    |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | COMPLETE    |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | PARTIAL     |
-| F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
+| F8  | Export & Printable Reports                    | B8           | Print styles yes                   | IN PROGRESS |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
 | F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
@@ -1448,7 +1448,7 @@ the trace's list of signals could not be scrolled with the keyboard; it can now.
 
 # F8 — Export & Printable Reports
 
-**Status:** NOT STARTED · **Backend pair:** B8 · **Can start before backend:** print styles yes · **Target window:** March
+**Status:** IN PROGRESS · **Backend pair:** B8 · **Can start before backend:** print styles yes · **Target window:** March
 
 ## Objective
 
