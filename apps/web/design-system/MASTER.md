@@ -263,6 +263,16 @@ gradients).
 
 They live in `src/components/report/` and `src/components/benchmark/`. Behaviour: `docs/design/spec.md` §16.
 
+### Export (added 23 Dec 2026, built in F8)
+
+| Component      | Purpose                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `ExportMenu`   | The Export button and its dialog: the version's verification status first, then `.st` and PLCopen XML, each with a Download button or the reasons why it is not available |
+| `ExportDialog` | The dialog alone, for a place that opens it from a menu; `openerRef` is where the focus returns |
+
+They live in `src/components/export/`. Behaviour: `docs/design/spec.md` §17. Printed pages all have the draft label
+and "Page n of m" at their foot.
+
 ### States
 
 Every data view designs four states: loading (static skeleton), empty (`EmptyState`), error
