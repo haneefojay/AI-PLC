@@ -14,7 +14,15 @@ import {
   type DeviceState,
   type PlantModel,
 } from "./plant-model";
-import { FaultFrame, itemBox, labelRight, SymbolLabels, SymbolShape, type Box } from "./symbols";
+import {
+  FaultFrame,
+  isTank,
+  itemBox,
+  labelRight,
+  SymbolLabels,
+  SymbolShape,
+  type Box,
+} from "./symbols";
 
 export interface PlantViewProps {
   plant: PlantModel;
@@ -51,7 +59,7 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
   }
 
   const byRef = new Map(states.map((s) => [s.ref, s]));
-  const boxes = new Map(diagram.items.map((it) => [it.ref, itemBox(it)]));
+  const boxes = new Map(diagram.items.map((it) => [it.ref, itemBox(it, byRef.get(it.ref)!.tag)]));
   const ends = new Map(
     diagram.items.map((it) => [it.ref, labelRight(it, byRef.get(it.ref)!, boxes.get(it.ref)!)]),
   );
@@ -60,7 +68,7 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
     <svg
       data-slot="plant-view"
       role="img"
-      aria-label={plantDescription(plant.spec.name, formatSeconds(ms), states)}
+      aria-label={plantDescription(plant, formatSeconds(ms), states)}
       viewBox={`-8 -16 ${diagram.width + 30} ${diagram.height + 34}`}
       preserveAspectRatio="xMidYMid meet"
       className={cn("block size-full font-sans", className)}
@@ -95,7 +103,13 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
           >
             <SymbolShape item={item} state={state} box={box} spec={plant.spec} />
             <SymbolLabels item={item} state={state} box={box} name={comp?.name} />
-            <FaultFrame item={item} state={state} box={box} labelEnd={ends.get(item.ref)!} />
+            <FaultFrame
+              item={item}
+              state={state}
+              box={box}
+              labelEnd={ends.get(item.ref)!}
+              plant={plant}
+            />
           </g>
         );
       })}
@@ -105,8 +119,9 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
 
 /** A short machine-readable state, for tests and styling hooks. */
 function stateKey(s: DeviceState): string {
-  if (s.symbol === "tank") return s.overflow ? "overflow" : "level";
+  if (isTank(s.symbol)) return s.overflow ? "overflow" : "level";
   if (s.pressed) return "pressed";
+  if (s.symbol === "selector") return s.turned ? "turned" : "rest";
   return s.on ? "on" : "off";
 }
 
@@ -118,19 +133,41 @@ function anchor(b: Box, toward: Box): { x: number; y: number } {
   return { x: b.cx, y: dy > 0 ? b.y + b.h : b.y };
 }
 
+/** How far a pipe drops beside a device under a tank before it turns into its side port. */
+const PORT_GAP = 8;
+
 /**
- * Pipes run horizontally then vertically, entering a tank from above near its left wall and
- * leaving from its bottom. Signal links are straight and dashed, and leave a side-labelled device
- * after its labels, so they never cross text.
+ * The pipe between a tank and a device under it. It meets the tank's bottom where the pipe is, so
+ * it never runs along the tank's outline: straight down to the device, or, for a valve and a device
+ * that is not under the tank, down beside it and into its side port.
+ */
+function dropPath(tank: Box, device: Box, sidePort: boolean): string {
+  const bottom = tank.y + tank.h;
+  const right = tank.x + tank.w;
+  if (!sidePort && device.cx >= tank.x + PORT_GAP && device.cx <= right - PORT_GAP) {
+    return `M${device.cx} ${bottom} V${device.y}`;
+  }
+  if (device.x >= tank.x + 2 * PORT_GAP) {
+    return `M${Math.min(device.x, right) - PORT_GAP} ${bottom} V${device.cy} H${device.x}`;
+  }
+  const port = device.x + device.w;
+  return `M${Math.max(port, tank.x) + PORT_GAP} ${bottom} V${device.cy} H${port}`;
+}
+
+/**
+ * Pipes run horizontally then vertically, entering a tank from above near its left wall; a device
+ * under a tank is joined to the tank's bottom. Signal links are straight and dashed, and leave a
+ * side-labelled device after its labels, so they never cross text.
  */
 function linkPath(link: DiagramLink, a: Box, b: Box, fromLabelEnd: number, plant: PlantModel) {
   let p1 = anchor(a, b);
   let p2 = anchor(b, a);
   if (link.kind === "pipe") {
-    if (plant.components.get(link.to)?.type === "tank" && a.cy < b.y) p2 = { x: b.x + 14, y: b.y };
-    if (plant.components.get(link.from)?.type === "tank" && b.cy > a.y + a.h) {
-      p1 = { x: a.cx, y: a.y + a.h };
-    }
+    const from = plant.components.get(link.from)?.type;
+    const to = plant.components.get(link.to)?.type;
+    if (isTank(from) && b.y >= a.y + a.h) return dropPath(a, b, to === "valve");
+    if (isTank(to) && a.y >= b.y + b.h) return dropPath(b, a, from === "valve");
+    if (isTank(to) && a.cy < b.y) p2 = { x: b.x + 14, y: b.y };
     return `M${p1.x} ${p1.y} H${p2.x} V${p2.y}`;
   }
   if (p1.x === a.x + a.w && b.cx > a.cx) p1 = { x: Math.min(fromLabelEnd, p2.x - 8), y: a.cy };

@@ -146,7 +146,9 @@ export function signalRange(signal: TraceSignal, ctx: SignalContext): [number, n
   const [ref, state] = signal.name.split(".");
   if (state === "position") return [0, 1];
   const comp = ctx.components.get(ref);
-  if (state === "level_l" && comp?.type === "tank") return [0, comp.params.capacity_l];
+  if (state === "level_l" && (comp?.type === "tank" || comp?.type === "settling_tank")) {
+    return [0, comp.params.capacity_l];
+  }
   let lo = 0;
   let hi = 0;
   for (const v of signal.values) {

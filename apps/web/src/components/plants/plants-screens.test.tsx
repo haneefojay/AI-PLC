@@ -10,11 +10,14 @@ import tankEstop from "../../../e2e/fixtures/plants/tank-fill-drain.estop-mid-fi
 import tankNormal from "../../../e2e/fixtures/plants/tank-fill-drain.normal.trace.json";
 import tankStuck from "../../../e2e/fixtures/plants/tank-fill-drain.stuck-high-switch.trace.json";
 
+import { plantModel } from "@/components/plant/plant-model";
+import { SETTLING } from "@/components/plant/settling-fixture";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/errors";
 
 import { PlantCatalogue } from "./plant-catalogue";
 import { PlantDetailScreen } from "./plant-detail";
+import { ioRole, ScenariosTab } from "./plant-tabs";
 
 // Every state of the plant screens (design spec §11.2–11.3), from responses recorded from the
 // real API (e2e/fixtures/plants). A reply is a value, an error, or "pending" (never answers).
@@ -156,6 +159,26 @@ describe("/plants catalogue", () => {
     renderWith(<PlantCatalogue />);
     await screen.findByRole("table", { name: "Plants" });
     expect(screen.getByRole("contentinfo", { name: "Status" })).toHaveTextContent("Offline");
+  });
+});
+
+describe("plant tabs", () => {
+  it("says which operator inputs are wired normally closed", () => {
+    const plant = plantModel(SETTLING);
+    const role = (tag: string) => ioRole(plant.io.get(tag)!, plant);
+    expect(role("START_PB")).toBe("operator");
+    expect(role("STOP_PB")).toBe("operator, normally closed");
+    expect(role("ESTOP")).toBe("E-stop, active low");
+    expect(role("TURBIDITY")).toBe("plant");
+    expect(role("AIR_PUMP")).toBe("actuator");
+  });
+
+  it("shows where a scenario starts, only when it says so", () => {
+    render(<ScenariosTab plant={plantModel(SETTLING)} scenario="plain" onPlay={() => {}} />);
+    const row = (id: string) => document.querySelector(`[data-scenario="${id}"]`)!;
+    expect(row("auto")).toHaveTextContent("Starts with MODE_SEL = true, T2 at 6.5 L");
+    expect(row("auto")).toHaveTextContent("5.0 s press STOP_PB 0.5 s");
+    expect(row("plain")).not.toHaveTextContent("Starts with");
   });
 });
 

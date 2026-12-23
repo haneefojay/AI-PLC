@@ -6,6 +6,7 @@ import tankDetail from "../../../e2e/fixtures/plants/tank-fill-drain.json";
 import tankNormal from "../../../e2e/fixtures/plants/tank-fill-drain.normal.trace.json";
 import tankStuck from "../../../e2e/fixtures/plants/tank-fill-drain.stuck-high-switch.trace.json";
 
+import { SETTLING, settlingTrace } from "@/components/plant/settling-fixture";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { PlaybackControls } from "./playback-controls";
@@ -35,13 +36,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const stillClock: Clock = { now: () => 0, request: () => 0, cancel: () => {} };
 
-function Harness({ store }: { store: TraceStore }) {
+function Harness({ store, context = CONTEXT }: { store: TraceStore; context?: typeof CONTEXT }) {
   const snapshot = useTraceSnapshot(store);
   const playback = usePlayback(snapshot, { clock: stillClock });
   return (
     <TooltipProvider>
       <PlaybackControls playback={playback} snapshot={snapshot} />
-      <TraceViewer snapshot={snapshot} playback={playback} context={CONTEXT} />
+      <TraceViewer snapshot={snapshot} playback={playback} context={context} />
     </TooltipProvider>
   );
 }
@@ -103,6 +104,21 @@ describe("TraceViewer", () => {
     show(tankNormal as Trace);
     const actions = document.querySelectorAll('[data-part="action"]');
     expect([...actions].map((a) => a.textContent)).toEqual(["START_PB", "STOP_PB"]);
+  });
+
+  it("marks a normally closed press once, not its release", () => {
+    const action = (t_ms: number, value: boolean) =>
+      ({ t_ms, type: "action", signal: "STOP_PB", value }) as const;
+    const trace = settlingTrace({}, [
+      action(3000, false),
+      action(3500, true),
+      action(8000, false),
+      action(8500, true),
+    ]);
+    const context = signalContext(SETTLING.io, SETTLING.components);
+    render(<Harness store={TraceStore.fromTrace(trace)} context={context} />);
+    const actions = document.querySelectorAll('[data-part="action"]');
+    expect([...actions].map((a) => a.textContent)).toEqual(["STOP_PB", "STOP_PB"]);
   });
 
   it("tints assertion failure windows", () => {

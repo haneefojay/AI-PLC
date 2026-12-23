@@ -4,12 +4,15 @@ import { describe, expect, it } from "vitest";
 import { CONVEYOR } from "./spec-fixture";
 import {
   iecAddress,
+  inputRole,
   isConfirmed,
   newPoint,
   parseAddress,
   refusalProblems,
   renameTag,
   specProblems,
+  withInputRole,
+  withType,
 } from "./spec-model";
 
 const edit = (change: (spec: IoSpec) => void): IoSpec => {
@@ -71,6 +74,41 @@ describe("addresses", () => {
   it.each(["%QX0.0", "%IX0.8", "%IX8.0", "%IW0", "0"])("refuses %s for a digital input", (text) =>
     expect(parseAddress(text, { direction: "input", type: "BOOL" })).toBeNull(),
   );
+});
+
+describe("input role and polarity", () => {
+  const start = CONVEYOR.io[0]!;
+
+  it.each([
+    ["none", {}],
+    ["closed", { active: "low" }],
+    ["estop-low", { role: "estop", active: "low" }],
+    ["estop-high", { role: "estop", active: "high" }],
+  ] as const)("%s, both ways", (role, fields) => {
+    const point = withInputRole({ ...start, role: "estop", active: "high" }, role);
+    expect(point).toEqual({ ...start, ...fields });
+    expect(inputRole(point)).toBe(role);
+  });
+
+  it("reads a polarity that is left out as high", () => {
+    expect(inputRole({ role: "estop" })).toBe("estop-high");
+    expect(inputRole({ active: "high" })).toBe("none");
+  });
+
+  it("drops role and polarity when the type changes, at a free address", () => {
+    const spec = edit((s) => {
+      s.io[0]!.active = "low";
+    });
+    expect(withType(spec, spec.io[0]!, "INT")).toEqual({
+      tag: "START",
+      description: "Start",
+      direction: "input",
+      type: "INT",
+      address: 0,
+    });
+    // As an output it is a new row, which has neither.
+    expect(newPoint(spec, "output")).not.toHaveProperty("active");
+  });
 });
 
 describe("renameTag", () => {

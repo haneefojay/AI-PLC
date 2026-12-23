@@ -27,6 +27,33 @@ export function iecAddress(point: Pick<SpecPoint, "direction" | "type" | "addres
     : `%${area}W${point.address}`;
 }
 
+/**
+ * What a digital input is, and which value it reads while pressed: `active` left out reads as
+ * high, as in the simulator (plant-format.md §2).
+ */
+export type InputRole = "none" | "closed" | "estop-low" | "estop-high";
+
+export function inputRole(point: Pick<SpecPoint, "role" | "active">): InputRole {
+  if (point.role === "estop") return point.active === "low" ? "estop-low" : "estop-high";
+  return point.active === "low" ? "closed" : "none";
+}
+
+export function withInputRole(point: SpecPoint, role: InputRole): SpecPoint {
+  const { role: _role, active: _active, ...rest } = point;
+  if (role === "none") return rest;
+  if (role === "closed") return { ...rest, active: "low" };
+  return { ...rest, role: "estop", active: role === "estop-high" ? "high" : "low" };
+}
+
+/**
+ * The point as another type, at the first free address. Role, polarity, use, unit and scale belong
+ * to one type only, so none is carried over.
+ */
+export function withType(spec: IoSpec, point: SpecPoint, type: SpecPoint["type"]): SpecPoint {
+  const { tag, description, direction } = point;
+  return { ...newPoint(spec, direction, type), tag, description };
+}
+
 /** An address as an engineer types it, or null when it does not fit the point. */
 export function parseAddress(
   text: string,

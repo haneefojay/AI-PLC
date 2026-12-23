@@ -172,6 +172,22 @@ for (const [name, reply, words] of [
   });
 }
 
+test("an input other than the E-stop can be normally closed", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const api = await mockWorkspace(page, { empty: true, spec: DRAFTED });
+  await open(page);
+  const role = page.getByRole("combobox", { name: "Role of START" });
+  await role.click();
+  await page.getByRole("option", { name: "Normally closed, 0 pressed" }).click();
+  await expect(role).toHaveText("Normally closed, 0 pressed");
+  await expect.poll(() => api.calls.patches.length).toBe(1);
+  const [start, ...rest] = CONVEYOR.io;
+  expect(api.calls.patches[0]!.draft).toEqual({
+    ...CONVEYOR,
+    io: [{ ...start, active: "low" }, ...rest],
+  });
+});
+
 test("a cell with a problem is marked, and is not sent or confirmed", async ({ page }) => {
   const api = await mockWorkspace(page, { empty: true, spec: DRAFTED });
   await open(page);
