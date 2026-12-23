@@ -80,6 +80,10 @@
   .report-print .st-listing > li {
     break-inside: avoid;
   }
+  /* The heading never stands at the foot of a page with only a line or two under it. */
+  .report-print .st-listing > li:nth-child(-n + 8) {
+    break-after: avoid;
+  }
 
   .report-print h2,
   .report-print h3,

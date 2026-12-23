@@ -63,7 +63,10 @@ test("describe the wastewater plant, get it repaired and verified, and read its 
   await expect(agent.getByText("Scripted model", { exact: true })).toBeVisible();
 
   // The report: the verdict from the checks, and plainly no AI model's work.
-  await page.goto(`/reports/${run}`);
+  // Opened again from its own page: the replay of its long history must not freeze it.
+  await page.goto(`/projects/${project}/runs/${run}`);
+  await page.getByRole("link", { name: "Open report page" }).click({ timeout: 10_000 });
+  await expect(page).toHaveURL(new RegExp(`/reports/${run}$`));
   const report = page.getByRole("article", { name: "Verification report" });
   await expect(report).toHaveAttribute("data-status", "passed");
   await expect(report).toContainText("level 3");
