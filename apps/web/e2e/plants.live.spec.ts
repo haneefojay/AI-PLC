@@ -41,9 +41,18 @@ test("every plant and every golden trace from the API renders and plays", async 
       await expect(page.getByRole("heading", { name: plant.name, level: 1 })).toBeVisible();
       await expect(page.getByTestId("golden-result")).toContainText("Golden passed");
 
-      // Every signal of the trace has a row, and every diagram item is drawn.
+      // Every signal of the trace has a row, and every diagram item is drawn. A long trace keeps
+      // only the rows near the visible ones in the page, so scroll through it in trace order.
+      const rows = page.locator('[data-part="rows"]');
+      await rows.evaluate((el) => el.scrollTo(0, 0));
       for (const s of trace.signals as { name: string }[]) {
-        await expect(page.locator(`[data-signal="${s.name}"]`)).toHaveCount(1);
+        const row = page.locator(`[data-signal="${s.name}"]`);
+        await expect(async () => {
+          if ((await row.count()) === 0) {
+            await rows.evaluate((el) => el.scrollBy(0, el.clientHeight / 2));
+          }
+          await expect(row).toHaveCount(1, { timeout: 200 });
+        }, `the row of ${s.name}`).toPass({ timeout: 5_000 });
       }
       for (const item of detail.definition.diagram.items as { ref: string }[]) {
         await expect(page.locator(`[data-ref="${item.ref}"]`)).toHaveCount(1);
