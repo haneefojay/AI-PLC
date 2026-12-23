@@ -51,7 +51,7 @@ def test_a_correct_program_passes_with_a_full_report(runs_harness: Runs) -> None
     assert provenance["compiler"] == {"name": "strucpp", "version": "1.0.0"}
     assert provenance["runtime"]["version"] == "v4.4.1"
     assert provenance["simulator_version"] and provenance["worker_version"] == "0.1.0"
-    assert provenance["sandbox_image"] == "aiplc/sandbox:0.4.0"
+    assert provenance["sandbox_image"] == "aiplc/sandbox:0.5.0"
     assert provenance["timing"]["estop_budget_ms"] > 0
     assert report["error"] is None
     assert runs_harness.sandboxes.started[0].torn_down

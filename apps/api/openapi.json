@@ -5813,6 +5813,64 @@
         ],
         "title": "AgentRunCreate"
       },
+      "AirPumpParams": {
+        "properties": {
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "feedback_delay_s": {
+            "type": "number",
+            "title": "Feedback Delay S",
+            "default": 0.2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tank"
+        ],
+        "title": "AirPumpParams"
+      },
+      "AirPumpSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "air_pump",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/AirPumpParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/DriveBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "AirPumpSpec"
+      },
       "AppliedSafetyRule": {
         "properties": {
           "id": {
@@ -6425,6 +6483,9 @@
               "motor",
               "level_switch",
               "level_sensor",
+              "settling_tank",
+              "air_pump",
+              "turbidity_sensor",
               "pushbutton",
               "selector",
               "estop",
@@ -6927,9 +6988,14 @@
                     ]
                   },
                   "then": {
-                    "required": [
-                      "role"
-                    ]
+                    "properties": {
+                      "type": {
+                        "const": "BOOL"
+                      },
+                      "direction": {
+                        "const": "input"
+                      }
+                    }
                   }
                 },
                 {
@@ -8157,6 +8223,11 @@
               "below"
             ],
             "title": "True When"
+          },
+          "hysteresis_pct": {
+            "type": "number",
+            "title": "Hysteresis Pct",
+            "default": 0.0
           }
         },
         "additionalProperties": false,
@@ -8973,23 +9044,35 @@
                   "$ref": "#/components/schemas/ValveSpec"
                 },
                 {
+                  "$ref": "#/components/schemas/AirPumpSpec"
+                },
+                {
                   "$ref": "#/components/schemas/TankSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/SettlingTankSpec"
                 },
                 {
                   "$ref": "#/components/schemas/LevelSwitchSpec"
                 },
                 {
                   "$ref": "#/components/schemas/LevelSensorSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/TurbiditySensorSpec"
                 }
               ],
               "discriminator": {
                 "propertyName": "type",
                 "mapping": {
+                  "air_pump": "#/components/schemas/AirPumpSpec",
                   "level_sensor": "#/components/schemas/LevelSensorSpec",
                   "level_switch": "#/components/schemas/LevelSwitchSpec",
                   "motor": "#/components/schemas/MotorSpec",
                   "pump": "#/components/schemas/PumpSpec",
+                  "settling_tank": "#/components/schemas/SettlingTankSpec",
                   "tank": "#/components/schemas/TankSpec",
+                  "turbidity_sensor": "#/components/schemas/TurbiditySensorSpec",
                   "valve": "#/components/schemas/ValveSpec"
                 }
               }
@@ -9773,6 +9856,17 @@
           "tank": {
             "type": "string",
             "title": "Tank"
+          },
+          "into": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Into"
           },
           "feedback_delay_s": {
             "type": "number",
@@ -10843,6 +10937,16 @@
             "title": "Faults",
             "default": []
           },
+          "initial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioStart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "actions": {
             "items": {
               "anyOf": [
@@ -10867,6 +10971,35 @@
           "duration_s"
         ],
         "title": "Scenario"
+      },
+      "ScenarioStart": {
+        "properties": {
+          "inputs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Inputs"
+          },
+          "levels_l": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Levels L"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScenarioStart",
+        "description": "Starting conditions of one scenario. Its inputs are not operator actions."
       },
       "ScenarioSummary": {
         "properties": {
@@ -11136,6 +11269,101 @@
         ],
         "title": "SetAction"
       },
+      "SettlingTankParams": {
+        "properties": {
+          "capacity_l": {
+            "type": "number",
+            "title": "Capacity L"
+          },
+          "initial_l": {
+            "type": "number",
+            "title": "Initial L",
+            "default": 0.0
+          },
+          "inflow_lps": {
+            "type": "number",
+            "title": "Inflow Lps",
+            "default": 0.0
+          },
+          "outflow_lps": {
+            "type": "number",
+            "title": "Outflow Lps",
+            "default": 0.0
+          },
+          "mixed_ntu": {
+            "type": "number",
+            "title": "Mixed Ntu"
+          },
+          "clear_ntu": {
+            "type": "number",
+            "title": "Clear Ntu"
+          },
+          "settle_tau_s": {
+            "type": "number",
+            "title": "Settle Tau S"
+          },
+          "mix_tau_s": {
+            "type": "number",
+            "title": "Mix Tau S",
+            "default": 1.0
+          },
+          "initial_ntu": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Ntu"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "capacity_l",
+          "mixed_ntu",
+          "clear_ntu",
+          "settle_tau_s"
+        ],
+        "title": "SettlingTankParams"
+      },
+      "SettlingTankSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "settling_tank",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/SettlingTankParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params"
+        ],
+        "title": "SettlingTankSpec"
+      },
       "SignInRequest": {
         "properties": {
           "email": {
@@ -11342,6 +11570,16 @@
           "initial_l": {
             "type": "number",
             "title": "Initial L",
+            "default": 0.0
+          },
+          "inflow_lps": {
+            "type": "number",
+            "title": "Inflow Lps",
+            "default": 0.0
+          },
+          "outflow_lps": {
+            "type": "number",
+            "title": "Outflow Lps",
             "default": 0.0
           }
         },
@@ -11851,6 +12089,64 @@
         ],
         "title": "TraceTiming"
       },
+      "TurbiditySensorParams": {
+        "properties": {
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "noise_ntu": {
+            "type": "number",
+            "title": "Noise Ntu",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tank"
+        ],
+        "title": "TurbiditySensorParams"
+      },
+      "TurbiditySensorSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "turbidity_sensor",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/TurbiditySensorParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/OutputBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "TurbiditySensorSpec"
+      },
       "Turn": {
         "properties": {
           "role": {
@@ -12010,8 +12306,26 @@
             "title": "Flow Lps"
           },
           "tank": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Tank"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
           },
           "travel_s": {
             "type": "number",
@@ -12022,10 +12336,10 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "flow_lps",
-          "tank"
+          "flow_lps"
         ],
-        "title": "ValveParams"
+        "title": "ValveParams",
+        "description": "``tank`` is the tank the valve feeds, ``from`` the one it drains: exactly one is set."
       },
       "ValveSpec": {
         "properties": {

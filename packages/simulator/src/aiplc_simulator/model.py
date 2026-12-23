@@ -92,9 +92,14 @@ class IoPoint(_Model):
         return self.role == "estop"
 
     @property
-    def estop_pressed_value(self) -> bool:
-        """The value an E-stop input reads while pressed."""
+    def pressed_value(self) -> bool:
+        """What a BOOL operator input reads while pressed: false with normally-closed wiring."""
         return self.active != "low"
+
+    @property
+    def rest_value(self) -> bool | int:
+        """What an operator input reads when nobody touches it (plant-format.md §6)."""
+        return not self.pressed_value if self.type == "BOOL" else 0
 
 
 # --- Components ----------------------------------------------------------------------------
@@ -120,6 +125,7 @@ class MotorSpec(_Model):
 class PumpParams(_Model):
     flow_lps: float
     tank: str
+    into: str | None = None
     feedback_delay_s: float = 0.2
 
 
@@ -131,9 +137,25 @@ class PumpSpec(_Model):
     bind: DriveBind
 
 
-class ValveParams(_Model):
-    flow_lps: float
+class AirPumpParams(_Model):
     tank: str
+    feedback_delay_s: float = 0.2
+
+
+class AirPumpSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["air_pump"]
+    params: AirPumpParams
+    bind: DriveBind
+
+
+class ValveParams(_Model):
+    """``tank`` is the tank the valve feeds, ``from`` the one it drains: exactly one is set."""
+
+    flow_lps: float
+    tank: str | None = None
+    from_: str | None = Field(default=None, alias="from")
     travel_s: float = 0.0
 
 
@@ -152,6 +174,8 @@ class ValveSpec(_Model):
 class TankParams(_Model):
     capacity_l: float
     initial_l: float = 0.0
+    inflow_lps: float = 0.0
+    outflow_lps: float = 0.0
 
 
 class TankSpec(_Model):
@@ -159,6 +183,21 @@ class TankSpec(_Model):
     name: str | None = None
     type: Literal["tank"]
     params: TankParams
+
+
+class SettlingTankParams(TankParams):
+    mixed_ntu: float
+    clear_ntu: float
+    settle_tau_s: float
+    mix_tau_s: float = 1.0
+    initial_ntu: float | None = None
+
+
+class SettlingTankSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["settling_tank"]
+    params: SettlingTankParams
 
 
 class OutputBind(_Model):
@@ -169,6 +208,7 @@ class LevelSwitchParams(_Model):
     tank: str
     at_pct: float
     true_when: Literal["above", "below"]
+    hysteresis_pct: float = 0.0
 
 
 class LevelSwitchSpec(_Model):
@@ -192,19 +232,49 @@ class LevelSensorSpec(_Model):
     bind: OutputBind
 
 
+class TurbiditySensorParams(_Model):
+    tank: str
+    noise_ntu: float = 0.0
+
+
+class TurbiditySensorSpec(_Model):
+    id: str
+    name: str | None = None
+    type: Literal["turbidity_sensor"]
+    params: TurbiditySensorParams
+    bind: OutputBind
+
+
 ComponentSpec = Annotated[
-    MotorSpec | PumpSpec | ValveSpec | TankSpec | LevelSwitchSpec | LevelSensorSpec,
+    MotorSpec
+    | PumpSpec
+    | ValveSpec
+    | AirPumpSpec
+    | TankSpec
+    | SettlingTankSpec
+    | LevelSwitchSpec
+    | LevelSensorSpec
+    | TurbiditySensorSpec,
     Field(discriminator="type"),
 ]
+
+_LEVEL_STATES: tuple[tuple[str, Literal["BOOL", "REAL"], str | None], ...] = (
+    ("level_l", "REAL", "L"),
+    ("level_pct", "REAL", "%"),
+    ("overflow", "BOOL", None),
+)
 
 # State signals each component type exposes, in recording order, with their trace type.
 COMPONENT_STATES: dict[str, tuple[tuple[str, Literal["BOOL", "REAL"], str | None], ...]] = {
     "motor": (("running", "BOOL", None),),
     "pump": (("running", "BOOL", None), ("flow_lps", "REAL", "L/s")),
     "valve": (("position", "REAL", None), ("flow_lps", "REAL", "L/s")),
-    "tank": (("level_l", "REAL", "L"), ("level_pct", "REAL", "%"), ("overflow", "BOOL", None)),
+    "air_pump": (("running", "BOOL", None),),
+    "tank": _LEVEL_STATES,
+    "settling_tank": (*_LEVEL_STATES, ("turbidity_ntu", "REAL", "NTU")),
     "level_switch": (("active", "BOOL", None),),
     "level_sensor": (("reading_pct", "REAL", "%"),),
+    "turbidity_sensor": (("reading_ntu", "REAL", "NTU"),),
 }
 
 
@@ -271,11 +341,19 @@ class SetAction(_Model):
 Action = PressAction | SetAction
 
 
+class ScenarioStart(_Model):
+    """Starting conditions of one scenario. Its inputs are not operator actions."""
+
+    inputs: dict[str, bool | int] = Field(default_factory=dict[str, bool | int])
+    levels_l: dict[str, float] = Field(default_factory=dict[str, float])
+
+
 class Scenario(_Model):
     id: str
     description: str
     duration_s: float
     faults: tuple[str, ...] = ()
+    initial: ScenarioStart | None = None
     actions: tuple[Action, ...] = ()
 
 
@@ -298,6 +376,9 @@ class DiagramItem(_Model):
         "motor",
         "level_switch",
         "level_sensor",
+        "settling_tank",
+        "air_pump",
+        "turbidity_sensor",
         "pushbutton",
         "selector",
         "estop",
@@ -381,13 +462,13 @@ class PlantSpec(_Model):
         driven: dict[str, str] = {}
         for component in self.components:
             match component:
-                case MotorSpec() | PumpSpec():
+                case MotorSpec() | PumpSpec() | AirPumpSpec():
                     if component.bind.feedback is not None:
                         driven[component.bind.feedback] = component.id
-                case LevelSwitchSpec() | LevelSensorSpec():
+                case LevelSwitchSpec() | LevelSensorSpec() | TurbiditySensorSpec():
                     driven[component.bind.output] = component.id
-                case _:
-                    pass
+                case ValveSpec() | TankSpec() | SettlingTankSpec():
+                    pass  # drive no input; listed so a new type cannot be forgotten here
         return driven
 
     def operator_inputs(self) -> tuple[IoPoint, ...]:

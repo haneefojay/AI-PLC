@@ -23,6 +23,7 @@ from aiplc_simulator.model import (
     PlantSpec,
     PressAction,
     Scenario,
+    ScenarioStart,
     SensorFailureFault,
     StuckSensorFault,
     Table,
@@ -94,11 +95,17 @@ class SimulationEngine:
         self._io = {point.tag: point for point in spec.io}
         self._inputs = [point for point in spec.io if point.direction == "input"]
         self._outputs = [point for point in spec.io if point.direction == "output"]
-        self.components = ComponentSet.build(spec.components, self._io, random.Random(seed))  # noqa: S311 - simulation noise, not security
-        self._operator: dict[str, IoValue] = {}
-        for point in spec.operator_inputs():
-            released = (not point.estop_pressed_value) if point.is_estop else False
-            self._operator[point.tag] = released if point.type == "BOOL" else 0
+        initial = self.scenario.initial or ScenarioStart()
+        self.components = ComponentSet.build(
+            spec.components,
+            self._io,
+            random.Random(seed),  # noqa: S311 - simulation noise, not security
+            initial.levels_l,
+        )
+        self._operator: dict[str, IoValue] = {
+            point.tag: initial.inputs.get(point.tag, point.rest_value)
+            for point in spec.operator_inputs()
+        }
         self._overrides: dict[str, IoValue] = {}
         self._schedule: defaultdict[int, list[_SetInput | _FaultEdge]] = defaultdict(list)
         self._faulted: set[str] = set()
@@ -114,10 +121,11 @@ class SimulationEngine:
         for action in self.scenario.actions:
             start = _steps(action.at_s, self.step_ms)
             if isinstance(action, PressAction):
-                self._schedule[start].append(_SetInput(action.press, True))
+                pressed = self._io[action.press].pressed_value
+                self._schedule[start].append(_SetInput(action.press, pressed))
                 release = start + max(1, _steps(action.hold_s, self.step_ms))
                 if release < self.sample_count:
-                    self._schedule[release].append(_SetInput(action.press, False))
+                    self._schedule[release].append(_SetInput(action.press, not pressed))
             else:
                 self._schedule[start].append(_SetInput(action.set, action.value))
         for fault_id in self.scenario.faults:
@@ -160,7 +168,7 @@ class SimulationEngine:
 
     def prime(self) -> None:
         """Present the initial inputs before the PLC starts polling."""
-        self.components.sense_initial()
+        self.components.sense()
         self._write_inputs()
 
     def step(self) -> None:
@@ -202,7 +210,7 @@ class SimulationEngine:
             case EstopFault():
                 estop = self.plant.spec.estop_inputs[0]
                 if on:
-                    self._overrides[estop.tag] = estop.estop_pressed_value
+                    self._overrides[estop.tag] = estop.pressed_value
                 else:
                     self._overrides.pop(estop.tag, None)
 

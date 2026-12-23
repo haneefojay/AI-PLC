@@ -207,7 +207,14 @@
             "required": ["active"]
           },
           "then": {
-            "required": ["role"]
+            "properties": {
+              "type": {
+                "const": "BOOL"
+              },
+              "direction": {
+                "const": "input"
+              }
+            }
           }
         },
         {

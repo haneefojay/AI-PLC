@@ -21,8 +21,10 @@ from aiplc_simulator.assertions.language import (
     Const,
     Eventually,
     Expr,
+    Holds,
     Never,
     Not,
+    Once,
     Or,
     Signal,
     Temporal,
@@ -158,6 +160,10 @@ def evaluate(assertion: Temporal, samples: Samples) -> Outcome:
             return _eventually(condition, within_ms, trigger, samples)
         case After(trigger, within_ms, condition, until):
             return _after(trigger, within_ms, condition, until, samples)
+        case Once(trigger, within_ms, condition, until):
+            return _once(trigger, within_ms, condition, until, samples)
+        case Holds(condition, for_ms, trigger, until):
+            return _holds(condition, for_ms, trigger, until, samples)
 
 
 def _eventually(condition: Expr, within_ms: int, trigger: Expr | None, samples: Samples) -> Outcome:
@@ -201,4 +207,47 @@ def _after(
             failures.append(
                 _window(samples, first, last, f"did not hold {within_ms} ms after the trigger")
             )
+    return Outcome("failed" if failures else "passed", len(edges), tuple(failures))
+
+
+def _ends(until: Expr | None, edges: Sequence[int], samples: Samples) -> list[int]:
+    """For each trigger edge, the next sample after it where ``until`` becomes true."""
+    if until is None:
+        return [samples.count] * len(edges)
+    releases = rising_edges(truth(until, samples))
+    return [next((r for r in releases if r > edge), samples.count) for edge in edges]
+
+
+def _once(
+    trigger: Expr, within_ms: int, condition: Expr, until: Expr | None, samples: Samples
+) -> Outcome:
+    violations = [not value for value in truth(condition, samples)]
+    edges = rising_edges(truth(trigger, samples))
+    delay = _ceil_steps(within_ms, samples.step_ms)
+    message = f"did not hold {within_ms} ms after the trigger"
+    failures = [
+        _window(samples, first, last, message)
+        for edge, end in zip(edges, _ends(until, edges, samples), strict=True)
+        for first, last in _runs(violations, edge + delay, max(edge + delay, end))
+    ]
+    return Outcome("failed" if failures else "passed", len(edges), tuple(failures))
+
+
+def _holds(
+    condition: Expr, for_ms: int, trigger: Expr, until: Expr | None, samples: Samples
+) -> Outcome:
+    violations = [not value for value in truth(condition, samples)]
+    edges = rising_edges(truth(trigger, samples))
+    span = _ceil_steps(for_ms, samples.step_ms)  # samples with t < t_edge + D
+    failures: list[FailureWindow] = []
+    for edge, release in zip(edges, _ends(until, edges, samples), strict=True):
+        # With no release the check runs its full length, even past the end of the trace.
+        end = min(edge + span, release) if release < samples.count else edge + span
+        broken = _runs(violations, edge, min(end, samples.count))
+        failures += [
+            _window(samples, first, last, f"did not hold for {for_ms} ms") for first, last in broken
+        ]
+        if not broken and end > samples.count:
+            message = f"the trace ended before {for_ms} ms had passed"
+            failures.append(_window(samples, edge, samples.count - 1, message))
     return Outcome("failed" if failures else "passed", len(edges), tuple(failures))

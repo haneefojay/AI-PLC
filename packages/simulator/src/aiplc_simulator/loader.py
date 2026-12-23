@@ -18,6 +18,7 @@ from jsonschema import Draft202012Validator, ValidationError
 
 from aiplc_simulator.assertions import AssertionSyntaxError, Temporal, parse_assertion, signals_in
 from aiplc_simulator.model import (
+    AirPumpSpec,
     EstopFault,
     JammedActuatorFault,
     LevelSensorSpec,
@@ -28,9 +29,11 @@ from aiplc_simulator.model import (
     PumpSpec,
     SensorFailureFault,
     SetAction,
+    SettlingTankSpec,
     StuckSensorFault,
     Table,
     TankSpec,
+    TurbiditySensorSpec,
     ValveSpec,
 )
 from aiplc_simulator.safety import RESERVED_PREFIX, rule_ids
@@ -148,11 +151,12 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
     # 2. Roles and classes.
     if not spec.estop_inputs:
         problems.append("io: at least one BOOL input needs role: estop")
+    operator_tags = {point.tag for point in spec.operator_inputs()}
     for point in spec.io:
         if point.role is not None and not (point.type == "BOOL" and point.direction == "input"):
             problems.append(f"io/{point.tag}: role belongs to a BOOL input")
-        if point.active is not None and point.role is None:
-            problems.append(f"io/{point.tag}: active needs role: estop")
+        if point.active is not None and not (point.type == "BOOL" and point.tag in operator_tags):
+            problems.append(f"io/{point.tag}: active belongs to a BOOL input the operator drives")
         if point.output_class is not None and point.direction != "output":
             problems.append(f"io/{point.tag}: class belongs to an output")
         if (point.unit is not None or point.scale is not None) and point.type != "INT":
@@ -178,31 +182,62 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
         if direction == "input" and point.is_estop:
             problems.append(f"{where}: {tag} is an E-stop, which only the operator drives")
 
-    def tank_ref(component_id: str, tank: str) -> None:
-        if not isinstance(components.get(tank), TankSpec):
-            problems.append(f"components/{component_id}/params/tank: {tank!r} is not a tank")
+    def tank_ref(component_id: str, tank: str, param: str = "tank") -> None:
+        if not isinstance(components.get(tank), TankSpec | SettlingTankSpec):
+            problems.append(f"components/{component_id}/params/{param}: {tank!r} is not a tank")
+
+    def settling_ref(component_id: str, tank: str) -> None:
+        if not isinstance(components.get(tank), SettlingTankSpec):
+            problems.append(
+                f"components/{component_id}/params/tank: {tank!r} is not a settling tank"
+            )
+
+    def needs_scale(tag: str) -> None:
+        point = tags.get(tag)
+        if point is not None and point.scale is None:
+            problems.append(f"io/{tag}: an analog sensor's register needs a scale")
 
     for component in spec.components:
         match component:
-            case MotorSpec() | PumpSpec():
+            case MotorSpec() | PumpSpec() | AirPumpSpec():
                 bind(component.id, "command", component.bind.command, "BOOL", "output")
                 if component.bind.feedback is not None:
                     bind(component.id, "feedback", component.bind.feedback, "BOOL", "input")
                 if isinstance(component, PumpSpec):
                     tank_ref(component.id, component.params.tank)
+                    if component.params.into is not None:
+                        tank_ref(component.id, component.params.into, "into")
+                        if component.params.into == component.params.tank:
+                            problems.append(
+                                f"components/{component.id}/params/into: must be another tank"
+                            )
+                elif isinstance(component, AirPumpSpec):
+                    settling_ref(component.id, component.params.tank)
             case ValveSpec():
                 bind(component.id, "command", component.bind.command, "BOOL", "output")
-                tank_ref(component.id, component.params.tank)
+                if component.params.tank is not None:
+                    tank_ref(component.id, component.params.tank)
+                if component.params.from_ is not None:
+                    tank_ref(component.id, component.params.from_, "from")
             case LevelSwitchSpec():
                 bind(component.id, "output", component.bind.output, "BOOL", "input")
                 tank_ref(component.id, component.params.tank)
+                params = component.params
+                band = params.hysteresis_pct
+                far = params.at_pct + (-band if params.true_when == "above" else band)
+                if not 0 <= far <= 100:
+                    problems.append(
+                        f"components/{component.id}: the hysteresis band leaves 0-100 %"
+                    )
             case LevelSensorSpec():
                 bind(component.id, "output", component.bind.output, "INT", "input")
                 tank_ref(component.id, component.params.tank)
-                point = tags.get(component.bind.output)
-                if point is not None and point.scale is None:
-                    problems.append(f"io/{point.tag}: a level sensor's register needs a scale")
-            case TankSpec():
+                needs_scale(component.bind.output)
+            case TurbiditySensorSpec():
+                bind(component.id, "output", component.bind.output, "INT", "input")
+                settling_ref(component.id, component.params.tank)
+                needs_scale(component.bind.output)
+            case TankSpec() | SettlingTankSpec():
                 if component.params.initial_l > component.params.capacity_l:
                     problems.append(f"components/{component.id}: initial_l exceeds capacity_l")
 
@@ -231,8 +266,10 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
                 ):
                     problems.append(f"{where}: value does not match {point.tag}'s type")
             case JammedActuatorFault():
-                if not isinstance(components.get(fault.target), MotorSpec | PumpSpec | ValveSpec):
-                    problems.append(f"{where}: target must be a motor, pump or valve")
+                if not isinstance(
+                    components.get(fault.target), MotorSpec | PumpSpec | ValveSpec | AirPumpSpec
+                ):
+                    problems.append(f"{where}: target must be a motor, pump, valve or air pump")
             case EstopFault():
                 if fault.at_s < spec.timing.startup_s:
                     problems.append(f"{where}: at_s is inside the start-up window")
@@ -241,7 +278,6 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
     scenario_ids = [scenario.id for scenario in spec.scenarios]
     if len(set(scenario_ids)) != len(scenario_ids):
         problems.append("scenarios: ids must be unique")
-    operator_tags = {point.tag for point in spec.operator_inputs()}
     known_faults = set(fault_ids)
     for scenario in spec.scenarios:
         where = f"scenarios/{scenario.id}"
@@ -253,6 +289,18 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
             end = fault.at_s + (fault.duration_s if isinstance(fault, EstopFault) else 0)
             if end > scenario.duration_s or fault.at_s >= scenario.duration_s:
                 problems.append(f"{where}/faults: {fault_id} does not fit in the scenario")
+        if scenario.initial is not None:
+            for tag, value in scenario.initial.inputs.items():
+                if tag not in operator_tags:
+                    problems.append(f"{where}/initial/inputs: {tag!r} is not an operator input")
+                elif isinstance(value, bool) != (tags[tag].type == "BOOL"):
+                    problems.append(f"{where}/initial/inputs: value does not match {tag}'s type")
+            for tank_id, litres in scenario.initial.levels_l.items():
+                tank = components.get(tank_id)
+                if not isinstance(tank, TankSpec | SettlingTankSpec):
+                    problems.append(f"{where}/initial/levels_l: {tank_id!r} is not a tank")
+                elif litres > tank.params.capacity_l:
+                    problems.append(f"{where}/initial/levels_l: {tank_id} cannot hold {litres:g} L")
         last = 0.0
         for index, action in enumerate(scenario.actions):
             target = action.press if isinstance(action, PressAction) else action.set

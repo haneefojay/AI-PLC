@@ -1,0 +1,94 @@
+# The process additions of B7 in one small plant: a transfer between tanks, a drain valve, passive
+# flows, a settling tank with its air pump and turbidity sensor, normally-closed buttons, a float
+# with hysteresis and a scenario with its own starting conditions.
+version: 1
+id: settling-example
+name: Settling example
+description: Water is pumped into a settling tank, aerated, left to settle and drained.
+io:
+  - { tag: START_PB, type: BOOL, direction: input, address: 0, description: Start pushbutton }
+  - tag: STOP_PB
+    type: BOOL
+    direction: input
+    address: 1
+    description: Stop pushbutton, normally closed
+    active: low
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 2
+    description: Emergency stop, normally closed
+    role: estop
+    active: low
+  - { tag: MODE_SEL, type: BOOL, direction: input, address: 3, description: TRUE in auto }
+  - { tag: T2_HIGH, type: BOOL, direction: input, address: 4, description: T2 high float }
+  - tag: TURBIDITY
+    type: INT
+    direction: input
+    address: 0
+    description: Turbidity of T2
+    unit: NTU
+    scale: { raw_min: 0, raw_max: 1000, eng_min: 0, eng_max: 1000 }
+  - { tag: FEED, type: BOOL, direction: output, address: 0, description: Feed pump }
+  - { tag: AIR, type: BOOL, direction: output, address: 1, description: Air pump }
+  - { tag: SLUDGE, type: BOOL, direction: output, address: 2, description: Sludge valve }
+components:
+  - { id: T1, type: tank, params: { capacity_l: 10, initial_l: 8, inflow_lps: 0.1 } }
+  - id: T2
+    type: settling_tank
+    params: { capacity_l: 10, initial_l: 2, mixed_ntu: 400, clear_ntu: 5, settle_tau_s: 2 }
+  - { id: P1, type: pump, params: { flow_lps: 1, tank: T1, into: T2 }, bind: { command: FEED } }
+  - { id: AP1, type: air_pump, params: { tank: T2 }, bind: { command: AIR } }
+  - { id: V1, type: valve, params: { flow_lps: 1, from: T2 }, bind: { command: SLUDGE } }
+  - id: LSH
+    type: level_switch
+    params: { tank: T2, at_pct: 70, true_when: above, hysteresis_pct: 5 }
+    bind: { output: T2_HIGH }
+  - {
+      id: TU1,
+      type: turbidity_sensor,
+      params: { tank: T2, noise_ntu: 1 },
+      bind: { output: TURBIDITY },
+    }
+faults:
+  - { id: air-jammed, type: jammed_actuator, description: The air pump never starts., target: AP1 }
+  - id: turbidity-low
+    type: sensor_failure
+    description: The turbidity sensor's wire breaks.
+    target: TURBIDITY
+    reads: low
+scenarios:
+  - id: normal
+    description: Start in manual, then stop.
+    duration_s: 10
+    actions:
+      - { at_s: 2, press: START_PB }
+      - { at_s: 8, press: STOP_PB }
+  - id: auto-low-feed
+    description: Powered up in auto with little feed water.
+    duration_s: 10
+    faults: [air-jammed, turbidity-low]
+    initial:
+      inputs: { MODE_SEL: true }
+      levels_l: { T1: 1 }
+    actions:
+      - { at_s: 2, press: START_PB }
+assertions:
+  - id: A1
+    text: Feeding ends within 6 s of START and stays off until the next START.
+    expression: "once(START_PB, within: 6s) not FEED until START_PB"
+  - id: A2
+    text: The air pump runs for at least 2 s unless STOP or the E-stop cuts it short.
+    expression: "holds(AIR, for: 2s) after AIR until not STOP_PB or not ESTOP"
+diagram:
+  width: 400
+  height: 300
+  items:
+    - { ref: T1, symbol: tank, x: 20, y: 40 }
+    - { ref: P1, symbol: pump, x: 110, y: 120 }
+    - { ref: T2, symbol: settling_tank, x: 200, y: 40 }
+    - { ref: AP1, symbol: air_pump, x: 200, y: 200 }
+    - { ref: TU1, symbol: turbidity_sensor, x: 320, y: 60 }
+  links:
+    - { from: T1, to: P1, kind: pipe }
+    - { from: P1, to: T2, kind: pipe }

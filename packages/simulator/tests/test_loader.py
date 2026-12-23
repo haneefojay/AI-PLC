@@ -34,7 +34,7 @@ def io(document: dict[str, Any], tag: str) -> dict[str, Any]:
     return next(point for point in document["io"] if point["tag"] == tag)
 
 
-@pytest.mark.parametrize("name", ["valid-minimal.yaml", "valid-tank.yaml"])
+@pytest.mark.parametrize("name", ["valid-minimal.yaml", "valid-settling.yaml", "valid-tank.yaml"])
 def test_valid_examples_load(name: str) -> None:
     plant = load_plant_document(example(name))
     assert plant.version.startswith("sha256:")
@@ -177,7 +177,7 @@ def _mutate(change: str) -> dict[str, Any]:
         ("stuck operator input", "is not a plant input"),
         ("stuck value type", "does not match"),
         ("failure on bool", "needs an INT input"),
-        ("jam a tank", "motor, pump or valve"),
+        ("jam a tank", "motor, pump, valve or air pump"),
         ("estop in startup", "start-up window"),
         ("unknown fault", "unknown fault"),
         ("fault outside scenario", "does not fit"),
@@ -217,3 +217,69 @@ def test_reference_files_must_exist(tmp_path: Path) -> None:
         load_plant_document(document, directory=tmp_path)
     (tmp_path / "golden.st").write_text("PROGRAM p END_PROGRAM", encoding="utf-8")
     assert load_plant_document(document, directory=tmp_path).spec.reference is not None
+
+
+def _settling(change: str) -> dict[str, Any]:
+    """The settling example with one mistake (rules added in B7)."""
+    document = example("valid-settling.yaml")
+    params = {c["id"]: c["params"] for c in document["components"]}
+    start = document["scenarios"][1]["initial"]
+    match change:
+        case "active on a plant input":
+            io(document, "T2_HIGH")["active"] = "low"
+        case "pump into itself":
+            params["P1"]["into"] = "T1"
+        case "pump into a pump":
+            params["P1"]["into"] = "AP1"
+        case "drain from a pump":
+            params["V1"]["from"] = "P1"
+        case "aerate a plain tank":
+            params["AP1"]["tank"] = "T1"
+        case "turbidity of a plain tank":
+            params["TU1"]["tank"] = "T1"
+        case "turbidity without scale":
+            del io(document, "TURBIDITY")["scale"]
+        case "hysteresis below empty":
+            params["LSH"].update(at_pct=4)
+        case "settling tank overfilled":
+            params["T2"]["initial_l"] = 11
+        case "start value of a plant input":
+            start["inputs"] = {"T2_HIGH": True}
+        case "start value type":
+            start["inputs"] = {"MODE_SEL": 1}
+        case "start level of a pump":
+            start["levels_l"] = {"P1": 1}
+        case "start level too high":
+            start["levels_l"] = {"T1": 11}
+        case _:
+            raise AssertionError(change)
+    return document
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ("active on a plant input", "active belongs to a BOOL input the operator drives"),
+        ("pump into itself", "must be another tank"),
+        ("pump into a pump", "params/into: 'AP1' is not a tank"),
+        ("drain from a pump", "params/from: 'P1' is not a tank"),
+        ("aerate a plain tank", "is not a settling tank"),
+        ("turbidity of a plain tank", "is not a settling tank"),
+        ("turbidity without scale", "needs a scale"),
+        ("hysteresis below empty", "hysteresis band"),
+        ("settling tank overfilled", "initial_l exceeds"),
+        ("start value of a plant input", "initial/inputs: 'T2_HIGH' is not an operator input"),
+        ("start value type", "initial/inputs: value does not match"),
+        ("start level of a pump", "initial/levels_l: 'P1' is not a tank"),
+        ("start level too high", "T1 cannot hold 11 L"),
+    ],
+)
+def test_semantic_rules_added_in_b7(change: str, expected: str) -> None:
+    problems = problems_of(_settling(change))
+    assert any(expected in problem for problem in problems), problems
+
+
+def test_the_turbidity_register_is_a_plant_input() -> None:
+    spec = load_plant_document(example("valid-settling.yaml")).spec
+    assert spec.driven_inputs() == {"T2_HIGH": "LSH", "TURBIDITY": "TU1"}
+    assert [p.tag for p in spec.operator_inputs()] == ["START_PB", "STOP_PB", "ESTOP", "MODE_SEL"]

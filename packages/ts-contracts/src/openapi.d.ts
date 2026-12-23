@@ -1143,6 +1143,30 @@ export interface components {
              */
             seed: number;
         };
+        /** AirPumpParams */
+        AirPumpParams: {
+            /** Tank */
+            tank: string;
+            /**
+             * Feedback Delay S
+             * @default 0.2
+             */
+            feedback_delay_s: number;
+        };
+        /** AirPumpSpec */
+        AirPumpSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "air_pump";
+            params: components["schemas"]["AirPumpParams"];
+            bind: components["schemas"]["DriveBind"];
+        };
         /** AppliedSafetyRule */
         AppliedSafetyRule: {
             /**
@@ -1398,7 +1422,7 @@ export interface components {
              * Symbol
              * @enum {string}
              */
-            symbol: "tank" | "pump" | "valve" | "motor" | "level_switch" | "level_sensor" | "pushbutton" | "selector" | "estop" | "lamp";
+            symbol: "tank" | "pump" | "valve" | "motor" | "level_switch" | "level_sensor" | "settling_tank" | "air_pump" | "turbidity_sensor" | "pushbutton" | "selector" | "estop" | "lamp";
             /** X */
             x: number;
             /** Y */
@@ -1946,6 +1970,11 @@ export interface components {
              * @enum {string}
              */
             true_when: "above" | "below";
+            /**
+             * Hysteresis Pct
+             * @default 0
+             */
+            hysteresis_pct: number;
         };
         /** LevelSwitchSpec */
         LevelSwitchSpec: {
@@ -2241,7 +2270,7 @@ export interface components {
             /** Io */
             io: components["schemas"]["IoPoint"][];
             /** Components */
-            components: (components["schemas"]["MotorSpec"] | components["schemas"]["PumpSpec"] | components["schemas"]["ValveSpec"] | components["schemas"]["TankSpec"] | components["schemas"]["LevelSwitchSpec"] | components["schemas"]["LevelSensorSpec"])[];
+            components: (components["schemas"]["MotorSpec"] | components["schemas"]["PumpSpec"] | components["schemas"]["ValveSpec"] | components["schemas"]["AirPumpSpec"] | components["schemas"]["TankSpec"] | components["schemas"]["SettlingTankSpec"] | components["schemas"]["LevelSwitchSpec"] | components["schemas"]["LevelSensorSpec"] | components["schemas"]["TurbiditySensorSpec"])[];
             /**
              * Interlocks
              * @default []
@@ -2542,6 +2571,8 @@ export interface components {
             flow_lps: number;
             /** Tank */
             tank: string;
+            /** Into */
+            into?: string | null;
             /**
              * Feedback Delay S
              * @default 0.2
@@ -2947,11 +2978,26 @@ export interface components {
              * @default []
              */
             faults: string[];
+            initial?: components["schemas"]["ScenarioStart"] | null;
             /**
              * Actions
              * @default []
              */
             actions: (components["schemas"]["PressAction"] | components["schemas"]["SetAction"])[];
+        };
+        /**
+         * ScenarioStart
+         * @description Starting conditions of one scenario. Its inputs are not operator actions.
+         */
+        ScenarioStart: {
+            /** Inputs */
+            inputs?: {
+                [key: string]: boolean | number;
+            };
+            /** Levels L */
+            levels_l?: {
+                [key: string]: number;
+            };
         };
         /** ScenarioSummary */
         ScenarioSummary: {
@@ -3066,6 +3112,52 @@ export interface components {
             /** Value */
             value: boolean | number;
         };
+        /** SettlingTankParams */
+        SettlingTankParams: {
+            /** Capacity L */
+            capacity_l: number;
+            /**
+             * Initial L
+             * @default 0
+             */
+            initial_l: number;
+            /**
+             * Inflow Lps
+             * @default 0
+             */
+            inflow_lps: number;
+            /**
+             * Outflow Lps
+             * @default 0
+             */
+            outflow_lps: number;
+            /** Mixed Ntu */
+            mixed_ntu: number;
+            /** Clear Ntu */
+            clear_ntu: number;
+            /** Settle Tau S */
+            settle_tau_s: number;
+            /**
+             * Mix Tau S
+             * @default 1
+             */
+            mix_tau_s: number;
+            /** Initial Ntu */
+            initial_ntu?: number | null;
+        };
+        /** SettlingTankSpec */
+        SettlingTankSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "settling_tank";
+            params: components["schemas"]["SettlingTankParams"];
+        };
         /** SignInRequest */
         SignInRequest: {
             /**
@@ -3155,6 +3247,16 @@ export interface components {
              * @default 0
              */
             initial_l: number;
+            /**
+             * Inflow Lps
+             * @default 0
+             */
+            inflow_lps: number;
+            /**
+             * Outflow Lps
+             * @default 0
+             */
+            outflow_lps: number;
         };
         /** TankSpec */
         TankSpec: {
@@ -3369,6 +3471,30 @@ export interface components {
             /** Estop Budget Ms */
             estop_budget_ms: number;
         };
+        /** TurbiditySensorParams */
+        TurbiditySensorParams: {
+            /** Tank */
+            tank: string;
+            /**
+             * Noise Ntu
+             * @default 0
+             */
+            noise_ntu: number;
+        };
+        /** TurbiditySensorSpec */
+        TurbiditySensorSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "turbidity_sensor";
+            params: components["schemas"]["TurbiditySensorParams"];
+            bind: components["schemas"]["OutputBind"];
+        };
         /** Turn */
         Turn: {
             /**
@@ -3439,12 +3565,17 @@ export interface components {
              */
             created_at: string;
         };
-        /** ValveParams */
+        /**
+         * ValveParams
+         * @description ``tank`` is the tank the valve feeds, ``from`` the one it drains: exactly one is set.
+         */
         ValveParams: {
             /** Flow Lps */
             flow_lps: number;
             /** Tank */
-            tank: string;
+            tank?: string | null;
+            /** From */
+            from?: string | null;
             /**
              * Travel S
              * @default 0
