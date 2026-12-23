@@ -2293,13 +2293,16 @@ AI budget available for benchmark runs; the wastewater design draft.
 - The runner over the real executor, with ladders interpreted in place of the runtime: every stage and failure reason,
   retries, dropped repeats, resume, limits, changed versions, publishing, and that nothing held out reaches a request.
 - The command as a process on a real database: start, interrupt, list, show, export and every refusal.
-- **Not run in this phase:** the ten tasks on the real runtime after their last changes (an earlier version of all ten
-  passed there), a scripted benchmark with a real run worker, and the live browser suites. They need Docker. The CI
-  job "Programs on the real runtime (benchmark tasks)" runs the first; the live browser jobs run in CI too.
+- With Docker, on the final tasks: `make integration-tasks` (21 passed), the live browser suites, and a scripted
+  benchmark from start to finish with a real run worker. That one scored 10 of 10 repeats over 40 runs in about 45
+  minutes, dropped none, and `publish` refused it.
+- These runs and the first CI run found three faults, all fixed: the scripted model's spec replies were charged at the
+  program prices (real models were not affected), the reason for a program the PLC cannot build left out the line of
+  generated code, and the live plant test expected every row of a long trace in the page at once.
 
 ### Before the paid run (item 4)
 
-1. `make integration-tasks` passes on the final tasks. Then `uv run aiplc-benchmark tasks --freeze` and commit the lock.
+1. `make integration-tasks` passes on the final tasks (done). Run `uv run aiplc-benchmark tasks --freeze` and commit the lock.
 2. The live check (B6 notes, $5 suggested). Correct the table below with its real token counts.
 3. Raise `AIPLC_AI_MONTHLY_BUDGET_USD` (10 by default) and run `aiplc-benchmark run --max-usd <approved>`.
 
