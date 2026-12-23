@@ -57,7 +57,7 @@ notes** are added when the phase closes.
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | IN PROGRESS |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
-| B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | NOT STARTED |
+| B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | IN PROGRESS |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
@@ -2105,7 +2105,7 @@ suggested**: the budget guard stops the test before a call that could pass it.
 
 # B7 — Wastewater Plant & Benchmark v0
 
-**Status:** NOT STARTED · **Gating ADRs:** 0008, 0012 · **Frontend pair:** F7 · **Target window:** 22–26 Feb
+**Status:** IN PROGRESS · **Gating ADRs:** 0008, 0012 · **Frontend pair:** F7 · **Target window:** 22–26 Feb
 
 ## Objective
 

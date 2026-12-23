@@ -98,6 +98,7 @@ tools follow the same steps by hand.
 | `F6`              | **COMPLETE** 22 Dec on `feature/f6-ladder-view`: ladder view with power flow, linked ST, light editing and A4 print. Internal values are recorded for display only ([ADR-0019](../adr/0019-record-internal-values-for-display.md)); P6 passes from the browser against a real run |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
+| `B7`              | **IN PROGRESS** on `feature/b7-wastewater-benchmark` (started 23 Dec). Item 4, the paid benchmark run, needs the deferred live check and an approved spending limit first. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
