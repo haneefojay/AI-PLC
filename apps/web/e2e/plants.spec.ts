@@ -120,6 +120,24 @@ test("the golden trace plays with the plant and the trace in step", async ({ pag
   );
 });
 
+test("Enlarge shows the plant at the same cursor, and Escape returns to its button", async ({
+  page,
+}) => {
+  await page.goto("/plants/tank-fill-drain");
+  await expect(plot(page)).toBeVisible();
+  const small = await page.locator('[data-slot="plant-view"]').boundingBox();
+  const enlarge = page.getByRole("button", { name: "Enlarge" });
+  await enlarge.click();
+  const dialog = page.getByRole("dialog", { name: "Tank fill and drain" });
+  await expect(dialog).toContainText("at 0.00 s");
+  const drawing = dialog.locator('[data-slot="plant-view"]');
+  await expect(drawing).toHaveAccessibleName(/^Tank fill and drain at 0\.00 s/);
+  expect((await drawing.boundingBox())!.width).toBeGreaterThan(small!.width);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(enlarge).toBeFocused();
+});
+
 test("scrubbing moves every view and pauses", async ({ page }) => {
   await page.goto("/plants/tank-fill-drain");
   const slider = page.getByRole("slider", { name: "Time" });

@@ -91,14 +91,14 @@ export function PlantCatalogue() {
             <TableCell className="py-2 align-top text-body-sm">
               <ul>
                 {p.scenarios.map((s) => (
-                  <li
-                    key={s.id}
-                    title={[s.description, startText(s) && `Starts with ${startText(s)}`]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
+                  <li key={s.id} title={s.description}>
                     <span className="font-mono">{s.id}</span>{" "}
                     <span className="text-fg-muted">{s.duration_s.toFixed(0)} s</span>
+                    {startText(s) ? (
+                      <div className="pl-3 whitespace-normal text-fg-muted">
+                        Starts with {startText(s)}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

@@ -8,6 +8,7 @@ import { ConnectionIndicator } from "./connection-indicator";
 import { DRAFT_LABEL_TEXT, DraftLabel } from "./draft-label";
 import { EmptyState } from "./empty-state";
 import { ErrorState } from "./error-state";
+import { ScriptedLabel } from "./scripted-label";
 import { StatusBadge } from "./status-badge";
 import { TagChip } from "./tag-chip";
 import { VerificationBadge, type VerificationOutcome } from "./verification-badge";
@@ -76,6 +77,20 @@ describe("DraftLabel", () => {
     render(<DraftLabel />);
     expect(screen.getByRole("note")).toHaveTextContent(DRAFT_LABEL_TEXT);
     expect(DRAFT_LABEL_TEXT).toBe("Draft — requires engineer review");
+  });
+});
+
+describe("ScriptedLabel", () => {
+  it("names stored answers, and says when the model was not recorded", () => {
+    const { rerender } = render(<ScriptedLabel scripted />);
+    expect(screen.getByText("Scripted model").querySelector("svg[aria-hidden=true]")).toBeTruthy();
+    rerender(<ScriptedLabel scripted={null} />);
+    expect(screen.getByText("Model not recorded")).toBeVisible();
+  });
+
+  it.each([false, undefined])("says nothing for %s", (scripted) => {
+    const { container } = render(<ScriptedLabel scripted={scripted} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

@@ -6,11 +6,15 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
+from sqlalchemy import Engine
 
-from .conftest import BAD, BROKEN, GOOD, Runs
+from ...conftest import make_settings
+from .conftest import BAD, BROKEN, GOOD, Runs, open_runs
 
 
 def finished(run: dict[str, Any]) -> bool:
@@ -53,7 +57,7 @@ def test_a_correct_program_passes_with_a_full_report(runs_harness: Runs) -> None
     assert provenance["compiler"] == {"name": "strucpp", "version": "1.0.0"}
     assert provenance["runtime"]["version"] == "v4.4.1"
     assert provenance["simulator_version"] and provenance["worker_version"] == "0.1.0"
-    assert provenance["sandbox_image"] == "aiplc/sandbox:0.5.0"
+    assert provenance["sandbox_image"] == "aiplc/sandbox:0.6.0"
     assert provenance["timing"]["estop_budget_ms"] > 0
     assert report["error"] is None
     assert runs_harness.sandboxes.started[0].torn_down
@@ -104,6 +108,41 @@ def test_a_correct_program_passes_with_a_full_report(runs_harness: Runs) -> None
     assert all(len(s["t_ms"]) == len(s["values"]["MOTOR"]) for s in samples)
     steps = {b - a for s in samples for a, b in zip(s["t_ms"], s["t_ms"][1:], strict=False)}
     assert steps == {100}, "decimated to 10 Hz at the 50 ms step"
+
+
+def test_a_run_of_an_older_plant_version_opens_as_it_was(
+    db: Engine, database_url: str, redis_url: str, plants_dir: Path
+) -> None:
+    settings = make_settings(database_url, redis_url)
+    paths = ("", "/report", "/trace?scenario=short")
+    with open_runs(db, settings) as before:
+        ada = before.harness.user("ada@example.com")
+        run = before.new_run(ada, GOOD)
+        before.execute(run["id"])
+        stored = [ada.get(f"/v1/runs/{run['id']}{path}").json() for path in paths]
+        assert stored[0]["status"] == "passed"
+
+    # Only the drawing changes, as in F7: equipment that is not simulated is added.
+    file = plants_dir / "motor-start-stop" / "plant.yaml"
+    document = yaml.safe_load(file.read_text(encoding="utf-8"))
+    document["diagram"]["items"].append(
+        {
+            "passive": True,
+            "id": "FILTER",
+            "symbol": "filter_column",
+            "x": 10,
+            "y": 10,
+            "label": "Filter, not simulated",
+        }
+    )
+    file.write_text(yaml.safe_dump(document), encoding="utf-8")
+
+    with open_runs(db, settings) as after:
+        browser = after.harness.browser()
+        after.harness.sign_in(browser, "ada@example.com")
+        now = browser.get("/v1/plants/motor-start-stop").json()["version"]
+        assert now != stored[0]["plant_version"]
+        assert [browser.get(f"/v1/runs/{run['id']}{path}").json() for path in paths] == stored
 
 
 def test_a_wrong_program_fails_naming_the_assertion(runs_harness: Runs) -> None:

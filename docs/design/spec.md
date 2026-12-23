@@ -1493,4 +1493,4 @@ States: loading, error with Retry, empty, one result. Phone: one column; tables 
   cursor and with the time and faults in its header. `Esc` closes it. This is for the workspace, the report and `/plants/[id]`,
   where text in a large plant is small.
 - **One wording:** an input that reads FALSE while pressed is "normally closed" everywhere, the E-stop included.
-- The catalogue shows where a scenario starts beside its description when that is not the plant's rest state.
+- The catalogue shows where a scenario starts, as text under its name, when that is not the plant's rest state.

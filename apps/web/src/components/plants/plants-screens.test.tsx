@@ -126,6 +126,16 @@ describe("/plants catalogue", () => {
     }
   });
 
+  it("writes where a scenario starts, only when that is not the plant's rest state", async () => {
+    const [plant] = plantsList.items;
+    const [first] = plant.scenarios;
+    const auto = { ...first, id: "auto", initial: { inputs: { MODE_SEL: true }, levels_l: {} } };
+    replies.list = { ...plantsList, items: [{ ...plant, scenarios: [first, auto] }] };
+    renderWith(<PlantCatalogue />);
+    expect(await screen.findByText("Starts with MODE_SEL = true")).toBeVisible();
+    expect(screen.getAllByText(/Starts with/)).toHaveLength(1);
+  });
+
   it("opens a plant from anywhere on its row", async () => {
     renderWith(<PlantCatalogue />);
     const link = await screen.findByRole("link", { name: "Tank fill and drain" });

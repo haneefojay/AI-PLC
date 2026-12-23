@@ -31,6 +31,9 @@ def test_catalogue_lists_the_reference_plants() -> None:
         "sensor-failure",
         "estop-mid-fill",
     ]
+    assert tank["scenarios"][0]["initial"] is None
+    auto = next(s for s in by_id["wastewater-sbr"]["scenarios"] if s["id"] == "auto-cycle")
+    assert auto["initial"] == {"inputs": {"MODE_SEL": True}, "levels_l": {}}
 
 
 def test_detail_carries_the_definition_and_fixed_safety_rules() -> None:
