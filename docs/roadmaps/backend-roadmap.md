@@ -2140,6 +2140,37 @@ block this phase. **Depended on by:** B9, B11; F7.
 needs a real provider: it waits for the live check and an approved spending limit. Results of the scripted
 model are never published as benchmark results. If item 4 is still open at the end, B7 closes as `PARTIAL`.
 
+## Decisions (23 Dec 2026)
+
+Taken by the developer before the build started. The design draft (7 Dec 2026) is the source of the tags and
+the control rules.
+
+**I/O map of the rig.** Addresses follow the draft's order.
+
+- Inputs: `START_PB` %IX0.0 (normally open), `STOP_PB` %IX0.1 (normally closed), `ESTOP` %IX0.2 (normally
+  closed), `MODE_SEL` %IX0.3 (TRUE = auto), `T1_LOW` %IX0.4, `T2_LOW` %IX0.5, `T2_HIGH` %IX0.6, `T2_OVERFLOW`
+  %IX0.7, `T3_HIGH` %IX1.0, `TURBIDITY` %IW0. `T1_HIGH` does not exist: the fifth float is `T2_OVERFLOW`.
+- Outputs: `P1_FEED` %QX0.0, `P2_DECANT` %QX0.1, `AIR_PUMP` %QX0.2, `SLUDGE_VALVE` %QX0.3. Indicators, not
+  actuators: `LAMP_RUN` %QX0.4, `LAMP_FAULT` %QX0.5, `BUZZER` %QX0.6.
+- A level tag is TRUE when the condition in its name is true. `TURBIDITY` is 0 to 1000 with raw value = NTU,
+  provisional until the sensor is chosen. Mega pin numbers stay blank.
+
+**Control rules.** Every rule in the draft becomes an assertion. The E-stop rule covers actuators, as in
+[`safety-rules.md`](../specs/safety-rules.md). "Raises the alarm" means `LAMP_FAULT` and `BUZZER`. Where the
+draft is silent: auto repeats the cycle, manual runs one cycle per START, every interlock stays active, P2 never
+runs while `T3_HIGH` is TRUE, and settling ends below the turbidity setpoint or at the time limit.
+
+**Benchmark tasks.** Ten tasks across the three plants, simple to hard, at least three on the wastewater plant.
+Every check follows from the description, the I/O map or the fixed safety rules. Each task has one held-out
+scenario that the agent never sees; its pass rate is reported separately. Tasks are frozen and versioned before
+the first paid run, versions are never mixed, and tasks never appear in the agent's prompts.
+
+**Baselines.** The ladder baseline is the agent run's own first answer, and a refused ladder counts as a failure.
+Three stages are reported per task: first answer, after validator corrections, after simulation feedback. The
+second baseline is one answer in plain Structured Text for the same task, I/O map and model. Failures are
+reported by reason; provider errors are retried and reported separately. Every percentage carries its number of
+tasks and repeats.
+
 ## Modules and services
 
 `packages/simulator/components`: settling tank, turbidity sensor, float switch, air pump.
