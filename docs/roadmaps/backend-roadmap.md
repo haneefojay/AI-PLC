@@ -58,7 +58,7 @@ notes** are added when the phase closes.
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | PARTIAL     |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
-| B8  | Export & Interoperability                 | —                              | F8            | IN PROGRESS |
+| B8  | Export & Interoperability                 | —                              | F8            | PARTIAL     |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
@@ -2345,7 +2345,7 @@ that: about $13 at 4 / 20. Requests are 9 to 32 kB; output is an estimate of 8,0
 
 # B8 — Export & Interoperability
 
-**Status:** IN PROGRESS · **Gating ADRs:** — · **Frontend pair:** F8 · **Target window:** March
+**Status:** PARTIAL (23 Dec 2026; item 3, the CODESYS import, is open) · **Gating ADRs:** — · **Frontend pair:** F8 · **Target window:** March
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.exports`.
 
@@ -2423,9 +2423,10 @@ A Windows machine with CODESYS for the manual import test.
 
 ## Definition of Done
 
-1. [ ] `.st` and PLCopen XML exports implemented with provenance headers.
-2. [ ] XML validates in CI.
-3. [ ] CODESYS import of all three reference programs logged as passing.
+1. [x] `.st` and PLCopen XML exports implemented with provenance headers.
+2. [x] XML validates in CI.
+3. [ ] CODESYS import of all three reference programs logged as passing. **Open:** the developer runs it on their Windows 11 laptop
+       ([checklist](../evaluation/codesys-import.md)). It does not hold up F8.
 
 ## Exit criteria
 
@@ -2438,6 +2439,34 @@ A Windows machine with CODESYS for the manual import test.
   its own check that the exported ladder behaves exactly like the verified ST. Until that check passes, an LD
   export must not carry the verified label.
 - An audit event per export; choosing which run an export cites.
+
+## Implementation notes
+
+### Built (23 Dec 2026, `feature/b8-export-interoperability`)
+
+- **Contract.** [`export.v1`](../specs/export.md) and two operations, one more than planned: `GET /v1/programs/{id}/exports` lets F8
+  show the status and offer only what will work before a download.
+- **Engine** (`aiplc_ladder.export`, framework-free). A reader splits a program into declarations and logic; `StExporter` writes a
+  header above the unchanged source; `PlcopenXmlExporter` writes the XML with the standard library's XML builder.
+- **The check on every export.** The finished XML is turned back into a program and compared with the saved one token by token. Only
+  addresses and `CONFIGURATION` may differ, otherwise no file is sent. All 42 programs in the repository pass it, and the real compiler gives the
+  same code for the saved program, the `.st` and the XML with its addresses put back (integration test, six programs).
+- **No XML, with every reason,** when leaving the addresses out could change the meaning (two variables at one address, an address in the
+  logic) or when tools read the text differently (pragmas, nested comments). The `.st` always works.
+- **Verdict.** The newest run that passed or failed decides. An agent attempt that was not kept shows its own failed result.
+- **An unlinked E-stop.** In the motor program an unlinked E-stop reads "not pressed". The file names each such input.
+- **Integer width** (found in B6). Other controllers can calculate in 16 bits where STruC++ uses 32, so both files warn when a program
+  adds, subtracts or multiplies integers.
+- **Namespace.** The files use TC6 2.0 (`tc6_0200`), which CODESYS and TwinCAT write. The published schema is 2.01; CI validates the
+  same document with only the namespace changed. Whether CODESYS accepts it is unproven until the import test.
+- **The schema is not in the repository.** PLCopen states no licence for it, so `make tc6-schema` downloads it and checks its SHA-256.
+  CI caches it and fails without it; locally those tests are skipped.
+
+### The CODESYS import test (Definition of Done 3, open)
+
+Everything is ready for one sitting: the [checklist](../evaluation/codesys-import.md) with a simulation table per program, whose steps are
+tested against the reference programs, and the files made by the real API after real runs. When it has been run, fill in the
+results log and tick item 3. If CODESYS refuses or drops something, fix the exporter and repeat the import.
 
 ---
 

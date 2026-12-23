@@ -120,6 +120,7 @@ make integration-runs                     # runs on real containers (about 25 mi
 | Backend module boundaries (ADR-0017) | `make lint-imports` (`uv run lint-imports`) |
 | Python tests | `uv run pytest` (needs Postgres and Redis: `make services`; integration tests are deselected) |
 | Migrations match the models | `cd packages/core && uv run alembic check` |
+| PLCopen XML schema tests | `make tc6-schema` once (downloads the official schema), then `uv run pytest packages/ladder/tests/export`; skipped without it, CI always runs them |
 | Docker integration tests | `make integration` (needs `make compiler-image` and `make plc-up`) |
 | Run sandbox integration tests | `make integration-runs` (needs `make services`, `make compiler-image sandbox-image` and the runtime image) |
 | Benchmark tasks on the real runtime | `make integration-tasks` (as `make integration`; the benchmark itself: [`benchmark/README.md`](../../benchmark/README.md)) |

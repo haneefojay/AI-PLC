@@ -31,6 +31,8 @@ licence review before the public beta (B12), and before B9 ships anything to a u
 | Common-password list | NCSC "100k most used passwords" via SecLists (`Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`, SHA-256 `c2e56968…c576e0`), NFKC-normalised, case-folded, 8+ characters kept | MIT (SecLists) | API: password blocklist, `aiplc_core/modules/identity/data/common-passwords.txt.gz` | Yes, inside our package (attribution kept here) |
 | Mailpit | Docker image pinned in `compose.yaml` | MIT | Local development only: SMTP catcher | No |
 | import-linter | `==2.18` (dev dependency only) | BSD-2-Clause | Development and CI: enforces the backend module boundaries ([ADR-0017](../adr/0017-modular-monolith-backend.md)) | No |
+| xmlschema (with elementpath) | `>=4.1` (dev dependency only) | MIT | Tests: validates PLCopen XML exports | No |
+| PLCopen TC6 XML schema | 2.01, SHA-256 in `scripts/fetch-tc6-schema.sh` | None stated ("All rights reserved" in its document) | Tests only: downloaded from plcopen.org by `make tc6-schema`, **never committed** | No |
 
 STruC++'s licence is **GPL-3.0-only**, as its `package.json` and SPDX headers state. ADR-0003
 says "or later"; the B1 spike corrected it (`docs/spikes/b1-openplc-v4.md`).

@@ -32,6 +32,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase B8 (partial): a program leaves the product as Structured Text or PLCopen XML ([`export.v1`](docs/specs/export.md)).
+  - **Files.** Each one starts with the verification result, plant, versions and draft label. A failed or unverified program says so first.
+  - **PLCopen XML** holds the logic as Structured Text without I/O addresses, with a table of every point to link. It is
+    compared with the saved program before it is sent.
+  - **API.** `GET /v1/programs/{id}/export` downloads a file; `GET /v1/programs/{id}/exports` says what is available and why.
+  - **Checks.** CI validates the XML against the official TC6 schema (`make tc6-schema`).
+  - **Open:** the import test in CODESYS ([checklist](docs/evaluation/codesys-import.md)).
 - Phase F7 (partial): reports, the benchmark page and the demonstration ([interface design §16](docs/design/spec.md)).
   - **Report.** `/reports/[run]` shows a run's verdict, checks, trace, ladder, Structured Text and provenance to members
     of its organisation, and prints cleanly from the browser with the draft label.
