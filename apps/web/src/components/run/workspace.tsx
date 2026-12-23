@@ -496,6 +496,7 @@ function Workspace({
   const [cursorAt, setCursorAt] = useState<CursorPosition | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const moreActionsRef = useRef<HTMLButtonElement>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [replaceWith, setReplaceWith] = useState<ProgramVersionSummary | null>(null);
   const [savingVersion, setSavingVersion] = useState(false);
@@ -1090,6 +1091,7 @@ function Workspace({
           }}
           exportVersion={saved?.version ?? null}
           onExport={() => setExportOpen(true)}
+          moreRef={moreActionsRef}
           onShowShortcuts={() => setShortcutsOpen(true)}
         />
         {saved ? (
@@ -1098,6 +1100,7 @@ function Workspace({
             version={saved.version}
             open={exportOpen}
             onOpenChange={setExportOpen}
+            openerRef={moreActionsRef}
           />
         ) : null}
         {ladderShown && view === "ladder" && !viewingId ? (
@@ -1292,7 +1295,7 @@ function Workspace({
     const summary = versions.find((s) => s.id === viewingId);
     centre = (
       <div className="flex h-full min-h-0 flex-col bg-panel">
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2">
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1">
           <span className="font-mono text-code-md">{v ? `v${v.version}` : "…"}</span>
           <DraftLabel className="shrink-0" />
           <ScriptedLabel scripted={v?.scripted} className="shrink-0" />

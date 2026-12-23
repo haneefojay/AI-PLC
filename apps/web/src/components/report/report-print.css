@@ -71,8 +71,25 @@
     display: block;
   }
 
+  /* A scenario stays on one page, so its rows are never read without its name. The first one may
+     break: it starts under the summary, which would otherwise stand alone on its page. */
   .report-print li[data-outcome] {
     margin-top: 0.75rem;
+    break-inside: avoid;
+    box-decoration-break: clone;
+  }
+
+  .report-print [aria-labelledby="report-provenance"] {
+    break-inside: avoid;
+  }
+
+  .report-print li[data-outcome]:first-child {
+    break-inside: auto;
+  }
+
+  /* Closer rows than on screen: the longest scenarios of the reference plants fit on one page. */
+  .report-print li[data-outcome] ul {
+    gap: 0.125rem;
   }
 
   .report-print li[data-outcome] li,
@@ -83,6 +100,10 @@
   /* The heading never stands at the foot of a page with only a line or two under it. */
   .report-print .st-listing > li:nth-child(-n + 8) {
     break-after: avoid;
+  }
+
+  .report-print .st-section {
+    break-before: page;
   }
 
   .report-print h2,

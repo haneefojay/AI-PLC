@@ -73,7 +73,7 @@ export function ReportSheet({
         {explanation}
       </VerificationReport>
       {program ? (
-        <section className="mt-6">
+        <section className="st-section">
           <h2 className="mb-2 text-headline-md">Structured Text of v{program.version}</h2>
           <StListing source={program.source} label={`Structured Text of v${program.version}`} />
         </section>

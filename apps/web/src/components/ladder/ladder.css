@@ -38,7 +38,17 @@
 
 @page ladder {
   size: A4 landscape;
-  margin: 12mm;
+  margin: 12mm 12mm 16mm;
+
+  @bottom-left {
+    content: "Draft — requires engineer review";
+    font: 8pt sans-serif;
+  }
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font: 8pt sans-serif;
+  }
 }
 
 @media print {

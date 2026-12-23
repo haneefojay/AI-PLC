@@ -1563,4 +1563,6 @@ The printouts of §15.9 and §16.3 stay as they are, with these additions:
 
 - The ladder printed alone has the page foot of the report: draft label and "Page 2 of 4".
 - Structured Text starts on a new page, as the ladder does.
+- A scenario and the provenance each stay on one page, so rows are never read without their name. Only the first scenario may
+  break, because it starts under the summary, and one that is longer than a page.
 - Every page reads the same in greyscale: a result is an icon and a word, never only a colour.

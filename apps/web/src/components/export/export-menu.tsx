@@ -10,7 +10,7 @@ import type {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CircleCheckIcon, DownloadIcon, LoaderCircleIcon, OctagonXIcon } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
 import { ErrorState } from "@/components/domain/error-state";
@@ -37,17 +37,21 @@ export interface ExportDialogProps {
   runId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** What opened the dialog: the focus goes back there. */
+  openerRef: RefObject<HTMLButtonElement | null>;
 }
 
+/** What the content needs: everything but the dialog's own state. */
+type ExportTarget = Omit<ExportDialogProps, "open" | "onOpenChange" | "openerRef">;
+
 /** The Export button and its dialog (design spec §17). */
-export function ExportMenu({
-  className,
-  ...props
-}: Omit<ExportDialogProps, "open" | "onOpenChange"> & { className?: string }) {
+export function ExportMenu({ className, ...props }: ExportTarget & { className?: string }) {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       <Button
+        ref={buttonRef}
         size="sm"
         variant="outline"
         aria-haspopup="dialog"
@@ -57,16 +61,22 @@ export function ExportMenu({
         <DownloadIcon aria-hidden="true" />
         Export
       </Button>
-      <ExportDialog {...props} open={open} onOpenChange={setOpen} />
+      <ExportDialog {...props} open={open} onOpenChange={setOpen} openerRef={buttonRef} />
     </>
   );
 }
 
 /** The verification status first, then the files (design spec §17.2). */
-export function ExportDialog({ open, onOpenChange, ...props }: ExportDialogProps) {
+export function ExportDialog({ open, onOpenChange, openerRef, ...props }: ExportDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          openerRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Export v{props.version}</DialogTitle>
           <DialogDescription className="text-body-sm">
@@ -84,7 +94,7 @@ function ExportContent({
   version,
   runId,
   onLeave,
-}: Omit<ExportDialogProps, "open" | "onOpenChange"> & { onLeave: () => void }) {
+}: ExportTarget & { onLeave: () => void }) {
   const query = useQuery(programExportsQuery(programId));
   const exports = query.data;
   if (query.isError && !exports) {
