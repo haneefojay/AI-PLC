@@ -527,6 +527,20 @@ class AgentService:
             rounds=tuple(RoundRecord(r.number, r.program_id, r.result) for r in rounds),
         )
 
+    async def failed_round(
+        self, db: AsyncSession, program_id: uuid.UUID
+    ) -> tuple[uuid.UUID, RoundRecord] | None:
+        """The newest finished round that wrote this version and failed, with its run's id."""
+        rounds = await db.scalars(
+            select(Round)
+            .where(Round.program_id == program_id, Round.result.is_not(None))
+            .order_by(Round.id.desc())
+        )
+        for r in rounds:
+            if r.result is not None and engine.rank(r.result) != (0, 0):
+                return r.run_id, RoundRecord(r.number, r.program_id, r.result)
+        return None
+
     async def record(
         self, db: AsyncSession, run: Run, number: int, program: uuid.UUID, explanation: str
     ) -> None:

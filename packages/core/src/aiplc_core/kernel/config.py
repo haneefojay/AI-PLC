@@ -105,6 +105,9 @@ class Settings(BaseSettings):
     # Validating and compiling ladder models (B6; docs/specs/ladder-model.md section 5).
     ladder_rate_limit: int = Field(default=120, ge=1)
     ladder_rate_window_seconds: int = Field(default=60, ge=1)
+    # Program exports (B8; docs/specs/export.md section 1).
+    export_rate_limit: int = Field(default=60, ge=1)
+    export_rate_window_seconds: int = Field(default=60, ge=1)
     docker_binary: str = "docker"
 
     plc_runtime_url: str = "https://localhost:8443"

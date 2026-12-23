@@ -26,6 +26,7 @@ from aiplc_core.modules import (
     agent,
     build_modules,
     evaluation,
+    exports,
     identity,
     ladder,
     organizations,
@@ -54,6 +55,7 @@ def build_api_router() -> APIRouter:
     router.include_router(plants.router)
     router.include_router(runs.programs_router)
     router.include_router(runs.router)
+    router.include_router(exports.router)
     router.include_router(agent.router)
     router.include_router(evaluation.router)
     router.include_router(runs.usage_router)

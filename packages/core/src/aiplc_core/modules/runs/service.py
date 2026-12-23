@@ -113,6 +113,18 @@ class RunService:
             raise NotFoundError(NOT_FOUND)
         return run
 
+    async def latest_verdict(
+        self, db: AsyncSession, organization_id: uuid.UUID, program_id: uuid.UUID
+    ) -> Run | None:
+        """The newest run that passed or failed this version. Other endings conclude nothing."""
+        return await db.scalar(
+            select(Run)
+            .where(Run.organization_id == organization_id, Run.program_id == program_id)
+            .where(Run.status.in_(_values((RunStatus.PASSED, RunStatus.FAILED))))
+            .order_by(Run.finished_at.desc(), Run.id.desc())
+            .limit(1)
+        )
+
     async def tool_activity(self, db: AsyncSession, run: Run) -> list[dict[str, Any]]:
         rows = await db.scalars(
             select(RunEvent)

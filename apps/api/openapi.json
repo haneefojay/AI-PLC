@@ -4744,6 +4744,197 @@
         }
       }
     },
+    "/v1/programs/{program_id}/exports": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Get Program Exports",
+        "description": "What an export will say about this program, and which formats it has.\n\nShow the verification before a download. A format that is not available has its reasons.",
+        "operationId": "get_program_exports_v1_programs__program_id__exports_get",
+        "parameters": [
+          {
+            "name": "program_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Program Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramExports"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/programs/{program_id}/export": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Export Program",
+        "description": "Download the program as Structured Text or PLCopen XML (Structured Text bodies).\n\nA program that failed or was not verified can be exported too; the file says so first.",
+        "operationId": "export_program_v1_programs__program_id__export_get",
+        "parameters": [
+          {
+            "name": "program_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Program Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExportFormat"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, as an attachment. Its name is in `Content-Disposition`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{project_id}/spec": {
       "get": {
         "tags": [
@@ -7222,6 +7413,179 @@
           "type"
         ],
         "title": "Event"
+      },
+      "ExportFormat": {
+        "type": "string",
+        "enum": [
+          "st",
+          "plcopen-xml"
+        ],
+        "title": "ExportFormat"
+      },
+      "ExportFormatOut": {
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/ExportFormat"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ExportReason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "Empty when the format is available."
+          }
+        },
+        "type": "object",
+        "required": [
+          "format",
+          "filename",
+          "available",
+          "reasons"
+        ],
+        "title": "ExportFormatOut"
+      },
+      "ExportReason": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/RefusalCode"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "The line of the program's source, when there is one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "line"
+        ],
+        "title": "ExportReason",
+        "description": "Why a program has no export in a format."
+      },
+      "ExportVerification": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "not_verified"
+            ],
+            "title": "Status"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "verification_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Level"
+          },
+          "plant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Name"
+          },
+          "scenarios_passed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenarios Passed"
+          },
+          "scenarios_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenarios Total"
+          },
+          "assertions_failed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assertions Failed"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "summary"
+        ],
+        "title": "ExportVerification",
+        "description": "What the exported file says was verified (``export.md`` section 2)."
       },
       "FailedCheck": {
         "properties": {
@@ -9929,6 +10293,65 @@
         ],
         "title": "ProgramDraftPut"
       },
+      "ProgramExports": {
+        "properties": {
+          "program_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Program Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "written_as": {
+            "type": "string",
+            "enum": [
+              "st",
+              "ladder"
+            ],
+            "title": "Written As",
+            "description": "Both kinds are exported as Structured Text; the ladder itself is not."
+          },
+          "scripted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripted",
+            "description": "Whether the scripted model wrote the program. Null: not recorded."
+          },
+          "draft_label": {
+            "type": "string",
+            "title": "Draft Label"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/ExportVerification"
+          },
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFormatOut"
+            },
+            "type": "array",
+            "title": "Formats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "program_id",
+          "version",
+          "written_as",
+          "scripted",
+          "draft_label",
+          "verification",
+          "formats"
+        ],
+        "title": "ProgramExports"
+      },
       "ProgramLadder": {
         "properties": {
           "program_id": {
@@ -10621,6 +11044,23 @@
           "golden"
         ],
         "title": "Reference"
+      },
+      "RefusalCode": {
+        "type": "string",
+        "enum": [
+          "direct_address",
+          "shared_address",
+          "memory_address",
+          "global_variables",
+          "unsupported_declaration",
+          "unsupported_initial_value",
+          "nested_comment",
+          "unsupported_comment",
+          "pragma",
+          "characters",
+          "unreadable"
+        ],
+        "title": "RefusalCode"
       },
       "RegisterRequest": {
         "properties": {

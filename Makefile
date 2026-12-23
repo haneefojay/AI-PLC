@@ -2,7 +2,7 @@
 # docs/guides/development.md, so the Makefile is optional.
 
 .PHONY: help setup services services-down migrate seed api worker run-worker web lint lint-imports format typecheck test e2e openapi contracts check \
-	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-tasks integration-runs
+	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-tasks integration-runs tc6-schema
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
 COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
@@ -104,6 +104,9 @@ integration-tasks: ## Run the benchmark tasks' programs on the real runtime (nee
 
 integration-runs: ## Run the run sandbox integration tests (needs services, compiler-image, sandbox-image)
 	uv run pytest -m integration apps/api/tests/modules/runs/integration
+
+tc6-schema:      ## Download the PLCopen TC6 schema for the export tests (not committed)
+	./scripts/fetch-tc6-schema.sh
 
 skills-check:    ## Fail if the FastAPI skill is not installed
 	./scripts/check-fastapi-skill.sh

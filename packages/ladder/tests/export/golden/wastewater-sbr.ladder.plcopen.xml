@@ -1,0 +1,425 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <fileHeader companyName="Zoralogic" productName="Zoralogic" productVersion="export.v1" creationDateTime="2026-12-23T09:30:00Z" contentDescription="Draft — requires engineer review. PASSED. 8 of 8 scenarios passed on the simulated plant Wastewater treatment (SBR)." />
+  <contentHeader name="Wastewater treatment (SBR), version 3" modificationDateTime="2026-12-23T09:30:00Z" language="en">
+    <Comment>Draft — requires engineer review. PASSED. 8 of 8 scenarios passed on the simulated plant Wastewater treatment (SBR).</Comment>
+    <coordinateInfo>
+      <fbd>
+        <scaling x="1" y="1" />
+      </fbd>
+      <ld>
+        <scaling x="1" y="1" />
+      </ld>
+      <sfc>
+        <scaling x="1" y="1" />
+      </sfc>
+    </coordinateInfo>
+  </contentHeader>
+  <types>
+    <dataTypes />
+    <pous>
+      <pou name="wastewater_control" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="START_PB">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.0, not linked | Start pushbutton (normally open); contact normally open: TRUE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STOP_PB">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.1, not linked | Stop pushbutton (normally closed), false while pressed; contact normally closed: FALSE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="ESTOP">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.2, not linked | Emergency stop (normally closed), false while pressed; contact normally closed: FALSE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="MODE_SEL">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.3, not linked | Mode selector, true in auto and false in manual; contact normally open: TRUE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="T1_LOW">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.4, not linked | Feed tank low float, true when T1 is low</xhtml>
+              </documentation>
+            </variable>
+            <variable name="T2_LOW">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.5, not linked | Reactor low float, true when T2 is low</xhtml>
+              </documentation>
+            </variable>
+            <variable name="T2_HIGH">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.6, not linked | Reactor high float, true when T2 is high</xhtml>
+              </documentation>
+            </variable>
+            <variable name="T2_OVERFLOW">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.7, not linked | Reactor overflow float, true when T2 is about to overflow</xhtml>
+              </documentation>
+            </variable>
+            <variable name="T3_HIGH">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX1.0, not linked | Treated tank high float, true when T3 is high</xhtml>
+              </documentation>
+            </variable>
+            <variable name="TURBIDITY">
+              <type>
+                <INT />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IW0, not linked | Turbidity of the water in T2 (provisional scale, raw value = NTU); scaling 0..1000 = 0..1000 NTU</xhtml>
+              </documentation>
+            </variable>
+            <variable name="P1_FEED">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.0, not linked | Feed pump, T1 to T2</xhtml>
+              </documentation>
+            </variable>
+            <variable name="P2_DECANT">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.1, not linked | Decant pump, T2 through the filter to T3</xhtml>
+              </documentation>
+            </variable>
+            <variable name="AIR_PUMP">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.2, not linked | Air pump, aerates T2</xhtml>
+              </documentation>
+            </variable>
+            <variable name="SLUDGE_VALVE">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.3, not linked | Sludge drain valve (normally closed)</xhtml>
+              </documentation>
+            </variable>
+            <variable name="LAMP_RUN">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.4, not linked | Run lamp</xhtml>
+              </documentation>
+            </variable>
+            <variable name="LAMP_FAULT">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.5, not linked | Fault lamp</xhtml>
+              </documentation>
+            </variable>
+            <variable name="BUZZER">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.6, not linked | Alarm buzzer</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STEP_FEED">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">T2 is being fed</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STEP_AERATE">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">T2 is being aerated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STEP_SETTLE">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">T2 is settling</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STEP_DECANT">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">T2 is being decanted</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STEP_DESLUDGE">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">The sludge is being drained</xhtml>
+              </documentation>
+            </variable>
+            <variable name="ALARM">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Stops the cycle until STOP</xhtml>
+              </documentation>
+            </variable>
+            <variable name="SENSOR_FAULT">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Lights the fault lamp until STOP; the cycle goes on</xhtml>
+              </documentation>
+            </variable>
+            <variable name="IGNORE_SENSOR">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">This cycle settles by time only</xhtml>
+              </documentation>
+            </variable>
+            <variable name="FEED_LIMIT">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+            <variable name="AERATE_TIME">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+            <variable name="SETTLE_MIN">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+            <variable name="SETTLE_LIMIT">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+            <variable name="DECANT_LIMIT">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+            <variable name="DESLUDGE_TIME">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml">(*
+  Wastewater treatment (SBR), version 3
+  Draft — requires engineer review
+
+  PASSED. 8 of 8 scenarios passed on the simulated plant Wastewater treatment (SBR).
+
+  Program:  Version 3
+  Compiler: strucpp 1.0.0
+
+  Written in ladder and exported as Structured Text, which is what was compiled and run. The
+  ladder itself is not in this file. Each rung's id and comment stand above its statements.
+
+  The result above is for the OpenPLC runtime. Another controller can behave differently, so test
+  the program again there.
+
+  This file differs from the saved program in two ways only:
+    1. The I/O addresses are removed. The table below has them.
+    2. The CONFIGURATION is removed. The saved program has the task main_task every T#20ms. Assign
+       this one to a task of your own.
+
+  LINK EVERY POINT BEFORE USE. No variable is linked to an input or output. A variable that is not
+  linked keeps its initial value, which is FALSE or 0 unless its declaration says otherwise.
+  Check every stop and safety input first: while it is not linked, it can read as if nobody
+  pressed it.
+    ESTOP is an emergency stop that reads FALSE while pressed. Not linked, it reads as pressed.
+
+  Variable      Direction  Type  Verified address  Meaning
+  START_PB      Input      BOOL  %IX0.0            Start pushbutton (normally open); contact normally open: TRUE while operated
+  STOP_PB       Input      BOOL  %IX0.1            Stop pushbutton (normally closed), false while pressed; contact normally closed: FALSE while operated
+  ESTOP         Input      BOOL  %IX0.2            Emergency stop (normally closed), false while pressed; contact normally closed: FALSE while operated
+  MODE_SEL      Input      BOOL  %IX0.3            Mode selector, true in auto and false in manual; contact normally open: TRUE while operated
+  T1_LOW        Input      BOOL  %IX0.4            Feed tank low float, true when T1 is low
+  T2_LOW        Input      BOOL  %IX0.5            Reactor low float, true when T2 is low
+  T2_HIGH       Input      BOOL  %IX0.6            Reactor high float, true when T2 is high
+  T2_OVERFLOW   Input      BOOL  %IX0.7            Reactor overflow float, true when T2 is about to overflow
+  T3_HIGH       Input      BOOL  %IX1.0            Treated tank high float, true when T3 is high
+  TURBIDITY     Input      INT   %IW0              Turbidity of the water in T2 (provisional scale, raw value = NTU); scaling 0..1000 = 0..1000 NTU
+  P1_FEED       Output     BOOL  %QX0.0            Feed pump, T1 to T2
+  P2_DECANT     Output     BOOL  %QX0.1            Decant pump, T2 through the filter to T3
+  AIR_PUMP      Output     BOOL  %QX0.2            Air pump, aerates T2
+  SLUDGE_VALVE  Output     BOOL  %QX0.3            Sludge drain valve (normally closed)
+  LAMP_RUN      Output     BOOL  %QX0.4            Run lamp
+  LAMP_FAULT    Output     BOOL  %QX0.5            Fault lamp
+  BUZZER        Output     BOOL  %QX0.6            Alarm buzzer
+*)
+(* Compiled from the ladder model wastewater_control (ladder.v1). *)
+  (* start_cycle: START begins a cycle when the plant is idle and no alarm is on. *)
+  IF START_PB
+    AND NOT STEP_FEED
+    AND NOT STEP_AERATE
+    AND NOT STEP_SETTLE
+    AND NOT STEP_DECANT
+    AND NOT STEP_DESLUDGE
+    AND NOT ALARM THEN
+    STEP_FEED := TRUE;
+  END_IF;
+
+  (* acknowledge: STOP (normally closed) acknowledges the alarm and the sensor fault. *)
+  IF NOT STOP_PB THEN
+    ALARM := FALSE;
+    SENSOR_FAULT := FALSE;
+  END_IF;
+
+  (* feed_late: T2 must reach its high float within 9 s. *)
+  FEED_LIMIT(IN := STEP_FEED AND NOT T2_HIGH, PT := T#9000ms);
+  IF FEED_LIMIT.Q THEN
+    ALARM := TRUE;
+  END_IF;
+
+  (* fed: The high float ends the feed. *)
+  IF STEP_FEED AND T2_HIGH THEN
+    STEP_FEED := FALSE;
+    STEP_AERATE := TRUE;
+  END_IF;
+
+  (* aerated: Aerate for 3 s, then settle. The sensor gets a new chance in each cycle. *)
+  AERATE_TIME(IN := STEP_AERATE, PT := T#3000ms);
+  IF AERATE_TIME.Q THEN
+    STEP_AERATE := FALSE;
+    STEP_SETTLE := TRUE;
+    IGNORE_SENSOR := FALSE;
+  END_IF;
+
+  (* sensor_check: Clear water before it has settled means a failed sensor: ignore it in this cycle. *)
+  IF AERATE_TIME.Q AND TURBIDITY &lt; 50 THEN
+    IGNORE_SENSOR := TRUE;
+    SENSOR_FAULT := TRUE;
+  END_IF;
+
+  (* settle_minimum: Settling never ends before 2 s. *)
+  SETTLE_MIN(IN := STEP_SETTLE, PT := T#2000ms);
+
+  (* settle_limit: Settling never lasts longer than 6 s. *)
+  SETTLE_LIMIT(IN := STEP_SETTLE, PT := T#6000ms);
+
+  (* settled: The limit, or clear water after the minimum time, ends settling. *)
+  IF STEP_SETTLE
+    AND (SETTLE_LIMIT.Q OR (SETTLE_MIN.Q AND TURBIDITY &lt; 50 AND NOT IGNORE_SENSOR)) THEN
+    STEP_SETTLE := FALSE;
+    STEP_DECANT := TRUE;
+  END_IF;
+
+  (* decant_late: T2 must reach its low float within 8 s. *)
+  DECANT_LIMIT(IN := STEP_DECANT AND NOT T2_LOW, PT := T#8000ms);
+  IF DECANT_LIMIT.Q THEN
+    ALARM := TRUE;
+  END_IF;
+
+  (* decanted: The low float ends the decant. *)
+  IF STEP_DECANT AND T2_LOW THEN
+    STEP_DECANT := FALSE;
+    STEP_DESLUDGE := TRUE;
+  END_IF;
+
+  (* desludged: Drain the sludge for 1.5 s; the cycle is then complete. *)
+  DESLUDGE_TIME(IN := STEP_DESLUDGE, PT := T#1500ms);
+  IF DESLUDGE_TIME.Q THEN
+    STEP_DESLUDGE := FALSE;
+  END_IF;
+
+  (* repeat_in_auto: Auto feeds again at once. Manual waits for START. *)
+  IF DESLUDGE_TIME.Q AND MODE_SEL THEN
+    STEP_FEED := TRUE;
+  END_IF;
+
+  (* overflow_alarm: The overflow float raises the alarm. *)
+  IF T2_OVERFLOW THEN
+    ALARM := TRUE;
+  END_IF;
+
+  (* end_cycle: An alarm, STOP or the E-stop (both normally closed) ends the cycle. *)
+  IF ALARM OR NOT STOP_PB OR NOT ESTOP THEN
+    STEP_FEED := FALSE;
+    STEP_AERATE := FALSE;
+    STEP_SETTLE := FALSE;
+    STEP_DECANT := FALSE;
+    STEP_DESLUDGE := FALSE;
+  END_IF;
+
+  (* feed_pump: Feed while T1 is not low and T2 is not high. *)
+  P1_FEED := STEP_FEED AND ESTOP AND NOT T1_LOW AND NOT T2_HIGH AND NOT T2_OVERFLOW;
+
+  (* air_pump: Aerate. *)
+  AIR_PUMP := STEP_AERATE AND ESTOP;
+
+  (* decant_pump: Decant while T2 is not low and T3 is not high. *)
+  P2_DECANT := STEP_DECANT AND ESTOP AND NOT T2_LOW AND NOT T3_HIGH;
+
+  (* sludge_valve: Open the sludge valve only with T2 at its low float. *)
+  SLUDGE_VALVE := STEP_DESLUDGE AND ESTOP AND T2_LOW;
+
+  (* run_lamp: A cycle is running. *)
+  LAMP_RUN := STEP_FEED OR STEP_AERATE OR STEP_SETTLE OR STEP_DECANT OR STEP_DESLUDGE;
+
+  (* fault_lamp: Alarm or failed turbidity sensor. *)
+  LAMP_FAULT := ALARM OR SENSOR_FAULT;
+
+  (* buzzer: The buzzer sounds with the alarm. *)
+  BUZZER := ALARM;</xhtml>
+          </ST>
+        </body>
+      </pou>
+    </pous>
+  </types>
+  <instances>
+    <configurations />
+  </instances>
+</project>

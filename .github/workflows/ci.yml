@@ -51,6 +51,14 @@ jobs:
       - run: uv run pyright
       - name: Module boundaries (import-linter)
         run: uv run lint-imports
+      # The official PLCopen schema is not in the repository (no licence to publish it). The script
+      # checks its pinned hash; the cache keeps CI working when plcopen.org is down.
+      - uses: actions/cache@v4
+        with:
+          path: var/tc6
+          key: tc6-schema-${{ hashFiles('scripts/fetch-tc6-schema.sh') }}
+      - name: PLCopen TC6 schema
+        run: make tc6-schema
       - run: uv run pytest --cov --cov-report=term-missing
       - name: Migrations match the models
         working-directory: packages/core

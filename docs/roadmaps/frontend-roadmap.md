@@ -1456,7 +1456,9 @@ Let users take verified programs and reports out of the product in standard form
 
 ## Scope
 
-- Export menu: `.st`, PLCopen XML, with the program's verification status shown before download.
+- Export menu: `.st`, PLCopen XML, with the program's verification status shown before download
+  (`GET /v1/programs/{id}/exports`). A format that is not available is not offered, and its reason is shown.
+- Both formats are Structured Text. The menu never suggests that the ladder itself is exported (decided 23 Dec 2026).
 - Print styles for the report and ladder diagram (A4, black on white, page breaks between
   sections).
 - Landing page: remove the "Coming soon" labels listed for F8 in design spec §12.2.
@@ -1482,7 +1484,7 @@ Downloads via authenticated fetch and object URLs.
 
 ## API calls
 
-`GET /v1/programs/{id}/export?format=st|plcopen-xml`
+`GET /v1/programs/{id}/exports` · `GET /v1/programs/{id}/export?format=st|plcopen-xml`
 
 ## Live-run and real-time considerations
 
@@ -1516,6 +1518,17 @@ B8 exports.
 ## Deferred items
 
 - Server-side PDF generation (not needed while browser printing suffices).
+
+## Implementation notes
+
+### From B8 (23 Dec 2026), before F8 starts
+
+- `export.v1` is published and in the generated client. Read `GET /v1/programs/{id}/exports` first: it has the verification
+  status and sentence, `written_as`, `scripted`, `draft_label`, and per format the file name and, when it is not available, the reasons with
+  line numbers. The files say the same, from the same code.
+- A failed or unverified program can still be downloaded. The menu shows its status first.
+- The XML has no I/O addresses, so the menu should say that every point must be linked in the other tool.
+- CODESYS import is not confirmed yet (B8 item 3). Until its log says it passed, no text may claim that the files import into CODESYS.
 
 ---
 

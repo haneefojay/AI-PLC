@@ -14,6 +14,7 @@
 | [Specifications](specs/README.md) | Contracts written before the code that depends on them |
 | [Development guide](guides/development.md) | Setting up, running and testing the project locally; adding a backend module |
 | [Demonstration guide](guides/demo.md) | The proposal seminar demonstration: set-up, script with timings, what may be claimed, fallbacks |
+| [Evaluation records](evaluation/README.md) | Results of checks made by hand or by long jobs, for example the CODESYS import |
 | [Glossary](glossary.md) | PLC, automation and project terms |
 
 ## Conventions

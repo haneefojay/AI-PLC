@@ -100,6 +100,7 @@ tools follow the same steps by hand.
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
 | `B7`              | **PARTIAL** on `feature/b7-wastewater-benchmark` (23 Dec): wastewater plant, hardware profile draft, ten benchmark tasks with the runner, and `benchmark.v1`. **Item 4 is open**: the paid benchmark run needs the deferred live check and an approved spending limit |
 | `F7`              | **PARTIAL** on `feature/f7-reports-benchmark-demo` (23 Dec): report page with print, benchmark page (empty until a result is published), complete wastewater drawing, seeded demonstration and its [guide](../guides/demo.md). **Item 3 is open**: the timed rehearsal on the presentation laptop and the backup video |
+| `B8`              | **PARTIAL** on `feature/b8-export-interoperability` (23 Dec): `export.v1` published, `.st` and PLCopen XML (Structured Text) with provenance headers, schema check in CI. **Item 3 is open**: the CODESYS import on the developer's laptop ([checklist](../evaluation/codesys-import.md)); it does not hold up F8 |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -297,7 +298,8 @@ A backend phase is ready for its frontend pair when:
 | P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally. Cloud figures recorded in B4 (pair ready in 2–3 s, reset about 3.8 s per scenario, runtime about 115 MiB); laptop figures still to record |
 | P5 | Model quality on step-bit ladder sequences | First seen in the live check (deferred 23 Dec, so unknown until it runs), then measured in B7's benchmark. First fallback: a sequence element our compiler expands into rungs; hybrid is the last resort (ADR-0005) |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
-| P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
+| P9 | The Arduino Mega connects over USB on Windows 11 while the PLC runtime runs in Docker | OS confirmed 23 Dec. The serial link needs its own test before the rig is wired; native runtime fallback |
+| P8 | CODESYS may refuse or drop something the TC6 schema allows | Manual import of the three reference programs on Haneef's laptop, logged in `docs/evaluation/`; repeated after any fix |
 | P9 | The rig's times must be verified before deployment, but its 10 to 15 minute cycle does not fit a 120 s scenario or, over several scenarios, a one-hour run | Open question for B9 (raised 23 Dec): times are named values, a changed time is a new version that must pass, never changed at deployment |
 | P9 | Rig parts not bought or not working in time | Hardware track starts right after the proposal seminar (§10) |
 | P13 | A staff account is taken over: every tenant's metadata and the platform controls are exposed | Roles only from the command line, TOTP required, MFA-verified sessions, step-up and reasons for writes, staff cannot act on staff, every access audited (ADR-0018); separate origin is a Candidate |
@@ -410,7 +412,8 @@ reference plant, hardware deployment, and the §5 matrix.
    Candidate by B12 (backend roadmap, B4 notes).
    **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is complete** (22 Dec).
    **B7 is closed as PARTIAL** (23 Dec). **F7 is closed as PARTIAL** (23 Dec).
-   **Next is B8.** Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
+   **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
+   **Next is F8.** Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
    the benchmark run. The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
    B6 notes), then B7's benchmark run (backend roadmap, B7 notes, "Before the paid run").
@@ -419,6 +422,6 @@ reference plant, hardware deployment, and the §5 matrix.
    after F11 and before B12.
 6. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
-7. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
-   dates once the department confirms them.
+7. **Answer the open question**: seminar dates once the department confirms them. (The laptop runs Windows 11,
+   answered 23 Dec; B9 must test the serial link from Docker to the Mega first.)
 8. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
