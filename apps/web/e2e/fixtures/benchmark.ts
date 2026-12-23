@@ -73,7 +73,7 @@ export const BENCHMARK: BenchmarkSummary = {
   },
   environment: {
     simulator_version: "0.1.0",
-    sandbox_image: "aiplc/sandbox:0.5.0",
+    sandbox_image: "aiplc/sandbox:0.6.0",
     runtime_image: "openplc",
     runtime_version: "v4.1.9",
     compiler: "strucpp 1.0.0",

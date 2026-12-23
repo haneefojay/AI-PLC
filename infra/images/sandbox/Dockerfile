@@ -7,7 +7,7 @@
 # memory, CPU and PID limits, and talks to it over stdin and stdout.
 #
 # Build from the repository root (the context is limited by Dockerfile.dockerignore):
-#   docker build -f infra/images/sandbox/Dockerfile -t aiplc/sandbox:0.5.0 .
+#   docker build -f infra/images/sandbox/Dockerfile -t aiplc/sandbox:0.6.0 .
 # or `make sandbox-image`.
 #
 # Pins: the Python base image by digest and every dependency by version and hash
@@ -19,7 +19,7 @@
 ARG PYTHON_IMAGE=python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
 
 FROM ${PYTHON_IMAGE}
-ARG SANDBOX_VERSION=0.5.0
+ARG SANDBOX_VERSION=0.6.0
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
