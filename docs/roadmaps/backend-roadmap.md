@@ -58,7 +58,7 @@ notes** are added when the phase closes.
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | PARTIAL     |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
-| B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
+| B8  | Export & Interoperability                 | —                              | F8            | IN PROGRESS |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
@@ -2345,7 +2345,7 @@ that: about $13 at 4 / 20. Requests are 9 to 32 kB; output is an estimate of 8,0
 
 # B8 — Export & Interoperability
 
-**Status:** NOT STARTED · **Gating ADRs:** — · **Frontend pair:** F8 · **Target window:** March
+**Status:** IN PROGRESS · **Gating ADRs:** — · **Frontend pair:** F8 · **Target window:** March
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.exports`.
 
