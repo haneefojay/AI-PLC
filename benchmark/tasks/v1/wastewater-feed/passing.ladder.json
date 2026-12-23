@@ -1,0 +1,163 @@
+{
+  "variables": [
+    {
+      "name": "TRANSFER",
+      "type": "BOOL",
+      "description": "A transfer is running"
+    },
+    {
+      "name": "ALARM",
+      "type": "BOOL",
+      "description": "On from an overflow until STOP"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "clear_alarm",
+      "kind": "logic",
+      "comment": "STOP (normally closed) clears the alarm once the overflow float is off.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_OVERFLOW"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "overflow",
+      "kind": "logic",
+      "comment": "The overflow float raises the alarm.",
+      "logic": {
+        "type": "no",
+        "tag": "T2_OVERFLOW"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "kind": "logic",
+      "comment": "START latches one transfer. Every float, STOP, the E-stop and the alarm end it.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "START_PB"
+              },
+              {
+                "type": "no",
+                "tag": "TRANSFER"
+              }
+            ]
+          },
+          {
+            "type": "no",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "T1_LOW"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_HIGH"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_OVERFLOW"
+          },
+          {
+            "type": "nc",
+            "tag": "ALARM"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "TRANSFER"
+        }
+      ]
+    },
+    {
+      "id": "feed_pump",
+      "kind": "logic",
+      "comment": "Pump during a transfer.",
+      "logic": {
+        "type": "no",
+        "tag": "TRANSFER"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "P1_FEED"
+        }
+      ]
+    },
+    {
+      "id": "run_lamp",
+      "kind": "logic",
+      "comment": "The run lamp shows the pump.",
+      "logic": {
+        "type": "no",
+        "tag": "P1_FEED"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LAMP_RUN"
+        }
+      ]
+    },
+    {
+      "id": "alarm_out",
+      "kind": "logic",
+      "comment": "The alarm is the fault lamp and the buzzer.",
+      "logic": {
+        "type": "no",
+        "tag": "ALARM"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LAMP_FAULT"
+        },
+        {
+          "type": "coil",
+          "tag": "BUZZER"
+        }
+      ]
+    }
+  ]
+}

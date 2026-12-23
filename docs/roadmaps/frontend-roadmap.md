@@ -1367,6 +1367,24 @@ B7 benchmark summary published.
 
 - Public share links with expiry (candidate for B12).
 
+## Prepared by B7 (23 Dec 2026)
+
+Work on the web app that B7 needed for a correct result, and what it leaves to this phase.
+
+- **Done in B7.** Plain symbols for the settling tank, air pump and turbidity probe, and a wastewater diagram;
+  normally closed operator inputs in the plant view, the trace, the I/O table and the spec editor; a scenario's
+  starting conditions in the Scenarios tab and the verification report (`initial` in the report contract); a
+  headline for a run that ended `no_usable_program`; `design/spec.md` §11.4 and §11.6 updated.
+- **`/benchmark` needs an empty state.** The list of summaries stays empty until a paid benchmark run has been
+  published (B7 item 4). Every rate comes with its counts, and `descriptive_only` marks a single repeat: show
+  both. The held-out rate is the headline; the visible rate stands beside it, never instead of it.
+- **The filter column is not in the plant.** It has no I/O and no effect on the simulation, so the diagram leaves
+  it out. This phase draws it, or drops it from its scope.
+- **Text in the plant view is small** on the wastewater diagram, most of all in the workspace's evidence dock.
+  Consider a larger or expandable plant panel.
+- **Two wordings for one idea:** the I/O table says "E-stop, active low" and "operator, normally closed". Choose one.
+- The catalogue shows a scenario's description as hover text without its starting conditions.
+
 ---
 
 # F8 — Export & Printable Reports

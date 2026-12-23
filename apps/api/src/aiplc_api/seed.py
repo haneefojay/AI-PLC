@@ -12,8 +12,8 @@ Idempotent: running it again changes nothing that already exists. Refused in pro
   run stream. The run worker (``make worker``) executes them for real: the golden run ends
   ``passed`` and the known-bad run ``failed``. Nothing about a run's outcome is written here.
   So both can wait in the queue together, the demo user's concurrent-run limit is raised to 2.
-- The same plant's golden ladder and the batch mixer example as ladder programs, without a run, in
-  a "Ladder examples" project.
+- The reference plants' golden ladders and the batch mixer example as ladder programs, without a
+  run, in a "Ladder examples" project.
 
 Accounts, organisations and projects go straight to the database (no rate limits, no emails),
 through the same models and password hasher the API uses. Programs and runs go through the runs
@@ -63,7 +63,7 @@ PERSONAL_PROJECTS: list[tuple[str, str | None]] = [
     ("Conveyor sorter", None),
 ]
 TEAM_PROJECTS: list[tuple[str, str | None]] = [
-    ("Wastewater treatment rig", "The reference plant: inlet pump, aeration, clarifier, dosing."),
+    ("Wastewater treatment rig", "The reference plant: feed, aerate, settle, decant and desludge."),
     ("Old pump station", "Superseded by the treatment rig."),
 ]
 MOTOR_PROJECT = "Motor start/stop"
@@ -79,6 +79,7 @@ LADDER_PROJECT = "Ladder examples"
 LADDER_PROGRAMS: list[tuple[str, str]] = [
     ("plants/motor-start-stop/golden.ladder.json", "Motor start/stop"),
     ("plants/tank-fill-drain/golden.ladder.json", "Tank fill and drain"),
+    ("plants/wastewater-sbr/golden.ladder.json", "Wastewater treatment (SBR)"),
     ("schemas/examples/ladder/valid-batch-mixer.json", "Batch mixer: a sequence of steps"),
 ]
 

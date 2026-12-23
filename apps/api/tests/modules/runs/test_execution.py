@@ -8,6 +8,8 @@ import hashlib
 import json
 from typing import Any
 
+import pytest
+
 from .conftest import BAD, BROKEN, GOOD, Runs
 
 
@@ -51,13 +53,14 @@ def test_a_correct_program_passes_with_a_full_report(runs_harness: Runs) -> None
     assert provenance["compiler"] == {"name": "strucpp", "version": "1.0.0"}
     assert provenance["runtime"]["version"] == "v4.4.1"
     assert provenance["simulator_version"] and provenance["worker_version"] == "0.1.0"
-    assert provenance["sandbox_image"] == "aiplc/sandbox:0.4.0"
+    assert provenance["sandbox_image"] == "aiplc/sandbox:0.5.0"
     assert provenance["timing"]["estop_budget_ms"] > 0
     assert report["error"] is None
     assert runs_harness.sandboxes.started[0].torn_down
 
     # The stored trace matches the report's hash, plain and gzip.
     scenario = report["scenarios"][0]
+    assert scenario["initial"] == {"inputs": {}, "levels_l": {}}
     plain = ada.get(
         f"/v1/runs/{run['id']}/trace",
         params={"scenario": "short"},
@@ -169,3 +172,32 @@ def test_gzip_trace_bytes_are_the_stored_bytes(runs_harness: Runs) -> None:
     raw = gzip.decompress(row.data)
     assert hashlib.sha256(raw).hexdigest() == row.sha256 and len(raw) == row.size_bytes
     assert json.loads(raw)["scenario"] == "short"
+
+
+@pytest.mark.parametrize(
+    ("mark", "words"),
+    [
+        ("NO BUILD", "The PLC runtime cannot build this program: use of 'this' in S0:[0m"),
+        ("OTHER CONFIGURATION", "must declare CONFIGURATION Config0"),
+    ],
+)
+def test_a_program_that_compiles_and_cannot_run_is_a_compile_error(
+    runs_harness: Runs, mark: str, words: str
+) -> None:
+    ada = runs_harness.harness.user("ada@example.com")
+    run = runs_harness.new_run(ada, f"PROGRAM Main\n  (* {mark} *)\nEND_PROGRAM\n")
+    runs_harness.execute(run["id"])
+    report = ada.get(f"/v1/runs/{run['id']}/report").json()
+    assert (report["status"], report["failure_category"]) == ("failed", "compile_error")
+    assert report["compile"]["ok"] is False
+    [diagnostic] = report["compile"]["diagnostics"]
+    assert words in diagnostic["message"] and diagnostic["line"] is None
+    assert {s["outcome"] for s in report["scenarios"]} == {"not_run"}
+
+
+def test_a_build_that_breaks_says_nothing_about_the_program(runs_harness: Runs) -> None:
+    ada = runs_harness.harness.user("ada@example.com")
+    run = runs_harness.new_run(ada, "PROGRAM Main\n  (* FULL DISK *)\nEND_PROGRAM\n")
+    runs_harness.execute(run["id"])
+    run = ada.get(f"/v1/runs/{run['id']}").json()
+    assert (run["status"], run["failure_category"]) == ("error", "runtime_error")

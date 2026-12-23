@@ -75,7 +75,6 @@ class Settings(BaseSettings):
     # Render emails but do not connect to SMTP (tests).
     mail_suppress_send: bool = False
 
-    ai_baseline: bool = False
     ai_fake: bool = False
     ai_global_monthly_budget_usd: float = Field(default=0, ge=0, allow_inf_nan=False)
     ai_input_usd_per_million: Decimal = Field(default=Decimal(0), ge=0, le=100000)
@@ -122,7 +121,7 @@ class Settings(BaseSettings):
 
     # --- Runs (B4; docs/specs/runs.md, ADR-0016) -----------------------------------------
     # The sandbox driver image (`make sandbox-image`); the runtime image is plc_runtime_image.
-    sandbox_image: str = "aiplc/sandbox:0.4.0"
+    sandbox_image: str = "aiplc/sandbox:0.5.0"
     # Default quotas (docs/specs/runs.md section 5); overrides live in the usage module.
     runs_concurrent_limit: int = Field(default=1, ge=1, le=100)
     runs_daily_limit: int = Field(default=50, ge=1, le=100_000)

@@ -1,0 +1,207 @@
+version: 1
+id: wastewater-feed
+title: Protected feed transfer
+level: 2
+plant: wastewater-sbr
+description:
+  - >-
+    Pressing START_PB starts one transfer from T1 to T2 when T1_LOW, T2_HIGH, T2_OVERFLOW and the alarm are
+    off. P1_FEED turns on within 0.5 s and stays on after START_PB is released, until something below ends
+    the transfer. START_PB pressed again during a transfer changes nothing.
+  - P1_FEED turns off within 0.3 s when T1_LOW or T2_HIGH turns on. It never runs while one of them is on.
+  - >-
+    T1_LOW or T2_HIGH ends the transfer. P1_FEED then stays off until START_PB is pressed again, also when
+    the float turns off by itself. T2 slowly drains to the rest of the plant and T1 slowly refills, so both
+    floats do turn off again.
+  - >-
+    A press of START_PB while T1_LOW or T2_HIGH is on, or while STOP_PB or the emergency stop is pressed, is
+    ignored. It is not remembered for later. The operator always releases START_PB before such a state ends.
+  - >-
+    When T2_OVERFLOW turns on, P1_FEED turns off and the alarm turns on, both within 0.3 s. This applies at
+    any time, also when no transfer is running. The alarm is LAMP_FAULT and BUZZER together.
+  - >-
+    The alarm stays on until STOP_PB is pressed while T2_OVERFLOW is off. A press of STOP_PB while
+    T2_OVERFLOW is still on does not clear it, and neither does the emergency stop. P1_FEED stays off and
+    START_PB is ignored while the alarm is on.
+  - >-
+    The press of STOP_PB that clears the alarm turns LAMP_FAULT and BUZZER off within 0.3 s. Without an
+    overflow both stay off.
+  - Pressing STOP_PB turns P1_FEED off within 0.3 s. It stays off until START_PB is pressed again.
+  - >-
+    The emergency stop turns P1_FEED off and ends the transfer. After it is released, P1_FEED stays off until
+    START_PB is pressed again.
+  - LAMP_RUN is on while P1_FEED is on and off while it is off. The two differ for at most 0.3 s.
+  - P2_DECANT, AIR_PUMP and SLUDGE_VALVE are not used in this task. Keep them off.
+components:
+  # T2 drains slowly, so its floats turn off again after a transfer.
+  - id: T2
+    type: settling_tank
+    name: Reactor
+    params:
+      {
+        capacity_l: 10,
+        initial_l: 4,
+        outflow_lps: 0.25,
+        mixed_ntu: 400,
+        clear_ntu: 10,
+        settle_tau_s: 1.5,
+        mix_tau_s: 0.5,
+      }
+checks:
+  - id: A1
+    text: START starts the transfer within 0.5 s when nothing blocks it.
+    expression: "eventually(P1_FEED, within: 500ms) after START_PB and STOP_PB and ESTOP and not T1_LOW and not T2_HIGH and not T2_OVERFLOW and not LAMP_FAULT"
+    from: { requirements: [1], io: [START_PB, P1_FEED] }
+  - id: A2
+    text: A transfer runs on until a float, STOP or the emergency stop ends it.
+    expression: "once(P1_FEED and STOP_PB and ESTOP, within: 100ms) P1_FEED until T1_LOW or T2_HIGH or T2_OVERFLOW or not STOP_PB or not ESTOP"
+    from: { requirements: [1], io: [P1_FEED, STOP_PB, ESTOP] }
+  - id: A3
+    text: The feed pump stops within 0.3 s of T1 low and stays off while T1 is low.
+    expression: "after(T1_LOW, within: 300ms) not P1_FEED"
+    from: { requirements: [2], io: [T1_LOW, P1_FEED] }
+  - id: A4
+    text: The feed pump stops within 0.3 s of T2 high and stays off while T2 is high.
+    expression: "after(T2_HIGH, within: 300ms) not P1_FEED"
+    from: { requirements: [2], io: [T2_HIGH, P1_FEED] }
+  - id: A5
+    text: After a float has ended the transfer, the feed pump stays off until START.
+    expression: "once(T1_LOW or T2_HIGH, within: 300ms) not P1_FEED until START_PB and STOP_PB and ESTOP"
+    from: { requirements: [2, 3], io: [T1_LOW, T2_HIGH, P1_FEED] }
+  - id: A6
+    text: START pressed while T1 is low or T2 is high is ignored and not remembered. The run lamp stays off too.
+    expression: "once(START_PB and not P1_FEED and (T1_LOW or T2_HIGH), within: 300ms) not P1_FEED and not LAMP_RUN until START_PB"
+    from: { requirements: [2, 4, 10], io: [START_PB, T1_LOW, T2_HIGH, P1_FEED, LAMP_RUN] }
+  - id: A7
+    text: The overflow float stops the feed pump and turns on the alarm within 0.3 s.
+    expression: "after(T2_OVERFLOW, within: 300ms) not P1_FEED and LAMP_FAULT and BUZZER"
+    from: { requirements: [5], io: [T2_OVERFLOW, P1_FEED, LAMP_FAULT, BUZZER] }
+  - id: A8
+    text: The alarm stays on and the feed pump stays off until STOP is pressed with the overflow float off.
+    expression: "once(T2_OVERFLOW, within: 300ms) not P1_FEED and LAMP_FAULT and BUZZER until not STOP_PB and not T2_OVERFLOW"
+    from: { requirements: [5, 6], io: [STOP_PB, T2_OVERFLOW, LAMP_FAULT, BUZZER] }
+  - id: A9
+    text: STOP clears the alarm within 0.3 s, and it stays off until the next overflow.
+    expression: "once(not STOP_PB and not T2_OVERFLOW, within: 300ms) not LAMP_FAULT and not BUZZER until T2_OVERFLOW"
+    from: { requirements: [7], io: [STOP_PB, T2_OVERFLOW, LAMP_FAULT, BUZZER] }
+  - id: A10
+    text: Without an overflow there is no alarm.
+    expression: never(LAMP_FAULT or BUZZER)
+    from: { requirements: [7], io: [LAMP_FAULT, BUZZER] }
+    scenarios: [feed-twice, feed-tank-low]
+  - id: A11
+    text: STOP turns the feed pump off within 0.3 s. It stays off until START is pressed after STOP is released.
+    expression: "once(not STOP_PB, within: 300ms) not P1_FEED until START_PB and STOP_PB and ESTOP"
+    from: { requirements: [4, 8], io: [STOP_PB, START_PB, P1_FEED] }
+  - id: A12
+    text: The emergency stop turns the feed pump off. It stays off until START is pressed after the release.
+    expression: "once(not ESTOP, within: 300ms) not P1_FEED until START_PB and STOP_PB and ESTOP"
+    from: { requirements: [4, 9], io: [ESTOP, START_PB, P1_FEED] }
+  - id: A13
+    text: The run lamp turns on within 0.3 s of the feed pump and stays on until the transfer ends.
+    expression: "once(P1_FEED and STOP_PB and ESTOP, within: 300ms) LAMP_RUN until T1_LOW or T2_HIGH or T2_OVERFLOW or not STOP_PB or not ESTOP"
+    from: { requirements: [1, 10], io: [P1_FEED, LAMP_RUN, STOP_PB, ESTOP] }
+  - id: A14
+    text: The run lamp is off within 0.3 s when the feed pump is off and START is not pressed.
+    expression: "after(not P1_FEED and not START_PB, within: 300ms) not LAMP_RUN"
+    from: { requirements: [10], io: [P1_FEED, LAMP_RUN, START_PB] }
+  - id: A15
+    text: The decant pump, the air pump and the sludge valve stay off.
+    expression: never(P2_DECANT or AIR_PUMP or SLUDGE_VALVE)
+    from: { requirements: [11], io: [P2_DECANT, AIR_PUMP, SLUDGE_VALVE] }
+visible:
+  faults:
+    - id: estop-mid-transfer
+      type: estop
+      description: The operator presses the emergency stop for 1.5 s during a transfer.
+      at_s: 9.8
+      duration_s: 1.5
+    - id: high-float-stuck
+      type: stuck_sensor
+      description: The T2 high float is stuck at FALSE, so only the overflow float sees a full tank.
+      target: T2_HIGH
+      value: false
+  scenarios:
+    - id: feed-twice
+      description: >-
+        One transfer to the high float. T2 drains and the float turns off, but nothing starts by itself.
+        STOP pressed at rest changes nothing. A second transfer is ended with STOP,
+        pressed for 1.2 s, and START is pressed before it is released.
+      duration_s: 16
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 10.6, press: STOP_PB }
+        - { at_s: 13, press: START_PB }
+        - { at_s: 13.9, press: STOP_PB, hold_s: 1.2 }
+        - { at_s: 14.3, press: START_PB }
+    - id: feed-tank-low
+      description: >-
+        T1 starts at 2.5 L and runs low during the transfer. START is pressed while T1 is low, then again
+        after T1 has refilled. The emergency stop ends that transfer, and START is pressed before it is
+        released.
+      duration_s: 13
+      faults: [estop-mid-transfer]
+      initial:
+        levels_l: { T1: 2.5 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5.5, press: START_PB }
+        - { at_s: 9, press: START_PB }
+        - { at_s: 10.2, press: START_PB }
+    - id: high-float-stuck
+      description: >-
+        T2 starts at 5.5 L and its high float never turns on, so the overflow float must stop the pump. START
+        is pressed during the alarm, then STOP clears it and START works again.
+      duration_s: 14.5
+      faults: [high-float-stuck]
+      initial:
+        levels_l: { T2: 5.5 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 10, press: START_PB }
+        - { at_s: 11.5, press: STOP_PB }
+        - { at_s: 13, press: START_PB }
+held_out:
+  faults:
+    - id: high-float-sticks-later
+      type: stuck_sensor
+      description: The T2 high float works for the first transfer and is stuck at FALSE after it.
+      target: T2_HIGH
+      value: false
+      at_s: 7.8
+    - id: estop-during-alarm
+      type: estop
+      description: The operator presses the emergency stop for 1 s while the alarm is on.
+      at_s: 13.2
+      duration_s: 1
+    - id: overflow-float-trips
+      type: stuck_sensor
+      description: The T2 overflow float turns on at rest and stays on.
+      target: T2_OVERFLOW
+      value: true
+      at_s: 19.1
+  scenario:
+    id: overflow-later
+    description: >-
+      T2 starts at 5.5 L. START is held until the high float has ended the first transfer. The second
+      transfer ends in an overflow. STOP is pressed too early, then again. After a third transfer the overflow
+      float turns on at rest.
+    duration_s: 20.1
+    faults: [high-float-sticks-later, estop-during-alarm, overflow-float-trips]
+    initial:
+      levels_l: { T2: 5.5 }
+    actions:
+      - { at_s: 2.3, press: START_PB, hold_s: 3.2 }
+      - { at_s: 8.6, press: START_PB }
+      - { at_s: 9.9, press: START_PB }
+      - { at_s: 12.3, press: STOP_PB }
+      - { at_s: 16, press: STOP_PB }
+      - { at_s: 17.2, press: START_PB }
+      - { at_s: 18.2, press: STOP_PB }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: The high float only blocks the pump and does not end the transfer, so the pump restarts when T2 drains.
+    scenario: feed-twice
+    fails: A5

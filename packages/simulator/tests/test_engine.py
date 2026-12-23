@@ -234,3 +234,51 @@ def test_provenance_records_timing_and_versions() -> None:
     assert trace.provenance.plant_version == minimal.version == trace.plant.version
     assert trace.provenance.timing.estop_budget_ms == 150
     assert trace.stats.scan_count is None
+
+
+# --- added in B7 -------------------------------------------------------------------------------
+
+
+def test_pressing_a_normally_closed_button_reads_false() -> None:
+    trace = run_soft(plant("valid-settling.yaml"), "normal", idle)
+    assert trace.signal("STOP_PB").values[0] is True
+    assert edges(trace.signal("STOP_PB").values) == [(160, False), (170, True)]
+    assert edges(trace.signal("START_PB").values) == [(40, True), (50, False)]
+
+
+def test_a_scenario_starts_from_its_own_inputs_and_levels() -> None:
+    settling = plant("valid-settling.yaml")
+    normal = run_soft(settling, "normal", idle)
+    auto = run_soft(settling, "auto-low-feed", idle)
+    assert normal.signal("MODE_SEL").values[0] is False
+    assert set(auto.signal("MODE_SEL").values) == {True}
+    assert normal.signal("T1.level_l").values[0] == pytest.approx(8.005)
+    assert auto.signal("T1.level_l").values[0] == pytest.approx(1.005)
+    # A starting value is not an operator action: nothing is logged, and SR-STARTUP waits for START.
+    assert [e.signal for e in auto.events if e.type == "action"] == ["START_PB", "START_PB"]
+    assert "before 2s" in auto.result("SR-STARTUP").expression
+
+
+def test_a_machine_that_starts_on_the_mode_switch_fails_sr_startup() -> None:
+    def eager(i: dict[str, IoValue], _: MutableMapping[str, object]) -> dict[str, IoValue]:
+        return {"FEED": i["MODE_SEL"]}
+
+    settling = plant("valid-settling.yaml")
+    assert run_soft(settling, "auto-low-feed", eager).result("SR-STARTUP").status == "failed"
+    assert run_soft(settling, "normal", eager).result("SR-STARTUP").status == "passed"
+
+
+def test_turbidity_follows_the_settling_model_until_its_sensor_fails() -> None:
+    def feed(i: dict[str, IoValue], _: MutableMapping[str, object]) -> dict[str, IoValue]:
+        return {"FEED": not i["T2_HIGH"], "AIR": True}
+
+    settling = plant("valid-settling.yaml")
+    healthy = run_soft(settling, "normal", feed)
+    reading, actual = healthy.signal("TURBIDITY").values, healthy.signal("T2.turbidity_ntu").values
+    assert max(reading) > 390
+    assert all(abs(r - a) <= 1.5 for r, a in zip(reading, actual, strict=True))
+    failed = run_soft(settling, "auto-low-feed", feed)
+    assert set(failed.signal("TURBIDITY").values) == {0}
+    assert failed.signal("TURBIDITY").faulted
+    assert not any(failed.signal("AP1.running").values)
+    assert failed.signal("AP1.running").faulted

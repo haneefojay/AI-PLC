@@ -15,6 +15,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from aiplc_plc.debug import DebugReadError, DebugReading
+from aiplc_plc.errors import RuntimeBuildError
 from aiplc_simulator.driver.main import LiveSampler, Writer, run_job, serve, signal_infos
 from aiplc_simulator.driver.protocol import (
     MAX_INBOUND_LINE,
@@ -212,6 +213,13 @@ def runtime_factory(fake_runtime_cls: type[Any], fail: str = "", **kwargs: Any) 
         async def version(self) -> str:
             return "fake"
 
+        async def upload(self, package: bytes) -> Any:
+            if fail == "refused":
+                raise RuntimeBuildError("The build failed.", refusal="'FOOBAR' was not declared")
+            if fail == "broken":
+                raise RuntimeBuildError("The build failed.", logs=["Killed"])
+            return await fake_runtime_cls.upload(self, package)
+
         def debug_reader(self, watched: object) -> FakeReader:
             return FakeReader(fail)
 
@@ -360,3 +368,34 @@ async def test_no_valid_job_first_is_an_error(first: bytes) -> None:
     out = Capture()
     assert await serve(reader, Writer(out)) == 1
     assert isinstance(out.messages()[0], DriverError)
+
+
+@pytest.mark.parametrize(
+    ("fail", "code", "message"),
+    [
+        ("refused", "build_refused", "'FOOBAR' was not declared"),
+        ("broken", "build_failed", "The PLC runtime could not build the program."),
+    ],
+)
+async def test_a_refused_build_is_told_apart_from_a_broken_one(
+    short_plant: Plant,
+    prepared_program: PreparedProgram,
+    fake_runtime_cls: type[Any],
+    fail: str,
+    code: str,
+    message: str,
+) -> None:
+    job = make_job(short_plant, prepared_program)
+    reader = asyncio.StreamReader()
+    reader.feed_data(job.model_dump_json().encode() + b"\n")
+    out = Capture()
+    status = await serve(
+        reader,
+        Writer(out),
+        lambda j, w: run_job(j, w, runtime_factory=runtime_factory(fake_runtime_cls, fail)),
+    )
+    reader.feed_eof()
+    assert status == 1
+    last = out.messages()[-1]
+    assert isinstance(last, DriverError)
+    assert (last.code, last.message) == (code, message)

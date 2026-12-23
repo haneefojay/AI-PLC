@@ -1,0 +1,258 @@
+version: 1
+id: wastewater-batch
+title: Aerate, settle and decant one batch
+level: 3
+plant: wastewater-sbr
+description:
+  - >-
+    T2 is already full. Pressing START_PB while T2_HIGH is on and no batch is running starts one batch:
+    AIR_PUMP turns on within 0.5 s.
+  - >-
+    A press of START_PB while T2_HIGH is off, or while STOP_PB or the emergency stop is pressed, starts nothing
+    and is not remembered. A press while a batch is running changes nothing. The operator always releases
+    START_PB before such a state ends.
+  - >-
+    AIR_PUMP runs for 3 s and is off at the latest 0.3 s after that. The water then settles with AIR_PUMP and
+    P2_DECANT off. AIR_PUMP does not run again in the same batch.
+  - >-
+    Settling never ends before 2 s. After those 2 s it ends as soon as TURBIDITY is below 50 NTU, or at the
+    6 s limit. When settling ends the decant begins: P2_DECANT turns on within 0.5 s, unless T3_HIGH is on.
+  - >-
+    If TURBIDITY is already below 50 NTU when settling starts, do not trust the sensor. Ignore it for this
+    batch, settle for the full 6 s, turn on LAMP_FAULT within 0.5 s of the start of settling, and continue
+    with the decant.
+  - >-
+    LAMP_FAULT then stays on until STOP_PB is pressed, which turns it off within 0.3 s. The emergency stop
+    does not turn it off. LAMP_FAULT is used for nothing else.
+  - >-
+    The decant and the batch end when T2_LOW turns on. P2_DECANT and LAMP_RUN turn off within 0.3 s, and
+    P2_DECANT never runs while T2_LOW is on. Nothing runs until START_PB starts a new batch.
+  - >-
+    P2_DECANT never runs while T3_HIGH is on. It turns off within 0.3 s and the decant waits, however long
+    that takes. It continues within 0.5 s after T3_HIGH turns off.
+  - >-
+    Pressing STOP_PB ends the batch at any time. AIR_PUMP, P2_DECANT and LAMP_RUN are off within 0.3 s. The
+    batch does not continue later. The next START_PB begins a new batch with aeration.
+  - >-
+    The emergency stop also ends the batch. After it is released, AIR_PUMP, P2_DECANT and LAMP_RUN stay off
+    until START_PB is pressed again.
+  - >-
+    LAMP_RUN is on while a batch is running, also while the water settles and while the decant waits. It
+    follows within 0.3 s and is off when no batch is running.
+  - P1_FEED, SLUDGE_VALVE and BUZZER are not used in this task. Keep them off.
+components:
+  # T2 starts full, and the decant takes about 5 s.
+  - id: T2
+    type: settling_tank
+    name: Reactor
+    params:
+      {
+        capacity_l: 10,
+        initial_l: 7.2,
+        mixed_ntu: 400,
+        clear_ntu: 10,
+        settle_tau_s: 1.5,
+        mix_tau_s: 0.5,
+      }
+  - id: P2
+    type: pump
+    name: Decant pump
+    params: { flow_lps: 1, tank: T2, into: T3 }
+    bind: { command: P2_DECANT }
+  - id: T3
+    type: tank
+    name: Treated tank
+    params: { capacity_l: 20, initial_l: 1, outflow_lps: 0.5 }
+checks:
+  - id: A1
+    text: START starts the air pump within 0.5 s when T2 is full and no batch is running.
+    expression: "eventually(AIR_PUMP, within: 500ms) after START_PB and STOP_PB and ESTOP and T2_HIGH and not LAMP_RUN"
+    from: { requirements: [1], io: [START_PB, T2_HIGH, AIR_PUMP] }
+  - id: A2
+    text: START pressed while T2 is not full starts neither the air pump nor the run lamp.
+    expression: "once(START_PB and not T2_HIGH and not LAMP_RUN, within: 300ms) not AIR_PUMP and not LAMP_RUN until START_PB"
+    from: { requirements: [2, 11], io: [START_PB, T2_HIGH, AIR_PUMP, LAMP_RUN] }
+  - id: A3
+    text: Aeration lasts 3 s.
+    expression: "holds(AIR_PUMP, for: 2800ms) after AIR_PUMP and STOP_PB and ESTOP until not STOP_PB or not ESTOP"
+    from: { requirements: [3], io: [AIR_PUMP] }
+  - id: A4
+    text: The air pump stops after its 3 s and does not run again in the same batch.
+    expression: "once(AIR_PUMP, within: 3300ms) not AIR_PUMP until START_PB and not LAMP_RUN"
+    from: { requirements: [2, 3], io: [AIR_PUMP, START_PB] }
+  - id: A5
+    text: Settling never ends before 2 s.
+    expression: "holds(not P2_DECANT, for: 1800ms) after not AIR_PUMP"
+    from: { requirements: [3, 4], io: [AIR_PUMP, P2_DECANT] }
+  - id: A6
+    text: Water below 50 NTU ends settling, and a waiting decant continues when T3 is no longer high, within 0.5 s.
+    expression: "eventually(P2_DECANT or AIR_PUMP or T2_LOW, within: 500ms) after LAMP_RUN and TURBIDITY < 50 and not T3_HIGH"
+    from: { requirements: [4, 8], io: [TURBIDITY, T3_HIGH, P2_DECANT] }
+    scenarios: [treated-tank-fills]
+  - id: A7
+    text: Water below 50 NTU ends settling at the latest 0.5 s after the 2 s minimum, unless the sensor is not trusted.
+    expression: "eventually(P2_DECANT or AIR_PUMP or T2_LOW or T3_HIGH or LAMP_FAULT, within: 2500ms) after LAMP_RUN and not AIR_PUMP and TURBIDITY < 50"
+    from: { requirements: [4, 5], io: [TURBIDITY, P2_DECANT, LAMP_FAULT] }
+  - id: A8
+    text: A reading below 50 NTU at the start of settling, with the water still dirty (T2.turbidity_ntu is its real value), is ignored for the full 6 s.
+    expression: "holds(not P2_DECANT, for: 5800ms) after LAMP_RUN and not AIR_PUMP and TURBIDITY < 50 and T2.turbidity_ntu > 300"
+    from: { requirements: [4, 5], io: [AIR_PUMP, P2_DECANT, TURBIDITY] }
+  - id: A9
+    text: Such a reading at the start of settling turns on the fault lamp within 0.5 s.
+    expression: "eventually(LAMP_FAULT or AIR_PUMP or not LAMP_RUN, within: 500ms) after LAMP_RUN and not AIR_PUMP and TURBIDITY < 50 and T2.turbidity_ntu > 300"
+    from: { requirements: [5], io: [TURBIDITY, LAMP_FAULT] }
+  - id: A10
+    text: Settling ends at its 6 s limit at the latest, counted from the end of the 3 s of aeration.
+    expression: "eventually(P2_DECANT or T3_HIGH or not STOP_PB or not ESTOP, within: 9800ms) after AIR_PUMP"
+    from: { requirements: [3, 4], io: [AIR_PUMP, P2_DECANT, T3_HIGH] }
+  - id: A11
+    text: With a sensor that never reads clear water, settling lasts the full 6 s after the 3 s of aeration.
+    expression: "holds(not P2_DECANT, for: 8800ms) after AIR_PUMP"
+    from: { requirements: [3, 4], io: [AIR_PUMP, P2_DECANT, TURBIDITY] }
+    scenarios: [sensor-fails-high]
+  - id: A12
+    text: When settling starts with a reading that is not below 50 NTU, the fault lamp stays off for the whole batch.
+    expression: "once(LAMP_RUN and not AIR_PUMP and TURBIDITY >= 50, within: 300ms) not LAMP_FAULT until AIR_PUMP"
+    from: { requirements: [5, 6], io: [LAMP_FAULT, TURBIDITY] }
+  - id: A13
+    text: With a working sensor the decant starts only when the reading is below 50 NTU (a little noise is allowed).
+    expression: never(P2_DECANT and TURBIDITY > 52)
+    from: { requirements: [4], io: [P2_DECANT, TURBIDITY] }
+    scenarios: [treated-tank-fills]
+  - id: A14
+    text: The fault lamp stays on until STOP is pressed.
+    expression: "once(LAMP_FAULT, within: 100ms) LAMP_FAULT until not STOP_PB"
+    from: { requirements: [6], io: [LAMP_FAULT, STOP_PB] }
+  - id: A15
+    text: STOP turns the fault lamp off within 0.3 s.
+    expression: "once(not STOP_PB, within: 300ms) not LAMP_FAULT until AIR_PUMP"
+    from: { requirements: [6], io: [LAMP_FAULT, STOP_PB] }
+  - id: A16
+    text: T2 low ends the batch within 0.3 s, and everything stays off until START.
+    expression: "once(T2_LOW, within: 300ms) not P2_DECANT and not AIR_PUMP and not LAMP_RUN until START_PB"
+    from: { requirements: [7, 11], io: [T2_LOW, P2_DECANT, AIR_PUMP, LAMP_RUN] }
+  - id: A17
+    text: The decant pump stops within 0.3 s of T3 high and stays off while T3 is high.
+    expression: "after(T3_HIGH, within: 300ms) not P2_DECANT"
+    from: { requirements: [8], io: [T3_HIGH, P2_DECANT] }
+  - id: A18
+    text: STOP ends the batch within 0.3 s. Everything stays off until START is pressed after STOP is released.
+    expression: "once(not STOP_PB, within: 300ms) not AIR_PUMP and not P2_DECANT and not LAMP_RUN until START_PB and STOP_PB and ESTOP"
+    from: { requirements: [2, 9], io: [STOP_PB, START_PB, AIR_PUMP, P2_DECANT, LAMP_RUN] }
+  - id: A19
+    text: The emergency stop ends the batch. Everything stays off until START is pressed after the release.
+    expression: "once(not ESTOP, within: 300ms) not AIR_PUMP and not P2_DECANT and not LAMP_RUN until START_PB and STOP_PB and ESTOP"
+    from: { requirements: [2, 10, 11], io: [ESTOP, START_PB, AIR_PUMP, P2_DECANT, LAMP_RUN] }
+  - id: A20
+    text: The run lamp is on during the whole batch.
+    expression: "once(AIR_PUMP and STOP_PB and ESTOP, within: 300ms) LAMP_RUN until T2_LOW or not STOP_PB or not ESTOP"
+    from: { requirements: [11], io: [LAMP_RUN, AIR_PUMP] }
+  - id: A21
+    text: The feed pump, the sludge valve and the buzzer stay off.
+    expression: never(P1_FEED or SLUDGE_VALVE or BUZZER)
+    from: { requirements: [12], io: [P1_FEED, SLUDGE_VALVE, BUZZER] }
+visible:
+  faults:
+    - id: turbidity-reads-low
+      type: sensor_failure
+      description: The turbidity sensor fails and always reads 0, so the water always looks clear.
+      target: TURBIDITY
+      reads: low
+    - id: turbidity-reads-high
+      type: sensor_failure
+      description: The turbidity sensor fails and always reads its maximum, so the water never looks clear.
+      target: TURBIDITY
+      reads: high
+    - id: estop-while-aerating
+      type: estop
+      description: The operator presses the emergency stop for 1.2 s during aeration.
+      at_s: 3.5
+      duration_s: 1.2
+    - id: estop-while-settling
+      type: estop
+      description: The operator presses the emergency stop for 1 s while the water settles.
+      at_s: 13.2
+      duration_s: 1
+  scenarios:
+    - id: treated-tank-fills
+      description: >-
+        T3 starts at 19 L. The sensor works. T3 fills up during the decant, so the decant has to wait. After
+        the batch START is pressed with T2 empty.
+      duration_s: 21
+      initial:
+        levels_l: { T3: 19 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 19.5, press: START_PB }
+    - id: sensor-fails-low
+      description: >-
+        The sensor reads clear water from the start. START is pressed again during aeration. STOP is pressed
+        after the batch.
+      duration_s: 20.2
+      faults: [turbidity-reads-low]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4, press: START_PB }
+        - { at_s: 19.2, press: STOP_PB }
+    - id: sensor-fails-high
+      description: >-
+        The sensor never reads clear water. The emergency stop ends the first batch during aeration, and
+        STOP, pressed for 1.2 s, ends the second. START is pressed before each is released. A third batch
+        then runs until its decant.
+      duration_s: 20.4
+      faults: [turbidity-reads-high, estop-while-aerating]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 3.9, press: START_PB }
+        - { at_s: 5.6, press: START_PB }
+        - { at_s: 7, press: STOP_PB, hold_s: 1.2 }
+        - { at_s: 7.4, press: START_PB }
+        - { at_s: 9, press: START_PB }
+    - id: stopped-while-settling
+      description: >-
+        The sensor works. STOP ends the first batch while the water settles, and the emergency stop ends the
+        second in the same way. After each of them nothing starts by itself.
+      duration_s: 16.4
+      faults: [estop-while-settling]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 6.4, press: STOP_PB }
+        - { at_s: 8.9, press: START_PB }
+held_out:
+  faults:
+    # In the first batch this is about 1 s after settling starts, so the 2 s minimum decides when it ends.
+    - id: turbidity-sticks
+      type: stuck_sensor
+      description: The turbidity sensor sticks at 30 NTU about 1 s after the first settling starts.
+      target: TURBIDITY
+      value: 30
+      at_s: 6.7
+    - id: estop-while-decanting
+      type: estop
+      description: The operator presses the emergency stop for 1 s during the decant of the second batch.
+      at_s: 22.3
+      duration_s: 1
+  scenario:
+    id: sensor-sticks
+    description: >-
+      T2 starts at 8.4 L. The water of the first batch reads clear early, and STOP ends its decant. The second
+      batch starts with the sensor stuck. START is pressed while it aerates and while it settles. The
+      emergency stop ends its decant, and START is pressed with T2 no longer full.
+    duration_s: 25.4
+    faults: [turbidity-sticks, estop-while-decanting]
+    initial:
+      levels_l: { T2: 8.4 }
+    actions:
+      - { at_s: 2.3, press: START_PB, hold_s: 1.2 }
+      - { at_s: 9, press: STOP_PB }
+      - { at_s: 10.1, press: START_PB }
+      - { at_s: 11.8, press: START_PB }
+      - { at_s: 15, press: START_PB }
+      - { at_s: 24.2, press: START_PB }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: The fault lamp turns on, but the failed sensor is still trusted, so settling ends after its minimum time.
+    scenario: sensor-fails-low
+    fails: A8

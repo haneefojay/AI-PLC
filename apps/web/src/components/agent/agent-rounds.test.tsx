@@ -86,6 +86,7 @@ describe("AgentRounds", () => {
     ["budget_exhausted", "Not enough AI budget is left this month."],
     ["ai_paused", "AI is paused by Zoralogic."],
     ["provider_error", "The AI provider did not answer."],
+    ["no_usable_program", "The agent gave no program that can be used."],
   ] as const)("%s concludes nothing", (failure_category, words) => {
     show({ run: run({ status: "error", failure_category, program_id: null }), rounds: [round(1)] });
     expect(screen.getByText(`${words} Nothing is concluded about the program.`)).toBeVisible();

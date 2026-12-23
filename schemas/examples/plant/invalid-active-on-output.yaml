@@ -1,0 +1,14 @@
+# Polarity belongs to inputs an operator drives; an output has none.
+version: 1
+id: active-output
+name: Active output
+description: Invalid on purpose.
+io:
+  - { tag: ESTOP, type: BOOL, direction: input, address: 0, description: E-stop, role: estop }
+  - { tag: MOTOR, type: BOOL, direction: output, address: 0, description: Motor, active: low }
+components:
+  - { id: M1, type: motor, bind: { command: MOTOR } }
+scenarios:
+  - { id: normal, description: Nothing happens., duration_s: 5 }
+assertions:
+  - { id: A1, text: The motor stays off., expression: never(MOTOR) }

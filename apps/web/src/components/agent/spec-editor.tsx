@@ -25,10 +25,14 @@ import { cn } from "@/lib/utils";
 
 import {
   iecAddress,
+  inputRole,
   newPoint,
   nextAssertionId,
   parseAddress,
   renameTag,
+  withInputRole,
+  withType,
+  type InputRole,
   type SpecPoint,
   type SpecProblem,
   type TextList,
@@ -651,13 +655,9 @@ function IoTable({
                   onValueChange={(type) =>
                     onEdit((s) => ({
                       ...s,
-                      io: s.io.map((p, n) => {
-                        if (n !== i) return p;
-                        // Role, use, unit and scale belong to one type only.
-                        const { address } = newPoint(s, direction, type as SpecPoint["type"]);
-                        const { tag, description } = p;
-                        return { tag, description, direction, address, type: type as "BOOL" };
-                      }),
+                      io: s.io.map((p, n) =>
+                        n === i ? withType(s, p, type as SpecPoint["type"]) : p,
+                      ),
                     }))
                   }
                 >
@@ -740,7 +740,7 @@ function AddressCell({
   );
 }
 
-/** E-stop and its polarity for inputs, drives or indicates for outputs, unit and scale. */
+/** Role and polarity for inputs, drives or indicates for outputs, unit and scale. */
 function Role({
   point,
   readOnly,
@@ -762,14 +762,11 @@ function Role({
     );
   }
   const input = point.direction === "input";
-  const value = input
-    ? point.role === "estop"
-      ? `estop-${point.active ?? "high"}` // left out reads as high, as in the simulator
-      : "none"
-    : (point.class ?? "actuator");
+  const value = input ? inputRole(point) : (point.class ?? "actuator");
   const options: [string, string][] = input
     ? [
         ["none", "Normal"],
+        ["closed", "Normally closed, 0 pressed"],
         ["estop-low", "E-stop, 0 pressed"],
         ["estop-high", "E-stop, 1 pressed"],
       ]
@@ -785,11 +782,9 @@ function Role({
       value={value}
       onValueChange={(next) =>
         onChange((p) => {
-          const { role: _role, active: _active, class: _class, ...rest } = p;
-          if (!input) return next === "indicator" ? { ...rest, class: "indicator" } : rest;
-          return next === "none"
-            ? rest
-            : { ...rest, role: "estop", active: next === "estop-high" ? "high" : "low" };
+          if (input) return withInputRole(p, next as InputRole);
+          const { class: _class, ...rest } = p;
+          return next === "indicator" ? { ...rest, class: "indicator" } : rest;
         })
       }
     >

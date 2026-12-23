@@ -50,11 +50,18 @@ class RuntimeUploadError(PlcRuntimeError):
 
 
 class RuntimeBuildError(PlcRuntimeError):
-    """The runtime failed to build an uploaded program. ``logs`` holds its build log."""
+    """The runtime failed to build an uploaded program. ``logs`` holds its build log.
 
-    def __init__(self, message: str, *, logs: list[str] | None = None) -> None:
+    ``refusal`` is the build's own first error about the program, or None when the build failed
+    for another reason (it ran out of time, memory or disk), which says nothing about the program.
+    """
+
+    def __init__(
+        self, message: str, *, logs: list[str] | None = None, refusal: str | None = None
+    ) -> None:
         super().__init__(message)
         self.logs = logs or []
+        self.refusal = refusal
 
 
 class RuntimeCommandError(PlcRuntimeError):

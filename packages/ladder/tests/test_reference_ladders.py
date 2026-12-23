@@ -24,7 +24,7 @@ from aiplc_simulator.testing import IoValue, Logic, run_soft
 ROOT = Path(__file__).parents[3]
 EXAMPLES = ROOT / "schemas/examples"
 REGISTRY = PlantRegistry(ROOT / "plants")
-PLANT_IDS = ["motor-start-stop", "tank-fill-drain"]
+PLANT_IDS = ["motor-start-stop", "tank-fill-drain", "wastewater-sbr"]
 STEP_MS = 50
 
 
@@ -87,6 +87,7 @@ def test_golden_ladders_pass_every_scenario(plant_id: str) -> None:
     [
         ("motor-start-stop", "no-latch", "normal", "A2"),
         ("tank-fill-drain", "stuck-switch-ignored", "stuck-high-switch", "A1"),
+        ("wastewater-sbr", "sensor-always-trusted", "turbidity-fails-low", "A15"),
     ],
 )
 def test_known_bad_ladders_fail_their_named_assertion(

@@ -158,6 +158,7 @@ ErrorCode = Literal[
     "plant_mismatch",
     "runtime_unavailable",
     "build_failed",
+    "build_refused",
     "plant_not_polled",
     "runtime_error",
     "internal",

@@ -12,17 +12,25 @@ import pytest
 
 from aiplc_agent import engine
 from aiplc_agent.engine import (
-    PROMPT,
     ROOT,
     TOOLS,
     LoopController,
     ladder_io,
     program_name,
     render_ladder,
+    structured_text,
     suspicious,
+    system_prompt,
     tool,
 )
-from aiplc_agent.providers import complete, definitions, request_bytes
+from aiplc_agent.providers import (
+    LADDER_TOOL,
+    ST_TOOL,
+    Request,
+    complete,
+    definitions,
+    request_bytes,
+)
 from aiplc_ladder import LadderInvalidError, compile_ladder, parse_ladder, validate
 from aiplc_ladder.building import point
 
@@ -44,7 +52,7 @@ def test_best_round_and_baseline() -> None:
     assert ctl.evaluate({"compile": {"ok": False}, "failures": []}) is None
     assert ctl.evaluate({"compile": {"ok": True}, "failures": ["a"]}) is None
     assert ctl.evaluate({"compile": {"ok": True}, "failures": ["a", "b"]}) == 2
-    assert LoopController(baseline=True).evaluate({"compile": {"ok": False}, "failures": []}) == 1
+    assert LoopController(1).evaluate({"compile": {"ok": False}, "failures": []}) == 1
 
 
 # --- the ladder tool ---------------------------------------------------------------------------
@@ -125,15 +133,17 @@ def test_descriptions_and_names_from_the_specification_fit_the_ladder() -> None:
 
 
 def test_the_example_in_the_prompt_is_a_valid_ladder() -> None:
-    found = re.search(r"<example>\n(.*)\n</example>", PROMPT, re.DOTALL)
+    found = re.search(
+        r"<example>\n(.*)\n</example>", system_prompt(engine.PROMPT_VERSION), re.DOTALL
+    )
     assert found
     io = [
         *(point(t, i) for i, t in enumerate(["START_PB", "STOP_PB", "ESTOP", "PART_PRESENT"])),
         point("CLAMP_CLOSED", 4),
-        point("AIR_PRESSURE", 0, type="INT"),
+        point("RAM_LOAD", 0, type="INT"),
         point("CLAMP", 0, "output"),
         point("RAM", 1, "output"),
-        point("PRESSURE_HMI", 0, "output", "INT", **{"class": "indicator"}),
+        point("FORCE_KN", 0, "output", "INT", **{"class": "indicator"}),
     ]
     candidate = render_ladder(found[1], ladder_io(io))
     assert validate(candidate.ladder) == []
@@ -144,11 +154,14 @@ def test_old_prompts_are_kept() -> None:
     prompts = ROOT / "packages/agent/prompts"
     versions = sorted(int(p.stem[1:]) for p in prompts.glob("v*.txt"))
     assert versions == list(range(1, engine.PROMPT_VERSION + 1))
+    versions = sorted(int(p.stem[4:]) for p in prompts.glob("st-v*.txt"))
+    assert versions == list(range(1, engine.ST_PROMPT_VERSION + 1))
 
 
 # --- the provider adapters ---------------------------------------------------------------------
 
-GENERATE = '{"stage":"generate"}'
+GENERATE = Request("system", '{"stage":"generate"}', LADDER_TOOL)
+TALK = Request("system", '{"stage":"spec"}')
 SPEC_REPLY = '{"text":"Question?","draft":null}'
 Call = tuple[str, dict[str, Any]]
 
@@ -200,7 +213,7 @@ async def test_a_conversation_answer(
     provider: str, stop: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sdk = _sdk(provider, monkeypatch, text=SPEC_REPLY, calls=[], stop=stop)
-    found = await complete(provider, "test", "model", "spec", 50, 7)
+    found = await complete(provider, "test", "model", TALK, 50, 7)
     assert (found.text, found.inputs, found.outputs, found.unusable) == (SPEC_REPLY, 4, 5, None)
     assert sdk.call_args.kwargs["max_retries"] == 0
     assert sdk.call_args.kwargs["timeout"] == 7
@@ -263,9 +276,46 @@ async def test_another_tool_name_is_unusable(
 
 async def test_a_cut_off_conversation_answer_is_unusable(monkeypatch: pytest.MonkeyPatch) -> None:
     _sdk("anthropic", monkeypatch, text='{"text":', calls=[], stop="max_tokens")
-    found = await complete("anthropic", "k", "model", '{"stage":"spec"}', 50)
+    found = await complete("anthropic", "k", "model", TALK, 50)
     assert (found.text, found.unusable) == ("", "max_tokens")
 
 
 def test_the_reserved_input_covers_the_tool_schema() -> None:
-    assert request_bytes(GENERATE) > request_bytes('{"stage":"spec"}') + 5_000
+    assert request_bytes(GENERATE) > request_bytes(TALK) + 5_000
+
+
+@pytest.mark.parametrize(("provider", "stop"), [("openai", "stop"), ("anthropic", "tool_use")])
+async def test_the_st_baseline_asks_for_its_own_tool_in_the_same_way(
+    provider: str, stop: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given = {"source": "PROGRAM p\nEND_PROGRAM", "explanation": "Nothing."}
+    sdk = _sdk(provider, monkeypatch, text="", calls=[(ST_TOOL, given)], stop=stop)
+    request = Request("the ST prompt", GENERATE.content, ST_TOOL)
+    found = await complete(provider, "test", "model", request, 50)
+    assert structured_text(found.text).source == given["source"]
+    sent = sdk.request.call_args.kwargs
+    [declared] = sent["tools"]
+    assert declared.get("function", declared)["name"] == ST_TOOL
+    if provider == "anthropic":
+        assert sent["system"] == "the ST prompt"
+        assert sent["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
+    else:
+        assert sent["messages"][0]["content"] == "the ST prompt"
+        assert sent["tool_choice"]["function"] == {"name": ST_TOOL}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "PROGRAM p",
+        "[]",
+        '{"source": "x"}',
+        '{"source": " ", "explanation": "a"}',
+        json.dumps({"source": "PROGRAM p", "explanation": "a", "verdict": "passed"}),
+        json.dumps({"source": "PROGRAM\0", "explanation": "a"}),
+    ],
+)
+def test_an_unusable_st_answer_is_refused(text: str) -> None:
+    with pytest.raises(ValueError):
+        structured_text(text)

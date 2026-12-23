@@ -1,0 +1,107 @@
+version: 1
+id: tank-fill-once
+title: Fill a tank once
+level: 1
+plant: tank-fill-drain
+description:
+  - Pressing START_PB opens INLET within 0.5 s, as long as the tank is not full. The tank is full when LS_HIGH is on. START_PB does nothing while STOP_PB or the emergency stop is pressed.
+  - INLET stays open after START_PB is released. It closes only when LS_HIGH turns on, when STOP_PB is pressed or on an emergency stop. Pressing START_PB again during filling changes nothing.
+  - INLET closes within 0.5 s when LS_HIGH turns on. While LS_HIGH is on, INLET stays closed, even if START_PB is kept pressed or pressed again.
+  - Pressing STOP_PB closes INLET within 0.3 s, even if START_PB is pressed at the same time. INLET stays closed while STOP_PB is pressed, and after that until START_PB is pressed again.
+  - The emergency stop closes INLET, even if START_PB is pressed at the same time. After it is released, INLET stays closed until START_PB is pressed again.
+  - If START_PB is still pressed when STOP_PB or the emergency stop is released, filling may start again or stay off. Both are accepted.
+  - Nothing is drained and there is no alarm in this task. Keep DRAIN and ALARM off. LS_LOW, LEVEL and HMI_LEVEL are not used.
+checks:
+  - id: A1
+    text: Filling starts within 0.5 s of START when the tank is not full, unless STOP or the emergency stop is pressed.
+    expression: "eventually(INLET or STOP_PB or not ESTOP, within: 500ms) after START_PB and not LS_HIGH"
+    from: { requirements: [1], io: [START_PB, LS_HIGH, STOP_PB, ESTOP, INLET] }
+  - id: A2
+    text: Filling goes on until the high switch, STOP or the emergency stop.
+    expression: "once(INLET, within: 50ms) INLET until LS_HIGH or STOP_PB or not ESTOP"
+    from: { requirements: [2], io: [INLET, LS_HIGH, STOP_PB, ESTOP] }
+  - id: A3
+    text: The inlet closes within 0.5 s of the high switch and stays closed while the tank is full.
+    expression: "after(LS_HIGH, within: 500ms) not INLET"
+    from: { requirements: [3], io: [LS_HIGH, INLET] }
+  - id: A4
+    text: After STOP the inlet stays closed until START.
+    expression: "after(not STOP_PB, within: 150ms) not INLET until START_PB"
+    from: { requirements: [1, 4, 6], io: [STOP_PB, START_PB, INLET] }
+  - id: A5
+    text: After an emergency stop the inlet stays closed until START.
+    expression: "after(ESTOP, within: 150ms) not INLET until START_PB"
+    from: { requirements: [1, 5, 6], io: [ESTOP, START_PB, INLET] }
+  - id: A6
+    text: The drain pump and the alarm stay off.
+    expression: never(DRAIN or ALARM)
+    from: { requirements: [7], io: [DRAIN, ALARM] }
+  - id: A7
+    text: STOP closes the inlet within 0.3 s. The inlet is closed while STOP is pressed, also when START is pressed.
+    expression: "after(STOP_PB, within: 300ms) not INLET"
+    from: { requirements: [1, 4], io: [START_PB, STOP_PB, INLET] }
+visible:
+  faults:
+    - id: estop-while-filling
+      type: estop
+      description: The operator presses the emergency stop for 2 s while the tank fills.
+      at_s: 4
+      duration_s: 2
+  scenarios:
+    - id: fill-to-high
+      description: Start the filling with a short press. START is pressed once more when the tank is full.
+      duration_s: 17
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 14, press: START_PB }
+    - id: stop-while-filling
+      description: The tank (T1, 100 litres) starts at 50 litres. The filling is stopped with STOP and started again later.
+      duration_s: 14
+      initial: { levels_l: { T1: 50 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4, press: STOP_PB }
+        - { at_s: 7, press: START_PB }
+    - id: emergency-stop
+      description: >-
+        The tank (T1, 100 litres) starts at 50 litres. The emergency stop is pressed during filling.
+        START is pressed briefly during the emergency stop, and again later.
+      duration_s: 15
+      initial: { levels_l: { T1: 50 } }
+      faults: [estop-while-filling]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4.8, press: START_PB }
+        - { at_s: 9, press: START_PB }
+held_out:
+  faults:
+    - id: estop-late-in-filling
+      type: estop
+      description: The operator presses the emergency stop for 2.2 s late in the filling.
+      at_s: 6.6
+      duration_s: 2.2
+  scenario:
+    id: many-presses
+    description: >-
+      The tank (T1, 100 litres) starts at 35 litres. START is pressed twice. It is still held when the
+      emergency stop interrupts the filling, and again when STOP does, and it is pressed briefly during
+      both. Then it is held until the tank is full, and pressed again after that.
+    duration_s: 22
+    initial: { levels_l: { T1: 35 } }
+    faults: [estop-late-in-filling]
+    actions:
+      - { at_s: 2.3, press: START_PB }
+      - { at_s: 3.9, press: START_PB, hold_s: 3.3 }
+      - { at_s: 7.7, press: START_PB, hold_s: 0.4 }
+      - { at_s: 9.5, press: START_PB, hold_s: 1.8 }
+      - { at_s: 10.6, press: STOP_PB, hold_s: 2.5 }
+      - { at_s: 12, press: START_PB, hold_s: 0.5 }
+      - { at_s: 14, press: START_PB, hold_s: 4.5 }
+      - { at_s: 19.5, press: START_PB }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: STOP only blocks the valve while the button is pressed. The fill request stays latched, so filling goes on when STOP is released.
+    scenario: stop-while-filling
+    fails: A4

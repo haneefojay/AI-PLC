@@ -1,0 +1,169 @@
+version: 1
+id: tank-three-batches
+title: Move exactly three batches
+level: 3
+plant: tank-fill-drain
+description:
+  - Pressing START_PB while the plant is stopped starts a run of three batches. Every batch is one filling of the tank followed by one draining. A run always begins with filling, and INLET opens within 0.5 s of START_PB. The operator never starts the stopped plant with a full tank (LS_HIGH on).
+  - INLET stays open until LS_HIGH turns on (80 % or more), and it closes within 0.3 s after that. Pressing or holding START_PB during a run changes nothing, and the count goes on.
+  - DRAIN starts within 0.5 s when LS_HIGH turns on. It stays on until LS_LOW turns on (10 % or less), and it stops within 0.5 s after that.
+  - A batch is complete when DRAIN is on and LS_LOW turns on. After the first and the second batch of a run, the next filling starts within 1 s.
+  - After the third batch the plant stops by itself. INLET and DRAIN stay off, and there is no fourth filling until START_PB is pressed again. That starts a new run of three batches. With the times given here, every run is over at most 17 s after START_PB.
+  - DRAIN pumps the water from T1 (20 litres) into the collecting tank T2, 15 to 20 litres per batch. T2 has no sensor, so the program must count the batches itself. T2 starts with so much water that it reaches 120 litres during the third batch of the first run that is completed, and not before. If a second run is completed after that, T2 reaches 165 litres.
+  - Pressing STOP_PB switches INLET and DRAIN off within 0.3 s and abandons the run. Both stay off until START_PB is pressed again. START_PB has no effect while STOP_PB is pressed, and such a press is not remembered. The count starts again from zero, so the next run has three full batches.
+  - An emergency stop also abandons the run, and the count starts again from zero. After it is released, INLET and DRAIN stay off until START_PB is pressed again. START_PB has no effect while the emergency stop is pressed, and such a press is not remembered.
+  - ALARM is not used in this task. Keep it off.
+components:
+  - { id: T1, type: tank, name: Process tank, params: { capacity_l: 20, initial_l: 4 } }
+  - { id: T2, type: tank, name: Collecting tank, params: { capacity_l: 300 } }
+  - id: V1
+    type: valve
+    name: Inlet valve
+    params: { flow_lps: 8, tank: T1, travel_s: 0.3 }
+    bind: { command: INLET }
+  - id: P1
+    type: pump
+    name: Drain pump
+    params: { flow_lps: 10, tank: T1, into: T2 }
+    bind: { command: DRAIN }
+checks:
+  - id: A1
+    text: START begins a run with filling within 0.5 s when the tank is not empty and neither STOP nor the emergency stop is pressed.
+    expression: "eventually(INLET, within: 500ms) after START_PB and not STOP_PB and ESTOP and not DRAIN and not LS_HIGH and not LS_LOW"
+    from:
+      requirements: [1, 2, 7, 8]
+      io: [START_PB, STOP_PB, ESTOP, INLET, DRAIN, LS_HIGH, LS_LOW]
+  - id: A2
+    text: Filling goes on until the high switch, STOP or the emergency stop.
+    expression: "once(INLET and not STOP_PB and ESTOP, within: 50ms) INLET until LS_HIGH or STOP_PB or not ESTOP"
+    from: { requirements: [2, 7, 8], io: [INLET, LS_HIGH, STOP_PB, ESTOP] }
+  - id: A3
+    text: The inlet closes within 0.3 s of the high switch.
+    expression: "after(LS_HIGH, within: 300ms) not INLET"
+    from: { requirements: [2], io: [LS_HIGH, INLET] }
+  - id: A4
+    text: When the high switch ends a filling, the drain pump starts within 0.5 s and runs until the low switch.
+    expression: "once(LS_HIGH and INLET and not STOP_PB and ESTOP, within: 500ms) DRAIN until LS_LOW or STOP_PB or not ESTOP"
+    from: { requirements: [3, 7, 8], io: [LS_HIGH, LS_LOW, INLET, DRAIN, STOP_PB, ESTOP] }
+  - id: A5
+    text: The drain pump stops within 0.5 s of the low switch.
+    expression: "after(LS_LOW, within: 500ms) not DRAIN"
+    from: { requirements: [3], io: [LS_LOW, DRAIN] }
+  - id: A6
+    text: The next filling starts within 1 s of a complete batch while T2 is below 120 litres, unless the run is stopped.
+    expression: "eventually(INLET or STOP_PB or not ESTOP, within: 1s) after LS_LOW and DRAIN and T2.level_l < 120"
+    from: { requirements: [4, 6, 7, 8], io: [LS_LOW, DRAIN, INLET, STOP_PB, ESTOP] }
+  - id: A7
+    text: The third batch of the run is pumped, so T2 reaches 120 litres.
+    expression: "eventually(T2.level_l >= 120, within: 60s)"
+    from: { requirements: [1, 6, 7, 8] }
+    scenarios: [two-runs, stop-in-second-batch, emergency-stop-in-second-filling]
+  - id: A8
+    text: There is no fourth filling. The inlet stays closed from 120 litres in T2 until START.
+    expression: "once(T2.level_l >= 120, within: 50ms) not INLET until START_PB"
+    from: { requirements: [5, 6], io: [INLET, START_PB] }
+  - id: A9
+    text: START after a completed run starts another run, so T2 reaches 165 litres.
+    expression: "eventually(T2.level_l >= 165, within: 60s)"
+    from: { requirements: [5, 6] }
+    scenarios: [two-runs]
+  - id: A10
+    text: Every run is over 17 s after START, and both stay off until the next START.
+    expression: "once(START_PB, within: 17s) not INLET and not DRAIN until START_PB"
+    from: { requirements: [5], io: [START_PB, INLET, DRAIN] }
+  - id: A11
+    text: STOP switches both off within 0.3 s, and they stay off until START is pressed after STOP is released.
+    expression: "once(STOP_PB, within: 300ms) not INLET and not DRAIN until START_PB and not STOP_PB and ESTOP"
+    from: { requirements: [7, 8], io: [START_PB, STOP_PB, ESTOP, INLET, DRAIN] }
+  - id: A12
+    text: After an emergency stop is released both stay off until START is pressed again.
+    expression: "after(ESTOP, within: 150ms) not INLET and not DRAIN until START_PB and not STOP_PB"
+    from: { requirements: [7, 8], io: [START_PB, STOP_PB, ESTOP, INLET, DRAIN] }
+  - id: A13
+    text: The alarm lamp stays off.
+    expression: never(ALARM)
+    from: { requirements: [9], io: [ALARM] }
+  - id: A14
+    text: A run never begins with draining. After START the drain pump stays off until INLET opens, which takes at most 0.5 s.
+    expression: "holds(not DRAIN, for: 500ms) after START_PB and not STOP_PB and ESTOP and not INLET and not DRAIN and not LS_HIGH until INLET"
+    from: { requirements: [1, 7, 8], io: [START_PB, STOP_PB, ESTOP, INLET, DRAIN, LS_HIGH] }
+visible:
+  faults:
+    - id: estop-while-draining
+      type: estop
+      description: The operator presses the emergency stop for 2 s in the first batch, while the tank drains.
+      at_s: 4.3
+      duration_s: 2
+  scenarios:
+    - id: two-runs
+      description: T1 starts at 10 litres and T2 at 76 litres. One run is completed. START is pressed again and a second run is completed.
+      duration_s: 35
+      initial: { levels_l: { T1: 10, T2: 76 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 17.6, press: START_PB }
+    - id: stop-in-second-batch
+      description: T1 starts at 10 litres and T2 at 60 litres. STOP is pressed after the first batch. The next run is completed.
+      duration_s: 24
+      initial: { levels_l: { T1: 10, T2: 60 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5.9, press: STOP_PB }
+        - { at_s: 7, press: START_PB }
+    - id: emergency-stop
+      description: T1 starts at 10 litres. The emergency stop is pressed in the first batch, while the tank drains, and START is pressed while it is still pressed. A new run begins later.
+      duration_s: 9
+      initial: { levels_l: { T1: 10 } }
+      faults: [estop-while-draining]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5, press: START_PB }
+        - { at_s: 8, press: START_PB }
+    - id: stop-while-draining
+      description: T1 starts at 10 litres. STOP is kept pressed for 1.5 s in the first batch, while the tank drains, and START is pressed in this time. A new run begins later.
+      duration_s: 8
+      initial: { levels_l: { T1: 10 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4.3, press: STOP_PB, hold_s: 1.5 }
+        - { at_s: 4.8, press: START_PB }
+        - { at_s: 6.8, press: START_PB }
+    - id: stop-early-in-draining
+      description: T1 starts at 10 litres. STOP is pressed soon after the drain pump has started.
+      duration_s: 6
+      initial: { levels_l: { T1: 10 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4, press: STOP_PB }
+held_out:
+  faults:
+    - id: estop-in-second-batch
+      type: estop
+      description: The operator presses the emergency stop for 1.7 s after the first batch, at the second filling.
+      at_s: 6.4
+      duration_s: 1.7
+  scenario:
+    id: emergency-stop-in-second-filling
+    description: >-
+      T1 starts at 10 litres and T2 at 60 litres. START is held for 3 s. The emergency stop comes at the
+      second filling. START is pressed twice during the next run, which is completed. STOP is held in the
+      filling after that. START is also pressed during the emergency stop and during STOP.
+    duration_s: 30
+    initial: { levels_l: { T1: 10, T2: 60 } }
+    faults: [estop-in-second-batch]
+    actions:
+      - { at_s: 2.4, press: START_PB, hold_s: 3 }
+      - { at_s: 7, press: START_PB }
+      - { at_s: 9, press: START_PB }
+      - { at_s: 10.2, press: START_PB }
+      - { at_s: 16, press: START_PB }
+      - { at_s: 25.4, press: START_PB }
+      - { at_s: 26.6, press: STOP_PB, hold_s: 1.5 }
+      - { at_s: 27.1, press: START_PB }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: Only STOP and the emergency stop clear the batch counter. After three batches it stays full, so the next START does nothing.
+    scenario: two-runs
+    fails: A9

@@ -55,6 +55,18 @@ class RunMode(StrEnum):
     AGENT = "agent"
 
 
+class VerificationLevel(StrEnum):
+    """What the program was verified against (docs/specs/runs.md section 6)."""
+
+    REFERENCE_PLANT = "reference_plant"
+    SPECIFICATION = "specification"
+    BENCHMARK_TASK = "benchmark_task"
+
+
+#: These runs carry their own plant definition in ``plan["bench"]``.
+OWN_PLANT = frozenset({VerificationLevel.SPECIFICATION, VerificationLevel.BENCHMARK_TASK})
+
+
 class RunStatus(StrEnum):
     QUEUED = "queued"
     COMPILING = "compiling"
@@ -97,6 +109,7 @@ class FailureCategory(StrEnum):
     PROVIDER_ERROR = "provider_error"
     AI_PAUSED = "ai_paused"
     BUDGET_EXHAUSTED = "budget_exhausted"
+    NO_USABLE_PROGRAM = "no_usable_program"
 
 
 #: The categories each terminal status allows (docs/specs/runs.md section 3).
@@ -117,6 +130,7 @@ CATEGORIES: dict[RunStatus, frozenset[FailureCategory]] = {
             FailureCategory.PROVIDER_ERROR,
             FailureCategory.AI_PAUSED,
             FailureCategory.BUDGET_EXHAUSTED,
+            FailureCategory.NO_USABLE_PROGRAM,
         }
     ),
 }
@@ -136,7 +150,13 @@ TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
         }
     ),
     RunStatus.SIMULATING: frozenset(
-        {RunStatus.EVALUATING, RunStatus.CANCELLED, RunStatus.TIMED_OUT, RunStatus.ERROR}
+        {
+            RunStatus.EVALUATING,
+            RunStatus.FAILED,  # only for compile_error: the runtime could not build it
+            RunStatus.CANCELLED,
+            RunStatus.TIMED_OUT,
+            RunStatus.ERROR,
+        }
     ),
     RunStatus.EVALUATING: frozenset(
         {
@@ -238,6 +258,7 @@ class Run(IdMixin, Base):
             "id",
             postgresql_where="status IN ('queued', 'compiling', 'simulating', 'evaluating')",
         ),
+        Index("ix_runs_benchmark", "benchmark_id", postgresql_where="benchmark_id IS NOT NULL"),
         CheckConstraint(_check_in("status", RunStatus), name="status"),
         CheckConstraint(_check_in("mode", RunMode), name="mode"),
         CheckConstraint(
@@ -254,7 +275,7 @@ class Run(IdMixin, Base):
             " OR (status = 'timed_out' AND failure_category = 'time_limit')"
             " OR (status = 'error' AND failure_category IN ('sandbox_error', 'runtime_error',"
             " 'plant_not_polled', 'trace_invalid', 'worker_lost', 'worker_shutdown', 'internal',"
-            " 'provider_error', 'ai_paused', 'budget_exhausted')),"
+            " 'provider_error', 'ai_paused', 'budget_exhausted', 'no_usable_program')),"
             " false)",
             name="failure_category",
         ),
@@ -295,6 +316,10 @@ class Run(IdMixin, Base):
     # The plant's name and its scenarios at creation (id, description, faults, duration_ms), in
     # plant order: what the report lists even if the plant changes later.
     plan: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The model settings an agent run was created with (section 10a). Never returned by the API.
+    agent_config: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The benchmark run this belongs to (section 11); None for every member's run.
+    benchmark_id: Mapped[uuid.UUID | None]
     # Written at creation (program, plant, seed) and completed by the worker.
     provenance: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # ``{"ok": bool, "diagnostics": [...]}`` once the program was compiled.

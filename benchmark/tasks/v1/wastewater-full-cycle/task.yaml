@@ -1,0 +1,363 @@
+version: 1
+id: wastewater-full-cycle
+title: Full automatic treatment cycle
+level: 3
+plant: wastewater-sbr
+description:
+  - >-
+    Pressing START_PB starts a cycle when no cycle is running and no alarm is on. The steps are feed, aerate,
+    settle, decant, desludge. In the feed step P1_FEED turns on within 0.5 s, unless T1_LOW or T2_HIGH is on.
+    START_PB pressed during a cycle or an alarm, or while STOP_PB or the emergency stop is pressed, changes
+    nothing. The operator always releases START_PB before such a state ends.
+  - >-
+    P1_FEED never runs while T1_LOW or T2_HIGH is on. It turns off within 0.3 s. While T1_LOW is on the feed
+    step waits, and it continues within 0.5 s after T1_LOW turns off. The feed step ends when T2_HIGH is on,
+    and AIR_PUMP turns on within 0.5 s.
+  - >-
+    A feed step that has not reached T2_HIGH after 7 s raises the alarm, at the latest 0.5 s after that. The
+    time counts from the start of the step, also while the pump waits.
+  - >-
+    AIR_PUMP runs for 2.5 s and is off at the latest 0.3 s after that. The water then settles with all pumps
+    off and SLUDGE_VALVE closed. AIR_PUMP runs once in each cycle.
+  - >-
+    Settling never ends before 2 s. After those 2 s it ends as soon as TURBIDITY is below 50 NTU, or at the
+    6 s limit. When settling ends the decant begins: P2_DECANT turns on within 0.5 s, unless T3_HIGH is on.
+  - >-
+    If TURBIDITY is already below 50 NTU when settling starts, do not trust the sensor. Ignore it for this
+    cycle, settle for the full 6 s, turn on LAMP_FAULT within 0.5 s of the start of settling, and continue
+    the cycle. BUZZER stays off. LAMP_FAULT stays on until STOP_PB is pressed.
+  - >-
+    P2_DECANT never runs while T2_LOW or T3_HIGH is on. It turns off within 0.3 s. While T3_HIGH is on the
+    decant step waits, and it continues within 0.5 s after T3_HIGH turns off. The decant step ends when
+    T2_LOW is on.
+  - >-
+    A decant step that has not reached T2_LOW after 7 s raises the alarm, at the latest 0.5 s after that. The
+    time counts from the start of the step, also while the pump waits.
+  - >-
+    After the decant, SLUDGE_VALVE opens within 0.5 s, stays open for 1 s and is closed at the latest 0.3 s
+    after that. It opens in no other step. The cycle is then complete.
+  - >-
+    MODE_SEL is read at the end of each cycle. When it is on, the next cycle starts by itself: P1_FEED turns
+    on within 0.5 s after the 1 s of desludging. When it is off, the pumps, the valve and LAMP_RUN are off
+    and stay off until START_PB is pressed.
+  - >-
+    The alarm is LAMP_FAULT and BUZZER together. T2_OVERFLOW raises it within 0.3 s at any time, also when
+    no cycle is running. Within 0.3 s of the alarm or of T2_OVERFLOW the cycle has ended and the pumps, the
+    valve and LAMP_RUN are off. All of this stays so until STOP_PB is pressed while T2_OVERFLOW is off.
+    Nothing else raises the alarm.
+  - >-
+    Pressing STOP_PB ends the cycle at any time. Within 0.3 s all outputs are off, also LAMP_FAULT and BUZZER
+    unless T2_OVERFLOW is still on. The next START_PB begins with the feed step. Without START_PB nothing
+    starts, also when MODE_SEL is on.
+  - >-
+    The emergency stop ends the cycle. After it is released, the pumps, the valve and LAMP_RUN stay off until
+    START_PB is pressed, also when MODE_SEL is on. It does not turn off LAMP_FAULT or BUZZER.
+  - >-
+    LAMP_RUN is on while a cycle is running, also in the settle step. It turns on at the latest 0.5 s after
+    START_PB and is off within 0.3 s after the end of the cycle.
+components:
+  # Faster pumps and supply than the plant's, so that a cycle takes about 12 s.
+  - id: T1
+    type: tank
+    name: Feed tank
+    params: { capacity_l: 10, initial_l: 8, inflow_lps: 0.3 }
+  - id: P1
+    type: pump
+    name: Feed pump
+    params: { flow_lps: 2, tank: T1, into: T2 }
+    bind: { command: P1_FEED }
+  - id: P2
+    type: pump
+    name: Decant pump
+    params: { flow_lps: 2, tank: T2, into: T3 }
+    bind: { command: P2_DECANT }
+  - id: T3
+    type: tank
+    name: Treated tank
+    params: { capacity_l: 10, initial_l: 1, outflow_lps: 0.5 }
+checks:
+  - id: A1
+    text: START starts a cycle within 0.5 s when no alarm prevents it. The feed pump then runs unless T1 is low.
+    expression: "eventually(LAMP_RUN and (P1_FEED or T1_LOW or T2_HIGH or P2_DECANT), within: 500ms) after START_PB and STOP_PB and ESTOP and not BUZZER and not T2_OVERFLOW"
+    from: { requirements: [1, 2, 14], io: [START_PB, LAMP_RUN, P1_FEED, T1_LOW] }
+  - id: A2
+    text: The feed pump stops within 0.3 s of T1 low or T2 high and stays off meanwhile.
+    expression: "after(T1_LOW or T2_HIGH, within: 300ms) not P1_FEED"
+    from: { requirements: [2], io: [T1_LOW, T2_HIGH, P1_FEED] }
+  - id: A3
+    text: A waiting feed continues within 0.5 s after T1 is no longer low.
+    expression: "eventually(P1_FEED or T2_HIGH or P2_DECANT or T3_HIGH or SLUDGE_VALVE or not LAMP_RUN, within: 500ms) after LAMP_RUN and not T1_LOW"
+    from: { requirements: [2], io: [T1_LOW, P1_FEED] }
+  - id: A4
+    text: The high float ends the feed and starts the air pump. The low float ends the decant and opens the sludge valve. Each within 0.5 s.
+    expression: "eventually(AIR_PUMP or SLUDGE_VALVE or not LAMP_RUN, within: 500ms) after LAMP_RUN and T2_HIGH or P2_DECANT and T2_LOW"
+    from: { requirements: [2, 7, 9], io: [T2_HIGH, AIR_PUMP, T2_LOW, SLUDGE_VALVE] }
+  - id: A5
+    text: A feed or decant step that has not ended after 7 s raises the alarm. The 7 s also count while the pump waits.
+    expression: "eventually(AIR_PUMP or SLUDGE_VALVE or LAMP_FAULT and BUZZER or not STOP_PB or not ESTOP, within: 7500ms) after LAMP_RUN and (P2_DECANT or not T2_HIGH)"
+    from: { requirements: [3, 8, 11, 14], io: [LAMP_RUN, P2_DECANT, T2_HIGH, LAMP_FAULT, BUZZER] }
+  - id: A6
+    text: A feed or decant step gets its 7 s before the alarm.
+    expression: "holds(not BUZZER, for: 6400ms) after LAMP_RUN and (P2_DECANT or not T2_HIGH) until AIR_PUMP or SLUDGE_VALVE or T2_OVERFLOW or not STOP_PB or not ESTOP"
+    from: { requirements: [3, 8, 11, 14], io: [LAMP_RUN, P2_DECANT, T2_HIGH, BUZZER] }
+    scenarios: [sensor-fails-low, feed-pump-jammed, decant-pump-jammed]
+  - id: A7
+    text: Aeration lasts 2.5 s.
+    expression: "holds(AIR_PUMP, for: 2300ms) after AIR_PUMP and STOP_PB and ESTOP until T2_OVERFLOW or not STOP_PB or not ESTOP"
+    from: { requirements: [4, 11], io: [AIR_PUMP, T2_OVERFLOW] }
+  - id: A8
+    text: The air pump stops after its 2.5 s and does not run again in the same cycle.
+    expression: "once(AIR_PUMP, within: 2800ms) not AIR_PUMP until P1_FEED or START_PB and not LAMP_RUN"
+    from: { requirements: [4], io: [AIR_PUMP] }
+  - id: A9
+    text: Settling never ends before 2 s. The pumps are off and the sludge valve is closed.
+    expression: "holds(not P1_FEED and not P2_DECANT and not SLUDGE_VALVE, for: 1800ms) after not AIR_PUMP"
+    from: { requirements: [4, 5], io: [AIR_PUMP, P1_FEED, P2_DECANT, SLUDGE_VALVE] }
+  - id: A10
+    text: Water below 50 NTU ends settling, and a waiting decant continues when T3 is no longer high, within 0.5 s.
+    expression: "eventually(P2_DECANT or P1_FEED or AIR_PUMP or T2_LOW or T1_LOW, within: 500ms) after LAMP_RUN and TURBIDITY < 50 and not T3_HIGH"
+    from: { requirements: [5, 7], io: [TURBIDITY, T3_HIGH, P2_DECANT] }
+    scenarios: [automatic-cycles]
+  - id: A11
+    text: Water below 50 NTU ends settling at the latest 0.5 s after the 2 s minimum.
+    expression: "eventually(P2_DECANT or P1_FEED or AIR_PUMP or T1_LOW or T2_LOW or T3_HIGH or not LAMP_RUN, within: 2500ms) after LAMP_RUN and not P1_FEED and not AIR_PUMP and TURBIDITY < 50"
+    from: { requirements: [5], io: [TURBIDITY, P2_DECANT] }
+    scenarios: [automatic-cycles, decant-pump-jammed]
+  - id: A12
+    text: Settling ends at its 6 s limit at the latest, counted from the end of the 2.5 s of aeration.
+    expression: "eventually(P2_DECANT or T3_HIGH or T2_OVERFLOW or not STOP_PB or not ESTOP, within: 9300ms) after AIR_PUMP"
+    from: { requirements: [4, 5, 11], io: [AIR_PUMP, P2_DECANT, T3_HIGH, T2_OVERFLOW] }
+  - id: A13
+    text: With a sensor that is not trusted, settling lasts the full 6 s after the 2.5 s of aeration, without the buzzer.
+    expression: "holds(not P2_DECANT and not BUZZER, for: 8300ms) after AIR_PUMP"
+    from: { requirements: [4, 6], io: [AIR_PUMP, TURBIDITY, P2_DECANT, BUZZER] }
+    scenarios: [sensor-fails-low]
+  - id: A14
+    text: Turbidity already below 50 NTU when settling starts turns on the fault lamp until STOP.
+    expression: "once(AIR_PUMP, within: 3300ms) LAMP_FAULT until not STOP_PB"
+    from: { requirements: [4, 6], io: [TURBIDITY, LAMP_FAULT, STOP_PB] }
+    scenarios: [sensor-fails-low]
+  - id: A15
+    text: The decant pump stops within 0.3 s of T2 low or T3 high and stays off meanwhile.
+    expression: "after(T2_LOW or T3_HIGH, within: 300ms) not P2_DECANT"
+    from: { requirements: [7], io: [T2_LOW, T3_HIGH, P2_DECANT] }
+  - id: A16
+    text: The sludge valve stays open for 1 s, and the run lamp is on meanwhile.
+    expression: "holds(SLUDGE_VALVE and LAMP_RUN, for: 800ms) after SLUDGE_VALVE and STOP_PB and ESTOP until not STOP_PB or not ESTOP"
+    from: { requirements: [9, 14], io: [SLUDGE_VALVE, LAMP_RUN] }
+  - id: A17
+    text: The sludge valve closes after its 1 s.
+    expression: "once(SLUDGE_VALVE, within: 1300ms) not SLUDGE_VALVE until P2_DECANT"
+    from: { requirements: [9], io: [SLUDGE_VALVE] }
+  - id: A18
+    text: With the mode selector on, the next feed starts by itself within 0.5 s after the 1 s of desludging.
+    expression: "eventually(P1_FEED or not STOP_PB or not ESTOP, within: 1800ms) after SLUDGE_VALVE and MODE_SEL"
+    from: { requirements: [9, 10], io: [MODE_SEL, SLUDGE_VALVE, P1_FEED] }
+  - id: A19
+    text: With the mode selector off, everything is off after one cycle until START.
+    expression: "once(SLUDGE_VALVE and not MODE_SEL, within: 1600ms) not P1_FEED and not AIR_PUMP and not P2_DECANT and not SLUDGE_VALVE and not LAMP_RUN until START_PB"
+    from: { requirements: [9, 10, 14], io: [MODE_SEL, START_PB, LAMP_RUN] }
+  - id: A20
+    text: An overflow or an alarm ends the cycle within 0.3 s, and the alarm stays on until STOP.
+    expression: "once(T2_OVERFLOW or LAMP_FAULT and BUZZER, within: 300ms) LAMP_FAULT and BUZZER and not P1_FEED and not AIR_PUMP and not P2_DECANT and not SLUDGE_VALVE and not LAMP_RUN until not STOP_PB and not T2_OVERFLOW"
+    from: { requirements: [11], io: [T2_OVERFLOW, LAMP_FAULT, BUZZER, STOP_PB] }
+  - id: A21
+    text: STOP turns all outputs off within 0.3 s. They stay off until START is pressed after STOP is released, or an overflow.
+    expression: "once(not STOP_PB and not T2_OVERFLOW, within: 300ms) not P1_FEED and not AIR_PUMP and not P2_DECANT and not SLUDGE_VALVE and not LAMP_RUN and not LAMP_FAULT and not BUZZER until START_PB and STOP_PB and ESTOP or T2_OVERFLOW"
+    from: { requirements: [1, 12], io: [STOP_PB, START_PB] }
+  - id: A22
+    text: The emergency stop ends the cycle. Everything stays off until START is pressed after the release.
+    expression: "once(not ESTOP, within: 300ms) not P1_FEED and not AIR_PUMP and not P2_DECANT and not SLUDGE_VALVE and not LAMP_RUN until START_PB and STOP_PB and ESTOP"
+    from: { requirements: [1, 13, 14], io: [ESTOP, START_PB] }
+  - id: A23
+    text: The run lamp is on from the feed to the end of the decant.
+    expression: "once((P1_FEED or AIR_PUMP) and STOP_PB and ESTOP, within: 300ms) LAMP_RUN until SLUDGE_VALVE or T2_OVERFLOW or not STOP_PB or not ESTOP"
+    from: { requirements: [14], io: [LAMP_RUN, P1_FEED, AIR_PUMP] }
+    scenarios: [automatic-cycles, sensor-fails-low, estop-then-overflow, stopped-twice]
+  - id: A24
+    text: A healthy cycle turns on neither the fault lamp nor the buzzer, and decants only water below 50 NTU.
+    expression: never(LAMP_FAULT or BUZZER or P2_DECANT and TURBIDITY > 52)
+    from: { requirements: [5, 6, 11], io: [LAMP_FAULT, BUZZER, P2_DECANT, TURBIDITY] }
+    scenarios: [automatic-cycles]
+visible:
+  faults:
+    - id: estop-while-feeding
+      type: estop
+      description: The operator presses the emergency stop for 1.5 s during the second feed.
+      at_s: 15.6
+      duration_s: 1.5
+    - id: estop-after-cycle
+      type: estop
+      description: The operator presses the emergency stop for 1.2 s after the cycle.
+      at_s: 18.2
+      duration_s: 1.2
+    - id: estop-while-decanting
+      type: estop
+      description: The operator presses the emergency stop for 1.2 s during the decant.
+      at_s: 10
+      duration_s: 1.2
+    - id: turbidity-stuck-at-40
+      type: stuck_sensor
+      description: The turbidity sensor is stuck at 40 NTU, so the water always looks clear.
+      target: TURBIDITY
+      value: 40
+    - id: feed-pump-jammed
+      type: jammed_actuator
+      description: The feed pump does not turn, so T2 never fills.
+      target: P1
+    - id: overflow-float-trips
+      type: stuck_sensor
+      description: The T2 overflow float turns on and stays on.
+      target: T2_OVERFLOW
+      value: true
+      at_s: 13
+    - id: overflow-while-aerating
+      type: stuck_sensor
+      description: The T2 overflow float turns on during the second aeration and stays on.
+      target: T2_OVERFLOW
+      value: true
+      at_s: 15
+  scenarios:
+    - id: automatic-cycles
+      description: >-
+        T2 starts at 6 L and T3 at 9 L, so the decant has to wait for T3. MODE_SEL is switched on during the
+        first cycle, and the next one begins by itself. The emergency stop ends it during the feed.
+      duration_s: 17.9
+      faults: [estop-while-feeding]
+      initial:
+        levels_l: { T2: 6, T3: 9 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 6, set: MODE_SEL, value: true }
+    - id: sensor-fails-low
+      description: >-
+        T2 starts at 6 L. The sensor reads clear water from the start. One cycle runs with MODE_SEL off,
+        and START is pressed again during aeration. Nothing follows the cycle. The emergency stop, with START
+        pressed before it is released, leaves the fault lamp on. STOP turns it off.
+      duration_s: 21.4
+      faults: [turbidity-stuck-at-40, estop-after-cycle]
+      initial:
+        levels_l: { T2: 6 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4, press: START_PB }
+        - { at_s: 18.6, press: START_PB }
+        - { at_s: 20.4, press: STOP_PB }
+    - id: feed-pump-jammed
+      description: >-
+        T1 starts at 0.4 L, so the feed waits first. It never reaches the high float. START is pressed again
+        during the feed and during the alarm. STOP clears the alarm and START begins a new feed. The overflow
+        float then turns on, and STOP cannot clear that alarm.
+      duration_s: 14.8
+      faults: [feed-pump-jammed, overflow-float-trips]
+      initial:
+        levels_l: { T1: 0.4 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5, press: START_PB }
+        - { at_s: 10.2, press: START_PB }
+        - { at_s: 11, press: STOP_PB }
+        - { at_s: 12, press: START_PB }
+        - { at_s: 13.9, press: STOP_PB }
+    - id: estop-then-overflow
+      description: >-
+        T2 starts full at 7.2 L and MODE_SEL is on (true) from the start. START is pressed again while the water
+        settles. The emergency stop ends the first cycle during the decant, and START is pressed before it is
+        released. The overflow float turns on during the aeration of the second cycle.
+      duration_s: 17.2
+      faults: [estop-while-decanting, overflow-while-aerating]
+      initial:
+        inputs: { MODE_SEL: true }
+        levels_l: { T2: 7.2 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 7, press: START_PB }
+        - { at_s: 10.4, press: START_PB }
+        - { at_s: 11.7, press: START_PB }
+    - id: stopped-twice
+      description: >-
+        T2 starts full at 7.2 L and MODE_SEL is on (true) from the start. STOP, pressed for 1.2 s, ends the first
+        cycle during aeration, and START is pressed before it is released. STOP ends the second cycle during
+        the decant. Nothing starts by itself.
+      duration_s: 14.6
+      initial:
+        inputs: { MODE_SEL: true }
+        levels_l: { T2: 7.2 }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 3.8, press: STOP_PB, hold_s: 1.2 }
+        - { at_s: 4.2, press: START_PB }
+        - { at_s: 5.3, press: START_PB }
+        - { at_s: 13.3, press: STOP_PB }
+held_out:
+  faults:
+    - id: decant-pump-jammed
+      type: jammed_actuator
+      description: The decant pump does not turn, so T2 never empties.
+      target: P2
+    # Less than 2 s after settling starts, so the 2 s minimum decides when it ends.
+    - id: turbidity-sticks
+      type: stuck_sensor
+      description: The turbidity sensor sticks at 30 NTU soon after settling starts.
+      target: TURBIDITY
+      value: 30
+      at_s: 9.2
+    - id: treated-float-sticks
+      type: stuck_sensor
+      description: The T3 high float turns on during the decant and stays on.
+      target: T3_HIGH
+      value: true
+      at_s: 13
+    - id: estop-during-alarm
+      type: estop
+      description: The operator presses the emergency stop for 0.6 s while the alarm is on.
+      at_s: 19.8
+      duration_s: 0.6
+    - id: overflow-at-rest
+      type: stuck_sensor
+      description: The T2 overflow float turns on after the alarm was cleared, and stays on.
+      target: T2_OVERFLOW
+      value: true
+      at_s: 31
+    - id: estop-in-last-cycle
+      type: estop
+      description: The operator presses the emergency stop for 1 s during the last aeration.
+      at_s: 28.5
+      duration_s: 1
+  scenario:
+    id: decant-pump-jammed
+    description: >-
+      MODE_SEL starts on (true), T1 at 0.05 L and T2 at 6.55 L. STOP ends the first cycle. START is pressed
+      again while T1 is low and while the water settles. The decant times out. STOP and the emergency stop end
+      the next two cycles. The overflow float then turns on at rest.
+    duration_s: 33
+    faults:
+      [
+        decant-pump-jammed,
+        turbidity-sticks,
+        treated-float-sticks,
+        estop-during-alarm,
+        estop-in-last-cycle,
+        overflow-at-rest,
+      ]
+    initial:
+      inputs: { MODE_SEL: true }
+      levels_l: { T1: 0.05, T2: 6.55 }
+    actions:
+      - { at_s: 2.2, press: START_PB, hold_s: 0.8 }
+      - { at_s: 3.2, press: STOP_PB }
+      - { at_s: 4.1, press: START_PB }
+      - { at_s: 9.6, press: START_PB }
+      - { at_s: 19, press: START_PB }
+      - { at_s: 21, press: STOP_PB }
+      - { at_s: 22, press: START_PB }
+      - { at_s: 26.1, press: STOP_PB }
+      - { at_s: 27.3, press: START_PB }
+      - { at_s: 31.8, press: STOP_PB }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: The feed step has no time limit, so a jammed feed pump goes on without an alarm.
+    scenario: feed-pump-jammed
+    fails: A5

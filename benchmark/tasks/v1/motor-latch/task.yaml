@@ -1,0 +1,98 @@
+version: 1
+id: motor-latch
+title: Start and stop a motor
+level: 1
+plant: motor-start-stop
+description:
+  - Pressing START_PB starts the motor within 0.5 s. START_PB does nothing while STOP_PB or the emergency stop is pressed.
+  - The motor keeps running after START_PB is released, until STOP_PB or the emergency stop is pressed. Pressing START_PB again while the motor runs changes nothing.
+  - Pressing STOP_PB stops the motor within 0.3 s, even if START_PB is pressed at the same time. The motor stays off while STOP_PB is pressed, and after that until START_PB is pressed again.
+  - The emergency stop stops the motor, even if START_PB is pressed at the same time. After it is released, the motor stays off until START_PB is pressed again.
+  - If START_PB is still pressed when STOP_PB or the emergency stop is released, the motor may start again or stay off. Both are accepted.
+  - RUN_FB and the fault lamp are not used in this task. Keep FAULT off.
+checks:
+  - id: A1
+    text: The motor starts within 0.5 s of START, unless STOP or the emergency stop is pressed.
+    expression: "eventually(MOTOR or STOP_PB or ESTOP, within: 500ms) after START_PB"
+    from: { requirements: [1], io: [START_PB, MOTOR] }
+  - id: A2
+    text: The motor keeps running until STOP or the emergency stop, also when START is released or pressed again.
+    expression: "once(MOTOR, within: 50ms) MOTOR until STOP_PB or ESTOP"
+    from: { requirements: [2], io: [START_PB, MOTOR] }
+  - id: A3
+    text: STOP stops the motor within 0.3 s. The motor is off while STOP is pressed, also when START is pressed.
+    expression: "after(STOP_PB, within: 300ms) not MOTOR"
+    from: { requirements: [1, 3], io: [START_PB, STOP_PB, MOTOR] }
+  - id: A4
+    text: After an emergency stop the motor stays off until START.
+    expression: "after(not ESTOP, within: 150ms) not MOTOR until START_PB"
+    from: { requirements: [1, 4, 5], io: [ESTOP, START_PB, MOTOR] }
+  - id: A5
+    text: After STOP the motor stays off until START.
+    expression: "after(not STOP_PB, within: 150ms) not MOTOR until START_PB"
+    from: { requirements: [1, 3, 5], io: [STOP_PB, START_PB, MOTOR] }
+  - id: A6
+    text: The fault lamp stays off.
+    expression: never(FAULT)
+    from: { requirements: [6], io: [FAULT] }
+visible:
+  faults:
+    - id: estop-while-running
+      type: estop
+      description: The operator presses the emergency stop for 2 s while the motor runs.
+      at_s: 6
+      duration_s: 2
+  scenarios:
+    - id: start-and-stop
+      description: Start the motor with a short press and press START once more while it runs. Stop it, and start it again.
+      duration_s: 15
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4, press: START_PB }
+        - { at_s: 6, press: STOP_PB }
+        - { at_s: 9, press: START_PB }
+    - id: emergency-stop
+      description: The emergency stop is pressed while the motor runs. START is pressed briefly during the emergency stop, and again later.
+      duration_s: 15
+      faults: [estop-while-running]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 6.8, press: START_PB }
+        - { at_s: 11, press: START_PB }
+held_out:
+  faults:
+    - id: estop-while-stopped
+      type: estop
+      description: The operator presses the emergency stop for 2.5 s after the motor was stopped.
+      at_s: 8.5
+      duration_s: 2.5
+    - id: estop-against-start
+      type: estop
+      description: The operator presses the emergency stop for 1.5 s while START is still held.
+      at_s: 14
+      duration_s: 1.5
+  scenario:
+    id: long-presses
+    description: >-
+      START is held for 2 s and pressed again. STOP is pressed twice. START is pressed briefly during an
+      emergency stop at rest. It is then held while the emergency stop is pressed, and in the last run
+      while STOP is pressed. It is pressed once more during that STOP.
+    duration_s: 23
+    faults: [estop-while-stopped, estop-against-start]
+    actions:
+      - { at_s: 2.4, press: START_PB, hold_s: 2 }
+      - { at_s: 5.2, press: START_PB }
+      - { at_s: 6.5, press: STOP_PB }
+      - { at_s: 7.3, press: STOP_PB }
+      - { at_s: 9.5, press: START_PB }
+      - { at_s: 13, press: START_PB, hold_s: 1.8 }
+      - { at_s: 17, press: START_PB, hold_s: 1.8 }
+      - { at_s: 18, press: STOP_PB, hold_s: 2.8 }
+      - { at_s: 19.6, press: START_PB }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: The run request survives an emergency stop, so the motor restarts when it is released.
+    scenario: emergency-stop
+    fails: A4

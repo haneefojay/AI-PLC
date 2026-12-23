@@ -84,7 +84,8 @@ jobs:
         run: make compiler-image
       - name: Start OpenPLC Runtime v4
         run: make plc-up
-      - run: make integration
+      # The wastewater plant has its own job below: its programs take as long as all the others.
+      - run: make integration K="not wastewater"
       # Roadmap P1: the editor shows the real compiler's diagnostics. Drive the playground in a
       # browser against the API and the compiler image built above.
       - uses: pnpm/action-setup@v4
@@ -133,6 +134,58 @@ jobs:
       - name: Worker logs
         if: failure()
         run: tail -n 300 "$RUNNER_TEMP/worker.log" || true
+
+  plant-programs:
+    # Roadmap P7: the wastewater plant's programs and the benchmark tasks' programs on the real
+    # compiler and runtime. Real time: about 20 minutes each.
+    name: Programs on the real runtime (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: wastewater
+            command: make integration K="wastewater"
+          - part: benchmark tasks
+            command: make integration-tasks
+            # Only when something that decides their result changed (always on main).
+            paths: >-
+              benchmark plants schemas packages/simulator packages/ladder packages/plc packages/agent
+              packages/core/src/aiplc_core/modules/evaluation
+              packages/core/tests/modules/evaluation .github/workflows/ci.yml
+              infra/images/strucpp compose.yaml uv.lock Makefile scripts
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Is there anything to check?
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PATHS: ${{ matrix.paths }}
+        run: |
+          # shellcheck disable=SC2086 - PATHS is a list of paths
+          if [ -z "$BASE" ] || [ -z "$PATHS" ] || ! git diff --quiet "$BASE"...HEAD -- $PATHS; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.changed.outputs.run
+        with:
+          enable-cache: true
+      - name: Prepare the runtime
+        if: steps.changed.outputs.run
+        run: |
+          uv sync --all-packages --locked
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^AIPLC_PLC_RUNTIME_PASSWORD=.*/AIPLC_PLC_RUNTIME_PASSWORD=$(openssl rand -hex 16)/" .env
+          make compiler-image plc-up
+      - if: steps.changed.outputs.run
+        run: ${{ matrix.command }}
+      - name: Runtime logs
+        if: failure()
+        run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300
 
   runs-integration:
     # Roadmap P4: runs through the API, the executor, the compiler image and a real sandbox

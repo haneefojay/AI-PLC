@@ -20,8 +20,10 @@ from aiplc_simulator.assertions.language import (
     Compare,
     Const,
     Eventually,
+    Holds,
     Never,
     Not,
+    Once,
     Or,
     Signal,
     parse_duration_ms,
@@ -257,3 +259,92 @@ def test_after_until_still_fails_before_the_release() -> None:
     data = samples(Q=bits("1111111111"), P=bits("1101000000"), R=bits("0000100000"))
     outcome = evaluate(parse_assertion("after(Q, within: 0ms) P until R"), data)
     assert [(w.start_ms, w.end_ms) for w in outcome.failures] == [(100, 150)]
+
+
+# --- once and holds (added in B7) --------------------------------------------------------------
+
+
+def judge(text: str, **columns: str) -> tuple[str, int, list[tuple[int, int]]]:
+    data: dict[str, list[bool | int | float]] = {k: bits(v) for k, v in columns.items()}
+    outcome = evaluate(parse_assertion(text), samples(**data))
+    windows = [(f.start_ms // STEP, f.end_ms // STEP) for f in outcome.failures]
+    return outcome.status, outcome.checks, windows
+
+
+@pytest.mark.parametrize(
+    ("text", "tree"),
+    [
+        (
+            "once(START, within: 6s) not MOTOR until START",
+            Once(Signal("START"), 6000, Not(Signal("MOTOR")), Signal("START")),
+        ),
+        ("once(A, within: 1s) B", Once(Signal("A"), 1000, Signal("B"))),
+        (
+            "holds(AIR, for: 2900ms) after AIR until not ESTOP",
+            Holds(Signal("AIR"), 2900, Signal("AIR"), Not(Signal("ESTOP"))),
+        ),
+        ("holds(P, for: 1s) after Q", Holds(Signal("P"), 1000, Signal("Q"))),
+    ],
+)
+def test_once_and_holds_parse_and_render(text: str, tree: object) -> None:
+    parsed = parse_assertion(text)
+    assert parsed == tree
+    assert render(parsed) == text
+    assert signals_in(parsed) == {
+        word for word in text.replace("(", " ").replace(",", " ").split() if word.isupper()
+    }
+
+
+def test_the_new_words_still_work_as_tags() -> None:
+    assert signals_in(parse_assertion("always(ONCE or HOLDS and FOR)")) == {"ONCE", "HOLDS", "FOR"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "once(A) B",
+        "once(A, for: 1s) B",
+        "holds(A, for: 1s)",
+        "holds(A, within: 1s) after B",
+        "holds(A, for: 1s) B",
+    ],
+)
+def test_malformed_once_and_holds_are_refused(text: str) -> None:
+    with pytest.raises(AssertionSyntaxError):
+        parse_assertion(text)
+
+
+def test_once_checks_after_a_short_press_where_after_checks_nothing() -> None:
+    columns = {"S": "0110000000", "M": "0011111000"}
+    assert judge("after(S, within: 200ms) not M", **columns) == ("passed", 1, [])
+    assert judge("once(S, within: 200ms) not M", **columns) == ("failed", 1, [(5, 7)])
+    assert judge("once(S, within: 300ms) not M", **columns) == ("passed", 1, [])
+
+
+def test_once_ends_when_until_becomes_true_again() -> None:
+    # The second press restarts the motor: its own window begins, the first one is over.
+    columns = {"S": "0110001100", "M": "0011000111"}
+    assert judge("once(S, within: 150ms) not M until S", **columns) == ("failed", 2, [(9, 10)])
+    assert judge("once(S, within: 200ms) not M until S", **columns) == ("passed", 2, [])
+
+
+def test_once_past_the_end_of_the_trace_has_nothing_to_check() -> None:
+    assert judge("once(S, within: 1s) not M", S="0001", M="1111") == ("passed", 1, [])
+
+
+def test_holds_is_a_minimum_time() -> None:
+    assert judge("holds(A, for: 150ms) after A", A="0111000") == ("passed", 1, [])
+    assert judge("holds(A, for: 200ms) after A", A="0111000") == ("failed", 1, [(4, 5)])
+
+
+def test_holds_is_cut_short_by_until() -> None:
+    columns = {"A": "0110000000", "E": "1110001111"}
+    text = "holds(A, for: 300ms) after A until not E"
+    assert judge(text, **columns) == ("passed", 1, [])
+    # until must become true after the trigger: an E-stop already pressed excuses nothing.
+    assert judge(text, A="0110000000", E="0000000000") == ("failed", 1, [(3, 7)])
+
+
+def test_holds_that_the_trace_cuts_off_is_not_a_pass() -> None:
+    assert judge("holds(A, for: 200ms) after A", A="000011") == ("failed", 1, [(4, 6)])
+    assert judge("holds(A, for: 100ms) after A", A="000011") == ("passed", 1, [])

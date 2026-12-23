@@ -1,0 +1,142 @@
+version: 1
+id: tank-cycle
+title: Fill, wait and drain in a cycle
+level: 2
+plant: tank-fill-drain
+description:
+  - Pressing START_PB while the plant is stopped starts the cycle. The cycle always begins with filling, even if STOP_PB or an emergency stop ended the last cycle while the tank was draining. INLET opens within 0.5 s of START_PB. The operator never starts the stopped plant with a full tank (LS_HIGH on).
+  - INLET stays open until LS_HIGH turns on (80 % or more). Pressing or holding START_PB while the cycle runs changes nothing in any step.
+  - INLET closes within 0.5 s when LS_HIGH turns on.
+  - The full tank then waits for 2 s. DRAIN does not start before 2 s have passed since LS_HIGH turned on, and it starts at most 0.5 s after that. DRAIN stays on until LS_LOW turns on (10 % or less).
+  - DRAIN stops within 0.5 s when LS_LOW turns on. The next filling starts within 1 s of LS_LOW turning on, and the cycle repeats until STOP_PB is pressed.
+  - Pressing STOP_PB in any step, also during the wait, switches INLET and DRAIN off within 0.3 s and ends the cycle. Both stay off until START_PB is pressed again. START_PB has no effect while STOP_PB is pressed, and such a press is not remembered.
+  - An emergency stop in any step, also during the wait, ends the cycle. After it is released, INLET and DRAIN stay off until START_PB is pressed again. START_PB has no effect while the emergency stop is pressed, and such a press is not remembered.
+  - ALARM is not used in this task. Keep it off.
+checks:
+  - id: A1
+    text: START begins the cycle with filling within 0.5 s when the level is between the two switches and neither STOP nor the emergency stop is pressed.
+    expression: "eventually(INLET, within: 500ms) after START_PB and not STOP_PB and ESTOP and not DRAIN and not LS_HIGH and not LS_LOW"
+    from:
+      requirements: [1, 2, 6, 7]
+      io: [START_PB, STOP_PB, ESTOP, INLET, DRAIN, LS_HIGH, LS_LOW]
+  - id: A2
+    text: Filling goes on until the high switch, STOP or the emergency stop.
+    expression: "once(INLET and not STOP_PB and ESTOP, within: 50ms) INLET until LS_HIGH or STOP_PB or not ESTOP"
+    from: { requirements: [2, 6, 7], io: [INLET, LS_HIGH, STOP_PB, ESTOP] }
+  - id: A3
+    text: The inlet closes within 0.5 s of the high switch.
+    expression: "after(LS_HIGH, within: 500ms) not INLET"
+    from: { requirements: [3], io: [LS_HIGH, INLET] }
+  - id: A4
+    text: The full tank waits for 2 s before the drain pump starts.
+    expression: "holds(not DRAIN, for: 1800ms) after LS_HIGH"
+    from: { requirements: [4], io: [LS_HIGH, DRAIN] }
+  - id: A5
+    text: When the high switch ends a filling, the drain pump starts at most 0.5 s after the wait of 2 s and runs until the low switch.
+    expression: "once(LS_HIGH and INLET and not STOP_PB and ESTOP, within: 2700ms) DRAIN until LS_LOW or STOP_PB or not ESTOP"
+    from: { requirements: [2, 4, 6, 7], io: [LS_HIGH, LS_LOW, INLET, DRAIN, STOP_PB, ESTOP] }
+  - id: A6
+    text: The drain pump stops within 0.5 s of the low switch.
+    expression: "after(LS_LOW, within: 500ms) not DRAIN"
+    from: { requirements: [5], io: [LS_LOW, DRAIN] }
+  - id: A7
+    text: The next filling starts within 1 s when draining reaches the low switch, unless the cycle is stopped.
+    expression: "eventually(INLET or STOP_PB or not ESTOP, within: 1s) after LS_LOW and DRAIN"
+    from: { requirements: [5, 6, 7], io: [LS_LOW, DRAIN, INLET, STOP_PB, ESTOP] }
+  - id: A8
+    text: STOP switches both off within 0.3 s, and they stay off until START is pressed after STOP is released.
+    expression: "once(STOP_PB, within: 300ms) not INLET and not DRAIN until START_PB and not STOP_PB and ESTOP"
+    from: { requirements: [6, 7], io: [START_PB, STOP_PB, ESTOP, INLET, DRAIN] }
+  - id: A9
+    text: After an emergency stop is released both stay off until START is pressed again.
+    expression: "after(ESTOP, within: 150ms) not INLET and not DRAIN until START_PB and not STOP_PB"
+    from: { requirements: [6, 7], io: [START_PB, STOP_PB, ESTOP, INLET, DRAIN] }
+  - id: A10
+    text: The alarm lamp stays off.
+    expression: never(ALARM)
+    from: { requirements: [8], io: [ALARM] }
+visible:
+  faults:
+    - id: estop-while-draining
+      type: estop
+      description: The operator presses the emergency stop for 2 s while the tank drains.
+      at_s: 8
+      duration_s: 2
+    - id: estop-in-the-wait
+      type: estop
+      description: The operator presses the emergency stop for 1 s while the full tank waits.
+      at_s: 4.6
+      duration_s: 1
+  scenarios:
+    - id: full-cycle
+      description: T1 starts at 62 litres. The cycle runs through all steps and into the next filling, then STOP is pressed. START is pressed again during the wait.
+      duration_s: 22
+      initial: { levels_l: { T1: 62 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 6.2, press: START_PB }
+        - { at_s: 19, press: STOP_PB }
+    - id: stop-and-restart
+      description: T1 starts at 50 litres. STOP is kept pressed for 1.6 s during filling, and START is pressed in this time. The cycle is started again and stopped while draining. The last start begins with filling again.
+      duration_s: 19
+      initial: { levels_l: { T1: 50 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 4, press: STOP_PB, hold_s: 1.6 }
+        - { at_s: 4.5, press: START_PB }
+        - { at_s: 7, press: START_PB }
+        - { at_s: 15, press: STOP_PB }
+        - { at_s: 17, press: START_PB }
+    - id: emergency-stop
+      description: T1 starts at 70 litres. The emergency stop is pressed during draining, and START is pressed while it is still pressed. START is pressed again later.
+      duration_s: 18
+      initial: { levels_l: { T1: 70 } }
+      faults: [estop-while-draining]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 8.8, press: START_PB }
+        - { at_s: 11.5, press: START_PB }
+    - id: stop-in-the-wait
+      description: T1 starts at 70 litres. STOP is pressed while the full tank waits.
+      duration_s: 9
+      initial: { levels_l: { T1: 70 } }
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5.1, press: STOP_PB }
+    - id: emergency-stop-in-the-wait
+      description: T1 starts at 70 litres. The emergency stop is pressed while the full tank waits.
+      duration_s: 9
+      initial: { levels_l: { T1: 70 } }
+      faults: [estop-in-the-wait]
+      actions:
+        - { at_s: 2, press: START_PB }
+held_out:
+  faults:
+    - id: estop-in-second-filling
+      type: estop
+      description: The operator presses the emergency stop for 1.7 s during the second filling.
+      at_s: 17.2
+      duration_s: 1.7
+  scenario:
+    id: emergency-stop-in-second-filling
+    description: >-
+      T1 starts at 74 litres. START is held until the tank waits and is pressed again while it drains.
+      The emergency stop comes in the second filling, and START is pressed while it is still pressed. After
+      the restart STOP is held when the tank is almost full or waits, and START is pressed in this time.
+    duration_s: 35
+    initial: { levels_l: { T1: 74 } }
+    faults: [estop-in-second-filling]
+    actions:
+      - { at_s: 2.6, press: START_PB, hold_s: 2.4 }
+      - { at_s: 9, press: START_PB }
+      - { at_s: 17.8, press: START_PB }
+      - { at_s: 19.8, press: START_PB }
+      - { at_s: 30.7, press: STOP_PB, hold_s: 1.4 }
+      - { at_s: 31.2, press: START_PB }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: Only STOP clears the step. A start after an emergency stop goes on with draining and does not begin with filling.
+    scenario: emergency-stop
+    fails: A1

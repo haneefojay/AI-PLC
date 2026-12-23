@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from dataclasses import dataclass
@@ -22,9 +23,22 @@ from aiplc_ladder import (
 )
 
 ROOT = Path(__file__).resolve().parents[4]
-PROMPT_VERSION = 2
-PROMPT = (ROOT / f"packages/agent/prompts/v{PROMPT_VERSION}.txt").read_text()
+PROMPTS = ROOT / "packages/agent/prompts"
+PROMPT_VERSION = 3
+#: The benchmark's plain Structured Text baseline (agent.v1). Not a mode of the product.
+ST_PROMPT_VERSION = 1
 EXAMPLE = json.loads((ROOT / "schemas/examples/io-spec/valid-start.json").read_text())
+
+
+@functools.cache
+def system_prompt(version: int) -> str:
+    """The agent's prompt. A run keeps the version it was created with."""
+    return (PROMPTS / f"v{version}.txt").read_text(encoding="utf-8")
+
+
+@functools.cache
+def st_prompt(version: int) -> str:
+    return (PROMPTS / f"st-v{version}.txt").read_text(encoding="utf-8")
 
 
 def suspicious(value: object) -> bool:
@@ -59,11 +73,23 @@ class RenderInput(Inputs):
     explanation: str = Field(min_length=1, max_length=4000)
 
 
+class SubmitInput(CompileInput):
+    """One program in plain Structured Text (benchmark only)."""
+
+    explanation: str = Field(min_length=1, max_length=4000)
+
+
 @dataclass(frozen=True)
 class Candidate:
     """A valid ladder program and the model's account of it."""
 
     ladder: LadderModel
+    explanation: str
+
+
+@dataclass(frozen=True)
+class StCandidate:
+    source: str
     explanation: str
 
 
@@ -163,6 +189,14 @@ def render_ladder(answer: str, io: list[LadderIoPoint]) -> Candidate:
     return Candidate(ladder=model, explanation=str(explanation))
 
 
+def structured_text(answer: str) -> StCandidate:
+    """The model's answer as one ST program. Raises ``ValueError`` when it is not one."""
+    given = SubmitInput.model_validate_json(answer)
+    if not _storable(given.explanation) or re.search("[\0\ud800-\udfff]", given.source):
+        raise ValueError("Unprintable characters")
+    return StCandidate(source=given.source, explanation=given.explanation)
+
+
 def prompt(stage: str, **data: Any) -> str:
     return json.dumps({"stage": stage, "data": data}, ensure_ascii=False)
 
@@ -172,10 +206,10 @@ def rank(result: dict[str, Any]) -> tuple[int, int]:
 
 
 class LoopController:
-    def __init__(self, cap: int = 5, *, baseline: bool = False):
+    def __init__(self, cap: int = 5):
         if not 1 <= cap <= 5:
             raise ValueError("Expected 1-5 rounds")
-        self.cap = 1 if baseline else cap
+        self.cap = cap
         self.results: list[dict[str, Any]] = []
 
     def evaluate(self, result: dict[str, Any]) -> int | None:

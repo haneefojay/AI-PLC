@@ -308,6 +308,8 @@ async def run_job(
             except PlantNotPolledError as error:
                 raise _Abort("plant_not_polled", str(error), scenario_id) from error
             except RuntimeBuildError as error:
+                if error.refusal is not None:
+                    raise _Abort("build_refused", error.refusal, scenario_id) from error
                 raise _Abort(
                     "build_failed", "The PLC runtime could not build the program.", scenario_id
                 ) from error

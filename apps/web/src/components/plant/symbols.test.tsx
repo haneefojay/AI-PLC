@@ -4,13 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import tankDetail from "../../../e2e/fixtures/plants/tank-fill-drain.json";
 
-import type { DeviceState } from "./plant-model";
+import { plantModel, type DeviceState } from "./plant-model";
+import { SETTLING } from "./settling-fixture";
 import { FaultFrame, itemBox, labelRight, SymbolLabels, SymbolShape } from "./symbols";
 
 const SPEC = tankDetail.definition as PlantSpec;
 const STUCK = SPEC.faults.find((f) => f.type === "stuck_sensor") as PlantFault;
 
-function draw(symbol: DiagramSymbol, patch: Partial<DeviceState>, ref = "X1") {
+function draw(symbol: DiagramSymbol, patch: Partial<DeviceState>, ref = "X1", spec = SPEC) {
   const item: DiagramItem = { ref, symbol, x: 40, y: 40, label: "Device" };
   const state: DeviceState = {
     ref,
@@ -21,12 +22,18 @@ function draw(symbol: DiagramSymbol, patch: Partial<DeviceState>, ref = "X1") {
     pressed: false,
     ...patch,
   };
-  const box = itemBox(item);
+  const box = itemBox(item, state.tag);
   const { container } = render(
     <svg>
-      <SymbolShape item={item} state={state} box={box} spec={SPEC} />
+      <SymbolShape item={item} state={state} box={box} spec={spec} />
       <SymbolLabels item={item} state={state} box={box} name="Name" />
-      <FaultFrame item={item} state={state} box={box} labelEnd={labelRight(item, state, box)} />
+      <FaultFrame
+        item={item}
+        state={state}
+        box={box}
+        labelEnd={labelRight(item, state, box)}
+        plant={plantModel(spec)}
+      />
     </svg>,
   );
   const shape = container.querySelector(`[data-symbol="${symbol}"]`)!;
@@ -56,9 +63,41 @@ describe("plant symbols: each symbol in each state, shown by shape or fill and w
     expect(text).toContain("overflow");
   });
 
+  it("settling tank: a tank with its turbidity in words and every float's set point", () => {
+    const words = "65.0 % · 6.5 L · 182 NTU";
+    const { container, text } = draw("settling_tank", { levelPct: 65, words }, "T2", SETTLING);
+    const liquid = container.querySelector('[data-part="liquid"]')!;
+    expect(Number(liquid.getAttribute("height"))).toBeCloseTo((148 * 65) / 100, 1);
+    for (const part of ["65.0 %", "6.5 L", "182 NTU"]) expect(text).toContain(part);
+    const marks = [...container.querySelectorAll('[data-symbol="settling_tank"] text')];
+    expect(marks.map((m) => m.textContent)).toEqual(["20 %", "70 %", "85 %"]);
+    // Each mark is a full line of text away from the next.
+    const ys = marks.map((m) => Number(m.getAttribute("y"))).sort((a, b) => a - b);
+    ys.slice(1).forEach((y, i) => expect(y - ys[i]!).toBeGreaterThan(12));
+  });
+
+  it("settling tank: overflow in danger, turbidity still shown", () => {
+    const { shape, text } = draw(
+      "settling_tank",
+      { levelPct: 100, overflow: true, words: "100 % · overflow · 400 NTU" },
+      "T2",
+      SETTLING,
+    );
+    expect(classes(shape.querySelector("rect"))).toContain("stroke-danger");
+    expect(text).toContain("overflow");
+    expect(text).toContain("400 NTU");
+  });
+
+  it("air pump: not drawn as a liquid pump", () => {
+    const path = (symbol: DiagramSymbol) =>
+      draw(symbol, { words: "off" }).shape.querySelector("path")!.getAttribute("d");
+    expect(path("air_pump")).not.toBe(path("pump"));
+  });
+
   it.each([
     ["valve", "open · 6.0 L/s"],
     ["pump", "running · 8.0 L/s"],
+    ["air_pump", "running"],
     ["motor", "running"],
     ["lamp", "on"],
   ] as const)("%s: energised when on, neutral when off", (symbol, words) => {
@@ -86,7 +125,40 @@ describe("plant symbols: each symbol in each state, shown by shape or fill and w
     expect(text).toContain("57.5 %");
   });
 
-  it.each(["pushbutton", "selector"] as const)("%s: pressed is heavier and sunken", (symbol) => {
+  it("level switch: the plate grows to hold a long tag", () => {
+    const width = (tag: string) =>
+      Number(draw("level_switch", { tag }).shape.querySelector("rect")!.getAttribute("width"));
+    expect(width("LS_HIGH")).toBe(70);
+    expect(width("T2_OVERFLOW")).toBeGreaterThan(90);
+  });
+
+  it("turbidity sensor: AT and the reading; a fault says what it reads, inside the frame", () => {
+    const { container, text } = draw(
+      "turbidity_sensor",
+      { tag: "TURBIDITY", words: "10000 · 1000 NTU", fault: SETTLING.faults[1] },
+      "TU1",
+      SETTLING,
+    );
+    expect(text).toContain("AT");
+    expect(text).toContain("10000 · 1000 NTU");
+    expect(text).toContain("short circuit, reads 1000 NTU");
+    const frame = container.querySelector('[data-part="fault"] rect')!;
+    const bottom = Number(frame.getAttribute("y")) + Number(frame.getAttribute("height"));
+    for (const line of container.querySelectorAll('[data-part="fault"] text')) {
+      expect(Number(line.getAttribute("y"))).toBeLessThan(bottom);
+    }
+  });
+
+  it("selector: turned is heavier and sunken, with its value", () => {
+    const turned = draw("selector", { turned: true, words: "TRUE" });
+    expect(classes(turned.shape.querySelector("rect"))).toContain("fill-sunken");
+    expect(turned.text).toContain("TRUE");
+    const rest = draw("selector", { turned: false, words: "FALSE" });
+    expect(classes(rest.shape.querySelector("rect"))).toContain("fill-panel");
+  });
+
+  it("pushbutton: pressed is heavier and sunken", () => {
+    const symbol = "pushbutton";
     const pressed = draw(symbol, { pressed: true, words: "pressed" });
     const rect = pressed.shape.querySelector("rect")!;
     expect(classes(rect)).toContain("fill-sunken");

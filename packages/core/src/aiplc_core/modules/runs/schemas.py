@@ -17,6 +17,7 @@ from aiplc_core.modules.runs.models import (
     SourceKind,
 )
 from aiplc_ladder import LadderModel
+from aiplc_simulator.model import ScenarioStart
 
 
 class _In(BaseModel):
@@ -184,6 +185,8 @@ class ReportAssertion(BaseModel):
 class ReportScenario(BaseModel):
     id: str
     description: str
+    #: What differs from the plant's rest state when the scenario starts.
+    initial: ScenarioStart
     faults: list[str]
     duration_ms: int
     outcome: Literal["passed", "failed", "not_run"]
@@ -224,7 +227,7 @@ class RunReport(BaseModel):
     run_id: uuid.UUID
     status: RunStatus
     failure_category: FailureCategory | None
-    verification_level: Literal["reference_plant", "specification"]
+    verification_level: Literal["reference_plant", "specification", "benchmark_task"]
     draft_label: Literal["Draft — requires engineer review"]
     program: ReportProgram | None
     plant: ReportPlant

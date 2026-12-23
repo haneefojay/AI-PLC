@@ -106,6 +106,14 @@ describe("VerificationReport", () => {
     expect(screen.getAllByText("Not run").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("says where a scenario starts, only when that is not the plant's rest state", () => {
+    const [first, ...rest] = PASSED.scenarios;
+    const initial = { inputs: { MODE_SEL: true }, levels_l: { T2: 6.5 } };
+    show({ ...PASSED, scenarios: [{ ...first!, initial }, ...rest] });
+    expect(screen.getAllByText(/^Starts with/)).toHaveLength(1);
+    expect(screen.getByText("MODE_SEL = true, T2 at 6.5 L")).toBeVisible();
+  });
+
   it("always carries the draft label", () => {
     for (const report of [PASSED, FAILED, COMPILE_ERROR]) {
       const { unmount } = show(report);

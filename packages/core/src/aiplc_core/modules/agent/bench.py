@@ -109,7 +109,7 @@ def bench(spec: dict[str, Any]) -> Plant:
                     duration_s=max(5, t + 1),
                     actions=[
                         *[a for a in actions if a["at_s"] < t],
-                        {"at_s": t, "set": point.tag, "value": point.estop_pressed_value},
+                        {"at_s": t, "set": point.tag, "value": point.pressed_value},
                     ],
                 )
                 for point in plant.spec.estop_inputs

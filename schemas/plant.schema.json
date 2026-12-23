@@ -249,7 +249,14 @@
             "required": ["active"]
           },
           "then": {
-            "required": ["role"]
+            "properties": {
+              "type": {
+                "const": "BOOL"
+              },
+              "direction": {
+                "const": "input"
+              }
+            }
           }
         },
         {
@@ -293,7 +300,17 @@
           "$ref": "#/$defs/componentId"
         },
         "type": {
-          "enum": ["motor", "pump", "valve", "tank", "level_switch", "level_sensor"]
+          "enum": [
+            "motor",
+            "pump",
+            "valve",
+            "tank",
+            "level_switch",
+            "level_sensor",
+            "air_pump",
+            "settling_tank",
+            "turbidity_sensor"
+          ]
         },
         "name": {
           "type": "string",
@@ -319,6 +336,15 @@
         },
         {
           "$ref": "#/$defs/levelSensor"
+        },
+        {
+          "$ref": "#/$defs/airPump"
+        },
+        {
+          "$ref": "#/$defs/settlingTank"
+        },
+        {
+          "$ref": "#/$defs/turbiditySensor"
         }
       ]
     },
@@ -398,6 +424,9 @@
             },
             "feedback_delay_s": {
               "$ref": "#/$defs/duration_s"
+            },
+            "into": {
+              "$ref": "#/$defs/componentId"
             }
           }
         },
@@ -435,7 +464,7 @@
         "params": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["flow_lps", "tank"],
+          "required": ["flow_lps"],
           "properties": {
             "flow_lps": {
               "type": "number",
@@ -449,8 +478,19 @@
               "type": "number",
               "minimum": 0,
               "maximum": 60
+            },
+            "from": {
+              "$ref": "#/$defs/componentId"
             }
-          }
+          },
+          "oneOf": [
+            {
+              "required": ["tank"]
+            },
+            {
+              "required": ["from"]
+            }
+          ]
         },
         "bind": {
           "type": "object",
@@ -493,6 +533,16 @@
             "initial_l": {
               "type": "number",
               "minimum": 0
+            },
+            "inflow_lps": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "outflow_lps": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
             }
           }
         }
@@ -529,6 +579,11 @@
             },
             "true_when": {
               "enum": ["above", "below"]
+            },
+            "hysteresis_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 50
             }
           }
         },
@@ -572,6 +627,162 @@
               "type": "number",
               "minimum": 0,
               "maximum": 10
+            }
+          }
+        },
+        "bind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["output"],
+          "properties": {
+            "output": {
+              "$ref": "#/$defs/tag"
+            }
+          }
+        }
+      }
+    },
+    "airPump": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "params", "bind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/componentId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "type": {
+          "const": "air_pump"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tank"],
+          "properties": {
+            "tank": {
+              "$ref": "#/$defs/componentId"
+            },
+            "feedback_delay_s": {
+              "$ref": "#/$defs/duration_s"
+            }
+          }
+        },
+        "bind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command"],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/tag"
+            },
+            "feedback": {
+              "$ref": "#/$defs/tag"
+            }
+          }
+        }
+      }
+    },
+    "settlingTank": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "params"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/componentId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "type": {
+          "const": "settling_tank"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["capacity_l", "mixed_ntu", "clear_ntu", "settle_tau_s"],
+          "properties": {
+            "capacity_l": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000
+            },
+            "initial_l": {
+              "type": "number",
+              "minimum": 0
+            },
+            "inflow_lps": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "outflow_lps": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "mixed_ntu": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "clear_ntu": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "initial_ntu": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "settle_tau_s": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 600
+            },
+            "mix_tau_s": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 600
+            }
+          }
+        }
+      }
+    },
+    "turbiditySensor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "params", "bind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/componentId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "type": {
+          "const": "turbidity_sensor"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tank"],
+          "properties": {
+            "tank": {
+              "$ref": "#/$defs/componentId"
+            },
+            "noise_ntu": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
             }
           }
         },
@@ -733,6 +944,39 @@
           "maxItems": 8,
           "uniqueItems": true
         },
+        "initial": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "inputs": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 96,
+              "propertyNames": {
+                "$ref": "#/$defs/tag"
+              },
+              "additionalProperties": {
+                "type": ["boolean", "integer"],
+                "minimum": 0,
+                "maximum": 32767
+              }
+            },
+            "levels_l": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 32,
+              "propertyNames": {
+                "$ref": "#/$defs/componentId"
+              },
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          }
+        },
         "actions": {
           "type": "array",
           "maxItems": 64,
@@ -845,6 +1089,9 @@
                   "motor",
                   "level_switch",
                   "level_sensor",
+                  "settling_tank",
+                  "air_pump",
+                  "turbidity_sensor",
                   "pushbutton",
                   "selector",
                   "estop",

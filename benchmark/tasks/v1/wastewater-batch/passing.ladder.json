@@ -1,0 +1,387 @@
+{
+  "variables": [
+    {
+      "name": "STEP_AERATE",
+      "type": "BOOL",
+      "description": "T2 is being aerated"
+    },
+    {
+      "name": "STEP_SETTLE",
+      "type": "BOOL",
+      "description": "T2 is settling"
+    },
+    {
+      "name": "STEP_DECANT",
+      "type": "BOOL",
+      "description": "T2 is being decanted"
+    },
+    {
+      "name": "SENSOR_FAULT",
+      "type": "BOOL",
+      "description": "Lights the fault lamp until STOP"
+    },
+    {
+      "name": "IGNORE_SENSOR",
+      "type": "BOOL",
+      "description": "This batch settles by time only"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "start_batch",
+      "kind": "logic",
+      "comment": "START begins a batch when T2 is full and no batch is running.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "no",
+            "tag": "T2_HIGH"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_AERATE"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_SETTLE"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_DECANT"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "STEP_AERATE"
+        }
+      ]
+    },
+    {
+      "id": "clear_fault",
+      "kind": "logic",
+      "comment": "STOP (normally closed) clears the sensor fault.",
+      "logic": {
+        "type": "nc",
+        "tag": "STOP_PB"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "SENSOR_FAULT"
+        }
+      ]
+    },
+    {
+      "id": "aerated",
+      "kind": "logic",
+      "comment": "Aerate for 3 s, then settle. The sensor gets a new chance in each batch.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_AERATE"
+      },
+      "block": {
+        "type": "ton",
+        "name": "AERATE_TIME",
+        "preset_ms": 3000
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_AERATE"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_SETTLE"
+        },
+        {
+          "type": "reset",
+          "tag": "IGNORE_SENSOR"
+        }
+      ]
+    },
+    {
+      "id": "sensor_check",
+      "kind": "logic",
+      "comment": "Clear water when settling starts means a failed sensor.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "AERATE_TIME.Q"
+          },
+          {
+            "type": "compare",
+            "op": "<",
+            "left": "TURBIDITY",
+            "right": 50
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "IGNORE_SENSOR"
+        },
+        {
+          "type": "set",
+          "tag": "SENSOR_FAULT"
+        }
+      ]
+    },
+    {
+      "id": "settle_minimum",
+      "kind": "logic",
+      "comment": "Settling never ends before 2 s.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_SETTLE"
+      },
+      "block": {
+        "type": "ton",
+        "name": "SETTLE_MIN",
+        "preset_ms": 2000
+      },
+      "outputs": []
+    },
+    {
+      "id": "settle_limit",
+      "kind": "logic",
+      "comment": "Settling never lasts longer than 6 s.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_SETTLE"
+      },
+      "block": {
+        "type": "ton",
+        "name": "SETTLE_LIMIT",
+        "preset_ms": 6000
+      },
+      "outputs": []
+    },
+    {
+      "id": "settled",
+      "kind": "logic",
+      "comment": "The limit, or clear water after the minimum time, ends settling.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_SETTLE"
+          },
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "SETTLE_LIMIT.Q"
+              },
+              {
+                "type": "series",
+                "items": [
+                  {
+                    "type": "no",
+                    "tag": "SETTLE_MIN.Q"
+                  },
+                  {
+                    "type": "compare",
+                    "op": "<",
+                    "left": "TURBIDITY",
+                    "right": 50
+                  },
+                  {
+                    "type": "nc",
+                    "tag": "IGNORE_SENSOR"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_SETTLE"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_DECANT"
+        }
+      ]
+    },
+    {
+      "id": "decanted",
+      "kind": "logic",
+      "comment": "The low float ends the decant and the batch.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DECANT"
+          },
+          {
+            "type": "no",
+            "tag": "T2_LOW"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_DECANT"
+        }
+      ]
+    },
+    {
+      "id": "end_batch",
+      "kind": "logic",
+      "comment": "STOP or the E-stop (both normally closed) ends the batch.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_AERATE"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_SETTLE"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_DECANT"
+        }
+      ]
+    },
+    {
+      "id": "air_pump",
+      "kind": "logic",
+      "comment": "Aerate.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_AERATE"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "AIR_PUMP"
+        }
+      ]
+    },
+    {
+      "id": "decant_pump",
+      "kind": "logic",
+      "comment": "Decant while T2 is not low and T3 is not high.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DECANT"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_LOW"
+          },
+          {
+            "type": "nc",
+            "tag": "T3_HIGH"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "P2_DECANT"
+        }
+      ]
+    },
+    {
+      "id": "run_lamp",
+      "kind": "logic",
+      "comment": "A batch is running.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_AERATE"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_SETTLE"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_DECANT"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LAMP_RUN"
+        }
+      ]
+    },
+    {
+      "id": "fault_lamp",
+      "kind": "logic",
+      "comment": "The turbidity sensor has failed.",
+      "logic": {
+        "type": "no",
+        "tag": "SENSOR_FAULT"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LAMP_FAULT"
+        }
+      ]
+    }
+  ]
+}

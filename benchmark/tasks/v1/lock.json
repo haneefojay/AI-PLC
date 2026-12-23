@@ -1,0 +1,17 @@
+{
+  "set": "v1",
+  "sha256": "sha256:3cd3653a530bafda16d2ab1f134635154ee9521b9b234b581c6b19a5ed888751",
+  "frozen_on": null,
+  "tasks": {
+    "motor-latch": "sha256:35756fe016f8059947ccba15748fe40d9e5ca0ba91d8c41dd013060d4ea04c7a",
+    "tank-fill-once": "sha256:7860a315fab55c4c6df475d4abeff5e92c1434cc5ed71777ccf46b45d3dbc06a",
+    "motor-feedback-fault": "sha256:bab932aa162558aae0da6d676198196a644dfa4b5444b41487d58cbcb14fcda7",
+    "motor-timed-run": "sha256:56588a8fb2ba62d1b0d74f84428c76938fb1caebde5cca5a66c81ed07c3f889f",
+    "tank-cycle": "sha256:db5ee2b2db36d36a69f48793294f44bacd6b0ca3020141cd45327685bdf45e53",
+    "tank-switch-backstop": "sha256:05c63f0c733826fe6587569e729636259f8dde6d2d1f558caca62a49f67a201d",
+    "wastewater-feed": "sha256:5bc1dc75c93d55cccb082ec22946f51c19309f9614ea647254e8af70e1897ab0",
+    "tank-three-batches": "sha256:6bd7616478ba69661cdd57cde202f981c03ced53e6e5854d72a067d45ae39cc9",
+    "wastewater-batch": "sha256:f92663a6c15a71a35384499ae64f069a1bc0e56184087c5d42def25588942775",
+    "wastewater-full-cycle": "sha256:3286c7be57f71b043438d1d3ade16117686312310d9d6d6897fbea443bff41f9"
+  }
+}

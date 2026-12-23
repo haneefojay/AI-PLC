@@ -12,6 +12,7 @@ against or generated from them.
 | [`run-event.schema.json`](run-event.schema.json) | One live run event ([spec](../docs/specs/run-events.md)) | B4 (v1) |
 | [`sandbox-message.schema.json`](sandbox-message.schema.json) | One line of the internal sandbox protocol ([spec](../docs/specs/sandbox-protocol.md)) | B4 (v1) |
 | [`ladder.schema.json`](ladder.schema.json) | Ladder models ([spec](../docs/specs/ladder-model.md)) | B6 (v1) |
+| [`benchmark-task.schema.json`](benchmark-task.schema.json) | One benchmark task ([spec](../docs/specs/benchmark.md)) | B7 (v1) |
 | `target-profile.schema.json` | Hardware target profiles (tag-to-I/O map) | B9 |
 
 Each schema has valid and invalid example files under `schemas/examples/` that run in CI.

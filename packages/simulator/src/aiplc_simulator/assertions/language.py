@@ -86,6 +86,24 @@ class After:
 
 
 @dataclass(frozen=True)
+class Once:
+    """Like :class:`After`, but a trigger that ends (a button press) does not end the check."""
+
+    trigger: Expr
+    within_ms: int
+    condition: Expr
+    until: Expr | None = None
+
+
+@dataclass(frozen=True)
+class Holds:
+    condition: Expr
+    for_ms: int
+    trigger: Expr
+    until: Expr | None = None
+
+
+@dataclass(frozen=True)
 class AlwaysBefore:
     """``always(condition)`` over ``[0, before_ms)``. Not in the grammar: used by ``SR-STARTUP``."""
 
@@ -93,7 +111,7 @@ class AlwaysBefore:
     before_ms: int | None
 
 
-Temporal = Always | Never | Eventually | After | AlwaysBefore
+Temporal = Always | Never | Eventually | After | Once | Holds | AlwaysBefore
 
 
 def signals_in(node: Expr | Temporal) -> set[str]:
@@ -113,7 +131,11 @@ def signals_in(node: Expr | Temporal) -> set[str]:
             return signals_in(condition)
         case Eventually(condition, _, trigger):
             return signals_in(condition) | (signals_in(trigger) if trigger else set())
-        case After(trigger, _, condition, until):
+        case (
+            After(trigger, _, condition, until)
+            | Once(trigger, _, condition, until)
+            | Holds(condition, _, trigger, until)
+        ):
             names = signals_in(trigger) | signals_in(condition)
             return names | (signals_in(until) if until else set())
 
@@ -238,11 +260,39 @@ class _Parser:
             within = self._within()
             self._expect("punct", ")")
             condition = self._expr()
-            until = self._expr() if self._accept("keyword", "until") else None
-            return After(trigger, within, condition, until)
+            return After(trigger, within, condition, self._until())
+        if self._word("once"):
+            self._expect("punct", "(")
+            trigger = self._expr()
+            within = self._within()
+            self._expect("punct", ")")
+            condition = self._expr()
+            return Once(trigger, within, condition, self._until())
+        if self._word("holds"):
+            self._expect("punct", "(")
+            condition = self._expr()
+            self._expect("punct", ",")
+            if not self._word("for"):
+                raise AssertionSyntaxError("expected 'for'", self._current.position)
+            length = self._duration_after_colon()
+            self._expect("punct", ")")
+            self._expect("keyword", "after")
+            trigger = self._expr()
+            return Holds(condition, length, trigger, self._until())
         raise AssertionSyntaxError(
-            "an assertion starts with always, never, eventually or after", self._current.position
+            "an assertion starts with always, never, eventually, after, once or holds",
+            self._current.position,
         )
+
+    def _word(self, word: str) -> bool:
+        """Accept a word that is a keyword only here: elsewhere it may be a tag."""
+        if self._current.kind == "name" and self._current.text.lower() == word:
+            self._advance()
+            return True
+        return False
+
+    def _until(self) -> Expr | None:
+        return self._expr() if self._accept("keyword", "until") else None
 
     def _parenthesised(self) -> Expr:
         self._expect("punct", "(")
@@ -253,9 +303,11 @@ class _Parser:
     def _within(self) -> int:
         self._expect("punct", ",")
         self._expect("keyword", "within")
+        return self._duration_after_colon()
+
+    def _duration_after_colon(self) -> int:
         self._expect("punct", ":")
-        token = self._expect("duration")
-        return parse_duration_ms(token.text)
+        return parse_duration_ms(self._expect("duration").text)
 
     def _expr(self) -> Expr:
         operands = [self._term()]
@@ -343,10 +395,18 @@ def render(node: Temporal) -> str:
         case Eventually(condition, within_ms, trigger):
             text = f"eventually({render_expr(condition)}, within: {_duration(within_ms)})"
             return f"{text} after {render_expr(trigger)}" if trigger is not None else text
-        case After(trigger, within_ms, condition, until):
+        case After(trigger, within_ms, condition, until) | Once(
+            trigger, within_ms, condition, until
+        ):
             text = (
-                f"after({render_expr(trigger)}, within: {_duration(within_ms)}) "
-                f"{render_expr(condition)}"
+                f"{'after' if isinstance(node, After) else 'once'}({render_expr(trigger)}, "
+                f"within: {_duration(within_ms)}) {render_expr(condition)}"
+            )
+            return f"{text} until {render_expr(until)}" if until is not None else text
+        case Holds(condition, for_ms, trigger, until):
+            text = (
+                f"holds({render_expr(condition)}, for: {_duration(for_ms)}) "
+                f"after {render_expr(trigger)}"
             )
             return f"{text} until {render_expr(until)}" if until is not None else text
         case AlwaysBefore(condition, before_ms):

@@ -12,9 +12,11 @@ import { TraceStore, useTraceSnapshot } from "@/components/trace/trace-store";
 
 import { plantModel } from "./plant-model";
 import { PlantView } from "./plant-view";
+import { SETTLING, settlingTrace } from "./settling-fixture";
 
 const TANK = plantModel(tankDetail.definition as PlantSpec);
 const MOTOR = plantModel(motorDetail.definition as PlantSpec);
+const SETTLE = plantModel(SETTLING);
 
 function Live({
   store,
@@ -71,6 +73,76 @@ describe("PlantView", () => {
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain(
       "fault injected: stuck at FALSE, should read TRUE",
     );
+  });
+
+  it("links and marks a settling tank like a tank", () => {
+    show(SETTLE, settlingTrace({ STOP_PB: false, MODE_SEL: true, "AP1.running": true }), 0);
+    const [air, sludge] = document.querySelectorAll('[data-part="links"] path');
+    // Two separate pipes: straight up from the air pump, and down beside the sludge valve into its
+    // left port. V1 is right of the tank here, so its pipe leaves near the tank's right wall.
+    expect(air!.getAttribute("d")).toBe("M145 150 V172");
+    expect(sludge!.getAttribute("d")).toBe("M182 150 V191 H200");
+    expect(item("T2").getAttribute("data-state")).toBe("level");
+    expect(item("AP1").getAttribute("data-state")).toBe("on");
+    expect(item("STOP_PB").getAttribute("data-state")).toBe("pressed");
+    expect(item("MODE_SEL").getAttribute("data-state")).toBe("turned");
+    expect(item("ESTOP").getAttribute("data-state")).toBe("off");
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain(
+      "Reactor 65.0 % · 6.5 L · 182 NTU",
+    );
+  });
+
+  it("states an overflowing settling tank", () => {
+    show(SETTLE, settlingTrace({ "T2.overflow": true, "T2.level_pct": 100 }), 0);
+    expect(item("T2").getAttribute("data-state")).toBe("overflow");
+  });
+
+  it("feeds a settling tank from above near its left wall, as a tank", () => {
+    const above = plantModel({
+      ...SETTLING,
+      diagram: {
+        ...SETTLING.diagram!,
+        items: [
+          { ref: "AP1", symbol: "air_pump", x: 0, y: 0 },
+          { ref: "T2", symbol: "settling_tank", x: 100, y: 60 },
+        ],
+        links: [{ from: "AP1", to: "T2", kind: "pipe" }],
+      },
+    });
+    show(above, settlingTrace(), 0);
+    const d = document.querySelector('[data-part="links"] path')!.getAttribute("d");
+    expect(d).toMatch(/ H114 V60$/);
+  });
+
+  it.each([
+    ["a valve under the tank", "V1", "valve", 150, "M142 150 V191 H150"],
+    ["a valve at the tank's left wall", "V1", "valve", 90, "M134 150 V191 H126"],
+    ["a valve left of the tank", "V1", "valve", 40, "M108 150 V191 H76"],
+    ["a pump under the tank", "P1", "pump", 110, "M125 150 V180"],
+    ["a pump right of the tank", "P1", "pump", 200, "M182 150 V195 H200"],
+  ] as const)("joins %s without running along the tank", (_, ref, symbol, x, path) => {
+    const below = plantModel({
+      ...SETTLING,
+      components: [
+        ...SETTLING.components,
+        {
+          id: "P1",
+          type: "pump",
+          params: { flow_lps: 1, tank: "T2", feedback_delay_s: 0 },
+          bind: { command: "AIR_PUMP" },
+        },
+      ],
+      diagram: {
+        ...SETTLING.diagram!,
+        items: [
+          { ref: "T2", symbol: "settling_tank", x: 100, y: 0 },
+          { ref, symbol, x, y: 180 },
+        ],
+        links: [{ from: "T2", to: ref, kind: "pipe" }],
+      },
+    });
+    show(below, settlingTrace(), 0);
+    expect(document.querySelector('[data-part="links"] path')!.getAttribute("d")).toBe(path);
   });
 
   it("has nothing to animate (reduced motion changes nothing)", () => {

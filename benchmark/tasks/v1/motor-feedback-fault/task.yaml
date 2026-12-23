@@ -1,0 +1,154 @@
+version: 1
+id: motor-feedback-fault
+title: Stop and lock out a motor that does not confirm
+level: 2
+plant: motor-start-stop
+description:
+  - Pressing START_PB starts the motor within 0.5 s. The motor keeps running after START_PB is released. START_PB does nothing while STOP_PB or the emergency stop is pressed, or while FAULT is on.
+  - Pressing STOP_PB stops the motor within 0.3 s. It stays off while STOP_PB is pressed, and after that until START_PB is pressed again.
+  - After an emergency stop is released, the motor stays off until START_PB is pressed again.
+  - It is a fault when MOTOR is on and RUN_FB is off for 1.5 s without a break. This happens when the motor never confirms after a start, and also when RUN_FB is lost while the motor runs. A motor that confirms in less than 1.5 s after a start has no fault and keeps running.
+  - On a fault the motor stops and FAULT turns on. Both happen no later than 1.9 s after the time without RUN_FB began.
+  - A fault locks the motor out. FAULT stays on and the motor stays off until STOP_PB is pressed. START_PB does nothing during this time, and the emergency stop does not clear the fault.
+  - Pressing STOP_PB clears the fault, and FAULT turns off within 0.3 s. The motor stays off until START_PB is pressed again, and the same rules then apply to the new start.
+  - FAULT stays off when there is no fault. Normal stops and the emergency stop do not turn it on.
+  - Pressed again always means a new press. If START_PB is still pressed when STOP_PB or the emergency stop is released, or when the fault is cleared, the motor stays off until START_PB is released and pressed again.
+checks:
+  - id: A1
+    text: The motor starts within 0.5 s of START, unless there is a fault or STOP or the emergency stop is pressed.
+    expression: "eventually(MOTOR or FAULT or STOP_PB or ESTOP, within: 500ms) after START_PB"
+    from: { requirements: [1], io: [START_PB, MOTOR, FAULT] }
+  - id: A2
+    text: The motor is not stopped before RUN_FB has been off for 1.5 s.
+    expression: "holds(MOTOR, for: 1400ms) after MOTOR and not RUN_FB until STOP_PB or ESTOP"
+    from: { requirements: [1, 4], io: [MOTOR, RUN_FB] }
+  - id: A3
+    text: A motor that has confirmed keeps running.
+    expression: "holds(MOTOR, for: 2s) after RUN_FB until STOP_PB or ESTOP"
+    from: { requirements: [1, 4], io: [MOTOR, RUN_FB] }
+  - id: A4
+    text: A motor without RUN_FB is off, with the fault lamp on, within 1.9 s.
+    expression: "eventually((FAULT and not MOTOR) or RUN_FB or STOP_PB or ESTOP, within: 1900ms) after MOTOR and not RUN_FB"
+    from: { requirements: [4, 5], io: [MOTOR, RUN_FB, FAULT] }
+  - id: A5
+    text: After a fault the lamp stays on and the motor stays off until STOP is pressed.
+    expression: "once(FAULT, within: 400ms) FAULT and not MOTOR until STOP_PB"
+    from: { requirements: [6], io: [FAULT, MOTOR, STOP_PB] }
+  - id: A6
+    text: STOP turns the fault lamp off within 0.3 s, and it stays off until START.
+    expression: "once(STOP_PB, within: 300ms) not FAULT until START_PB"
+    from: { requirements: [7, 8], io: [STOP_PB, FAULT] }
+  - id: A7
+    text: STOP stops the motor within 0.3 s, and it stays off until a new press of START.
+    expression: "once(STOP_PB, within: 300ms) not MOTOR until START_PB"
+    from: { requirements: [2, 7, 9], io: [STOP_PB, MOTOR] }
+  - id: A8
+    text: After STOP and the emergency stop are released, the motor stays off until a new press of START.
+    expression: "once(not STOP_PB and not ESTOP, within: 150ms) not MOTOR until START_PB"
+    from: { requirements: [1, 2, 3, 9], io: [ESTOP, STOP_PB, START_PB, MOTOR] }
+  - id: A9
+    text: The fault lamp stays off when the motor confirms every start.
+    expression: never(FAULT)
+    from: { requirements: [8], io: [FAULT] }
+    scenarios: [normal-stops]
+  - id: A10
+    text: The motor is off while STOP is pressed, also when START is pressed.
+    expression: "after(STOP_PB, within: 300ms) not MOTOR"
+    from: { requirements: [1, 2], io: [START_PB, STOP_PB, MOTOR] }
+visible:
+  faults:
+    - id: estop-while-running
+      type: estop
+      description: The operator presses the emergency stop for 2 s while the motor runs.
+      at_s: 12
+      duration_s: 2
+    - id: motor-does-not-turn
+      type: jammed_actuator
+      description: The motor does not turn, so RUN_FB never comes on.
+      target: M1
+    - id: confirmation-lost
+      type: stuck_sensor
+      description: RUN_FB is lost while the motor runs and stays off.
+      target: RUN_FB
+      value: false
+      at_s: 6
+  scenarios:
+    - id: normal-stops
+      description: >-
+        The motor confirms every start. STOP ends the first run and the emergency stop the second.
+        START is pressed briefly during the emergency stop.
+      duration_s: 20
+      faults: [estop-while-running]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 6, press: STOP_PB }
+        - { at_s: 8, press: START_PB }
+        - { at_s: 12.8, press: START_PB }
+        - { at_s: 15.5, press: START_PB }
+    - id: never-confirms
+      description: The motor does not confirm. START is tried during the lockout, then STOP clears it and START is pressed again.
+      duration_s: 14
+      faults: [motor-does-not-turn]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 5.5, press: START_PB }
+        - { at_s: 8, press: STOP_PB }
+        - { at_s: 10, press: START_PB }
+    - id: confirmation-lost
+      description: The motor runs normally until RUN_FB is lost. START is tried once before STOP.
+      duration_s: 13
+      faults: [confirmation-lost]
+      actions:
+        - { at_s: 2, press: START_PB }
+        - { at_s: 9, press: START_PB }
+        - { at_s: 11, press: STOP_PB }
+held_out:
+  faults:
+    - id: estop-with-start-held
+      type: estop
+      description: The operator presses the emergency stop for 1 s while START is still held.
+      at_s: 6
+      duration_s: 1
+    - id: late-loss
+      type: stuck_sensor
+      description: RUN_FB drops out in the third run and does not come back.
+      target: RUN_FB
+      value: false
+      at_s: 11
+    - id: estop-in-lockout
+      type: estop
+      description: The operator presses the emergency stop for 1.2 s during the lockout.
+      at_s: 14.6
+      duration_s: 1.2
+    - id: estop-while-stopped
+      type: estop
+      description: The operator presses the emergency stop for 1.5 s while the motor is off.
+      at_s: 24.5
+      duration_s: 1.5
+  scenario:
+    id: loss-after-restart
+    description: >-
+      START is held past an early STOP, then past an emergency stop. RUN_FB is lost in the next run, and
+      the emergency stop is used during the lockout. START is tried during STOP. The last start does
+      not confirm, and START is held past the STOP. At the end START is tried during an emergency stop.
+    duration_s: 28.5
+    faults: [estop-with-start-held, late-loss, estop-in-lockout, estop-while-stopped]
+    actions:
+      - { at_s: 2.2, press: START_PB, hold_s: 1.4 }
+      - { at_s: 2.9, press: STOP_PB }
+      - { at_s: 4.2, press: START_PB, hold_s: 3.7 }
+      - { at_s: 8.6, press: START_PB }
+      - { at_s: 13.2, press: START_PB, hold_s: 1 }
+      - { at_s: 16.4, press: START_PB }
+      - { at_s: 17.4, press: STOP_PB, hold_s: 1.2 }
+      - { at_s: 17.9, press: START_PB, hold_s: 0.3 }
+      - { at_s: 19.2, press: START_PB, hold_s: 4.3 }
+      - { at_s: 22, press: STOP_PB }
+      - { at_s: 25, press: START_PB, hold_s: 0.4 }
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    description: RUN_FB is checked only until the motor has confirmed once, so a later loss is never noticed.
+    scenario: confirmation-lost
+    fails: A4

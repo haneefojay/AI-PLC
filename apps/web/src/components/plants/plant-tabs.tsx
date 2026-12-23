@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 
 import { TagChip } from "@/components/domain/tag-chip";
-import { activeFaultIds, faultTarget, type PlantModel } from "@/components/plant/plant-model";
+import {
+  activeFaultIds,
+  faultTarget,
+  startText,
+  type PlantModel,
+} from "@/components/plant/plant-model";
 import { formatSeconds, formatValue } from "@/components/trace/trace-math";
 import type { TraceSnapshot } from "@/components/trace/trace-store";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +50,8 @@ export function ioRole(point: IoPoint, plant: PlantModel): string {
   const bound = plant.spec.components.some(
     (c) => "bind" in c && Object.values(c.bind).includes(point.tag),
   );
-  return bound ? "plant" : "operator";
+  if (bound) return "plant";
+  return point.active === "low" ? "operator, normally closed" : "operator";
 }
 
 /**
@@ -177,6 +183,7 @@ export function ScenariosTab({
         <TableBody>
           {scenarios.map((s) => {
             const current = s.id === scenario;
+            const start = startText(s);
             return (
               <TableRow
                 key={s.id}
@@ -185,7 +192,14 @@ export function ScenariosTab({
                 className={cn("align-top", current && "bg-sunken/60")}
               >
                 <TableCell className="font-mono">{s.id}</TableCell>
-                <TableCell className="whitespace-normal">{s.description}</TableCell>
+                <TableCell className="whitespace-normal">
+                  {s.description}
+                  {start ? (
+                    <div className="text-body-sm text-fg-muted">
+                      Starts with <span className="font-mono">{start}</span>
+                    </div>
+                  ) : null}
+                </TableCell>
                 <TableCell className="text-right font-mono">{s.duration_s.toFixed(0)} s</TableCell>
                 <TableCell>
                   {s.faults.length ? (

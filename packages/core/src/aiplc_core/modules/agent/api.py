@@ -277,9 +277,7 @@ async def send_message(
 
     async def events() -> AsyncIterator[Event]:
         try:
-            raw = await agent.call(
-                org.organization.id, org.user.id, payload, conversation=conversation
-            )
+            raw = await agent.converse(org.organization.id, org.user.id, payload, conversation)
             reply = Reply.model_validate_json(raw)
             draft = None if reply.draft is None else agent.pin(reply.draft, plant_id)
             if draft is not None:

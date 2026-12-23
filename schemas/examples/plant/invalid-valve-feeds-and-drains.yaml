@@ -1,0 +1,15 @@
+# A valve either feeds a tank or drains one, never both.
+version: 1
+id: two-way-valve
+name: Two-way valve
+description: Invalid on purpose.
+io:
+  - { tag: ESTOP, type: BOOL, direction: input, address: 0, description: E-stop, role: estop }
+  - { tag: OPEN, type: BOOL, direction: output, address: 0, description: Valve }
+components:
+  - { id: T1, type: tank, params: { capacity_l: 10 } }
+  - { id: V1, type: valve, params: { flow_lps: 1, tank: T1, from: T1 }, bind: { command: OPEN } }
+scenarios:
+  - { id: normal, description: Nothing happens., duration_s: 5 }
+assertions:
+  - { id: A1, text: The valve stays shut., expression: never(OPEN) }

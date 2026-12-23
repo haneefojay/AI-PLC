@@ -21,7 +21,7 @@ def test_catalogue_lists_the_reference_plants() -> None:
     body = response.json()
     assert body["next_cursor"] is None
     by_id = {item["id"]: item for item in body["items"]}
-    assert set(by_id) == {"motor-start-stop", "tank-fill-drain"}
+    assert set(by_id) == {"motor-start-stop", "tank-fill-drain", "wastewater-sbr"}
     tank = by_id["tank-fill-drain"]
     assert tank["version"].startswith("sha256:")
     assert tank["io_count"] == 10
@@ -87,3 +87,33 @@ def test_unknown_plant_scenario_and_missing_query() -> None:
     _assert_not_found("/v1/plants/motor-start-stop/reference-trace?scenario=no-such-scenario")
     response = client().get("/v1/plants/motor-start-stop/reference-trace")
     assert response.status_code == 422
+
+
+def test_the_wastewater_plant_carries_the_rig_map_and_its_scenario_starts() -> None:
+    definition = client().get("/v1/plants/wastewater-sbr").json()["definition"]
+    # The addresses the developer fixed for the rig (B7 decisions, 23 Dec 2026).
+    assert {p["tag"]: p["iec_location"] for p in definition["io"]} == {
+        "START_PB": "%IX0.0",
+        "STOP_PB": "%IX0.1",
+        "ESTOP": "%IX0.2",
+        "MODE_SEL": "%IX0.3",
+        "T1_LOW": "%IX0.4",
+        "T2_LOW": "%IX0.5",
+        "T2_HIGH": "%IX0.6",
+        "T2_OVERFLOW": "%IX0.7",
+        "T3_HIGH": "%IX1.0",
+        "TURBIDITY": "%IW0",
+        "P1_FEED": "%QX0.0",
+        "P2_DECANT": "%QX0.1",
+        "AIR_PUMP": "%QX0.2",
+        "SLUDGE_VALVE": "%QX0.3",
+        "LAMP_RUN": "%QX0.4",
+        "LAMP_FAULT": "%QX0.5",
+        "BUZZER": "%QX0.6",
+    }
+    actuators = [p["tag"] for p in definition["io"] if p["class"] == "actuator"]
+    assert actuators == ["P1_FEED", "P2_DECANT", "AIR_PUMP", "SLUDGE_VALVE"]
+    auto = next(s for s in definition["scenarios"] if s["id"] == "auto-cycle")
+    assert auto["initial"] == {"inputs": {"MODE_SEL": True}, "levels_l": {}}
+    valve = next(c for c in definition["components"] if c["id"] == "V1")
+    assert (valve["params"]["from"], valve["params"]["tank"]) == ("T2", None)

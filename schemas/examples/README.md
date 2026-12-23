@@ -21,6 +21,9 @@ the reason listed here (and in a YAML file's first comment line).
 | `ladder/invalid-lowercase-tag.json` | Tags are upper-case IEC identifiers |
 | `ladder/invalid-two-blocks.json` | A rung has at most one timer or counter |
 | `ladder/invalid-safety-switch.json` | No field can disable the safety rules (`additionalProperties: false`) |
+| `benchmark-task/invalid-check-without-source.yaml` | Every check names the requirement it follows from |
+| `benchmark-task/invalid-no-held-out.yaml` | Every task has one held-out scenario |
+| `benchmark-task/invalid-safety-switch.yaml` | No field can disable the safety rules (`additionalProperties: false`) |
 | `ladder/invalid-raw-st.json` | A logic rung carries no ST; only an `st` rung does |
 
 `io-spec/valid-batch-mixer.json` and `ladder/valid-batch-mixer.json` belong together: a sequence of four

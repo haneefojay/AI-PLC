@@ -24,7 +24,7 @@ these documents.
 | [`sandbox-protocol.md`](sandbox-protocol.md) + `schemas/sandbox-message.schema.json` | Internal: the run worker's line protocol with the sandbox driver ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)) | Worker, simulator | B4 | Accepted |
 | [`ladder-model.md`](ladder-model.md) + `schemas/ladder.schema.json` + `apps/api/openapi.json` | `ladder.v1`: ladder elements, evaluation rules, validation, compilation to ST, source map | Agent, compiler, renderer (F6), export (B8) | B6 | Accepted |
 | [`internal-values.md`](internal-values.md) + `apps/api/openapi.json` | `internal-values.v1`: what a ladder program held inside during a run, for display only ([ADR-0019](../adr/0019-record-internal-values-for-display.md)) | Web (F6), worker | F6 | Accepted |
-| `benchmark.md` | Task format, scoring rules, reporting | Evaluation | B7 | Planned |
+| [`benchmark.md`](benchmark.md) + `schemas/benchmark-task.schema.json` + `apps/api/openapi.json` | `benchmark.v1`: benchmark tasks with a held-out scenario, stages, scoring, reports, published summaries | Evaluation, web (F7), API | B7 | Accepted |
 | `deploy-protocol.md` + `schemas/target-profile.schema.json` | Target profiles, deploy request, approval, audit record | API, worker, web | B9 | Planned |
 | `admin.md` + `apps/api/openapi.json` | `admin.v1`: platform staff roles and access checks, overview, users, organisations, runs, usage, switches, beta gate, audit ([ADR-0018](../adr/0018-platform-administration.md)) | Web (F13), API | B13 | Planned |
 

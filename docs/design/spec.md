@@ -511,18 +511,21 @@ solid orthogonal lines, `signal` links dashed. One symbol per diagram symbol in
 | --- | --- |
 | `tank` | Liquid fill (`sunken`) to the level, "57.6 %" and litres inside the top; level-switch set points as ticks with their %; overflow: `danger` outline and "100 % · overflow" |
 | `valve` | Open: `energised` outline and fill, "open · 6.0 L/s"; travelling: "opening 40 %"; closed: neutral, "closed" |
-| `pump`, `motor` | Running: `energised`, "running · 8.0 L/s"; otherwise "off" |
+| `settling_tank` | As `tank`, with its turbidity ("136 NTU") at mid-height |
+| `pump`, `motor`, `air_pump` | Running: `energised`, "running · 8.0 L/s"; otherwise "off". The air pump uses the compressor symbol |
 | `level_switch` | Its tag in the plate; "LS high · reads FALSE" (what the PLC reads) |
 | `level_sensor` | "LT"; the reading in % |
-| `pushbutton`, `selector` | Pressed: heavier outline and `sunken` fill, "pressed"; "released". Label and state to the right of the symbol |
+| `turbidity_sensor` | "AT" in a circle; the reading in NTU |
+| `pushbutton` | Pressed: heavier outline and `sunken` fill, "pressed"; "released". A normally closed button is pressed when its input reads FALSE. Label and state to the right of the symbol |
+| `selector` | Its value, "TRUE" or "FALSE". Label and state to the right |
 | `estop` | Pressed: `danger` ring and "PRESSED"; "released". Active-low wiring is read from the I/O map. Label and state to the right |
 | `lamp` | On: `energised`, "on"; "off" |
 
 **Faults.** A device whose input, component or E-stop is the target of a fault active at the cursor
-gets a dashed `warning` frame around the symbol (switches and sensors: around the symbol and its
-label), with "FAULT INJECTED" and what the fault does written below its labels, never across
+gets a dashed `warning` frame around the symbol (switches and sensors: around the symbol, its
+label and the fault text), with "FAULT INJECTED" and what the fault does written below its labels, never across
 another device's text ("stuck at FALSE", "wire
-break, reads 0 %", "jammed", "pressed by the scenario"). When the faulted signal names an
+break, reads 0 %" in the point's own unit, "jammed", "pressed by the scenario"). When the faulted signal names an
 `actual_signal` (`trace-format.md` §7) and it differs, the frame adds "should read TRUE". The panel
 header counts faults active at the cursor.
 
@@ -558,10 +561,11 @@ the flow figure, so reduced motion changes nothing here.
 ### 11.6 Tabs
 
 - **I/O map**: tag chip, type, direction, Modbus table, address and function code, role (operator,
-  plant, E-stop active low, actuator, indicator), scale, description, and the value at the cursor;
+  operator normally closed, plant, E-stop active low, actuator, indicator), scale, description, and the value at the cursor;
   a faulted row has a `warning` edge and a "FAULT INJECTED" badge. Cells never wrap; the
   description truncates first, with its full text on hover.
-- **Scenarios and faults**: scenarios (id, what happens, length, fault badges, operator actions
+- **Scenarios and faults**: scenarios (id, what happens, where it starts if that is not
+  the plant's rest state, length, fault badges, operator actions
   with times, Play) and faults (id, type, target, effect, when, scenarios using it).
 - **Assertions**: plant assertions (id, rule, expression, scenarios, result in the selected
   scenario, checks), then **Fixed safety rules** with a lock and "Applied to every run · cannot be
@@ -1069,7 +1073,7 @@ copies as plain text.
 
 Only `passed` ever uses the success tone; a run that did not pass never shows a green summary.
 Then, in order: the **draft label**; a summary line (scenarios passed and not run, checks, failed
-results, where one rule failing in two scenarios is two results); per scenario (plant order): name, description, faults (triangle + fault id),
+results, where one rule failing in two scenarios is two results); per scenario (plant order): name, description, where it starts if that is not the plant's rest state, faults (triangle + fault id),
 outcome, and its assertions (icon, status word, ID, rule, checks, each failure window with its
 message and **Show in trace**), safety rules last with the lock; **Provenance**: program version and
 full hash, plant and version hash, seed, compiler, runtime and image, simulator, sandbox image,

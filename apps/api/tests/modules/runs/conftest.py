@@ -43,7 +43,7 @@ from aiplc_core.modules import register_jobs, runs
 from aiplc_plc.compiler import CompiledProgram, CompileResult
 from aiplc_plc.debug import DebugReadError, DebugReading, WatchedVariable
 from aiplc_plc.diagnostics import CompilerIdentity, Diagnostic
-from aiplc_plc.errors import CompileTimeoutError
+from aiplc_plc.errors import CompileTimeoutError, RuntimeBuildError
 from aiplc_plc.runtime import BuildResult, RuntimeState, RuntimeStatus
 from aiplc_simulator.driver.main import Writer, run_job, serve
 from aiplc_simulator.driver.protocol import MAX_INBOUND_LINE, MAX_OUTBOUND_LINE, Job
@@ -106,11 +106,12 @@ def fake_compile(source: str) -> CompiledProgram | CompileResult:
             formatted="",
         )
     result = CompileResult(ok=True, diagnostics=[], compiler=COMPILER, duration_ms=1, formatted="")
+    configuration = "Main" if "OTHER CONFIGURATION" in source else "CONFIG0"
     return CompiledProgram(
         source=source,
         result=result,
         files={
-            "generated.hpp": "class Configuration_CONFIG0 : public ConfigurationInstance {};",
+            "generated.hpp": f"class Configuration_{configuration} : public Base {{}};",
             "debug-map.json": json.dumps({"leaves": DEBUG_LEAVES}),
         },
     )
@@ -145,11 +146,13 @@ class LatchReader:
 class LatchRuntime:
     """Polls the plant over Modbus like the runtime's master; a latch is the 'program'.
 
-    A program whose source says ``BAD`` never runs the motor (so A1 fails).
+    A program whose source says ``BAD`` never runs the motor (so A1 fails). ``NO BUILD`` is one
+    that the runtime refuses to build, and ``FULL DISK`` one whose build breaks.
     """
 
     def __init__(self, job: Job, *, poll: bool = True, debug: str = "") -> None:
-        self.bad = "BAD" in job.program.source
+        self.source = job.program.source
+        self.bad = "BAD" in self.source
         self.debug = debug
         self.running = False
         self.poll = poll
@@ -175,6 +178,10 @@ class LatchRuntime:
         return LatchReader(self, watched)
 
     async def upload(self, package: bytes) -> BuildResult:
+        if "NO BUILD" in self.source:
+            raise RuntimeBuildError("The build failed.", refusal="use of 'this' in S0:\x1b[0m")
+        if "FULL DISK" in self.source:
+            raise RuntimeBuildError("The build failed.", logs=["No space left on device"])
         with zipfile.ZipFile(io.BytesIO(package)) as archive:
             devices = json.loads(archive.read("conf/modbus_master.json"))
         self.port = devices[0]["config"]["port"]
@@ -369,7 +376,7 @@ def open_runs(db: Engine, settings: Settings) -> Generator[Runs]:
         worker_id="test-worker",
         worker_version="0.1.0",
         runtime_image="ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:" + "0" * 64,
-        sandbox_image="aiplc/sandbox:0.4.0",
+        sandbox_image="aiplc/sandbox:0.5.0",
         heartbeat_seconds=0.5,
         cancel_poll_seconds=0.2,
         modbus_port=free_port(),

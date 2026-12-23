@@ -1,7 +1,7 @@
 # Plant definition format (`plant.v1`)
 
-- **Version:** 1 · **Status:** Accepted (2026-12-17) · **Phase:** B2 · **Consumed by:** simulator,
-  API (`plants.v1`), web (F2), agent (B5), benchmark (B7)
+- **Version:** 1 · **Status:** Accepted (2026-12-17; extended in B7, 2026-12-23) · **Phase:** B2 · **Consumed
+  by:** simulator, API (`plants.v1`), web (F2), agent (B5), benchmark (B7)
 - **Source of truth for shapes:** [`schemas/plant.schema.json`](../../schemas/plant.schema.json)
   (JSON Schema draft 2020-12). This document explains the meaning; the schema decides validity.
 - **Related:** [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) (plants as Modbus slaves),
@@ -87,7 +87,7 @@ fixes it:
 | `address` | Offset in its table: 0–63 for bits, 0–31 for registers. Unique per table. |
 | `description` | Plain text, ≤ 200 characters. |
 | `role` | Inputs only. `estop` marks an emergency-stop input. Every plant has at least one. |
-| `active` | With `role: estop` only: `high` (true while pressed, the default) or `low` (false while pressed, normally-closed wiring). |
+| `active` | BOOL operator inputs only: `high` (true while pressed, normally-open wiring, the default) or `low` (false while pressed, normally-closed wiring). It fixes what the input reads at rest and while pressed (§6). Until B7 only an E-stop could have it. |
 | `class` | Outputs only: `actuator` (default) or `indicator`. Safety rules apply to actuators ([`safety-rules.md`](safety-rules.md) §2). |
 | `unit`, `scale` | `INT` only. `scale` maps raw register values to engineering units for display. Assertions and traces use raw values for I/O tags; engineering values come from component state (§3). |
 
@@ -100,35 +100,58 @@ component port: sensors and feedback contacts.
 Components are the tested building blocks of the plant model (component library v1). Each one
 has an `id` (`^[A-Z][A-Z0-9_]{0,15}$`, unique, distinct from every tag), a `type`, an optional
 `name`, `params` and `bind` (ports bound to I/O tags). Every simulation step runs in three
-phases: drives (`motor`, `pump`, `valve`), then tanks, then sensors (`level_switch`,
-`level_sensor`), each phase in the order listed. A tank therefore sees the flows of the same
-step, and a sensor sees that step's level. Each component exposes **state signals**, recorded in the trace as `<id>.<state>` and
+phases: drives (`motor`, `pump`, `valve`, `air_pump`), then tanks (`tank`, `settling_tank`), then
+sensors (`level_switch`, `level_sensor`, `turbidity_sensor`), each phase in the order listed. A
+tank therefore sees the flows of the same step, and a sensor sees that step's level. Each component exposes **state signals**, recorded in the trace as `<id>.<state>` and
 usable in assertions.
 
 | `type` | `bind` (port → tag) | `params` (defaults) | State signals |
 | --- | --- | --- | --- |
 | `motor` | `command`: BOOL output (required); `feedback`: BOOL input (optional) | `feedback_delay_s` (0.2) | `running` |
-| `pump` | `command`: BOOL output; `feedback`: BOOL input (optional) | `flow_lps` (required), `tank` (required, the tank it draws from), `feedback_delay_s` (0.2) | `running`, `flow_lps` |
-| `valve` | `command`: BOOL output | `flow_lps` (required), `tank` (required, the tank it feeds), `travel_s` (0) | `position` (0–1), `flow_lps` |
-| `tank` | none | `capacity_l` (required), `initial_l` (0) | `level_l`, `level_pct`, `overflow` |
-| `level_switch` | `output`: BOOL input | `tank` (required), `at_pct` (required), `true_when`: `above` or `below` (required) | `active` |
+| `pump` | `command`: BOOL output; `feedback`: BOOL input (optional) | `flow_lps` (required), `tank` (required, the tank it draws from), `into` (optional, the tank it fills), `feedback_delay_s` (0.2) | `running`, `flow_lps` |
+| `valve` | `command`: BOOL output | `flow_lps` (required), `travel_s` (0), and exactly one of `tank` (the tank it feeds) or `from` (the tank it drains) | `position` (0–1), `flow_lps` |
+| `air_pump` | `command`: BOOL output; `feedback`: BOOL input (optional) | `tank` (required, the settling tank it aerates), `feedback_delay_s` (0.2) | `running` |
+| `tank` | none | `capacity_l` (required), `initial_l` (0), `inflow_lps` (0), `outflow_lps` (0) | `level_l`, `level_pct`, `overflow` |
+| `settling_tank` | none | As `tank`, plus `mixed_ntu`, `clear_ntu`, `settle_tau_s` (required), `mix_tau_s` (1), `initial_ntu` (`clear_ntu`) | `level_l`, `level_pct`, `overflow`, `turbidity_ntu` |
+| `level_switch` | `output`: BOOL input | `tank` (required), `at_pct` (required), `true_when`: `above` or `below` (required), `hysteresis_pct` (0) | `active` |
 | `level_sensor` | `output`: INT input with `scale` | `tank` (required), `noise_pct` (0) | `reading_pct` |
+| `turbidity_sensor` | `output`: INT input with `scale` | `tank` (required, a settling tank), `noise_ntu` (0) | `reading_ntu` |
+
+Wherever a param names a tank, either tank type is accepted unless the table says otherwise.
 
 Behaviour, per step of `dt` seconds:
 
 - **motor:** `running` follows `command` (unless jammed, §5). `feedback` turns true once the motor
   has been running for `feedback_delay_s`, and false as soon as it stops.
 - **pump:** like a motor. While running and the tank holds liquid, it draws
-  `flow_lps × dt` litres, never more than the tank holds.
+  `flow_lps × dt` litres, never more than the tank holds. With `into`, the litres it draws arrive in
+  that tank in the same step, so a transfer never creates or loses water.
 - **valve:** `position` moves towards 1 (command on) or 0 (command off) at `1 / travel_s` per
-  second (instantly when `travel_s` is 0), and adds `flow_lps × position × dt` litres to its tank.
+  second (instantly when `travel_s` is 0). With `tank` it adds `flow_lps × position × dt` litres to
+  that tank. With `from` it drains that much out of the tank to waste, never more than the tank
+  holds. The `flow_lps` signal is the flow actually delivered.
+- **air_pump:** like a motor. While it runs, its tank is aerated.
 - **tank:** `level_l` is the sum of inflows minus outflows, clamped to `[0, capacity_l]`.
   `overflow` is true while the tank is full and inflow exceeds outflow. When pumps ask for more
-  than the tank holds, each gets a proportional share.
-- **level_switch:** `active` is `level_pct ≥ at_pct` (`above`) or `level_pct ≤ at_pct` (`below`).
+  than the tank holds, each gets a proportional share. `inflow_lps` is a constant supply that stops
+  while the tank is full (like a supply float valve), so it never overflows the tank by itself.
+  `outflow_lps` is a constant draw-off. They stand for the process around the plant and no output
+  controls them. What tanks draw is settled before transfers arrive, so the order in which tanks are
+  listed does not matter.
+- **settling_tank:** a tank whose water carries suspended solids. While water flows in or the tank is
+  aerated, `turbidity_ntu` moves towards `mixed_ntu`; otherwise it moves towards
+  `clear_ntu`. Each step closes the fraction `1 − exp(−dt / tau)` of the gap, with `mix_tau_s` or
+  `settle_tau_s` as `tau`. Drawing water off does not stir the tank. This is a first-order model of
+  settling in still water: it shows the right order and direction of events, not the chemistry.
+- **level_switch:** `active` turns on at `level_pct ≥ at_pct` (`above`) or `level_pct ≤ at_pct`
+  (`below`). It turns off again when the level is back past `at_pct` by more than `hysteresis_pct`,
+  as a float does. With a hysteresis of 0 it simply follows the comparison. A switch that starts
+  inside its hysteresis band starts off.
 - **level_sensor:** `reading_pct` is the tank's `level_pct`, plus uniform noise of
   `±noise_pct` from the run's seeded generator, clamped to 0–100. The register carries
   `reading_pct` scaled linearly from `[eng_min, eng_max]` to `[raw_min, raw_max]`, rounded.
+- **turbidity_sensor:** `reading_ntu` is the tank's `turbidity_ntu` plus uniform noise of
+  `±noise_ntu`, never below 0. The register carries it scaled like a level sensor's.
 
 ## 4. Interlocks (`interlocks`)
 
@@ -162,7 +185,7 @@ faults:
 | --- | --- | --- |
 | `stuck_sensor` | `target`: plant input tag; `value`: BOOL or integer | The PLC reads `value` whatever the plant does. |
 | `sensor_failure` | `target`: plant INT input tag; `reads`: `low` or `high` | Wire break (`low`, reads `raw_min`) or short (`high`, reads `raw_max`). |
-| `jammed_actuator` | `target`: a `motor`, `pump` or `valve` component | The component keeps the state it had when the fault started and ignores its command; feedback follows the real state. |
+| `jammed_actuator` | `target`: a `motor`, `pump`, `valve` or `air_pump` component | The component keeps the state it had when the fault started and ignores its command; feedback follows the real state. |
 | `estop` | `duration_s` (0.5–60); `at_s` ≥ `timing.startup_s` | The plant's (first) E-stop input reads pressed for `duration_s`, then released. |
 
 `id` is kebab-case and unique. A fault is active only in the scenarios that list it (§6).
@@ -180,6 +203,14 @@ scenarios:
       - { at_s: 2, press: START_PB }
       - { at_s: 30, press: STOP_PB, hold_s: 1 }
       - { at_s: 35, set: MODE, value: true }
+  - id: auto-from-low-feed
+    description: Powered up in auto with little feed water.
+    duration_s: 30
+    initial:
+      inputs: { MODE: true }
+      levels_l: { T1: 2.5 }
+    actions:
+      - { at_s: 2, press: START_PB }
 ```
 
 | Field | Rules |
@@ -188,7 +219,12 @@ scenarios:
 | `description` | Plain text. |
 | `duration_s` | 5–120 s. |
 | `faults` | Fault ids active in this scenario (default none). A scenario with faults is a **fault case**. |
-| `actions` | Operator actions in time order. `press` sets a BOOL operator input true for `hold_s` (default 0.5 s) and then false. `set` holds a value (BOOL or integer) until changed. Every `at_s` is ≥ `timing.startup_s` and < `duration_s`. |
+| `actions` | Operator actions in time order. `press` holds a BOOL operator input at its pressed value for `hold_s` (default 0.5 s) and then lets it go back to its rest value: pressed is true, or false with `active: low`. `set` holds a value (BOOL or integer) until changed. Every `at_s` is ≥ `timing.startup_s` and < `duration_s`. |
+| `initial` | Optional starting conditions. `inputs` gives operator inputs their value at power-up instead of their rest value. `levels_l` gives tanks their starting litres instead of `initial_l`. |
+
+At rest a BOOL operator input reads false, or true with `active: low`; an INT one reads 0. An input
+set in `initial` is **not** an operator action: `SR-STARTUP` still runs until the first entry of
+`actions`. A scenario can therefore show that a machine powered up in auto waits for START.
 
 Times are rounded to the nearest simulation step. Actions apply at the start of their step.
 
@@ -219,6 +255,8 @@ assertion  := "always" "(" expr ")"
             | "never" "(" expr ")"
             | "eventually" "(" expr "," "within" ":" duration ")" [ "after" expr ]
             | "after" "(" expr "," "within" ":" duration ")" expr [ "until" expr ]
+            | "once" "(" expr "," "within" ":" duration ")" expr [ "until" expr ]
+            | "holds" "(" expr "," "for" ":" duration ")" "after" expr [ "until" expr ]
 expr       := term { "or" term }
 term       := factor { "and" factor }
 factor     := "not" factor | comparison
@@ -228,7 +266,8 @@ signal     := TAG | COMPONENT "." STATE
 duration   := number ( "ms" | "s" | "m" )
 ```
 
-Keywords are case-insensitive. A bare signal is true when the signal is true (BOOL) or non-zero
+Keywords are case-insensitive. `once`, `holds` and `for` (added in B7) are keywords only where the
+grammar expects them, so a tag with one of those names still works. A bare signal is true when the signal is true (BOOL) or non-zero
 (numbers). In `after expr` and the final `expr` of `after(...)`, the expression runs to the end
 of the assertion, or to `until`.
 
@@ -248,12 +287,25 @@ times the rule was checked) and, when it fails, the **failing windows** `[start_
 | `eventually(P, within: D)` | Same, with one check at `t_0` | 1 | `[0, D]` |
 | `after(Q, within: D) P` | For every rising edge of `Q` at `t`, `P` holds at every sample from `t + D` until `Q` next becomes false (or the trace ends) | One per edge | Each run of violating samples |
 | `after(Q, within: D) P until R` | Same, but the check also ends at the first sample after `t` where `R` holds | One per edge | Each run of violating samples |
+| `once(Q, within: D) P` | For every rising edge of `Q` at `t`, `P` holds at every sample from `t + D` to the end of the trace, whether or not `Q` stays true | One per edge | Each run of violating samples |
+| `once(Q, within: D) P until R` | Same, but the check ends at the next rising edge of `R` after `t` | One per edge | Each run of violating samples |
+| `holds(P, for: D) after Q` | For every rising edge of `Q` at `t`, `P` holds at every sample in `[t, t + D)` | One per edge | Each run of violating samples |
+| `holds(P, for: D) after Q until R` | Same, but the check ends at the next rising edge of `R` after `t` | One per edge | Each run of violating samples |
 
 `until` expresses "after this, stay so until the operator acts". For example,
 `after(not ESTOP, within: 150ms) not MOTOR until START_PB` says the motor stays off after the
 E-stop is released until START is pressed again.
 
-If the trace ends before an `eventually` deadline and `P` has not held, the check **fails**
+`once` is for a trigger that does not last, such as a button press: `after(START_PB, within: 6s) …`
+checks nothing, because the button is released first. `once(START_PB, within: 6s) not MOTOR until
+START_PB` says the motor is off from 6 s after START until START is pressed again. `holds` states a
+minimum time: `holds(AIR_PUMP, for: 2900ms) after AIR_PUMP until not ESTOP` says the air pump, once on, stays
+on for 2.9 s unless the E-stop cuts it short. In both forms `until` waits for `R` to **become** true
+after the trigger, so `R` may be the trigger itself. Leave a margin of two steps on a timer's preset:
+the PLC and the simulator do not start their steps together.
+
+If the trace ends before `t + D` in a `holds` check and `P` held so far, the check **fails** in the
+same way as an `eventually` that is cut short. If the trace ends before an `eventually` deadline and `P` has not held, the check **fails**
 ("trace ended before the deadline"): a check that cannot be decided is never a pass. If `Q`
 falls before `t + D`, that `after` check passes with nothing to check. Scenarios hold
 triggers such as the E-stop longer than the deadline.
@@ -277,7 +329,7 @@ diagram:
 | --- | --- |
 | `width`, `height` | Canvas size in abstract units, 100–2000. |
 | `items[].ref` | A component id or an I/O tag; each at most once. |
-| `items[].symbol` | `tank`, `pump`, `valve`, `motor`, `level_switch`, `level_sensor`, `pushbutton`, `selector`, `estop`, `lamp`. |
+| `items[].symbol` | `tank`, `pump`, `valve`, `motor`, `level_switch`, `level_sensor`, `settling_tank`, `air_pump`, `turbidity_sensor`, `pushbutton`, `selector`, `estop`, `lamp`. |
 | `items[].x`, `y` | Top-left position inside the canvas. |
 | `items[].label` | Optional short label (≤ 24 characters); defaults to the ref. |
 | `links[]` | `from` and `to` refer to items; `kind` is `pipe` (process flow) or `signal`. |
@@ -307,15 +359,20 @@ fail others as well. Programs declare `CONFIGURATION Config0` with a task interv
 Beyond the schema, a plant is rejected when any of these fail. The loader names the field.
 
 1. Tags are unique. Component ids are unique and distinct from tags. Addresses are unique within each table.
-2. At least one input has `role: estop`. `role` and `active` appear only on BOOL inputs, `class` only on outputs, and `scale`/`unit` only on INT tags.
+2. At least one input has `role: estop`. `role` appears only on BOOL inputs, `active` only on BOOL operator
+   inputs, `class` only on outputs, and `scale`/`unit` only on INT tags.
 3. Each `bind` port names a tag of the right type and direction. Each plant input is driven by
    exactly one port, and each output is commanded by at most one port.
-4. `tank` params refer to a `tank` component. A `level_sensor`'s output has a `scale`.
+4. Params that name a tank refer to a `tank` or `settling_tank`; an `air_pump` and a `turbidity_sensor`
+   need a `settling_tank`. A pump's `into` differs from its `tank`. `initial_l` is at most
+   `capacity_l`, and a level switch's hysteresis band lies inside 0–100 %. The output of a
+   `level_sensor` or `turbidity_sensor` has a `scale`.
 5. Interlocks name two different outputs.
 6. Fault targets exist and have the kind the fault type needs. A `stuck_sensor` value matches the target's type.
 7. Scenario fault ids exist. Action targets are operator inputs, and `set` values match their
    type. Times are in order and inside the window `[startup_s, duration_s)`. The estop fault's
-   `at_s + duration_s` ≤ the scenario's `duration_s`.
+   `at_s + duration_s` ≤ the scenario's `duration_s`. `initial.inputs` names operator inputs with
+   values of their type, and `initial.levels_l` names tanks with litres they can hold.
 8. Assertion ids are unique. Expressions parse, and every signal they name exists. Scenario
    ids they list exist.
 9. Diagram refs exist. Links join items.

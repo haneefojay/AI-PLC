@@ -70,6 +70,8 @@ Docker; nothing else in the stack does.
 make compiler-image                       # builds aiplc/strucpp:1.0.0 (once per version)
 make plc-up                               # dev TLS certificate, then the runtime on 127.0.0.1:8443
 make integration                          # compile sandbox and runtime end-to-end tests
+make integration K="not wastewater"       # some of them; the wastewater plant takes about 20 minutes
+make integration-tasks                    # the benchmark tasks' programs (about 20 minutes)
 make plc-down
 ```
 
@@ -119,6 +121,7 @@ make integration-runs                     # runs on real containers (about 25 mi
 | Migrations match the models | `cd packages/core && uv run alembic check` |
 | Docker integration tests | `make integration` (needs `make compiler-image` and `make plc-up`) |
 | Run sandbox integration tests | `make integration-runs` (needs `make services`, `make compiler-image sandbox-image` and the runtime image) |
+| Benchmark tasks on the real runtime | `make integration-tasks` (as `make integration`; the benchmark itself: [`benchmark/README.md`](../../benchmark/README.md)) |
 | Web lint, types, tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` |
 | Web production build | `pnpm build` |
 | Format everything | `make format` |

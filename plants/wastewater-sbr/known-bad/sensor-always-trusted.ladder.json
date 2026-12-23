@@ -1,0 +1,759 @@
+{
+  "version": 1,
+  "name": "wastewater_control",
+  "io": [
+    {
+      "tag": "START_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 0,
+      "description": "Start pushbutton (normally open)"
+    },
+    {
+      "tag": "STOP_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 1,
+      "description": "Stop pushbutton (normally closed), false while pressed"
+    },
+    {
+      "tag": "ESTOP",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 2,
+      "description": "Emergency stop (normally closed), false while pressed"
+    },
+    {
+      "tag": "MODE_SEL",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 3,
+      "description": "Mode selector, true in auto and false in manual"
+    },
+    {
+      "tag": "T1_LOW",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 4,
+      "description": "Feed tank low float, true when T1 is low"
+    },
+    {
+      "tag": "T2_LOW",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 5,
+      "description": "Reactor low float, true when T2 is low"
+    },
+    {
+      "tag": "T2_HIGH",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 6,
+      "description": "Reactor high float, true when T2 is high"
+    },
+    {
+      "tag": "T2_OVERFLOW",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 7,
+      "description": "Reactor overflow float, true when T2 is about to overflow"
+    },
+    {
+      "tag": "T3_HIGH",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 8,
+      "description": "Treated tank high float, true when T3 is high"
+    },
+    {
+      "tag": "TURBIDITY",
+      "type": "INT",
+      "direction": "input",
+      "address": 0,
+      "description": "Turbidity of the water in T2 (provisional scale, raw value = NTU)"
+    },
+    {
+      "tag": "P1_FEED",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 0,
+      "class": "actuator",
+      "description": "Feed pump, T1 to T2"
+    },
+    {
+      "tag": "P2_DECANT",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 1,
+      "class": "actuator",
+      "description": "Decant pump, T2 through the filter to T3"
+    },
+    {
+      "tag": "AIR_PUMP",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 2,
+      "class": "actuator",
+      "description": "Air pump, aerates T2"
+    },
+    {
+      "tag": "SLUDGE_VALVE",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 3,
+      "class": "actuator",
+      "description": "Sludge drain valve (normally closed)"
+    },
+    {
+      "tag": "LAMP_RUN",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 4,
+      "class": "indicator",
+      "description": "Run lamp"
+    },
+    {
+      "tag": "LAMP_FAULT",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 5,
+      "class": "indicator",
+      "description": "Fault lamp"
+    },
+    {
+      "tag": "BUZZER",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 6,
+      "class": "indicator",
+      "description": "Alarm buzzer"
+    }
+  ],
+  "variables": [
+    {
+      "name": "STEP_FEED",
+      "type": "BOOL",
+      "description": "T2 is being fed"
+    },
+    {
+      "name": "STEP_AERATE",
+      "type": "BOOL",
+      "description": "T2 is being aerated"
+    },
+    {
+      "name": "STEP_SETTLE",
+      "type": "BOOL",
+      "description": "T2 is settling"
+    },
+    {
+      "name": "STEP_DECANT",
+      "type": "BOOL",
+      "description": "T2 is being decanted"
+    },
+    {
+      "name": "STEP_DESLUDGE",
+      "type": "BOOL",
+      "description": "The sludge is being drained"
+    },
+    {
+      "name": "ALARM",
+      "type": "BOOL",
+      "description": "Stops the cycle until STOP"
+    },
+    {
+      "name": "SENSOR_FAULT",
+      "type": "BOOL",
+      "description": "Lights the fault lamp until STOP; the cycle goes on"
+    },
+    {
+      "name": "IGNORE_SENSOR",
+      "type": "BOOL",
+      "description": "This cycle settles by time only"
+    }
+  ],
+  "rungs": [
+    {
+      "id": "start_cycle",
+      "kind": "logic",
+      "comment": "START begins a cycle when the plant is idle and no alarm is on.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "START_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_FEED"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_AERATE"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_SETTLE"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_DECANT"
+          },
+          {
+            "type": "nc",
+            "tag": "STEP_DESLUDGE"
+          },
+          {
+            "type": "nc",
+            "tag": "ALARM"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "STEP_FEED"
+        }
+      ]
+    },
+    {
+      "id": "acknowledge",
+      "kind": "logic",
+      "comment": "STOP (normally closed) acknowledges the alarm and the sensor fault.",
+      "logic": {
+        "type": "nc",
+        "tag": "STOP_PB"
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "ALARM"
+        },
+        {
+          "type": "reset",
+          "tag": "SENSOR_FAULT"
+        }
+      ]
+    },
+    {
+      "id": "feed_late",
+      "kind": "logic",
+      "comment": "T2 must reach its high float within 9 s.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_FEED"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_HIGH"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "FEED_LIMIT",
+        "preset_ms": 9000
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "fed",
+      "kind": "logic",
+      "comment": "The high float ends the feed.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_FEED"
+          },
+          {
+            "type": "no",
+            "tag": "T2_HIGH"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_FEED"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_AERATE"
+        }
+      ]
+    },
+    {
+      "id": "aerated",
+      "kind": "logic",
+      "comment": "Aerate for 3 s, then settle.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_AERATE"
+      },
+      "block": {
+        "type": "ton",
+        "name": "AERATE_TIME",
+        "preset_ms": 3000
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_AERATE"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_SETTLE"
+        },
+        {
+          "type": "reset",
+          "tag": "IGNORE_SENSOR"
+        }
+      ]
+    },
+    {
+      "id": "settle_minimum",
+      "kind": "logic",
+      "comment": "Settling never ends before 2 s.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_SETTLE"
+      },
+      "block": {
+        "type": "ton",
+        "name": "SETTLE_MIN",
+        "preset_ms": 2000
+      }
+    },
+    {
+      "id": "settle_limit",
+      "kind": "logic",
+      "comment": "Settling never lasts longer than 6 s.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_SETTLE"
+      },
+      "block": {
+        "type": "ton",
+        "name": "SETTLE_LIMIT",
+        "preset_ms": 6000
+      }
+    },
+    {
+      "id": "settled",
+      "kind": "logic",
+      "comment": "The limit, or clear water after the minimum time, ends settling.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_SETTLE"
+          },
+          {
+            "type": "parallel",
+            "items": [
+              {
+                "type": "no",
+                "tag": "SETTLE_LIMIT.Q"
+              },
+              {
+                "type": "series",
+                "items": [
+                  {
+                    "type": "no",
+                    "tag": "SETTLE_MIN.Q"
+                  },
+                  {
+                    "type": "compare",
+                    "op": "<",
+                    "left": "TURBIDITY",
+                    "right": 50
+                  },
+                  {
+                    "type": "nc",
+                    "tag": "IGNORE_SENSOR"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_SETTLE"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_DECANT"
+        }
+      ]
+    },
+    {
+      "id": "decant_late",
+      "kind": "logic",
+      "comment": "T2 must reach its low float within 8 s.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DECANT"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_LOW"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "DECANT_LIMIT",
+        "preset_ms": 8000
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "decanted",
+      "kind": "logic",
+      "comment": "The low float ends the decant.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DECANT"
+          },
+          {
+            "type": "no",
+            "tag": "T2_LOW"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_DECANT"
+        },
+        {
+          "type": "set",
+          "tag": "STEP_DESLUDGE"
+        }
+      ]
+    },
+    {
+      "id": "desludged",
+      "kind": "logic",
+      "comment": "Drain the sludge for 1.5 s; the cycle is then complete.",
+      "logic": {
+        "type": "no",
+        "tag": "STEP_DESLUDGE"
+      },
+      "block": {
+        "type": "ton",
+        "name": "DESLUDGE_TIME",
+        "preset_ms": 1500
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_DESLUDGE"
+        }
+      ]
+    },
+    {
+      "id": "repeat_in_auto",
+      "kind": "logic",
+      "comment": "Auto feeds again at once. Manual waits for START.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "DESLUDGE_TIME.Q"
+          },
+          {
+            "type": "no",
+            "tag": "MODE_SEL"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "STEP_FEED"
+        }
+      ]
+    },
+    {
+      "id": "overflow_alarm",
+      "kind": "logic",
+      "comment": "The overflow float raises the alarm.",
+      "logic": {
+        "type": "no",
+        "tag": "T2_OVERFLOW"
+      },
+      "outputs": [
+        {
+          "type": "set",
+          "tag": "ALARM"
+        }
+      ]
+    },
+    {
+      "id": "end_cycle",
+      "kind": "logic",
+      "comment": "An alarm, STOP or the E-stop (both normally closed) ends the cycle.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "ALARM"
+          },
+          {
+            "type": "nc",
+            "tag": "STOP_PB"
+          },
+          {
+            "type": "nc",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "reset",
+          "tag": "STEP_FEED"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_AERATE"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_SETTLE"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_DECANT"
+        },
+        {
+          "type": "reset",
+          "tag": "STEP_DESLUDGE"
+        }
+      ]
+    },
+    {
+      "id": "feed_pump",
+      "kind": "logic",
+      "comment": "Feed while T1 is not low and T2 is not high.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_FEED"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "T1_LOW"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_HIGH"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_OVERFLOW"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "P1_FEED"
+        }
+      ]
+    },
+    {
+      "id": "air_pump",
+      "kind": "logic",
+      "comment": "Aerate.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_AERATE"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "AIR_PUMP"
+        }
+      ]
+    },
+    {
+      "id": "decant_pump",
+      "kind": "logic",
+      "comment": "Decant while T2 is not low and T3 is not high.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DECANT"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "nc",
+            "tag": "T2_LOW"
+          },
+          {
+            "type": "nc",
+            "tag": "T3_HIGH"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "P2_DECANT"
+        }
+      ]
+    },
+    {
+      "id": "sludge_valve",
+      "kind": "logic",
+      "comment": "Open the sludge valve only with T2 at its low float.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_DESLUDGE"
+          },
+          {
+            "type": "no",
+            "tag": "ESTOP"
+          },
+          {
+            "type": "no",
+            "tag": "T2_LOW"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "SLUDGE_VALVE"
+        }
+      ]
+    },
+    {
+      "id": "run_lamp",
+      "kind": "logic",
+      "comment": "A cycle is running.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "STEP_FEED"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_AERATE"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_SETTLE"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_DECANT"
+          },
+          {
+            "type": "no",
+            "tag": "STEP_DESLUDGE"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LAMP_RUN"
+        }
+      ]
+    },
+    {
+      "id": "fault_lamp",
+      "kind": "logic",
+      "comment": "Alarm or failed turbidity sensor.",
+      "logic": {
+        "type": "parallel",
+        "items": [
+          {
+            "type": "no",
+            "tag": "ALARM"
+          },
+          {
+            "type": "no",
+            "tag": "SENSOR_FAULT"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LAMP_FAULT"
+        }
+      ]
+    },
+    {
+      "id": "buzzer",
+      "kind": "logic",
+      "comment": "The buzzer sounds with the alarm.",
+      "logic": {
+        "type": "no",
+        "tag": "ALARM"
+      },
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "BUZZER"
+        }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import { plantModel } from "@/components/plant/plant-model";
 import { PlantView } from "@/components/plant/plant-view";
 import {
   FaultFrame,
+  isTank,
   itemBox,
   labelRight,
   SymbolLabels,
@@ -31,6 +32,7 @@ import { usePlayback } from "@/components/trace/use-playback";
 
 const DETAIL = tankDetail as unknown as PlantDetail;
 const SPEC: PlantSpec = DETAIL.definition;
+const PLANT = plantModel(SPEC);
 const STUCK = SPEC.faults.find((f) => f.type === "stuck_sensor") as PlantFault;
 
 /**
@@ -68,8 +70,20 @@ const SYMBOL_SAMPLES: SymbolSample[] = [
     caption: "Tank, overflow",
     state: { levelPct: 100, overflow: true, words: "100 % · overflow" },
   },
+  {
+    symbol: "settling_tank",
+    caption: "Settling tank",
+    state: { levelPct: 65, words: "65.0 % · 6.5 L · 182 NTU" },
+  },
+  {
+    symbol: "settling_tank",
+    caption: "Settling tank, overflow",
+    state: { levelPct: 100, overflow: true, words: "100 % · overflow · 400 NTU" },
+  },
   { symbol: "pump", caption: "Pump, off", state: { words: "off" } },
   { symbol: "pump", caption: "Pump, running", state: { on: true, words: "running · 8.0 L/s" } },
+  { symbol: "air_pump", caption: "Air pump, off", state: { words: "off" } },
+  { symbol: "air_pump", caption: "Air pump, running", state: { on: true, words: "running" } },
   { symbol: "valve", caption: "Valve, closed", state: { words: "closed" } },
   { symbol: "valve", caption: "Valve, travelling", state: { on: true, words: "opening 40 %" } },
   { symbol: "valve", caption: "Valve, open", state: { on: true, words: "open · 6.0 L/s" } },
@@ -88,14 +102,19 @@ const SYMBOL_SAMPLES: SymbolSample[] = [
     state: { tag: "LS_HIGH", words: "reads FALSE", fault: STUCK, shouldRead: "TRUE" },
   },
   { symbol: "level_sensor", caption: "Level sensor", state: { tag: "LEVEL", words: "57.5 %" } },
+  {
+    symbol: "turbidity_sensor",
+    caption: "Turbidity sensor",
+    state: { tag: "TURBIDITY", words: "42.0 NTU" },
+  },
   { symbol: "pushbutton", caption: "Pushbutton, released", state: { words: "released" } },
   {
     symbol: "pushbutton",
     caption: "Pushbutton, pressed",
     state: { pressed: true, words: "pressed" },
   },
-  { symbol: "selector", caption: "Selector, off", state: { words: "off" } },
-  { symbol: "selector", caption: "Selector, on", state: { pressed: true, words: "on" } },
+  { symbol: "selector", caption: "Selector, FALSE", state: { words: "FALSE" } },
+  { symbol: "selector", caption: "Selector, TRUE", state: { turned: true, words: "TRUE" } },
   { symbol: "estop", caption: "E-stop, released", state: { words: "released" } },
   { symbol: "estop", caption: "E-stop, pressed", state: { pressed: true, words: "PRESSED" } },
 ];
@@ -120,7 +139,7 @@ export function SymbolGallery() {
 }
 
 function SymbolSampleSvg({ sample }: { sample: SymbolSample }) {
-  const ref = sample.symbol === "tank" ? "T1" : "X1";
+  const ref = isTank(sample.symbol) ? "T1" : "X1";
   const item: DiagramItem = {
     ref,
     symbol: sample.symbol,
@@ -137,7 +156,7 @@ function SymbolSampleSvg({ sample }: { sample: SymbolSample }) {
     pressed: false,
     ...sample.state,
   };
-  const box = itemBox(item);
+  const box = itemBox(item, state.tag);
   const width = PAD.left + box.w + PAD.right;
   const height = PAD.top + box.h + PAD.bottom;
   return (
@@ -151,14 +170,20 @@ function SymbolSampleSvg({ sample }: { sample: SymbolSample }) {
     >
       <SymbolShape item={item} state={state} box={box} spec={SPEC} />
       <SymbolLabels item={item} state={state} box={box} name="Feed tank" />
-      <FaultFrame item={item} state={state} box={box} labelEnd={labelRight(item, state, box)} />
+      <FaultFrame
+        item={item}
+        state={state}
+        box={box}
+        labelEnd={labelRight(item, state, box)}
+        plant={PLANT}
+      />
     </svg>
   );
 }
 
 /** Plant view, trace viewer and playback on one shared clock, as on `/plants/[id]`. */
 export function TracePlaybackSample() {
-  const plant = useMemo(() => plantModel(SPEC), []);
+  const plant = PLANT;
   const context = useMemo(() => signalContext(SPEC.io, SPEC.components), []);
   const store = useMemo(() => TraceStore.fromTrace(SAMPLE_TRACE), []);
   const snapshot = useTraceSnapshot(store);

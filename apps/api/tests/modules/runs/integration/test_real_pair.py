@@ -1,7 +1,10 @@
 """Runs on the real sandbox pair (docs/specs/runs.md, ADR-0016; roadmap index section 5, P4).
 
 - Every golden program passes and every known-bad program fails naming its ``fails`` assertion,
-  for both reference plants, through the API, the executor, the compiler and the sandbox.
+  for the motor and tank plants, through the API, the executor, the compiler and the sandbox.
+  The wastewater plant takes over 3 minutes a run, so one known-bad program stands for it here and
+  its golden ladder in ``test_ladder_values.py``. All its programs run on the real runtime in the
+  simulator's suite (``make integration K=wastewater``).
 - The runtime container is isolated: non-root, read-only, no capabilities, only loopback, no
   DNS, no egress, the host and other runs unreachable.
 - Cancel and the time limit end the run and tear the pair down.
@@ -28,6 +31,8 @@ from .conftest import RealRuns, docker, labelled_containers, sandbox_config
 pytestmark = pytest.mark.integration
 
 REGISTRY = PlantRegistry(REPO / "plants")
+#: Of the wastewater plant's programs, only these run here.
+WASTEWATER = {"estop-ignored"}
 
 
 def _cases() -> list[Any]:
@@ -36,9 +41,15 @@ def _cases() -> list[Any]:
         reference = plant.spec.reference
         if reference is None:
             continue
-        cases.append(pytest.param(plant.id, reference.golden, None, None, id=f"{plant.id}-golden"))
+        long = plant.id == "wastewater-sbr"
+        if not long:
+            cases.append(
+                pytest.param(plant.id, reference.golden, None, None, id=f"{plant.id}-golden")
+            )
         for entry in reference.known_bad:
             name = Path(entry.file).stem
+            if long and name not in WASTEWATER:
+                continue
             cases.append(
                 pytest.param(
                     plant.id, entry.file, entry.scenario, entry.fails, id=f"{plant.id}-{name}"
@@ -95,6 +106,45 @@ def test_reference_programs_on_the_real_pair(
     named = next(s for s in report["scenarios"] if s["id"] == scenario)
     statuses = {a["id"]: a["status"] for a in named["assertions"]}
     assert statuses[fails] == "failed", f"{fails} must fail in {scenario}: {statuses}"
+
+
+REFUSED_BUILD = """
+PROGRAM Main
+  VAR
+    START_PB AT %IX0.0 : BOOL;
+    MOTOR AT %QX0.0 : BOOL;
+    STEP : INT;
+  END_VAR
+  VAR CONSTANT
+    IDLE : INT := 0;
+  END_VAR
+  CASE STEP OF
+    IDLE: MOTOR := START_PB;
+  END_CASE;
+END_PROGRAM
+
+CONFIGURATION Config0
+  RESOURCE Res0 ON PLC
+    TASK T0(INTERVAL := T#20ms, PRIORITY := 0);
+    PROGRAM I0 WITH T0 : Main;
+  END_RESOURCE
+END_CONFIGURATION
+"""
+
+
+def test_a_program_that_the_real_runtime_refuses_to_build_did_not_compile(
+    real_runs: RealRuns,
+) -> None:
+    """The compiler takes a named constant as a CASE label; the runtime's build does not."""
+    ada = real_runs.harness.user("ada@example.com")
+    program = real_runs.program(ada, real_runs.project(ada), REFUSED_BUILD)
+    run = real_runs.create(ada, program["id"], plant_id="motor-start-stop")
+    real_runs.execute(run["id"])
+    report: dict[str, Any] = ada.get(f"/v1/runs/{run['id']}/report").json()
+    assert (report["status"], report["failure_category"]) == ("failed", "compile_error"), report
+    [problem] = report["compile"]["diagnostics"]
+    assert "cannot build this program" in problem["message"]
+    assert "case IDLE" in problem["message"]
 
 
 # --- isolation ---------------------------------------------------------------------------------

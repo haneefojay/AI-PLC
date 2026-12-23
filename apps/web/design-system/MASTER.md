@@ -234,7 +234,7 @@ They live in `src/components/ladder/`. Behaviour, sizes and keys: `docs/design/s
 | Component          | Purpose                                                                                       |
 | ------------------ | --------------------------------------------------------------------------------------------- |
 | `PlantView`        | The plant drawn from its definition's diagram, every device's state at the cursor in words; `role="img"` named with all states |
-| Plant symbols      | Tank, valve, pump, motor, level switch, level sensor, pushbutton, selector, E-stop, lamp: shape or fill plus words; energised in magenta; a fault is a dashed `warning` frame with FAULT INJECTED, what the fault does and what the input should read |
+| Plant symbols      | Tank, settling tank (with its turbidity), valve, pump, air pump, motor, level switch, level sensor, turbidity sensor, pushbutton, selector, E-stop, lamp: shape or fill plus words; energised in magenta; a fault is a dashed `warning` frame with FAULT INJECTED, what the fault does and what the input should read |
 | `TraceViewer`      | Rows of tag chips and values at the cursor; BOOL steps (outputs on in `energised`), analog lines with units, fault and operator lanes, failure windows, the dashed "should have read" line; zoom, pan, keyboard; rows virtualised above 40 |
 | `PlaybackControls` | To start, play or pause, step, speed (0.25–4×), time slider with fault marks, time; "Follow live" for a streamed trace |
 | `TraceStore`       | Columnar trace for the viewers: whole trace or appended chunks (F4's live stream), read with `useSyncExternalStore` |

@@ -71,6 +71,35 @@ describe("SpecEditor", () => {
     expect(last().assertions[0]!.expression).toBe("eventually(BELT, within: 1s) after START");
   });
 
+  /** Choose an option of a select with the keyboard, as jsdom has no pointer capture. */
+  const choose = (name: string, option: string) => {
+    fireEvent.keyDown(screen.getByRole("combobox", { name }), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("option", { name: option }), { key: "Enter" });
+  };
+
+  it("makes any digital input normally closed, and clears it again", () => {
+    render(<Editor />);
+    choose("Role of START", "Normally closed, 0 pressed");
+    expect(last().io[0]).toEqual({ ...CONVEYOR.io[0], active: "low" });
+    choose("Role of START", "Normal");
+    expect(last().io[0]).toEqual(CONVEYOR.io[0]);
+  });
+
+  it("clears the polarity when the input becomes analog", () => {
+    render(<Editor />);
+    choose("Role of START", "Normally closed, 0 pressed");
+    choose("Type of START", "Analog");
+    expect(last().io[0]).toMatchObject({ tag: "START", type: "INT" });
+    expect(last().io[0]).not.toHaveProperty("active");
+    expect(screen.queryByRole("combobox", { name: "Role of START" })).toBeNull();
+  });
+
+  it("says a plant's input is normally closed, read-only", () => {
+    const io = CONVEYOR.io.map((p, i) => (i ? p : { ...p, active: "low" as const }));
+    render(<Editor start={{ ...CONVEYOR, io }} plantName="Wastewater treatment" />);
+    expect(screen.getByText("Normally closed, 0 pressed")).toBeVisible();
+  });
+
   it("removes an open question only when asked", () => {
     render(<Editor start={{ ...CONVEYOR, open_questions: ["Which voltage?"] }} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove question 1" }));

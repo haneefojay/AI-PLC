@@ -53,6 +53,8 @@ class ReportService:
                 {
                     "id": planned["id"],
                     "description": planned["description"],
+                    # Plans stored before scenarios had starting conditions do not name them.
+                    "initial": planned.get("initial", {}),
                     "faults": planned["faults"],
                     "duration_ms": planned["duration_ms"],
                     "outcome": row.outcome if row is not None else "not_run",

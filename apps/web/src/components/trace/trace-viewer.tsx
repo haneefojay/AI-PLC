@@ -269,6 +269,7 @@ export function TraceViewer({ snapshot, playback, context, className }: TraceVie
         <div ref={measureRef} aria-hidden="true" className="h-0 shrink-0" />
         <EventLanes
           events={snapshot.events}
+          io={context.io}
           durationMs={duration}
           x={x}
           waveLeft={waveLeft}
@@ -627,12 +628,14 @@ function digitalLine(runs: ReturnType<typeof boolRuns>, X: (ms: number) => strin
 /** Faults (dashed warning bands) and operator actions (ticks with the tag). */
 function EventLanes({
   events,
+  io,
   durationMs,
   x,
   waveLeft,
   waveW,
 }: {
   events: readonly TraceEvent[];
+  io: SignalContext["io"];
   durationMs: number;
   x: (ms: number) => number;
   waveLeft: number;
@@ -648,12 +651,14 @@ function EventLanes({
       bands.push({ id: e.fault, from: open.get(e.fault) ?? 0, to: e.t_ms });
       open.delete(e.fault);
     } else if (e.type === "action") {
-      // A press is recorded as TRUE then FALSE; the release is not a separate action.
-      if (e.value === false && pressed.has(e.signal)) {
+      // A press is recorded as the pressed value (FALSE when normally closed), then the rest value;
+      // the release is not a separate action.
+      const pressedValue = io.get(e.signal)?.active !== "low";
+      if (e.value === !pressedValue && pressed.has(e.signal)) {
         pressed.delete(e.signal);
         continue;
       }
-      if (e.value === true) pressed.add(e.signal);
+      if (e.value === pressedValue) pressed.add(e.signal);
       const label = typeof e.value === "boolean" ? e.signal : `${e.signal} = ${e.value}`;
       actions.push({ signal: e.signal, t: e.t_ms, label });
     }

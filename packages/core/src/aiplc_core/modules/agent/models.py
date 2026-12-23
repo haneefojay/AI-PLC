@@ -5,7 +5,7 @@ cascade with runs. Program references are retained until their runs are deleted.
 import uuid
 from typing import Any
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -60,3 +60,5 @@ class LogEntry(IdMixin, Base):
     __tablename__ = "agent_log_entries"
     run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
     entry: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The run's first answer when no program version could hold it. Never returned by the API.
+    answer: Mapped[str | None] = mapped_column(Text)

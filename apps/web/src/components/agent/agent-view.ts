@@ -215,6 +215,8 @@ export function agentOutcome(
       return `AI is paused by Zoralogic. ${nothing}`;
     case "provider_error":
       return `The AI provider did not answer. ${nothing}`;
+    case "no_usable_program":
+      return `The agent gave no program that can be used. ${nothing}`;
   }
   if (report?.provenance.stop_reason !== "round_cap") return null;
   const stopped = rounds?.length ? `Stopped after ${count(rounds.length, "round")}.` : "Stopped.";

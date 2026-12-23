@@ -87,7 +87,7 @@ def rules_for(plant: PlantSpec, scenario: Scenario) -> list[SafetyRule]:
 
     estops = plant.estop_inputs
     for estop in estops:
-        pressed: Expr = Signal(estop.tag) if estop.estop_pressed_value else Not(Signal(estop.tag))
+        pressed: Expr = Signal(estop.tag) if estop.pressed_value else Not(Signal(estop.tag))
         rule_id = "SR-ESTOP" if len(estops) == 1 else f"SR-ESTOP-{estop.tag}"
         rules.append(SafetyRule(rule_id, ESTOP_TEXT, After(pressed, budget, all_off)))
 

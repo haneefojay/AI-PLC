@@ -15,11 +15,11 @@ from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.executor import Compile, ExecutorConfig, RunExecutor, SandboxStarter
 from aiplc_core.modules.runs.hooks import AgentProgram, AgentStopError
 from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
-from aiplc_core.modules.runs.models import FailureCategory, Run, RunStatus
+from aiplc_core.modules.runs.models import FailureCategory, ProgramOrigin, Run, RunStatus
 from aiplc_core.modules.runs.module import RunsModule, build
 from aiplc_core.modules.runs.sandbox import RunTls, SandboxConfig, SandboxManager
 from aiplc_core.modules.runs.schemas import ReportCompile, ReportFailure
-from aiplc_core.modules.runs.service import EXECUTE_JOB
+from aiplc_core.modules.runs.service import EXECUTE_JOB, plan_for
 from aiplc_core.modules.runs.ws import events_router
 
 __all__ = [
@@ -30,6 +30,7 @@ __all__ = [
     "ExecutorConfig",
     "FailureCategory",
     "Outbox",
+    "ProgramOrigin",
     "ReportCompile",
     "ReportFailure",
     "Run",
@@ -45,6 +46,7 @@ __all__ = [
     "delete_member_drafts",
     "events_router",
     "maintenance",
+    "plan_for",
     "programs_router",
     "register_run_jobs",
     "router",

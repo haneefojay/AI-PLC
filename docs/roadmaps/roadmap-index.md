@@ -98,6 +98,7 @@ tools follow the same steps by hand.
 | `F6`              | **COMPLETE** 22 Dec on `feature/f6-ladder-view`: ladder view with power flow, linked ST, light editing and A4 print. Internal values are recorded for display only ([ADR-0019](../adr/0019-record-internal-values-for-display.md)); P6 passes from the browser against a real run |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
+| `B7`              | **PARTIAL** on `feature/b7-wastewater-benchmark` (23 Dec): wastewater plant, hardware profile draft, ten benchmark tasks with the runner, and `benchmark.v1`. **Item 4 is open**: the paid benchmark run needs the deferred live check and an approved spending limit |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -296,6 +297,7 @@ A backend phase is ready for its frontend pair when:
 | P5 | Model quality on step-bit ladder sequences | First seen in the live check (deferred 23 Dec, so unknown until it runs), then measured in B7's benchmark. First fallback: a sequence element our compiler expands into rungs; hybrid is the last resort (ADR-0005) |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
 | P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
+| P9 | The rig's times must be verified before deployment, but its 10 to 15 minute cycle does not fit a 120 s scenario or, over several scenarios, a one-hour run | Open question for B9 (raised 23 Dec): times are named values, a changed time is a new version that must pass, never changed at deployment |
 | P9 | Rig parts not bought or not working in time | Hardware track starts right after the proposal seminar (§10) |
 | P13 | A staff account is taken over: every tenant's metadata and the platform controls are exposed | Roles only from the command line, TOTP required, MFA-verified sessions, step-up and reasons for writes, staff cannot act on staff, every access audited (ADR-0018); separate origin is a Candidate |
 | P13 | Cross-tenant `platform.py` code is called by product code | Only `modules.admin` may import it (import-linter); B12's review checks every `platform.py` |
@@ -406,9 +408,9 @@ reference plant, hardware deployment, and the §5 matrix.
    record the pair's start-up, reset and memory figures (§9 P4). Decide the taskiq-redis reclaim
    Candidate by B12 (backend roadmap, B4 notes).
    **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is complete** (22 Dec).
-   **Next is B7.** The paid live check is deferred (§7 has the terms), so B7 starts without it. When
+   **B7 is closed as PARTIAL** (23 Dec). **Next is F7.** The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
-   B6 notes), then B7's benchmark run.
+   B6 notes), then B7's benchmark run (backend roadmap, B7 notes, "Before the paid run").
 5. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
    beside `runs`, B5 puts the ledger, budget and AI switch there, and B13/F13 build the console
    after F11 and before B12.

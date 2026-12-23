@@ -5655,6 +5655,132 @@
         }
       }
     },
+    "/v1/benchmark/summaries": {
+      "get": {
+        "tags": [
+          "benchmark"
+        ],
+        "summary": "List Benchmark Summaries",
+        "description": "The published summaries, newest first. Empty until a paid run has been published.",
+        "operationId": "list_benchmark_summaries_v1_benchmark_summaries_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/benchmark/summaries/{summary_id}": {
+      "get": {
+        "tags": [
+          "benchmark"
+        ],
+        "summary": "Get Benchmark Summary",
+        "description": "One published summary: settings, stages, comparisons, dropped repeats and every task.",
+        "operationId": "get_benchmark_summary_v1_benchmark_summaries__summary_id__get",
+        "parameters": [
+          {
+            "name": "summary_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Summary Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/usage": {
       "get": {
         "tags": [
@@ -5772,6 +5898,53 @@
         ],
         "title": "ActiveOrganization"
       },
+      "AgentEffort": {
+        "properties": {
+          "rounds": {
+            "type": "integer",
+            "title": "Rounds"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls",
+            "description": "Answers asked for: every round and every corrected ladder."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "description": "An unsettled charge counts in full."
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds",
+            "description": "Wall-clock time of the run, with simulation."
+          },
+          "limit_reached": {
+            "type": "boolean",
+            "title": "Limit Reached",
+            "description": "The run reached its time limit; its best completed round was scored."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rounds",
+          "calls",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "seconds",
+          "limit_reached"
+        ],
+        "title": "AgentEffort"
+      },
       "AgentRunCreate": {
         "properties": {
           "mode": {
@@ -5812,6 +5985,64 @@
           "spec_version_id"
         ],
         "title": "AgentRunCreate"
+      },
+      "AirPumpParams": {
+        "properties": {
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "feedback_delay_s": {
+            "type": "number",
+            "title": "Feedback Delay S",
+            "default": 0.2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tank"
+        ],
+        "title": "AirPumpParams"
+      },
+      "AirPumpSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "air_pump",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/AirPumpParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/DriveBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "AirPumpSpec"
       },
       "AppliedSafetyRule": {
         "properties": {
@@ -5982,6 +6213,29 @@
         ],
         "title": "Attempt"
       },
+      "BaselineEffort": {
+        "properties": {
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "cost_usd"
+        ],
+        "title": "BaselineEffort"
+      },
       "Block-Input": {
         "oneOf": [
           {
@@ -6027,6 +6281,31 @@
             "tp": "#/components/schemas/Timer"
           }
         }
+      },
+      "Changed": {
+        "properties": {
+          "gained": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gained"
+          },
+          "lost": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gained",
+          "lost"
+        ],
+        "title": "Changed",
+        "description": "Task repeats (``task#repeat``) that pass in only one of two stages."
       },
       "CodeRequest": {
         "properties": {
@@ -6132,6 +6411,44 @@
           "right"
         ],
         "title": "Compare"
+      },
+      "Comparison": {
+        "properties": {
+          "before": {
+            "type": "string",
+            "enum": [
+              "first_answer",
+              "validated",
+              "repaired",
+              "structured_text"
+            ],
+            "title": "Before"
+          },
+          "after": {
+            "type": "string",
+            "enum": [
+              "first_answer",
+              "validated",
+              "repaired",
+              "structured_text"
+            ],
+            "title": "After"
+          },
+          "held_out": {
+            "$ref": "#/components/schemas/Changed"
+          },
+          "visible": {
+            "$ref": "#/components/schemas/Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "before",
+          "after",
+          "held_out",
+          "visible"
+        ],
+        "title": "Comparison"
       },
       "CompileRequest": {
         "properties": {
@@ -6425,6 +6742,9 @@
               "motor",
               "level_switch",
               "level_sensor",
+              "settling_tank",
+              "air_pump",
+              "turbidity_sensor",
               "pushbutton",
               "selector",
               "estop",
@@ -6579,6 +6899,30 @@
         ],
         "title": "DriveBind"
       },
+      "Dropped": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "repeat": {
+            "type": "integer",
+            "title": "Repeat"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "The fault that stayed after the retries; not the model's."
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "repeat",
+          "reason"
+        ],
+        "title": "Dropped"
+      },
       "Edit": {
         "properties": {
           "revision": {
@@ -6611,6 +6955,103 @@
           "draft"
         ],
         "title": "Edit"
+      },
+      "Effort": {
+        "properties": {
+          "mean_rounds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Rounds"
+          },
+          "mean_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Seconds"
+          },
+          "agent_calls": {
+            "type": "integer",
+            "title": "Agent Calls"
+          },
+          "agent_tokens": {
+            "type": "integer",
+            "title": "Agent Tokens"
+          },
+          "agent_cost_usd": {
+            "type": "number",
+            "title": "Agent Cost Usd"
+          },
+          "baseline_tokens": {
+            "type": "integer",
+            "title": "Baseline Tokens"
+          },
+          "baseline_cost_usd": {
+            "type": "number",
+            "title": "Baseline Cost Usd"
+          },
+          "total_cost_usd": {
+            "type": "number",
+            "title": "Total Cost Usd",
+            "description": "Every charge of the benchmark, dropped ones too."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mean_rounds",
+          "mean_seconds",
+          "agent_calls",
+          "agent_tokens",
+          "agent_cost_usd",
+          "baseline_tokens",
+          "baseline_cost_usd",
+          "total_cost_usd"
+        ],
+        "title": "Effort",
+        "description": "Totals over the scored repeats, and the average rounds and time of an agent run."
+      },
+      "Environment": {
+        "properties": {
+          "simulator_version": {
+            "type": "string",
+            "title": "Simulator Version"
+          },
+          "sandbox_image": {
+            "type": "string",
+            "title": "Sandbox Image"
+          },
+          "runtime_image": {
+            "type": "string",
+            "title": "Runtime Image"
+          },
+          "runtime_version": {
+            "type": "string",
+            "title": "Runtime Version"
+          },
+          "compiler": {
+            "type": "string",
+            "title": "Compiler"
+          }
+        },
+        "type": "object",
+        "required": [
+          "simulator_version",
+          "sandbox_image",
+          "runtime_image",
+          "runtime_version",
+          "compiler"
+        ],
+        "title": "Environment"
       },
       "ErrorBody": {
         "properties": {
@@ -6828,7 +7269,8 @@
           "internal",
           "provider_error",
           "ai_paused",
-          "budget_exhausted"
+          "budget_exhausted",
+          "no_usable_program"
         ],
         "title": "FailureCategory"
       },
@@ -6927,9 +7369,14 @@
                     ]
                   },
                   "then": {
-                    "required": [
-                      "role"
-                    ]
+                    "properties": {
+                      "type": {
+                        "const": "BOOL"
+                      },
+                      "direction": {
+                        "const": "input"
+                      }
+                    }
                   }
                 },
                 {
@@ -8157,6 +8604,11 @@
               "below"
             ],
             "title": "True When"
+          },
+          "hysteresis_pct": {
+            "type": "number",
+            "title": "Hysteresis Pct",
+            "default": 0.0
           }
         },
         "additionalProperties": false,
@@ -8550,6 +9002,74 @@
         ],
         "title": "MfaStatus"
       },
+      "ModelInfo": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "input_usd_per_million": {
+            "type": "string",
+            "title": "Input Usd Per Million"
+          },
+          "output_usd_per_million": {
+            "type": "string",
+            "title": "Output Usd Per Million"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "title": "Max Output Tokens"
+          },
+          "timeout_seconds": {
+            "type": "number",
+            "title": "Timeout Seconds"
+          },
+          "round_cap": {
+            "type": "integer",
+            "title": "Round Cap"
+          },
+          "ladder_retries": {
+            "type": "integer",
+            "title": "Ladder Retries"
+          },
+          "prompt_version": {
+            "type": "integer",
+            "title": "Prompt Version"
+          },
+          "prompt_sha256": {
+            "type": "string",
+            "title": "Prompt Sha256"
+          },
+          "st_prompt_version": {
+            "type": "integer",
+            "title": "St Prompt Version"
+          },
+          "st_prompt_sha256": {
+            "type": "string",
+            "title": "St Prompt Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "input_usd_per_million",
+          "output_usd_per_million",
+          "max_output_tokens",
+          "timeout_seconds",
+          "round_cap",
+          "ladder_retries",
+          "prompt_version",
+          "prompt_sha256",
+          "st_prompt_version",
+          "st_prompt_sha256"
+        ],
+        "title": "ModelInfo"
+      },
       "MotorParams": {
         "properties": {
           "feedback_delay_s": {
@@ -8811,6 +9331,57 @@
         ],
         "title": "Parallel"
       },
+      "Part": {
+        "properties": {
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "refused_format",
+                  "compile_error",
+                  "safety_rule",
+                  "failed_check"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why it failed; null when it passed."
+          },
+          "failed_checks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failed Checks"
+          },
+          "fault_scenarios": {
+            "type": "integer",
+            "title": "Fault Scenarios"
+          },
+          "fault_scenarios_passed": {
+            "type": "integer",
+            "title": "Fault Scenarios Passed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "reason",
+          "failed_checks",
+          "fault_scenarios",
+          "fault_scenarios_passed"
+        ],
+        "title": "Part",
+        "description": "A stage's program on the visible scenarios, or on the held-out one."
+      },
       "PasswordChange": {
         "properties": {
           "current_password": {
@@ -8973,23 +9544,35 @@
                   "$ref": "#/components/schemas/ValveSpec"
                 },
                 {
+                  "$ref": "#/components/schemas/AirPumpSpec"
+                },
+                {
                   "$ref": "#/components/schemas/TankSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/SettlingTankSpec"
                 },
                 {
                   "$ref": "#/components/schemas/LevelSwitchSpec"
                 },
                 {
                   "$ref": "#/components/schemas/LevelSensorSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/TurbiditySensorSpec"
                 }
               ],
               "discriminator": {
                 "propertyName": "type",
                 "mapping": {
+                  "air_pump": "#/components/schemas/AirPumpSpec",
                   "level_sensor": "#/components/schemas/LevelSensorSpec",
                   "level_switch": "#/components/schemas/LevelSwitchSpec",
                   "motor": "#/components/schemas/MotorSpec",
                   "pump": "#/components/schemas/PumpSpec",
+                  "settling_tank": "#/components/schemas/SettlingTankSpec",
                   "tank": "#/components/schemas/TankSpec",
+                  "turbidity_sensor": "#/components/schemas/TurbiditySensorSpec",
                   "valve": "#/components/schemas/ValveSpec"
                 }
               }
@@ -9774,6 +10357,17 @@
             "type": "string",
             "title": "Tank"
           },
+          "into": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Into"
+          },
           "feedback_delay_s": {
             "type": "number",
             "title": "Feedback Delay S",
@@ -9826,6 +10420,38 @@
           "bind"
         ],
         "title": "PumpSpec"
+      },
+      "Rate": {
+        "properties": {
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate",
+            "description": "0 to 1; null when nothing was counted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "total",
+          "rate"
+        ],
+        "title": "Rate",
+        "description": "A percentage never stands alone: ``passed`` of ``total`` task repeats."
       },
       "ReadyResponse": {
         "properties": {
@@ -9949,6 +10575,31 @@
           "display_name"
         ],
         "title": "RegisterRequest"
+      },
+      "RepeatResult": {
+        "properties": {
+          "repeat": {
+            "type": "integer",
+            "title": "Repeat"
+          },
+          "stages": {
+            "$ref": "#/components/schemas/StageOutcomes"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentEffort"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/BaselineEffort"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repeat",
+          "stages",
+          "agent",
+          "baseline"
+        ],
+        "title": "RepeatResult"
       },
       "ReportAssertion": {
         "properties": {
@@ -10116,6 +10767,9 @@
             "type": "string",
             "title": "Description"
           },
+          "initial": {
+            "$ref": "#/components/schemas/ScenarioStart"
+          },
           "faults": {
             "items": {
               "type": "string"
@@ -10159,6 +10813,7 @@
         "required": [
           "id",
           "description",
+          "initial",
           "faults",
           "duration_ms",
           "outcome",
@@ -10535,7 +11190,8 @@
             "type": "string",
             "enum": [
               "reference_plant",
-              "specification"
+              "specification",
+              "benchmark_task"
             ],
             "title": "Verification Level"
           },
@@ -10843,6 +11499,16 @@
             "title": "Faults",
             "default": []
           },
+          "initial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioStart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "actions": {
             "items": {
               "anyOf": [
@@ -10867,6 +11533,35 @@
           "duration_s"
         ],
         "title": "Scenario"
+      },
+      "ScenarioStart": {
+        "properties": {
+          "inputs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Inputs"
+          },
+          "levels_l": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Levels L"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScenarioStart",
+        "description": "Starting conditions of one scenario. Its inputs are not operator actions."
       },
       "ScenarioSummary": {
         "properties": {
@@ -11136,6 +11831,101 @@
         ],
         "title": "SetAction"
       },
+      "SettlingTankParams": {
+        "properties": {
+          "capacity_l": {
+            "type": "number",
+            "title": "Capacity L"
+          },
+          "initial_l": {
+            "type": "number",
+            "title": "Initial L",
+            "default": 0.0
+          },
+          "inflow_lps": {
+            "type": "number",
+            "title": "Inflow Lps",
+            "default": 0.0
+          },
+          "outflow_lps": {
+            "type": "number",
+            "title": "Outflow Lps",
+            "default": 0.0
+          },
+          "mixed_ntu": {
+            "type": "number",
+            "title": "Mixed Ntu"
+          },
+          "clear_ntu": {
+            "type": "number",
+            "title": "Clear Ntu"
+          },
+          "settle_tau_s": {
+            "type": "number",
+            "title": "Settle Tau S"
+          },
+          "mix_tau_s": {
+            "type": "number",
+            "title": "Mix Tau S",
+            "default": 1.0
+          },
+          "initial_ntu": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Ntu"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "capacity_l",
+          "mixed_ntu",
+          "clear_ntu",
+          "settle_tau_s"
+        ],
+        "title": "SettlingTankParams"
+      },
+      "SettlingTankSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "settling_tank",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/SettlingTankParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params"
+        ],
+        "title": "SettlingTankSpec"
+      },
       "SignInRequest": {
         "properties": {
           "email": {
@@ -11220,6 +12010,115 @@
         ],
         "title": "StRung",
         "description": "An ST block: analog scaling and maths only (ADR-0005)."
+      },
+      "StageOutcome": {
+        "properties": {
+          "visible": {
+            "$ref": "#/components/schemas/Part"
+          },
+          "held_out": {
+            "$ref": "#/components/schemas/Part"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visible",
+          "held_out"
+        ],
+        "title": "StageOutcome"
+      },
+      "StageOutcomes": {
+        "properties": {
+          "first_answer": {
+            "$ref": "#/components/schemas/StageOutcome"
+          },
+          "validated": {
+            "$ref": "#/components/schemas/StageOutcome"
+          },
+          "repaired": {
+            "$ref": "#/components/schemas/StageOutcome"
+          },
+          "structured_text": {
+            "$ref": "#/components/schemas/StageOutcome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_answer",
+          "validated",
+          "repaired",
+          "structured_text"
+        ],
+        "title": "StageOutcomes"
+      },
+      "StageSummary": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "first_answer",
+              "validated",
+              "repaired",
+              "structured_text"
+            ],
+            "title": "Stage"
+          },
+          "held_out": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "The headline."
+          },
+          "visible": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "compiled": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "fault_scenarios": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "Visible scenarios with a fault."
+          },
+          "reasons_visible": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "refused_format",
+                "compile_error",
+                "safety_rule",
+                "failed_check"
+              ]
+            },
+            "type": "object",
+            "title": "Reasons Visible"
+          },
+          "reasons_held_out": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "refused_format",
+                "compile_error",
+                "safety_rule",
+                "failed_check"
+              ]
+            },
+            "type": "object",
+            "title": "Reasons Held Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "held_out",
+          "visible",
+          "compiled",
+          "fault_scenarios",
+          "reasons_visible",
+          "reasons_held_out"
+        ],
+        "title": "StageSummary"
       },
       "State": {
         "properties": {
@@ -11322,6 +12221,240 @@
         ],
         "title": "StuckSensorFault"
       },
+      "Summary": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version",
+            "default": 1
+          },
+          "benchmark_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Benchmark Id"
+          },
+          "task_set": {
+            "$ref": "#/components/schemas/TaskSetInfo"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Environment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "repeats": {
+            "type": "integer",
+            "title": "Repeats"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored",
+            "description": "Task repeats that were scored."
+          },
+          "planned": {
+            "type": "integer",
+            "title": "Planned",
+            "description": "Tasks times repeats."
+          },
+          "descriptive_only": {
+            "type": "boolean",
+            "title": "Descriptive Only",
+            "description": "True with one repeat: the numbers describe this run and prove no difference."
+          },
+          "not_publishable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Publishable",
+            "description": "Why this cannot be published; empty if it can."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageSummary"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "type": "array",
+            "title": "Comparisons"
+          },
+          "effort": {
+            "$ref": "#/components/schemas/Effort"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/Dropped"
+            },
+            "type": "array",
+            "title": "Dropped"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskResult"
+            },
+            "type": "array",
+            "title": "Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benchmark_id",
+          "task_set",
+          "model",
+          "environment",
+          "seed",
+          "repeats",
+          "scored",
+          "planned",
+          "descriptive_only",
+          "not_publishable",
+          "started_at",
+          "finished_at",
+          "stages",
+          "comparisons",
+          "effort",
+          "dropped",
+          "tasks"
+        ],
+        "title": "Summary"
+      },
+      "SummaryDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "published_at",
+          "summary"
+        ],
+        "title": "SummaryDetail",
+        "description": "``GET /v1/benchmark/summaries/{summary_id}``."
+      },
+      "SummaryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "task_set": {
+            "$ref": "#/components/schemas/TaskSetInfo"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "repeats": {
+            "type": "integer",
+            "title": "Repeats"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored"
+          },
+          "planned": {
+            "type": "integer",
+            "title": "Planned"
+          },
+          "descriptive_only": {
+            "type": "boolean",
+            "title": "Descriptive Only"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageSummary"
+            },
+            "type": "array",
+            "title": "Stages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "published_at",
+          "task_set",
+          "provider",
+          "model",
+          "repeats",
+          "scored",
+          "planned",
+          "descriptive_only",
+          "stages"
+        ],
+        "title": "SummaryItem"
+      },
+      "SummaryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SummaryList"
+      },
       "Table": {
         "type": "string",
         "enum": [
@@ -11342,6 +12475,16 @@
           "initial_l": {
             "type": "number",
             "title": "Initial L",
+            "default": 0.0
+          },
+          "inflow_lps": {
+            "type": "number",
+            "title": "Inflow Lps",
+            "default": 0.0
+          },
+          "outflow_lps": {
+            "type": "number",
+            "title": "Outflow Lps",
             "default": 0.0
           }
         },
@@ -11386,6 +12529,68 @@
           "params"
         ],
         "title": "TankSpec"
+      },
+      "TaskResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "level": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Level"
+          },
+          "plant": {
+            "type": "string",
+            "title": "Plant"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RepeatResult"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "The scored repeats; dropped ones are not here."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "level",
+          "plant",
+          "results"
+        ],
+        "title": "TaskResult"
+      },
+      "TaskSetInfo": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "tasks": {
+            "type": "integer",
+            "title": "Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "sha256",
+          "tasks"
+        ],
+        "title": "TaskSetInfo"
       },
       "Timer": {
         "properties": {
@@ -11851,6 +13056,64 @@
         ],
         "title": "TraceTiming"
       },
+      "TurbiditySensorParams": {
+        "properties": {
+          "tank": {
+            "type": "string",
+            "title": "Tank"
+          },
+          "noise_ntu": {
+            "type": "number",
+            "title": "Noise Ntu",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tank"
+        ],
+        "title": "TurbiditySensorParams"
+      },
+      "TurbiditySensorSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "const": "turbidity_sensor",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/TurbiditySensorParams"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/OutputBind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "params",
+          "bind"
+        ],
+        "title": "TurbiditySensorSpec"
+      },
       "Turn": {
         "properties": {
           "role": {
@@ -12010,8 +13273,26 @@
             "title": "Flow Lps"
           },
           "tank": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Tank"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
           },
           "travel_s": {
             "type": "number",
@@ -12022,10 +13303,10 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "flow_lps",
-          "tank"
+          "flow_lps"
         ],
-        "title": "ValveParams"
+        "title": "ValveParams",
+        "description": "``tank`` is the tank the valve feeds, ``from`` the one it drains: exactly one is set."
       },
       "ValveSpec": {
         "properties": {

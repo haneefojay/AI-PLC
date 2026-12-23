@@ -13,6 +13,7 @@ import io
 import json
 import re
 import zipfile
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -101,17 +102,22 @@ def modbus_master_config(devices: list[ModbusTcpDevice]) -> list[dict[str, objec
     ]
 
 
+def deployment_problem(files: Mapping[str, str]) -> str | None:
+    """Why the runtime cannot take a program that compiled, or None."""
+    if REQUIRED_CONFIGURATION not in files.get("generated.hpp", ""):
+        return "The program must declare CONFIGURATION Config0 to run on the PLC runtime."
+    return None
+
+
 class ProgramPackager:
     """Packs a compiled program into the runtime's upload ZIP, deterministically."""
 
     def package(
         self, program: CompiledProgram, devices: list[ModbusTcpDevice] | None = None
     ) -> bytes:
-        header = program.files.get("generated.hpp", "")
-        if REQUIRED_CONFIGURATION not in header:
-            raise ProgramNotDeployableError(
-                "The program must declare CONFIGURATION Config0 to run on the PLC runtime."
-            )
+        problem = deployment_problem(program.files)
+        if problem:
+            raise ProgramNotDeployableError(problem)
         files = dict(program.files)
         reserved = {"program.st", "defines.h", "c_blocks.h"}
         clash = reserved.intersection(files) | {name for name in files if name.startswith("conf/")}

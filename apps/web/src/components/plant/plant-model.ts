@@ -5,6 +5,7 @@ import type {
   PlantComponent,
   PlantFault,
   PlantSpec,
+  Scenario,
   TraceEvent,
   TraceSignal,
 } from "@aiplc/ts-contracts";
@@ -50,13 +51,23 @@ export function faultTarget(fault: PlantFault, model: Pick<PlantModel, "estopTag
   return fault.type === "estop" ? model.estopTag : fault.target;
 }
 
+/** The largest value a register carries: what a short circuit reads on an input with no scale. */
+const REGISTER_MAX = 32767;
+
+/** What a failed sensor reads, in the input's own unit ("0 %", "1000 NTU"): an end of its scale. */
+function failedReading(fault: Extract<PlantFault, { type: "sensor_failure" }>, point?: IoPoint) {
+  const [low, high] = point?.scale ? [point.scale.eng_min, point.scale.eng_max] : [0, REGISTER_MAX];
+  const value = fault.reads === "low" ? low : high;
+  return point?.unit ? `${value} ${point.unit}` : String(value);
+}
+
 /** What a fault does, in a few words ("stuck at FALSE", "wire break, reads 0 %"). */
-export function faultWords(fault: PlantFault): string {
+export function faultWords(fault: PlantFault, { io }: Pick<PlantModel, "io">): string {
   switch (fault.type) {
     case "stuck_sensor":
       return `stuck at ${typeof fault.value === "boolean" ? (fault.value ? "TRUE" : "FALSE") : fault.value}`;
     case "sensor_failure":
-      return fault.reads === "low" ? "wire break, reads 0 %" : "short circuit, reads 100 %";
+      return `${fault.reads === "low" ? "wire break" : "short circuit"}, reads ${failedReading(fault, io.get(fault.target))}`;
     case "jammed_actuator":
       return "jammed";
     case "estop":
@@ -96,12 +107,14 @@ export interface DeviceState {
   words: string;
   /** Energised: running, open, lit. */
   on: boolean;
-  /** Pushbuttons, selectors and the E-stop. */
+  /** Pushbuttons and the E-stop, whichever way they are wired. */
   pressed: boolean;
+  /** A selector turned away from its FALSE or 0 position. */
+  turned?: boolean;
   /** Tank level in % and overflow. */
   levelPct?: number;
   overflow?: boolean;
-  /** The I/O tag shown on a level switch's plate. */
+  /** The I/O tag a switch or sensor writes; shown on a level switch's plate. */
   tag?: string;
   fault?: PlantFault;
   /** What the faulted input should read, from the trace's `actual_signal` (trace-format.md §7). */
@@ -120,6 +133,11 @@ export function sampleReader(
 
 const num = (x: boolean | number | undefined) => Number(x ?? 0);
 
+/** Normally closed wiring (`active: low`) reads FALSE while pressed (plant-format.md §2). */
+export function isPressed(point: Pick<IoPoint, "active"> | undefined, value: boolean): boolean {
+  return point?.active === "low" ? !value : value;
+}
+
 /** One diagram item's state at sample `k`. */
 export function deviceState(
   item: DiagramItem,
@@ -135,13 +153,17 @@ export function deviceState(
   const base = { ref: item.ref, symbol: item.symbol, label, on: false, pressed: false, fault };
 
   switch (item.symbol) {
-    case "tank": {
+    case "tank":
+    case "settling_tank": {
       const pct = num(read(`${item.ref}.level_pct`));
       const litres = num(read(`${item.ref}.level_l`));
       const overflow = Boolean(read(`${item.ref}.overflow`));
-      const words = overflow
+      let words = overflow
         ? `${pct.toFixed(0)} % · overflow`
         : `${formatNumber(pct, "%")} · ${formatNumber(litres, "L")}`;
+      if (item.symbol === "settling_tank") {
+        words += ` · ${formatNumber(num(read(`${item.ref}.turbidity_ntu`)), "NTU")}`;
+      }
       return { ...base, words, levelPct: pct, overflow };
     }
     case "valve": {
@@ -158,6 +180,7 @@ export function deviceState(
       return { ...base, words, on: pos > 0.001 };
     }
     case "pump":
+    case "air_pump":
     case "motor": {
       const running = Boolean(read(`${item.ref}.running`));
       const flow = item.symbol === "pump" ? num(read(`${item.ref}.flow_lps`)) : 0;
@@ -178,7 +201,8 @@ export function deviceState(
         shouldRead: shouldRead(tag, byName, k, fault),
       };
     }
-    case "level_sensor": {
+    case "level_sensor":
+    case "turbidity_sensor": {
       const tag = comp && "bind" in comp && "output" in comp.bind ? comp.bind.output : item.ref;
       const point = model.io.get(tag);
       const raw = read(tag);
@@ -187,18 +211,28 @@ export function deviceState(
         ? formatValue({ name: tag, type: "INT", unit: point?.unit ?? null }, raw, model)
         : point?.scale && raw !== undefined
           ? formatNumber(toEngineering(point, Number(raw)), point.unit)
-          : formatNumber(num(read(`${item.ref}.reading_pct`)), "%");
+          : item.symbol === "level_sensor"
+            ? formatNumber(num(read(`${item.ref}.reading_pct`)), "%")
+            : formatNumber(num(read(`${item.ref}.reading_ntu`)), "NTU");
       return { ...base, words, tag, shouldRead: shouldRead(tag, byName, k, fault) };
     }
-    case "pushbutton":
-    case "selector": {
-      const pressed = Boolean(read(item.ref));
+    case "pushbutton": {
+      const pressed = isPressed(model.io.get(item.ref), Boolean(read(item.ref)));
       return { ...base, words: pressed ? "pressed" : "released", pressed };
     }
-    case "estop": {
+    case "selector": {
+      // What each position means is the plant's business, so show the value it gives the PLC.
+      const value = read(item.ref);
       const point = model.io.get(item.ref);
-      const raw = Boolean(read(item.ref));
-      const pressed = point?.active === "low" ? !raw : raw;
+      const words = formatValue(
+        { name: item.ref, type: point?.type ?? "BOOL", unit: point?.unit ?? null },
+        value,
+        model,
+      );
+      return { ...base, words, turned: Boolean(value) };
+    }
+    case "estop": {
+      const pressed = isPressed(model.io.get(item.ref), Boolean(read(item.ref)));
       return { ...base, words: pressed ? "PRESSED" : "released", pressed };
     }
     case "lamp": {
@@ -239,12 +273,25 @@ export function deviceStates(
 }
 
 /** The plant drawing's text equivalent: every device and its state, faults included. */
-export function plantDescription(name: string, seconds: string, states: readonly DeviceState[]) {
+export function plantDescription(
+  plant: PlantModel,
+  seconds: string,
+  states: readonly DeviceState[],
+): string {
   const parts = states.map((s) => {
     let text = `${s.label} ${s.words}`;
-    if (s.fault) text += `, fault injected: ${faultWords(s.fault)}`;
+    if (s.fault) text += `, fault injected: ${faultWords(s.fault, plant)}`;
     if (s.shouldRead) text += `, should read ${s.shouldRead}`;
     return text;
   });
-  return `${name} at ${seconds} s: ${parts.join("; ")}.`;
+  return `${plant.spec.name} at ${seconds} s: ${parts.join("; ")}.`;
+}
+
+/** Where a scenario starts when that is not the plant's rest state (plant-format.md §6). */
+export function startText({ initial }: Pick<Scenario, "initial">): string | null {
+  const parts = [
+    ...Object.entries(initial?.inputs ?? {}).map(([tag, value]) => `${tag} = ${String(value)}`),
+    ...Object.entries(initial?.levels_l ?? {}).map(([tank, litres]) => `${tank} at ${litres} L`),
+  ];
+  return parts.length ? parts.join(", ") : null;
 }

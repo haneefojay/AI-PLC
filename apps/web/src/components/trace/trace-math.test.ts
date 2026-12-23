@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import tankDetail from "../../../e2e/fixtures/plants/tank-fill-drain.json";
 import tankNormal from "../../../e2e/fixtures/plants/tank-fill-drain.normal.trace.json";
 
+import { SETTLING } from "@/components/plant/settling-fixture";
+
 import {
   axisTicks,
   boolRuns,
@@ -141,6 +143,9 @@ describe("scaling and ranges", () => {
       0,
       capacity?.type === "tank" ? capacity.params.capacity_l : NaN,
     ]);
+    const settling = signalContext(SETTLING.io, SETTLING.components);
+    const litres = { ...signal("T1.level_l"), name: "T2.level_l" };
+    expect(signalRange(litres, settling)).toEqual([0, 10]);
     const flow = signal("V1.flow_lps");
     expect(signalRange(flow, CTX)).toEqual([0, Math.max(...(flow.values as number[]))]);
   });

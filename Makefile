@@ -2,12 +2,12 @@
 # docs/guides/development.md, so the Makefile is optional.
 
 .PHONY: help setup services services-down migrate seed api worker run-worker web lint lint-imports format typecheck test e2e openapi contracts check \
-	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-runs
+	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-tasks integration-runs
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
 COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
 # The run sandbox driver (ADR-0016); AIPLC_SANDBOX_IMAGE must name the same tag.
-SANDBOX_IMAGE ?= aiplc/sandbox:0.4.0
+SANDBOX_IMAGE ?= aiplc/sandbox:0.5.0
 # Behind a TLS-intercepting proxy: make compiler-image EXTRA_CA=/path/to/ca.pem
 EXTRA_CA ?=
 comma := ,
@@ -95,8 +95,12 @@ plc-up: plc-certs  ## Start OpenPLC Runtime v4 (compose profile plc)
 plc-down:        ## Stop OpenPLC Runtime v4
 	docker compose --profile plc stop openplc-runtime
 
-integration:     ## Run the PLC toolchain integration tests (needs compiler-image and plc-up)
-	uv run pytest -m integration --ignore=apps/api/tests/modules/runs/integration
+integration:     ## Run the PLC toolchain integration tests; K="wastewater" picks some (needs compiler-image and plc-up)
+	uv run pytest -m integration --ignore=apps/api/tests/modules/runs/integration \
+	  --ignore=packages/core/tests/modules/evaluation $(if $(K),-k "$(K)")
+
+integration-tasks: ## Run the benchmark tasks' programs on the real runtime (needs compiler-image and plc-up)
+	uv run pytest -m integration packages/core/tests/modules/evaluation
 
 integration-runs: ## Run the run sandbox integration tests (needs services, compiler-image, sandbox-image)
 	uv run pytest -m integration apps/api/tests/modules/runs/integration
