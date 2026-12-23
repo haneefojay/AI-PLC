@@ -18,6 +18,7 @@ from aiplc_core.modules import (
     agent,
     audit,
     evaluation,
+    exports,
     identity,
     ladder,
     organizations,
@@ -34,6 +35,7 @@ __all__ = [
     "audit",
     "build_modules",
     "evaluation",
+    "exports",
     "identity",
     "ladder",
     "organizations",
@@ -57,6 +59,7 @@ class Modules:
     runs: runs.RunsModule
     agent: agent.AgentService
     evaluation: evaluation.BenchmarkService
+    exports: exports.ExportService
 
 
 def build_modules(kernel: Kernel) -> Modules:
@@ -86,6 +89,7 @@ def build_modules(kernel: Kernel) -> Modules:
         evaluation=evaluation.BenchmarkService(
             kernel, projects_module.projects, run_module, agent_module
         ),
+        exports=exports.ExportService(projects_module, plants_module, run_module, agent_module),
     )
 
 

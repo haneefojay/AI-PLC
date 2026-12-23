@@ -948,6 +948,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/programs/{program_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Program Exports
+         * @description What an export will say about this program, and which formats it has.
+         *
+         *     Show the verification before a download. A format that is not available has its reasons.
+         */
+        get: operations["get_program_exports_v1_programs__program_id__exports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/programs/{program_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Program
+         * @description Download the program as Structured Text or PLCopen XML (Structured Text bodies).
+         *
+         *     A program that failed or was not verified can be exported too; the file says so first.
+         */
+        get: operations["export_program_v1_programs__program_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/spec": {
         parameters: {
             query?: never;
@@ -1694,6 +1738,65 @@ export interface components {
             revision?: number | null;
             /** Code */
             code?: string | null;
+        };
+        /**
+         * ExportFormat
+         * @enum {string}
+         */
+        ExportFormat: "st" | "plcopen-xml";
+        /** ExportFormatOut */
+        ExportFormatOut: {
+            format: components["schemas"]["ExportFormat"];
+            /** Filename */
+            filename: string;
+            /** Available */
+            available: boolean;
+            /**
+             * Reasons
+             * @description Empty when the format is available.
+             */
+            reasons: components["schemas"]["ExportReason"][];
+        };
+        /**
+         * ExportReason
+         * @description Why a program has no export in a format.
+         */
+        ExportReason: {
+            code: components["schemas"]["RefusalCode"];
+            /** Message */
+            message: string;
+            /**
+             * Line
+             * @description The line of the program's source, when there is one.
+             */
+            line: number | null;
+        };
+        /**
+         * ExportVerification
+         * @description What the exported file says was verified (``export.md`` section 2).
+         */
+        ExportVerification: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "failed" | "not_verified";
+            /** Summary */
+            summary: string;
+            /** Run Id */
+            run_id?: string | null;
+            /** Verification Level */
+            verification_level?: string | null;
+            /** Plant Name */
+            plant_name?: string | null;
+            /** Scenarios Passed */
+            scenarios_passed?: number | null;
+            /** Scenarios Total */
+            scenarios_total?: number | null;
+            /** Assertions Failed */
+            assertions_failed?: number | null;
+            /** Finished At */
+            finished_at?: string | null;
         };
         /** FailedCheck */
         FailedCheck: {
@@ -2608,6 +2711,32 @@ export interface components {
              */
             revision: number;
         };
+        /** ProgramExports */
+        ProgramExports: {
+            /**
+             * Program Id
+             * Format: uuid
+             */
+            program_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Written As
+             * @description Both kinds are exported as Structured Text; the ladder itself is not.
+             * @enum {string}
+             */
+            written_as: "st" | "ladder";
+            /**
+             * Scripted
+             * @description Whether the scripted model wrote the program. Null: not recorded.
+             */
+            scripted: boolean | null;
+            /** Draft Label */
+            draft_label: string;
+            verification: components["schemas"]["ExportVerification"];
+            /** Formats */
+            formats: components["schemas"]["ExportFormatOut"][];
+        };
         /**
          * ProgramLadder
          * @description A program for the ladder view (ladder.v1 section 5).
@@ -2878,6 +3007,11 @@ export interface components {
              */
             known_bad: components["schemas"]["KnownBad"][];
         };
+        /**
+         * RefusalCode
+         * @enum {string}
+         */
+        RefusalCode: "direct_address" | "shared_address" | "memory_address" | "global_variables" | "unsupported_declaration" | "unsupported_initial_value" | "nested_comment" | "unsupported_comment" | "pragma" | "characters" | "unreadable";
         /** RegisterRequest */
         RegisterRequest: {
             /**
@@ -7808,6 +7942,152 @@ export interface operations {
             };
             /** @description Invalid input, including password rules */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_program_exports_v1_programs__program_id__exports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramExports"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_program_v1_programs__program_id__export_get: {
+        parameters: {
+            query: {
+                format: components["schemas"]["ExportFormat"];
+            };
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as an attachment. Its name is in `Content-Disposition`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/xml": string;
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

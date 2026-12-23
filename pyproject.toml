@@ -18,6 +18,7 @@ dev = [
   "types-jsonschema>=4.26.0.20261006",
   "import-linter==2.18",
   "hypothesis>=6.120",
+  "xmlschema>=4.1",
 ]
 
 [tool.uv]
@@ -99,10 +100,11 @@ forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
 
 [[tool.importlinter.contracts]]
 id = "module-layers"
-name = "2. Modules depend only downwards: evaluation, agent, runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
+name = "2. Modules depend only downwards: evaluation, exports, agent, runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
 type = "layers"
 layers = [
   "aiplc_core.modules.evaluation",
+  "aiplc_core.modules.exports",
   "aiplc_core.modules.agent",
   "aiplc_core.modules.runs",
   "aiplc_core.modules.projects",
@@ -137,6 +139,7 @@ forbidden_modules = [
   "aiplc_core.modules.ladder",
   "aiplc_core.modules.agent",
   "aiplc_core.modules.evaluation",
+  "aiplc_core.modules.exports",
   "aiplc_core.modules.runs",
 ]
 
@@ -244,3 +247,10 @@ name = "Only evaluation imports its internals"
 type = "protected"
 protected_modules = ["aiplc_core.modules.evaluation.*"]
 allowed_importers = ["aiplc_core.modules.evaluation"]
+
+[[tool.importlinter.contracts]]
+id = "private-exports"
+name = "Only exports imports its internals"
+type = "protected"
+protected_modules = ["aiplc_core.modules.exports.*"]
+allowed_importers = ["aiplc_core.modules.exports"]

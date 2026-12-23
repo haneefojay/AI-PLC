@@ -34,8 +34,10 @@ built by the same code as the files, so the two cannot disagree.
 | --- | --- |
 | `program_id`, `version` | The program version |
 | `written_as` | `st` or `ladder`. A ladder program is still exported as Structured Text |
+| `scripted` | Whether the scripted model wrote the program ([runs.v1 §10b](runs.md)); null means not recorded |
+| `draft_label` | "Draft — requires engineer review" |
 | `verification` | §2 |
-| `formats[]` | For each format: `format`, `filename`, `available`, and `reasons[]` (`code`, `message`, `line` or null) when it is not available |
+| `formats[]` | For each format: `format`, `filename`, `available`, and `reasons[]` (`code`, `message`, `line` or null; the first 20) when it is not available |
 
 Files are UTF-8: `text/plain; charset=utf-8` for `st`, `application/xml` for `plcopen-xml`. The name is the
 project's name in lowercase ASCII letters, digits and `-` (at most 60 characters, or `program` when nothing is
@@ -55,11 +57,12 @@ One rule, used for the endpoint and both files:
 3. Otherwise it is `not_verified`.
 
 `verification` has `status` (`passed`, `failed`, `not_verified`), `summary` (one sentence), and, when a run decided:
-`run_id`, `verification_level`, `plant_name`, `scenarios_passed`, `scenarios_total`, `assertions_failed`, `finished_at`,
-`scripted`. The header adds the plant version, compiler, runtime, seed and worker version of the run's provenance.
+`run_id`, `verification_level`, `plant_name`, `scenarios_passed`, `scenarios_total`, `assertions_failed`, `finished_at`.
+The header adds the plant version, compiler, runtime, seed and worker version of the run's provenance.
 
-- When the scripted model wrote the program or stood in for the AI in the run, the header says so; an unknown value reads "Model
-  not recorded" ([runs.v1 §10b](runs.md)).
+- When the scripted model wrote the program, the header says so; an unknown value reads "Model not recorded"
+  ([runs.v1 §10b](runs.md)).
+- A requirement that no scenario exercised is named beside a pass, as in the report.
 - Nothing in a file says "proven" or "safe".
 
 ## 3. The `.st` file
@@ -105,7 +108,7 @@ written:
 | Code | Reason |
 | --- | --- |
 | `direct_address` | The logic uses an address (`%IX0.0`) instead of a variable |
-| `shared_address` | Two variables have the same address. Without addresses they would no longer be one value |
+| `shared_address` | Two variables, two instances of a program or the instances of a function block use the same address. Without addresses they would no longer be one value |
 | `memory_address` | A variable is at an address that is not a plain input or output (`%M…`, `%I*`) |
 | `global_variables` | `VAR_GLOBAL`, `VAR_EXTERNAL`, `VAR_ACCESS` or `VAR_CONFIG` |
 | `unsupported_declaration` | A user type, class, interface, method, action, or a qualifier or type this version does not write |
@@ -113,7 +116,7 @@ written:
 | `nested_comment` | A comment inside a comment. Some tools end it at another place, which would hide or reveal code |
 | `unsupported_comment` | `/* … */`, which CODESYS does not know |
 | `pragma` | `{…}`, which can switch code on or off in other tools |
-| `characters` | A character that XML cannot hold |
+| `characters` | A character that XML cannot hold, or an unusual line break that some tools read as the end of a `//` comment and others do not |
 | `unreadable` | The text is not a complete program, so it cannot be split into declarations and logic |
 
 ## 6. Security
