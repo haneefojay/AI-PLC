@@ -105,7 +105,9 @@ Sandbox option 3, trace option 1, queue option 2, under the rules below.
   TLS certificate for each run. The driver bootstraps the runtime with them and verifies the
   certificate. Nothing is reused between runs.
 - **Labels.** Both containers carry `io.zoralogic.run=<run id>`, `io.zoralogic.attempt` and
-  `io.zoralogic.worker`. The reaper finds them by label.
+  `io.zoralogic.worker`. The reaper finds them by label. *Added in B9:* `io.zoralogic.installation`, made from the
+  address of the database. The reaper touches only its own installation's containers, so tests or a second
+  installation on the same machine cannot end a long run.
 - **Protocol.** The worker talks to the driver over stdin and stdout, one JSON object per line:
   - Logs go to stderr.
   - The worker sends the job (plant, scenarios, compiled program, per-run secrets) and reads

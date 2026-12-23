@@ -42,8 +42,10 @@ make worker                               # the workers: account emails, verific
 pnpm dev:web                              # web app on http://localhost:3000
 ```
 
-At the rig, or with the simulated board, three more commands exist: `make site-check`, `make site-worker` and
-`uv run aiplc-sim board --plant wastewater-rig`. The [serial test](rig-serial-test.md) explains their settings.
+At the rig, or with the simulated board, four more commands exist: `make site-check`, `make site-worker`,
+`uv run aiplc-sim board --plant wastewater-rig`, and the web app at the rig: `make site-web` after a build, or
+`pnpm --filter @aiplc/web dev:site`. **Approvals work only through that web app**, because it proves to the API that the
+browser is on this computer. The [serial test](rig-serial-test.md) explains the settings.
 
 Stop services with `docker compose down` (data is kept in Docker volumes).
 
@@ -114,7 +116,7 @@ make integration-runs                     # runs on real containers (about 25 mi
   (`AIPLC_RUN_IDLE_TIMEOUT_SECONDS`, default the cap plus 300 s) exceeds
   `AIPLC_RUN_TIME_LIMIT_MAX_SECONDS`.
 - Sandbox containers are labelled `io.zoralogic.run`; `docker ps --filter label=io.zoralogic.run`
-  shows them, and the run worker's maintenance removes any whose run has finished.
+  shows them, and the run worker's maintenance removes those of its own database whose run has finished.
 
 ## Checks
 

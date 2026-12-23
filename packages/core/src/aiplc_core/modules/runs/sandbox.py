@@ -9,7 +9,8 @@
   and PID limits. The worker enforces the wall-clock limit.
 - Each run gets its own runtime password and TLS certificate. Both containers carry the
   ``io.zoralogic.run``, ``io.zoralogic.attempt`` and ``io.zoralogic.worker`` labels, so the
-  reaper finds them after a crash.
+  reaper finds them after a crash. ``io.zoralogic.installation`` keeps it away from the runs of
+  another installation on the same machine, such as a test run beside a long run.
 
 Only the run worker has the Docker socket (ADR-0016 section 3).
 """
@@ -19,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import datetime as dt
+import hashlib
 import ipaddress
 import secrets
 import uuid
@@ -29,6 +31,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
+from sqlalchemy.engine import make_url
 
 from aiplc_core.kernel.logging import get_logger
 from aiplc_simulator.driver.protocol import MAX_OUTBOUND_LINE
@@ -38,6 +41,7 @@ log = get_logger("aiplc.runs.sandbox")
 LABEL_RUN = "io.zoralogic.run"
 LABEL_ATTEMPT = "io.zoralogic.attempt"
 LABEL_WORKER = "io.zoralogic.worker"
+LABEL_INSTALLATION = "io.zoralogic.installation"
 RUNTIME_USER = "10001:10001"
 RUNTIME_PORT = 8443
 RUNTIME_USERNAME = "run-admin"
@@ -61,8 +65,16 @@ class SandboxError(Exception):
     """The sandbox could not be created or failed (the run ends ``error``/``sandbox_error``)."""
 
 
+def installation_id(database_url: str) -> str:
+    """Workers that share a database are one installation. The label tells nothing about it."""
+    url = make_url(database_url)
+    where = f"{url.host}:{url.port}/{url.database}"
+    return hashlib.sha256(where.encode()).hexdigest()[:12]
+
+
 @dataclass(frozen=True)
 class SandboxConfig:
+    installation: str
     docker_binary: str
     driver_image: str
     runtime_image: str
@@ -200,7 +212,12 @@ class SandboxManager:
         """Create the pair and wait until both containers run. Tears down on failure."""
         cfg = self._config
         name = f"zoralogic-run-{run_id.hex[:16]}-{attempt}"
-        labels = {LABEL_RUN: str(run_id), LABEL_ATTEMPT: str(attempt), LABEL_WORKER: worker_id}
+        labels = {
+            LABEL_RUN: str(run_id),
+            LABEL_ATTEMPT: str(attempt),
+            LABEL_WORKER: worker_id,
+            LABEL_INSTALLATION: cfg.installation,
+        }
         tls = make_tls()
         password = secrets.token_urlsafe(24)
         cpus = f"{cfg.cpus:g}"
@@ -297,10 +314,11 @@ class SandboxManager:
                 await task
 
     async def labelled(self) -> list[tuple[str, str, str]]:
-        """Every container with a run label: (container id, run id, worker id)."""
+        """This installation's run containers: (container id, run id, worker id)."""
         code, out, err = await self._docker(
             "ps", "-a",
             "--filter", f"label={LABEL_RUN}",
+            "--filter", f"label={LABEL_INSTALLATION}={self._config.installation}",
             "--format", _PS_FORMAT,
         )  # fmt: skip
         if code != 0:

@@ -30,7 +30,7 @@ from aiplc_core.modules.runs.models import (
 )
 from aiplc_core.modules.runs.module import RunsModule, build
 from aiplc_core.modules.runs.report import DRAFT_LABEL
-from aiplc_core.modules.runs.sandbox import RunTls, SandboxConfig, SandboxManager
+from aiplc_core.modules.runs.sandbox import RunTls, SandboxConfig, SandboxManager, installation_id
 from aiplc_core.modules.runs.schemas import ReportCompile, ReportFailure
 from aiplc_core.modules.runs.service import EXECUTE_JOB, plan_for
 from aiplc_core.modules.runs.ws import events_router
@@ -62,6 +62,7 @@ __all__ = [
     "build",
     "delete_member_drafts",
     "events_router",
+    "installation_id",
     "maintenance",
     "plan_for",
     "programs_router",

@@ -45,6 +45,7 @@ class RunWorker:
         self.queue = kernel.run_queue if lane == "runs" else kernel.long_run_queue
         self.sandboxes = runs.SandboxManager(
             runs.SandboxConfig(
+                installation=runs.installation_id(settings.database_url),
                 docker_binary=settings.docker_binary,
                 driver_image=settings.sandbox_image,
                 runtime_image=settings.plc_runtime_image,
