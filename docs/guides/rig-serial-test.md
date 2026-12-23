@@ -56,6 +56,7 @@ In `.env`:
 
 ```sh
 AIPLC_SITE_ID=lab-rig
+AIPLC_SITE_WEB_SECRET=<openssl rand -hex 32>
 AIPLC_SITE_RUNTIME_PASSWORD=<openssl rand -hex 16>
 AIPLC_SITE_BOARD_LINK=rtu:/dev/ttyRIG
 ```

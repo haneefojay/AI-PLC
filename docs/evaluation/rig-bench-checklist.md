@@ -33,7 +33,7 @@ With the supply on, no water, and the pumps' wires on lamps or a meter:
 
 ## 3. Each input and output
 
-`make site-worker` and the app run, and a verified program is deployed. For every tag: operate the real button or float, or
+`make site-worker` and the app (`make site-web`) run, and a verified program is deployed. For every tag: operate the real button or float, or
 let the program switch the output, and compare with the app. For each normally closed input, **also pull its wire**: it must read as
 pressed.
 
@@ -76,7 +76,7 @@ For each: the pump stops, **nothing moves when the cause is gone**, and the cycl
 - [ ] An unverified program is refused. A program that passed only `wastewater-sbr` is refused.
 - [ ] A verified program is requested, approved at the rig, and runs. The deployment page shows the right name, version, hash,
       requester and approver.
-- [ ] Approval from another computer in the network is refused.
+- [ ] Approval from another computer in the network is refused. The app runs there too, at the laptop's address.
 - [ ] **Stop** in the app, from another computer and without a code, stops the running pump.
 - [ ] After a stop, a restarted laptop does not bring the program back.
 

@@ -12,6 +12,7 @@ version: 1
 name: Wastewater rig
 plant: wastewater-rig
 board: { type: arduino-mega-2560, baud: 115200, slave_id: 1, watchdog_ms: 500 }
+# prettier-ignore
 points:
   - { tag: START_PB, type: BOOL, direction: input, address: 0, pin: null, true_level: null, pull_up: null }
   - { tag: STOP_PB, type: BOOL, direction: input, address: 1, pin: null, true_level: null, pull_up: null }

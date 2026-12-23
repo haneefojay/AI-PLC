@@ -55,6 +55,7 @@ needs none.
    `/benchmark`, and start a run. Everything must work. Then leave the network off for the demonstration.
 7. **Only if a deployment will be shown** (F9, with the simulated board or the rig): approving asks for a code from the
    phone, and codes fail when a clock is more than about 30 seconds wrong.
+   - Start the web app with `make site-web` in place of `pnpm start`. Otherwise every approval is refused.
    - Run `make site-check`. It prints the laptop's time: compare it with the phone's, to the second. If they differ, set
      both to automatic time while there is internet. The laptop keeps its time without internet for the day.
    - **With the internet off** on the laptop and the phone, sign in with a code once. It must work: a code is made from

@@ -7,8 +7,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { parseEnv } from "node:util";
 
-import next from "next";
-
 import { siteSecret, vouch } from "./site-vouch.mjs";
 
 const envFile = new URL("../../.env", import.meta.url);
@@ -23,6 +21,10 @@ try {
   console.error(error instanceof Error ? error.message : error);
   process.exit(2);
 }
+
+// Next.js reads this while it loads.
+process.env.NODE_ENV ??= dev ? "development" : "production";
+const { default: next } = await import("next");
 
 const server = createServer((request, response) => {
   vouch(request, secret);
