@@ -54,8 +54,17 @@ test("every plant and every golden trace from the API renders and plays", async 
           await expect(row).toHaveCount(1, { timeout: 200 });
         }, `the row of ${s.name}`).toPass({ timeout: 5_000 });
       }
-      for (const item of detail.definition.diagram.items as { ref: string }[]) {
-        await expect(page.locator(`[data-ref="${item.ref}"]`)).toHaveCount(1);
+      const drawing = page.locator('[data-slot="plant-view"]');
+      for (const item of detail.definition.diagram.items as (
+        { ref: string } | { passive: true; label: string }
+      )[]) {
+        if ("ref" in item) {
+          await expect(drawing.locator(`[data-ref="${item.ref}"]`)).toHaveCount(1);
+        } else {
+          // Drawn and not simulated: named in the drawing's text, with no state of its own.
+          await expect(drawing).toHaveAccessibleName(new RegExp(`${item.label}\\.$`));
+          await expect(drawing.locator('[data-passive="true"]:not([data-state])')).toHaveCount(1);
+        }
       }
 
       // The I/O table matches the definition, row for row.

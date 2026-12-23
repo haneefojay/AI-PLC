@@ -10,7 +10,7 @@ import tankStuck from "../../../e2e/fixtures/plants/tank-fill-drain.stuck-high-s
 
 import { TraceStore, useTraceSnapshot } from "@/components/trace/trace-store";
 
-import { plantModel } from "./plant-model";
+import { isPassive, plantModel } from "./plant-model";
 import { PlantView } from "./plant-view";
 import { SETTLING, settlingTrace } from "./settling-fixture";
 
@@ -36,12 +36,14 @@ function show(plant: typeof TANK, trace: Trace, seconds: number) {
   return render(<Live store={store} plant={plant} cursorMs={seconds * 1000} />);
 }
 
+const devicesOf = (plant: typeof TANK) =>
+  plant.spec.diagram!.items.flatMap((it) => (isPassive(it) ? [] : [it]));
 const item = (ref: string) => document.querySelector(`[data-ref="${ref}"]`)!;
 
 describe("PlantView", () => {
   it("draws every item of the tank plant from its definition", () => {
     show(TANK, tankNormal as Trace, 8.4);
-    for (const it of TANK.spec.diagram!.items) expect(item(it.ref)).not.toBeNull();
+    for (const { ref } of devicesOf(TANK)) expect(item(ref)).not.toBeNull();
     expect(document.querySelectorAll('[data-part="links"] path')).toHaveLength(
       TANK.spec.diagram!.links.length,
     );
@@ -51,9 +53,45 @@ describe("PlantView", () => {
 
   it("draws every item of the motor plant from its definition", () => {
     show(MOTOR, motorNormal as Trace, 4);
-    for (const it of MOTOR.spec.diagram!.items) expect(item(it.ref)).not.toBeNull();
+    for (const { ref } of devicesOf(MOTOR)) expect(item(ref)).not.toBeNull();
     expect(item("M1").getAttribute("data-state")).toBe("on");
     expect(item("M1").textContent).toContain("running");
+  });
+
+  it("draws a passive item without a state, and says that it is not simulated", () => {
+    const diagram = TANK.spec.diagram!;
+    const filter = {
+      passive: true,
+      id: "FILTER",
+      symbol: "filter_column",
+      x: 300,
+      y: 60,
+      label: "Sand and carbon filter",
+    } as const;
+    const plant = plantModel({
+      ...TANK.spec,
+      diagram: {
+        ...diagram,
+        items: [...diagram.items, filter],
+        links: [...diagram.links, { from: "T1", to: "FILTER", kind: "pipe" }],
+      },
+    });
+    // Mid-fault, with a device energised: nothing of it reaches the passive item.
+    show(plant, tankStuck as Trace, 13.5);
+    const drawn = document.querySelector('[data-symbol="filter_column"]')!;
+    expect(drawn.closest("[data-state], [data-faulted]")).toBeNull();
+    expect(drawn.outerHTML).not.toMatch(/energised|warning|danger|success|FAULT/);
+    expect([...drawn.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual([
+      "Sand and",
+      "carbon filter,",
+      "not simulated",
+    ]);
+    expect(document.querySelectorAll('[data-part="links"] path')).toHaveLength(
+      diagram.links.length + 1,
+    );
+    expect(screen.getByRole("img").getAttribute("aria-label")).toMatch(
+      /; Sand and carbon filter, not simulated\.$/,
+    );
   });
 
   it("names the drawing with every device's state at the cursor", () => {

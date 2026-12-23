@@ -389,15 +389,17 @@ assertions:
     expression: never(LAMP_FAULT or BUZZER)
     scenarios: [manual-cycle, auto-cycle, estop-mid-feed]
 diagram:
-  width: 530
+  width: 584
   height: 400
   items:
-    # The process, left to right at mid-height: T1, P1, T2, P2, T3.
+    # The process, left to right at mid-height: T1, P1, T2, P2, the filter column, T3.
     - { ref: T1, symbol: tank, x: 0, y: 0 }
     - { ref: P1, symbol: pump, x: 100, y: 60, label: Feed pump }
     - { ref: T2, symbol: settling_tank, x: 208, y: 0 }
     - { ref: P2, symbol: pump, x: 308, y: 60, label: Decant pump }
-    - { ref: T3, symbol: tank, x: 416, y: 0 }
+    # The rig's filter column has no I/O and is not simulated, so it is drawn only.
+    - { passive: true, id: FILTER, symbol: filter_column, x: 418, y: 43, label: "Sand and carbon filter, not simulated" }
+    - { ref: T3, symbol: tank, x: 474, y: 0 }
     # Under T2: its air supply and its sludge drain.
     - { ref: AP1, symbol: air_pump, x: 214, y: 172, label: Air pump }
     - { ref: V1, symbol: valve, x: 282, y: 180, label: Sludge valve }
@@ -420,7 +422,8 @@ diagram:
     - { from: T1, to: P1, kind: pipe }
     - { from: P1, to: T2, kind: pipe }
     - { from: T2, to: P2, kind: pipe }
-    - { from: P2, to: T3, kind: pipe }
+    - { from: P2, to: FILTER, kind: pipe }
+    - { from: FILTER, to: T3, kind: pipe }
     - { from: AP1, to: T2, kind: pipe }
     - { from: T2, to: V1, kind: pipe }
 reference:

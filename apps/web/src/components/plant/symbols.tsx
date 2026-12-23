@@ -1,11 +1,11 @@
-import type { DiagramItem, DiagramSymbol, PlantSpec } from "@aiplc/ts-contracts";
+import type { DiagramItem, DiagramSymbol, PassiveItem, PlantSpec } from "@aiplc/ts-contracts";
 
 import { cn } from "@/lib/utils";
 
-import { faultWords, type DeviceState, type PlantModel } from "./plant-model";
+import { faultWords, passiveLabel, type DeviceState, type PlantModel } from "./plant-model";
 
 /** Each symbol's box in diagram units; items are placed by their top-left corner. */
-export const SYMBOL_BOX: Record<DiagramSymbol, [number, number]> = {
+export const SYMBOL_BOX: Record<DiagramSymbol | PassiveItem["symbol"], [number, number]> = {
   tank: [90, 150],
   settling_tank: [90, 150],
   valve: [36, 22],
@@ -19,6 +19,7 @@ export const SYMBOL_BOX: Record<DiagramSymbol, [number, number]> = {
   selector: [72, 20],
   estop: [26, 26],
   lamp: [20, 20],
+  filter_column: [24, 64],
 };
 
 /** Symbols whose label and state are written to their right (design spec §11.4). */
@@ -45,7 +46,10 @@ export interface Box {
 }
 
 /** `tag` is what a level switch's plate shows; the plate grows to hold a long one. */
-export function itemBox(item: Pick<DiagramItem, "symbol" | "x" | "y">, tag = ""): Box {
+export function itemBox(
+  item: Pick<DiagramItem | PassiveItem, "symbol" | "x" | "y">,
+  tag = "",
+): Box {
   const [least, h] = SYMBOL_BOX[item.symbol];
   const w = item.symbol === "level_switch" ? Math.max(least, tag.length * MONO + 12) : least;
   return { x: item.x, y: item.y, w, h, cx: item.x + w / 2, cy: item.y + h / 2 };
@@ -444,6 +448,55 @@ export function FaultFrame({
           {line}
         </text>
       ))}
+    </g>
+  );
+}
+
+/** Characters per line of a passive item's label, which stands above it in the pipe run. */
+const PASSIVE_LINE = 14;
+
+/** Splits a label into lines of at most `PASSIVE_LINE` characters, at spaces. */
+function wrap(label: string): string[] {
+  const lines: string[] = [];
+  for (const word of label.split(" ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= PASSIVE_LINE) {
+      lines[lines.length - 1] = `${last} ${word}`;
+    } else lines.push(word);
+  }
+  return lines;
+}
+
+/**
+ * Equipment that is drawn and not simulated (plant-format.md §8). One muted look and no state: it
+ * takes no `DeviceState`, so it cannot look energised, running or faulty.
+ */
+export function PassiveSymbol({ item, box }: { item: PassiveItem; box: Box }) {
+  const { x, y, w, h, cx } = box;
+  const bed = y + h * 0.34;
+  const split = y + h * 0.58;
+  const floor = y + h * 0.84;
+  const lines = wrap(passiveLabel(item));
+  return (
+    <g data-symbol={item.symbol} data-passive="true">
+      <rect x={x} y={y} width={w} height={h} rx={8} className="fill-panel stroke-fg-muted" />
+      {/* Two layers of filter media on a support plate. */}
+      <path
+        d={`M${x} ${bed} H${x + w} M${x} ${split} H${x + w} M${x} ${floor} H${x + w}`}
+        className="stroke-fg-muted"
+      />
+      <path
+        d={[0.25, 0.5, 0.75].map((f) => `M${x + w * f} ${split + 3} V${floor - 3}`).join(" ")}
+        className="stroke-fg-muted"
+        strokeDasharray="1.5 3"
+      />
+      <text data-part="labels" fontSize={SMALL} textAnchor="middle" className="fill-fg-muted">
+        {lines.map((line, i) => (
+          <tspan key={i} x={cx} y={y - 7 - (lines.length - 1 - i) * 12}>
+            {line}
+          </tspan>
+        ))}
+      </text>
     </g>
   );
 }
