@@ -84,6 +84,8 @@ export function RunBar({
   beforeAction,
 }: RunBarProps) {
   const realTimes = (plants ?? []).filter((plant) => plant.rig_time_of !== null);
+  const secondsLeft =
+    run?.lane === "long" && !isTerminal(run.status) ? run.estimated_seconds_left : null;
   return (
     <div
       role="toolbar"
@@ -148,10 +150,8 @@ export function RunBar({
         <div className="min-w-0 flex-1 overflow-x-auto">
           <StageTimeline run={run} />
         </div>
-        {run ? <Elapsed run={run} /> : null}
-        {run?.lane === "long" && !isTerminal(run.status) && run.estimated_seconds_left !== null ? (
-          <TimeLeft seconds={run.estimated_seconds_left} readAt={runReadAt} />
-        ) : null}
+        {run ? <Elapsed run={run} limitGivesWay={secondsLeft !== null} /> : null}
+        {secondsLeft !== null ? <TimeLeft seconds={secondsLeft} readAt={runReadAt} /> : null}
         {beforeAction}
         <MainAction action={action} />
       </div>
@@ -175,8 +175,11 @@ function useNowSecond(active: boolean): number {
   );
 }
 
-/** `01:12 / 03:40`: since `started_at` (since `created_at` while queued) against the limit. */
-function Elapsed({ run }: { run: RunBarRun }) {
+/**
+ * `01:12 / 03:40`: since `started_at` (since `created_at` while queued) against the limit. On a
+ * narrow bar the limit gives way to the time left, which says more.
+ */
+function Elapsed({ run, limitGivesWay }: { run: RunBarRun; limitGivesWay: boolean }) {
   const active = !isTerminal(run.status);
   const now = useNowSecond(active);
   const from = Date.parse(run.started_at ?? run.created_at);
@@ -193,7 +196,10 @@ function Elapsed({ run }: { run: RunBarRun }) {
     >
       <span className="sr-only">Elapsed </span>
       {formatClock(seconds)}
-      <span className="text-fg-muted"> / {formatClock(run.time_limit_seconds)}</span>
+      <span className={cn("text-fg-muted", limitGivesWay && "@max-[1240px]/runbar:sr-only")}>
+        {" "}
+        / {formatClock(run.time_limit_seconds)}
+      </span>
     </span>
   );
 }

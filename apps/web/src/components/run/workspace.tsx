@@ -1641,7 +1641,9 @@ function Workspace({
       }
       end={
         <>
-          <StatusBarItem className="border-r-0 border-l">Structured Text</StatusBarItem>
+          <StatusBarItem className="border-r-0 border-l @max-[1200px]/status:hidden">
+            Structured Text
+          </StatusBarItem>
           <StatusBarItem
             className="border-r-0 border-l"
             tone={bytes > MAX_SOURCE_BYTES ? "danger" : bytes > 56 * 1024 ? "warning" : "neutral"}
@@ -1657,8 +1659,9 @@ function Workspace({
             </StatusBarItem>
           ) : null}
           {plant ? (
-            <StatusBarItem className="border-r-0 border-l">
-              {plantId ? `${plant.definition.name} · level 3` : `${NO_PLANT} · level 1`}
+            <StatusBarItem className="min-w-0 border-r-0 border-l">
+              <span className="truncate">{plantId ? plant.definition.name : NO_PLANT}</span>
+              <span className="shrink-0">· level {plantId ? 3 : 1}</span>
             </StatusBarItem>
           ) : null}
         </>
