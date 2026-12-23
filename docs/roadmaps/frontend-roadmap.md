@@ -1018,7 +1018,8 @@ I/O specification, and watch the agent generate, verify and repair the program.
   history" button** (a view switch inside the right pane, as the workspace mockup shows; decided
   18 Dec at the start of F4). The run bar F4 built stays; the workflow stages are added on its
   left and its main action stays at the right end.
-- Landing page: remove the "Coming soon" labels listed for F5 in design spec §12.2.
+- Landing page: remove the "Coming soon" labels listed for F5 in design spec §12.2 (done 23 Dec, on
+  the F6 branch).
 
 ## References
 

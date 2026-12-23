@@ -662,14 +662,13 @@ sections:
    **Browse the plants**; then a footer with the draft and safety line.
 
 **"Coming soon" labels** (22 Dec 2026). The page describes the whole product, so whatever a visitor
-cannot use yet carries a neutral "Coming soon" label or says so in its sentence. The hero also says
-what works today: you write the Structured Text, and Zoralogic checks it. The phase that ships a
-feature removes its labels, in `components/landing/landing.tsx` and its test:
+cannot use yet carries a neutral "Coming soon" label or says so in its sentence. The phase that
+ships a feature removes its labels, in `components/landing/landing.tsx` and its test:
 
 | Phase | Labels it removes |
 | --- | --- |
-| F5 | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
-| F6 (done) | "Ladder and Structured Text". Its export wording is gone until F8. Step Generate names the ladder and keeps F5's label |
+| F5 (done 23 Dec, with F6) | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
+| F6 (done) | "Ladder and Structured Text". Its export wording is gone until F8. Step Generate names the ladder |
 | F8 | The export wording of "Ladder and Structured Text"; PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
 | F9 | Step Approve and deploy; "A person approves every deploy"; deployment in the FAQ answer on controllers |
 
