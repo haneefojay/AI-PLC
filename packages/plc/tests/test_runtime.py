@@ -181,6 +181,34 @@ async def test_failed_build_carries_the_runtime_log() -> None:
 @pytest.mark.parametrize(
     ("logs", "refusal"),
     [
+        # What the runtime reports for a named constant as a CASE label.
+        (
+            [
+                "[INFO] g++ -c core/generated/pou_MAIN.cpp\n",
+                "[ERROR] core/generated/pou_MAIN.cpp: In member function \u2018void run()\u2019:\n",
+                "[ERROR] core/generated/pou_MAIN.cpp:18:14: error: use of \u2018this\u2019 in a"
+                " constant expression\n",
+                "[ERROR]    18 |         case IDLE:\n",
+                "[ERROR]       |              ^~~~\n",
+                "[ERROR] make: *** [scripts/Makefile.strucpp:178: build/pou_MAIN.o] Error 1\n",
+            ],
+            "use of \u2018this\u2019 in a constant expression (generated code: case IDLE:)",
+        ),
+        # The program's own text is no sign of a broken build, behind the level either.
+        (
+            [
+                "[ERROR] core/generated/pou_P.cpp:9:3: error: \u2018X\u2019 was not declared\n",
+                '[ERROR]     9 |         X = "No space left on device";\n',
+            ],
+            "\u2018X\u2019 was not declared (generated code: X =",
+        ),
+        (
+            [
+                "[ERROR] core/generated/pou_P.cpp:9:3: error: expected \u2018;\u2019\n",
+                "[ERROR] Killed\n",
+            ],
+            None,
+        ),
         (
             [
                 "g++ -c core/generated/pou_P.cpp",

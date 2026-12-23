@@ -35,6 +35,8 @@ log: structlog.stdlib.BoundLogger = structlog.get_logger("aiplc.plc.runtime")
 # Tokens live 15 minutes on the runtime; log in again well before that.
 TOKEN_REFRESH_SECONDS = 12 * 60
 BUILD_POLL_SECONDS = 0.5
+# The runtime puts a level in front of every line that a tool of the build printed.
+_LEVEL = re.compile(r"^\[[A-Z]+\] ")
 # An error the C++ compiler reports at a place in the program's generated code, with that line.
 _BUILD_ERROR = re.compile(r"core/generated/\S+:\d+:\d+: error: ([^\n]+)(?:\n\s*\d+ \| *([^\n]+))?")
 # Lines that quote the program: messages about its code, and the code itself. Its names may hold
@@ -42,16 +44,16 @@ _BUILD_ERROR = re.compile(r"core/generated/\S+:\d+:\d+: error: ([^\n]+)(?:\n\s*\
 _QUOTED = re.compile(r":\d+:\d+: (?:error|warning|note): |^\s*\d* +\|")
 # The build itself broke, whatever else it printed.
 _BUILD_FAULT = re.compile(
-    r"internal compiler error|Killed signal|\] Killed|No space left on device"
+    r"internal compiler error|Killed signal|(?:^|\] )Killed|No space left on device"
     r"|[Cc]annot allocate memory|out of memory allocating"
 )
 
 
 def build_refusal(logs: Sequence[str]) -> str | None:
     """The first error a build log reports in the program itself; None for any other failure."""
-    text = "\n".join(logs)
-    found = _BUILD_ERROR.search(text)
-    own = (line for line in text.splitlines() if not _QUOTED.search(line))
+    lines = [_LEVEL.sub("", line) for entry in logs for line in entry.splitlines()]
+    found = _BUILD_ERROR.search("\n".join(lines))
+    own = (line for line in lines if not _QUOTED.search(line))
     if found is None or any(_BUILD_FAULT.search(line) for line in own):
         return None
     error, line = found.groups()
