@@ -673,7 +673,8 @@ ships a feature removes its labels, in `components/landing/landing.tsx` and its 
 | --- | --- |
 | F5 (done 23 Dec, with F6) | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
 | F6 (done) | "Ladder and Structured Text". Its export wording is gone and does not come back: only Structured Text is exported. Step Generate names the ladder |
-| F8 | An export line that says Structured Text only, never the ladder (`export.v1` §7); PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
+| F8 (done) | PLCopen XML, and export in the FAQ answer on controllers. Adds the export line, which says Structured Text only, never the ladder (`export.v1` §7) |
+| B8 item 3 | CODESYS import. Its label stays until the [import log](../evaluation/codesys-import.md) says that the test passed (corrected in F8: no text may claim it before) |
 | F9 | Step Approve and deploy; "A person approves every deploy"; deployment in the FAQ answer on controllers |
 
 ### 12.3 Sign-in, sign-up and forgot-password
@@ -1164,7 +1165,7 @@ the count resets; Autosave on or off with one line on what it does.
 ### 13.14 What F4 does not show
 
 The I/O spec, the agent and the workflow stages (F5); the ladder view (F6); comparing two runs
-(Candidate); exports (F8); choosing a seed (runs use seed 0, shown in provenance; Candidate);
+(Candidate); exports (F8, §17); choosing a seed (runs use seed 0, shown in provenance; Candidate);
 deleting programs, drafts' history or runs (Candidates).
 
 ## 14. F5 in detail: describe, confirm the spec, agent runs
@@ -1408,7 +1409,8 @@ sentences are the diagram's text equivalent. Values are not announced as they ch
 
 - 1024 px: as above. Below 1024 px, read-only on the run route: the ladder without editing or strip.
 - **Print, A4 landscape:** light colours, 100 % or smaller, header with project, version, hash, status
-  and the draft label, every address shown, no controls. A rung is never split across pages.
+  and the draft label, every address shown, no controls. A rung is never split across pages. Every page foot
+  repeats the draft label and has the page number (F8).
 
 ## 16. F7 in detail: report, benchmark, scripted runs, plant drawing
 
@@ -1466,7 +1468,7 @@ A copy made for paper replaces the page, as for the ladder (§15.9), in light co
 draft label, verdict, scripted label, program version and full hash; every scenario and assertion; provenance; every line
 of Structured Text, wrapped with its number. The ladder follows on landscape pages. The page foot repeats the draft label
 and the page number. The plant and trace are not printed: the hash of each trace is. Anything that had not loaded is
-named as missing. PDF export is F8.
+named as missing. A PDF is made with the browser's own "Save as PDF"; the server makes none (Candidate).
 
 ### 16.4 Benchmark: `/benchmark`
 
@@ -1496,3 +1498,71 @@ States: loading, error with Retry, empty, one result. Phone: one column; tables 
   where text in a large plant is small.
 - **One wording:** an input that reads FALSE while pressed is "normally closed" everywhere, the E-stop included.
 - The catalogue shows where a scenario starts, as text under its name, when that is not the plant's rest state.
+
+## 17. F8 in detail: export and print
+
+Everything here follows the F8 scope in the [frontend roadmap](../roadmaps/frontend-roadmap.md) and
+[`export.md`](../specs/export.md). There is no mockup. The plan was approved by Haneef on 23 Dec 2026.
+
+### 17.1 Where a program can be exported
+
+A button **Export** (download icon) opens one dialog. It is a dialog and not a menu, because the verification status, the notes
+and the reasons must be read before a download, and a menu can hold only actions.
+
+| Place | What it exports |
+| --- | --- |
+| Read-only version (§13.3), in its bar | That version |
+| Run route (§13.9), beside the version and hash | The run's program. Nothing is offered when the run has none |
+| Report (§16.2), beside **Print**, also on a phone | The run's program, likewise |
+| Draft editor, in "More editor actions": "Export v3…" | The saved version that the editor shows. With text or ladder edits that are in no version it is disabled and says "Export: save a version first" |
+
+A draft is never exported: only a saved version has a hash and a verdict.
+
+### 17.2 The dialog
+
+In this order, so that the status is read first:
+
+1. **Title:** "Export v3".
+2. **Status:** the verification badge with its level, the draft label and, where it applies, the scripted label (§16.1).
+3. **"The file says:"** the sentence of the API, unchanged. It is the first statement in both files.
+4. **The run that decided:** "From the run of 21 Dec 2026, 21:51 on Motor start/stop.", with a link to its report. When the page shows
+   another run: "This is not the run on this page. The newest run of v3 that passed or failed decides what the file says."
+5. **The formats**, each with its name, what it is for, its file name in mono and a **Download** button:
+   - **Structured Text** (`.st`): "The exact saved text under a header. Its I/O addresses are for the OpenPLC runtime: change them before use in
+     another tool."
+   - **PLCopen XML**: "For other IEC 61131-3 tools. It has no I/O addresses: link every point there before use. An input that is not
+     linked reads FALSE."
+6. **"Both files hold Structured Text."** For a ladder program: "Both files hold Structured Text. The ladder is not in them."
+
+- A format that is not available has no button. "Not available for this program" and every reason stand in its place, with "Line 12" where the API names one.
+- A failed or unverified program can be downloaded. Its badge is `danger` or `warning`; only `passed` is green.
+- No text says that the files import into CODESYS until the import log says so.
+- The status is read from the API again at every opening, because a run may have finished since.
+
+### 17.3 States
+
+| State | What shows |
+| --- | --- |
+| Loading | Static skeleton of the status and the two formats |
+| Could not load | `ErrorState` with Retry; no download is offered without its status |
+| Downloading | "Downloading…" on that button, disabled; the other one still works |
+| Downloaded | "Downloaded motor-start-stop-v3.st" beside the button, announced politely. The dialog stays open |
+| Download failed | The API's message under that format, announced; the button is ready again. For a rate limit: "Try again in 40 s." |
+| Refused (`409`) | The reasons, as for a format that is not available |
+| Not found | The API's message; no formats |
+| Session expired | The sign-in flow of §12.1 |
+
+### 17.4 Keyboard and narrow windows
+
+`Tab` goes through the link, the download buttons and Close. `Esc` closes. Focus returns to the button that opened the dialog, or to "More editor
+actions". On a phone the button of a format stands under its text; the dialog scrolls inside the window.
+
+### 17.5 Print
+
+The printouts of §15.9 and §16.3 stay as they are, with these additions:
+
+- The ladder printed alone has the page foot of the report: draft label and "Page 2 of 4".
+- Structured Text starts on a new page, as the ladder does.
+- A scenario and the provenance each stay on one page, so rows are never read without their name. Only the first scenario may
+  break, because it starts under the summary, and one that is longer than a page.
+- Every page reads the same in greyscale: a result is an icon and a word, never only a colour.

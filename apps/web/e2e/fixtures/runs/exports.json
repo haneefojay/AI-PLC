@@ -1,0 +1,50 @@
+{
+  "described": {
+    "program_id": "01a28af1-c758-7269-95c9-675dfb8959fa",
+    "version": 2,
+    "written_as": "st",
+    "scripted": false,
+    "draft_label": "Draft — requires engineer review",
+    "verification": {
+      "status": "failed",
+      "summary": "FAILED. 0 of 3 scenarios passed on the simulated plant Motor start-stop, with 3 failed checks.",
+      "run_id": "01a28af1-c77e-73cc-9a6e-c80fe1159674",
+      "verification_level": "reference_plant",
+      "plant_name": "Motor start-stop",
+      "scenarios_passed": 0,
+      "scenarios_total": 3,
+      "assertions_failed": 3,
+      "finished_at": "2026-12-21T21:47:29.449917Z"
+    },
+    "formats": [
+      {
+        "format": "st",
+        "filename": "motor-start-stop-v2.st",
+        "available": true,
+        "reasons": []
+      },
+      {
+        "format": "plcopen-xml",
+        "filename": "motor-start-stop-v2.plcopen.xml",
+        "available": true,
+        "reasons": []
+      }
+    ]
+  },
+  "files": {
+    "st": {
+      "headers": {
+        "content-type": "text/plain; charset=utf-8",
+        "content-disposition": "attachment; filename=\"motor-start-stop-v2.st\""
+      },
+      "body": "(*\n  Motor start/stop, version 2\n  Draft — requires engineer review\n\n  FAILED. 0 of 3 scenarios passed on the simulated plant Motor start-stop, with 3 failed checks.\n\n  Program:        Version 2, saved 2026-12-23 19:26 UTC, label: Known-bad: no latch\n  Source SHA-256: d55b1ac22291644325eeb83dd0d65578dc07e2d5d590c2a011cce284927f3847\n  Written by:     A user of the project\n  Run:            01a28af1-c77e-73cc-9a6e-c80fe1159674, finished 2026-12-23 19:31 UTC\n  Tested on:      Motor start-stop (motor-start-stop),\n                  sha256:ea0f305ea77d67b4e5e92288531c4f81e289b6102cfde32cadad55f356515da0\n  Level:          reference plant, level 3\n  Compiler:       strucpp 1.0.0\n  Runtime:        OpenPLC Runtime v4.4.1\n  Simulator:      0.4.0, seed 0\n  Worker:         0.1.0\n\n  The program starts after the empty line below this comment and is exactly the saved text. Its\n  SHA-256 is d55b1ac22291644325eeb83dd0d65578dc07e2d5d590c2a011cce284927f3847.\n\n  The I/O addresses are for the OpenPLC runtime. In CODESYS %QW0 and %QX0.0 are the same memory,\n  and so are %IW0 and %IX0.0, so one variable would overwrite another. Change the addresses before\n  you use this program there.\n*)\n\n(* Known-bad: no seal-in contact. The motor runs only while START is held. Must fail A2. *)\nPROGRAM motor_control\n  VAR\n    START_PB AT %IX0.0 : BOOL;\n    STOP_PB AT %IX0.1 : BOOL;\n    ESTOP AT %IX0.2 : BOOL;\n    RUN_FB AT %IX0.3 : BOOL;\n    MOTOR AT %QX0.0 : BOOL;\n    FAULT AT %QX0.1 : BOOL;\n    fb_timer : TON;\n  END_VAR\n  MOTOR := START_PB AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;\n  fb_timer(IN := MOTOR AND NOT RUN_FB, PT := T#2s);\n  FAULT := (fb_timer.Q OR FAULT) AND NOT ESTOP;\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : motor_control;\n  END_RESOURCE\nEND_CONFIGURATION\n"
+    },
+    "plcopen-xml": {
+      "headers": {
+        "content-type": "application/xml",
+        "content-disposition": "attachment; filename=\"motor-start-stop-v2.plcopen.xml\""
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<project xmlns=\"http://www.plcopen.org/xml/tc6_0200\">\n  <fileHeader companyName=\"Zoralogic\" productName=\"Zoralogic\" productVersion=\"export.v1\" creationDateTime=\"2026-12-23T19:26:51Z\" contentDescription=\"Draft — requires engineer review. FAILED. 0 of 3 scenarios passed on the simulated plant Motor start-stop, with 3 failed checks.\" />\n  <contentHeader name=\"Motor start/stop, version 2\" modificationDateTime=\"2026-12-23T19:26:51Z\" language=\"en\">\n    <Comment>Draft — requires engineer review. FAILED. 0 of 3 scenarios passed on the simulated plant Motor start-stop, with 3 failed checks.</Comment>\n    <coordinateInfo>\n      <fbd>\n        <scaling x=\"1\" y=\"1\" />\n      </fbd>\n      <ld>\n        <scaling x=\"1\" y=\"1\" />\n      </ld>\n      <sfc>\n        <scaling x=\"1\" y=\"1\" />\n      </sfc>\n    </coordinateInfo>\n  </contentHeader>\n  <types>\n    <dataTypes />\n    <pous>\n      <pou name=\"motor_control\" pouType=\"program\">\n        <interface>\n          <localVars>\n            <variable name=\"START_PB\">\n              <type>\n                <BOOL />\n              </type>\n              <documentation>\n                <xhtml xmlns=\"http://www.w3.org/1999/xhtml\">Input, saved with the address %IX0.0, not linked | Start pushbutton (normally open); contact normally open: TRUE while operated</xhtml>\n              </documentation>\n            </variable>\n            <variable name=\"STOP_PB\">\n              <type>\n                <BOOL />\n              </type>\n              <documentation>\n                <xhtml xmlns=\"http://www.w3.org/1999/xhtml\">Input, saved with the address %IX0.1, not linked | Stop pushbutton (normally open); contact normally open: TRUE while operated</xhtml>\n              </documentation>\n            </variable>\n            <variable name=\"ESTOP\">\n              <type>\n                <BOOL />\n              </type>\n              <documentation>\n                <xhtml xmlns=\"http://www.w3.org/1999/xhtml\">Input, saved with the address %IX0.2, not linked | Emergency stop, true while pressed; contact normally open: TRUE while operated</xhtml>\n              </documentation>\n            </variable>\n            <variable name=\"RUN_FB\">\n              <type>\n                <BOOL />\n              </type>\n              <documentation>\n                <xhtml xmlns=\"http://www.w3.org/1999/xhtml\">Input, saved with the address %IX0.3, not linked | Contactor auxiliary contact (motor running)</xhtml>\n              </documentation>\n            </variable>\n            <variable name=\"MOTOR\">\n              <type>\n                <BOOL />\n              </type>\n              <documentation>\n                <xhtml xmlns=\"http://www.w3.org/1999/xhtml\">Output, saved with the address %QX0.0, not linked | Motor contactor</xhtml>\n              </documentation>\n            </variable>\n            <variable name=\"FAULT\">\n              <type>\n                <BOOL />\n              </type>\n              <documentation>\n                <xhtml xmlns=\"http://www.w3.org/1999/xhtml\">Output, saved with the address %QX0.1, not linked | Fault lamp</xhtml>\n              </documentation>\n            </variable>\n            <variable name=\"fb_timer\">\n              <type>\n                <derived name=\"TON\" />\n              </type>\n            </variable>\n          </localVars>\n        </interface>\n        <body>\n          <ST>\n            <xhtml xmlns=\"http://www.w3.org/1999/xhtml\">(*\n  Motor start/stop, version 2\n  Draft — requires engineer review\n\n  FAILED. 0 of 3 scenarios passed on the simulated plant Motor start-stop, with 3 failed checks.\n\n  Program:        Version 2, saved 2026-12-23 19:26 UTC, label: Known-bad: no latch\n  Source SHA-256: d55b1ac22291644325eeb83dd0d65578dc07e2d5d590c2a011cce284927f3847\n  Written by:     A user of the project\n  Run:            01a28af1-c77e-73cc-9a6e-c80fe1159674, finished 2026-12-23 19:31 UTC\n  Tested on:      Motor start-stop (motor-start-stop),\n                  sha256:ea0f305ea77d67b4e5e92288531c4f81e289b6102cfde32cadad55f356515da0\n  Level:          reference plant, level 3\n  Compiler:       strucpp 1.0.0\n  Runtime:        OpenPLC Runtime v4.4.1\n  Simulator:      0.4.0, seed 0\n  Worker:         0.1.0\n\n  The result above is for the OpenPLC runtime. Another controller can behave differently, so test\n  the program again there.\n\n  This file differs from the saved program in two ways only:\n    1. The I/O addresses are removed. The table below has them.\n    2. The CONFIGURATION is removed. The saved program has the task main_task every T#20ms. Assign\n       this one to a task of your own.\n\n  LINK EVERY POINT BEFORE USE. No variable is linked to an input or output. A variable that is not\n  linked keeps its initial value, which is FALSE or 0 unless its declaration says otherwise.\n  Check every stop and safety input first: while it is not linked, it can read as if nobody\n  pressed it.\n    ESTOP is an emergency stop that reads TRUE while pressed. NOT LINKED, IT READS AS NOT PRESSED,\n    and nothing will show that it is missing.\n\n  Variable  Direction  Type  Saved address  Meaning\n  START_PB  Input      BOOL  %IX0.0         Start pushbutton (normally open); contact normally open: TRUE while operated\n  STOP_PB   Input      BOOL  %IX0.1         Stop pushbutton (normally open); contact normally open: TRUE while operated\n  ESTOP     Input      BOOL  %IX0.2         Emergency stop, true while pressed; contact normally open: TRUE while operated\n  RUN_FB    Input      BOOL  %IX0.3         Contactor auxiliary contact (motor running)\n  MOTOR     Output     BOOL  %QX0.0         Motor contactor\n  FAULT     Output     BOOL  %QX0.1         Fault lamp\n*)\n(* Known-bad: no seal-in contact. The motor runs only while START is held. Must fail A2. *)\n  MOTOR := START_PB AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;\n  fb_timer(IN := MOTOR AND NOT RUN_FB, PT := T#2s);\n  FAULT := (fb_timer.Q OR FAULT) AND NOT ESTOP;</xhtml>\n          </ST>\n        </body>\n      </pou>\n    </pous>\n  </types>\n  <instances>\n    <configurations />\n  </instances>\n</project>\n"
+    }
+  }
+}

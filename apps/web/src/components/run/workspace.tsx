@@ -58,6 +58,7 @@ import { DRAFT_LABEL_TEXT, DraftLabel } from "@/components/domain/draft-label";
 import { ScriptedLabel } from "@/components/domain/scripted-label";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
+import { ExportDialog, ExportMenu } from "@/components/export/export-menu";
 import { countDiagnostics } from "@/components/editor/diagnostics";
 import { formatKiB } from "@/components/editor/format";
 import { CompileAnnouncement, ProblemsList } from "@/components/editor/problems-list";
@@ -494,6 +495,8 @@ function Workspace({
   const wide = useMediaQuery(WORKSPACE_WIDE_ENOUGH_QUERY);
   const [cursorAt, setCursorAt] = useState<CursorPosition | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const moreActionsRef = useRef<HTMLButtonElement>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [replaceWith, setReplaceWith] = useState<ProgramVersionSummary | null>(null);
   const [savingVersion, setSavingVersion] = useState(false);
@@ -526,6 +529,8 @@ function Workspace({
   const edited = base ? base.source !== source : source !== "";
   /** Something would be lost if another program replaced the draft. */
   const unsaved = edited || ladderEdits.model !== null;
+  /** The version that the editor shows exactly: the only thing a draft can export. */
+  const saved = base && !unsaved ? base : null;
 
   // --- dock: tab, scenario, Show in trace -----------------------------------------------------
 
@@ -1084,8 +1089,20 @@ function Workspace({
             if (ladderEdits.model) toast.warning("Save or discard the ladder edits first");
             else fileInputRef.current?.click();
           }}
+          exportVersion={saved?.version ?? null}
+          onExport={() => setExportOpen(true)}
+          moreRef={moreActionsRef}
           onShowShortcuts={() => setShortcutsOpen(true)}
         />
+        {saved ? (
+          <ExportDialog
+            programId={saved.id}
+            version={saved.version}
+            open={exportOpen}
+            onOpenChange={setExportOpen}
+            openerRef={moreActionsRef}
+          />
+        ) : null}
         {ladderShown && view === "ladder" && !viewingId ? (
           base ? (
             <LadderPane
@@ -1182,12 +1199,12 @@ function Workspace({
             </TabsTrigger>
           </TabsList>
           {rp ? (
-            <span
-              className="ml-auto flex h-9 items-center font-mono text-code-sm text-fg-muted"
-              title={rp.sha256}
-            >
-              v{rp.version} · sha256 {shortSha(rp.sha256)}…
-            </span>
+            <div className="ml-auto flex h-9 shrink-0 items-center gap-2">
+              <span className="font-mono text-code-sm text-fg-muted" title={rp.sha256}>
+                v{rp.version} · sha256 {shortSha(rp.sha256)}…
+              </span>
+              <ExportMenu programId={rp.id} version={rp.version} runId={runId} />
+            </div>
           ) : null}
         </div>
         <TabsContent value="report" className="min-h-0 overflow-auto">
@@ -1278,7 +1295,7 @@ function Workspace({
     const summary = versions.find((s) => s.id === viewingId);
     centre = (
       <div className="flex h-full min-h-0 flex-col bg-panel">
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2">
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1">
           <span className="font-mono text-code-md">{v ? `v${v.version}` : "…"}</span>
           <DraftLabel className="shrink-0" />
           <ScriptedLabel scripted={v?.scripted} className="shrink-0" />
@@ -1292,6 +1309,7 @@ function Workspace({
             <ViewSwitch view={versionView} onChange={showView} hasLadder hasChanges={false} />
           ) : null}
           <div className="ml-auto flex items-center gap-2">
+            {v ? <ExportMenu programId={v.id} version={v.version} /> : null}
             <Button size="sm" variant="ghost" onClick={closeVersion}>
               Back to your draft
             </Button>

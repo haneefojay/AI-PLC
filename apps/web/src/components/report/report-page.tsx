@@ -10,6 +10,7 @@ import { ProgramExplanation } from "@/components/agent/agent-rounds";
 import { useAgentRun } from "@/components/agent/use-agent-run";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
+import { ExportMenu } from "@/components/export/export-menu";
 import { CursorStore } from "@/components/run/cursor-store";
 import { LadderPane, NarrowLadder, type PowerFlow } from "@/components/run/ladder-pane";
 import { LadderSelectionStore } from "@/components/run/ladder-selection";
@@ -255,10 +256,17 @@ function Report({ project, run, report }: { project: Project; run: Run; report: 
               </p>
             ) : null}
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href={`/projects/${project.id}/runs/${run.id}`}>Open in the workspace</Link>
             </Button>
+            {report.program && run.program_id ? (
+              <ExportMenu
+                programId={run.program_id}
+                version={report.program.version}
+                runId={run.id}
+              />
+            ) : null}
             <Button size="sm" onClick={() => window.print()}>
               <PrinterIcon aria-hidden="true" />
               Print

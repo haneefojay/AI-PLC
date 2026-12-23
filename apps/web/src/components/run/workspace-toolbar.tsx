@@ -2,6 +2,7 @@
 
 import type { ProgramVersionSummary } from "@aiplc/ts-contracts";
 import {
+  DownloadIcon,
   EllipsisIcon,
   FileUpIcon,
   KeyboardIcon,
@@ -11,7 +12,7 @@ import {
   SaveIcon,
   Undo2Icon,
 } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type RefObject } from "react";
 
 import { DraftLabel } from "@/components/domain/draft-label";
 import { StatusBadge, type StatusTone } from "@/components/domain/status-badge";
@@ -143,6 +144,11 @@ export interface WorkspaceToolbarProps {
   canDiscard: boolean;
   onDiscard: () => void;
   onOpenFile: () => void;
+  /** The saved version the editor shows; null when its text is in no version. */
+  exportVersion: number | null;
+  onExport: () => void;
+  /** The "More editor actions" button, where the export dialog returns the focus. */
+  moreRef: RefObject<HTMLButtonElement | null>;
   onShowShortcuts: () => void;
 }
 
@@ -323,12 +329,15 @@ function MoreMenu({
   canDiscard,
   onDiscard,
   onOpenFile,
+  exportVersion,
+  onExport,
+  moreRef,
   onShowShortcuts,
 }: WorkspaceToolbarProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="More editor actions">
+        <Button ref={moreRef} variant="ghost" size="icon-sm" aria-label="More editor actions">
           <EllipsisIcon aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -351,6 +360,10 @@ function MoreMenu({
             </DropdownMenuItem>
           </>
         )}
+        <DropdownMenuItem disabled={exportVersion === null} onSelect={onExport}>
+          <DownloadIcon aria-hidden="true" />
+          {exportVersion === null ? "Export: save a version first" : `Export v${exportVersion}…`}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onShowShortcuts}>
           <KeyboardIcon aria-hidden="true" />

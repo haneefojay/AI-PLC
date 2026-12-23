@@ -32,6 +32,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase F8: export and print in the web app ([interface design §17](docs/design/spec.md)).
+  - **Export** on a version, a run, a report and in the editor's menu. A dialog shows the verification status first, then
+    saves the program as Structured Text or PLCopen XML. A format that is not available says why.
+  - **Print.** Every page of a printed ladder has the draft label and its page number. In a printed report a scenario stays
+    on one page, and the Structured Text starts on a new one.
+  - **Landing page.** Export is no longer "Coming soon". CODESYS import still is, until its import test has passed.
 - Phase B8 (partial): a program leaves the product as Structured Text or PLCopen XML ([`export.v1`](docs/specs/export.md)).
   - **Files.** Each one starts with the verification result, plant, versions and draft label. A failed or unverified program says so first.
   - **PLCopen XML** holds the logic as Structured Text without I/O addresses, with a table of every point to link. It is

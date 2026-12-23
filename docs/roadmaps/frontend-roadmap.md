@@ -77,7 +77,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | COMPLETE    |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | COMPLETE    |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | PARTIAL     |
-| F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
+| F8  | Export & Printable Reports                    | B8           | Print styles yes                   | COMPLETE    |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
 | F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
@@ -1448,7 +1448,7 @@ the trace's list of signals could not be scrolled with the keyboard; it can now.
 
 # F8 — Export & Printable Reports
 
-**Status:** NOT STARTED · **Backend pair:** B8 · **Can start before backend:** print styles yes · **Target window:** March
+**Status:** COMPLETE (23 Dec 2026) · **Backend pair:** B8 · **Can start before backend:** print styles yes · **Target window:** March
 
 ## Objective
 
@@ -1507,13 +1507,14 @@ B8 exports.
 
 ## Definition of Done
 
-1. [ ] Both exports downloadable with status shown.
-2. [ ] Report and ladder print cleanly.
-3. [ ] `ai-plc-ui` checklist passes.
+1. [x] Both exports downloadable with status shown.
+2. [x] Report and ladder print cleanly.
+3. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
-- P8 integration expectation passes.
+- P8 integration expectation passes. *Open:* both files leave the product; that CODESYS imports the XML is B8 item 3
+  ([checklist](../evaluation/codesys-import.md)).
 
 ## Deferred items
 
@@ -1529,6 +1530,36 @@ B8 exports.
 - A failed or unverified program can still be downloaded. The menu shows its status first.
 - The XML has no I/O addresses, so the menu should say that every point must be linked in the other tool.
 - CODESYS import is not confirmed yet (B8 item 3). Until its log says it passed, no text may claim that the files import into CODESYS.
+
+### F8 (23 Dec 2026, `feature/f8-export-print`)
+
+**Built** ([design spec §17](../design/spec.md)):
+
+- **`<ExportMenu>`** is a button with a dialog, not a menu, because the status, notes and reasons must be read before a download. It is
+  on a read-only version, the run page, the report (also on a phone) and, for the saved version, in "More editor actions". A draft with
+  changes that are not saved cannot be exported. The dialog reads the status again at every opening.
+- **Print:** the ladder printed alone has the draft label and page number on every page; Structured Text starts on a new page; a
+  scenario and the provenance stay whole. Checked page by page on real runs: motor and wastewater, passed and failed, and the four
+  ladder examples.
+- **Landing page:** PLCopen XML and export are available. "CODESYS import" stays "Coming soon" until B8 item 3 passes; §12.2 is corrected.
+- **No backend change.**
+
+**Decisions**
+
+- Print tests read the PDF page by page (size, words, breaks) with the new development dependency `pdfjs-dist`. Pictures differ between
+  machines, so the print previews are in [`docs/design/screenshots/`](../design/screenshots/) to be looked at, not compared in CI.
+
+**Tests:** the dialog's states as component tests; both downloads by name and content from each place, the keyboard, focus, 1440, 1024 and
+390 px in both themes in the browser; print by PDF page. Live, on real containers: a passed motor program and a ladder program are run
+and exported, the files say PASSED and the `.st` file's program is the saved text by hash. axe finds nothing in the dialog in either theme.
+
+**Candidate**
+
+- *Line ends.* On Windows the editor saves a program with CRLF, on other systems with LF. The same program then has another hash, and an
+  exported `.st` file has LF in its header and CRLF in the program. The file is still exactly the saved text. One line end for all would be
+  set where the editor creates its text model.
+- *Two "latest" runs.* The ladder's toolbar and printout show a version's newest run, also a cancelled one. An export shows the newest
+  run that passed or failed. The dialog names its run, so the difference can be explained.
 
 ---
 

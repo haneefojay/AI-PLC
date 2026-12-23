@@ -46,6 +46,7 @@
     "eslint-config-next": "16.5.2",
     "fake-indexeddb": "6.2.9",
     "jsdom": "^31.3.0",
+    "pdfjs-dist": "6.5.438",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^4"

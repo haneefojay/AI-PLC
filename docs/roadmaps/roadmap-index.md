@@ -101,6 +101,7 @@ tools follow the same steps by hand.
 | `B7`              | **PARTIAL** on `feature/b7-wastewater-benchmark` (23 Dec): wastewater plant, hardware profile draft, ten benchmark tasks with the runner, and `benchmark.v1`. **Item 4 is open**: the paid benchmark run needs the deferred live check and an approved spending limit |
 | `F7`              | **PARTIAL** on `feature/f7-reports-benchmark-demo` (23 Dec): report page with print, benchmark page (empty until a result is published), complete wastewater drawing, seeded demonstration and its [guide](../guides/demo.md). **Item 3 is open**: the timed rehearsal on the presentation laptop and the backup video |
 | `B8`              | **PARTIAL** on `feature/b8-export-interoperability` (23 Dec): `export.v1` published, `.st` and PLCopen XML (Structured Text) with provenance headers, schema check in CI. **Item 3 is open**: the CODESYS import on the developer's laptop ([checklist](../evaluation/codesys-import.md)); it does not hold up F8 |
+| `F8`              | **COMPLETE** on `feature/f8-export-print` (23 Dec): Export with the verification status first, on versions, runs, reports and the editor; printouts checked page by page. Pair P8 stays open until the CODESYS import (B8 item 3) |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -413,7 +414,7 @@ reference plant, hardware deployment, and the §5 matrix.
    **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is complete** (22 Dec).
    **B7 is closed as PARTIAL** (23 Dec). **F7 is closed as PARTIAL** (23 Dec).
    **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
-   **Next is F8.** Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
+   **F8 is complete** (23 Dec). **Next is B9.** Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
    the benchmark run. The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
    B6 notes), then B7's benchmark run (backend roadmap, B7 notes, "Before the paid run").

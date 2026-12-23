@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { API_URL, apiPost, expect, newVerifiedUser, signIn, test } from "./fixtures/auth";
+import { savedProgram, saveBoth, words } from "./fixtures/exports";
 
 // Roadmap F6 against the real API, run worker and sandbox pair: a ladder edit is saved as a new
 // version, run, and its power flow is shown from what the PLC held, live and stored.
@@ -76,4 +77,14 @@ test("edit a preset, run it, and see its power flow live and stored", async ({ p
   // Q itself is on for one 20 ms scan here, which a read every 50 ms may miss (spec §4).
   expect(Math.max(...(recorded("FEEDBACK_TMR.ET") as number[]))).toBeGreaterThan(1700);
   expect(recorded("FAULT")).toContain(true);
+
+  // The ladder program is exported as the Structured Text that ran, and the dialog says so.
+  await page.getByRole("button", { name: "More editor actions" }).click();
+  await page.getByRole("menuitem", { name: "Export v2…" }).click();
+  const { dialog, st, xml } = await saveBoth(page, 2);
+  await expect(dialog).toContainText("The ladder is not in them.");
+  const { sha256 } = (await (await page.request.get(`/api/v1/runs/${id}/report`)).json()).program;
+  expect(savedProgram(st.text).sha256).toBe(sha256);
+  for (const { text } of [st, xml]) expect(words(text)).toContain("PASSED. 3 of 3 scenarios");
+  expect(xml.text).not.toMatch(/<(LD|contact|coil)\b/);
 });

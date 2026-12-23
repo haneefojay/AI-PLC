@@ -10,6 +10,7 @@ import {
   runButton,
   typeAtStart,
 } from "./fixtures/workspace";
+import { print } from "./fixtures/pdf";
 import { apiError } from "./fixtures/session";
 import failedRun from "./fixtures/runs/failed-run.json";
 
@@ -207,9 +208,30 @@ test("prints on A4 landscape, alone and with the draft label", async ({ page }) 
   await expect(sheet).toContainText("Draft — requires engineer review · Failed");
   await expect(sheet.getByText("%IX0.0").first()).toBeVisible();
   await expect(page.getByRole("toolbar", { name: "Run" })).toBeHidden();
-  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
-  expect(pdf).toMatch(/\/MediaBox \[0 0 84[12][.\d]* 59[45][.\d]*\]/);
-  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(1);
+  const pages = await print(page);
+  expect(pages).toHaveLength(1);
+  expect(pages[0]).toMatchObject({ width: 297, height: 210 });
+  expect(pages[0].text).toContain("Page 1 of 1");
+});
+
+test("a long ladder prints on several pages without cutting a rung", async ({ page }) => {
+  await mockWorkspace(page, { ladder: "wastewater" });
+  await open(page);
+  await expect(page.getByRole("group", { name: /^Ladder of / })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".ladder-print [data-rung]")).toHaveCount(22);
+  const pages = await print(page);
+  expect(pages.length).toBeGreaterThan(2);
+  pages.forEach((sheet, i) => {
+    expect(sheet).toMatchObject({ width: 297, height: 210 });
+    expect(sheet.text).toContain("Draft — requires engineer review");
+    expect(sheet.text).toContain(`Page ${i + 1} of ${pages.length}`);
+  });
+  // Printable: 210 mm less the margins of 12 mm and 16 mm. A taller rung would have to be cut.
+  const tallest = await page
+    .locator(".ladder-print .ladder-rung")
+    .evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().height)));
+  expect((tallest / 96) * 25.4).toBeLessThan(182);
 });
 
 test("the recorded text and the open project stay as they were", async ({ page }) => {
