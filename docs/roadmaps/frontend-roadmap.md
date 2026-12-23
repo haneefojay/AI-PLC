@@ -1267,9 +1267,9 @@ become an ST version. Unchanged text now runs its own version, for ST programs t
 click on a problem did nothing while the editor was still loading; the position is now kept until it is
 ready.
 
-**CI job fixed:** the browser job with real runs (`runs-browser`) was failing on `main` since B6. A ladder
-request reserves more than the job's budget allowed, so the agent's first run stopped. The job now sets its
-own output limits and a budget measured from the ledger.
+**CI job with real runs** (`runs-browser`): it now runs `ladder.live.spec.ts` too, and the agent's repair
+test follows the ladder view that a generated program opens on. The job's failing budget was fixed on
+`main` (backend roadmap, B6, "Fixed after the merge").
 
 **Tests:** unit and component tests for layout, power (against the shared `power-flow.json` vectors), words,
 edits and the values log; `ladder.spec.ts` (mocked) and `ladder.live.spec.ts` (real API, worker and
