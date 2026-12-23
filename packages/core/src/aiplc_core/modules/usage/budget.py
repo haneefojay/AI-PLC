@@ -73,21 +73,27 @@ class BudgetGuard:
     ) -> uuid.UUID:
         settings = self.kernel.settings
         async with self.kernel.session_factory.begin() as db:
-            await db.execute(
-                insert(Budget)
-                .values(
-                    id=1,
-                    paused=False,
-                    limit_usd_micros=micros(settings.ai_global_monthly_budget_usd),
+            # A call that can cost nothing (the scripted model at price 0) does not store the
+            # ceiling, so the one in force when a paid model is first used is the one kept.
+            if maximum > 0:
+                await db.execute(
+                    insert(Budget)
+                    .values(
+                        id=1,
+                        paused=False,
+                        limit_usd_micros=micros(settings.ai_global_monthly_budget_usd),
+                    )
+                    .on_conflict_do_nothing()
                 )
-                .on_conflict_do_nothing()
-            )
-            budget = (
-                await db.scalars(select(Budget).where(Budget.id == 1).with_for_update())
-            ).one()
-            if budget.paused:
+            budget = await db.scalar(select(Budget).where(Budget.id == 1).with_for_update())
+            if budget is not None and budget.paused:
                 raise BudgetError("ai_paused")
-            if maximum + await spent(db, None) > budget.limit_usd_micros or maximum + await spent(
+            overall = (
+                budget.limit_usd_micros
+                if budget is not None
+                else micros(settings.ai_global_monthly_budget_usd)
+            )
+            if maximum + await spent(db, None) > overall or maximum + await spent(
                 db, user
             ) > micros(settings.ai_monthly_budget_usd):
                 raise BudgetError("budget_exhausted")

@@ -287,6 +287,40 @@ def test_call_guards(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, blocke
     assert "do-not-log" not in c.get(f"/v1/runs/{run}/agent-log").text
 
 
+def test_a_real_model_after_free_scripted_work_is_a_settings_change_only(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """docs/guides/demo.md: a free scripted rehearsal must not store a ceiling of zero."""
+    r = runs_harness
+    s = r.harness.settings
+    s.ai_fake = True
+    c = r.harness.user("switch@example.com")
+    route = f"/v1/projects/{r.project(c)}/spec"
+    said = {"revision": 0, "message": "Run a conveyor"}
+    assert c.post(route + "/messages", json=said).status_code == 200
+    with r.harness.db.begin() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM usage_ledger")) == 1
+        assert conn.scalar(text("SELECT count(*) FROM usage_budget")) == 0
+
+    s.ai_fake = False
+    s.ai_model = "fixture"
+    s.anthropic_api_key = SecretStr("fixture")
+    s.ai_global_monthly_budget_usd = 10
+    s.ai_input_usd_per_million = Decimal(1)
+    s.ai_output_usd_per_million = Decimal(2)
+
+    async def ask(*_: Any) -> providers.Completion:
+        return providers.Completion(json.dumps(ladder(GOOD)), 10, 5)
+
+    monkeypatch.setattr(providers, "complete", ask)
+    run = new_run(r, r.harness.user("real@example.com"))
+    r.execute(run)
+    with r.harness.db.begin() as conn:
+        assert conn.scalar(text("SELECT limit_usd_micros FROM usage_budget")) == 10_000_000
+        charged = text("SELECT cost FROM usage_ledger WHERE run_id = :run")
+        assert conn.scalar(charged, {"run": run}) == 20
+
+
 def test_spec_prices(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch) -> None:
     r = runs_harness
     settings = r.harness.settings
