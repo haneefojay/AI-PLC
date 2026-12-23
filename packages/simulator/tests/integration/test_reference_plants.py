@@ -30,7 +30,12 @@ pytestmark = pytest.mark.integration
 
 PLANTS = Path(__file__).parents[4] / "plants"
 REGISTRY = PlantRegistry(PLANTS)
-PLANT_IDS = [plant.id for plant in REGISTRY.plants() if plant.spec.reference is not None]
+#: `make rig-times` checks the plants with real process times: they take over an hour.
+PLANT_IDS = [
+    plant.id
+    for plant in REGISTRY.plants()
+    if plant.spec.reference is not None and not plant.rig_times
+]
 
 
 @pytest.fixture

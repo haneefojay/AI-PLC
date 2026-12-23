@@ -34,11 +34,11 @@
     "scenario": { "$ref": "#/$defs/kebabId" },
     "faults": { "type": "array", "items": { "$ref": "#/$defs/kebabId" }, "uniqueItems": true },
     "step_ms": { "type": "integer", "minimum": 10, "maximum": 1000 },
-    "duration_ms": { "type": "integer", "minimum": 0, "maximum": 120000 },
+    "duration_ms": { "type": "integer", "minimum": 0, "maximum": 1200000 },
     "t_ms": {
       "type": "array",
       "items": { "type": "integer", "minimum": 0 },
-      "maxItems": 12001
+      "maxItems": 24001
     },
     "signals": {
       "type": "array",
@@ -64,7 +64,7 @@
           },
           "values": {
             "type": "array",
-            "maxItems": 12001,
+            "maxItems": 24001,
             "items": { "type": ["boolean", "number"] }
           }
         },

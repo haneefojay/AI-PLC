@@ -40,6 +40,10 @@ from aiplc_simulator.model import (
 )
 from aiplc_simulator.safety import RESERVED_PREFIX, rule_ids
 
+#: Samples one scenario may record: 120 s at 10 ms, and 1200 s at 50 ms with real process times.
+MAX_SAMPLES = 12_000
+MAX_RIG_TIME_SAMPLES = 24_000
+
 SCHEMA_PATH = Path(__file__).parents[4] / "schemas" / "plant.schema.json"
 
 
@@ -70,6 +74,15 @@ class Plant:
     def id(self) -> str:
         return self.spec.id
 
+    @property
+    def rig_times(self) -> bool:
+        """Whether this plant has real process times, so it runs in the long-run lane."""
+        return self.spec.rig_time_of is not None
+
+    @property
+    def max_samples(self) -> int:
+        return MAX_RIG_TIME_SAMPLES if self.rig_times else MAX_SAMPLES
+
 
 @cache
 def _validator() -> Draft202012Validator:
@@ -93,8 +106,17 @@ def _path(parts: Any) -> str:
 
 
 def load_plant_document(
-    document: Any, *, source: str = "plant", directory: Path | None = None
+    document: Any,
+    *,
+    source: str = "plant",
+    directory: Path | None = None,
+    allow_rig_times: bool = False,
 ) -> Plant:
+    """Check a parsed definition.
+
+    ``allow_rig_times`` accepts ``rig_time_of`` and the longer scenarios that come with it. Only
+    code that read the plant from the repository, or got it from code that did, may set it (§13).
+    """
     errors = sorted(_schema_errors(document), key=lambda error: [str(p) for p in error.path])
     if errors:
         raise PlantDefinitionError(
@@ -102,6 +124,15 @@ def load_plant_document(
         )
     spec = PlantSpec.model_validate(document)
     problems: list[str] = []
+    if spec.rig_time_of is not None:
+        if not allow_rig_times:
+            raise PlantDefinitionError(
+                source,
+                ["rig_time_of: only the plants of the repository may have real process times"],
+            )
+        longest = max(scenario.duration_s for scenario in spec.scenarios)
+        if longest * 1000 / spec.timing.step_ms > MAX_RIG_TIME_SAMPLES:
+            problems.append(f"scenarios: at most {MAX_RIG_TIME_SAMPLES} steps each")
     assertions = _check(spec, problems)
     if directory is not None:
         _check_reference_files(spec, directory, problems)
@@ -116,13 +147,15 @@ def load_plant_document(
     )
 
 
-def load_plant(path: Path) -> Plant:
+def load_plant(path: Path, *, allow_rig_times: bool = False) -> Plant:
     """Load ``plants/<id>/plant.yaml`` (or any definition file) and check it."""
     try:
         document = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
         raise PlantDefinitionError(str(path), [f"not valid YAML: {error}"]) from None
-    plant = load_plant_document(document, source=str(path), directory=path.parent)
+    plant = load_plant_document(
+        document, source=str(path), directory=path.parent, allow_rig_times=allow_rig_times
+    )
     if plant.spec.id != path.parent.name and path.name == "plant.yaml":
         raise PlantDefinitionError(
             str(path), [f"id: {plant.spec.id!r} must equal the directory name {path.parent.name!r}"]

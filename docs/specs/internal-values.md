@@ -60,7 +60,7 @@ A read is complete or absent. A failed read leaves no entry, so there are no nul
   32 KiB, at most 8 frames are read per answer, and an answer counts only if it has exactly the size of
   what was asked. The client can only read: it has no way to force a variable.
 - The worker checks every chunk again: the names it asked for, types, lengths, order of times, and at most
-  12,000 reads and 2,400,000 values per scenario. A record that breaks a rule is dropped whole and logged.
+  24,000 reads (12,000 before B9) and 2,400,000 values per scenario. A record that breaks a rule is dropped whole and logged.
 - A record that cannot be stored is logged and left out. The run is stored without it.
 
 ## 4. Lining the values up with the trace

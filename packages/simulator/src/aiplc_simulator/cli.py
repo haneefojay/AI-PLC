@@ -55,7 +55,10 @@ def _print_suite(results: list[SuiteResult]) -> bool:
 
 
 def _selected(registry: PlantRegistry, plant_id: str | None) -> list[Plant]:
-    plants = [registry.get(plant_id)] if plant_id else registry.plants()
+    if plant_id:
+        plants = [registry.get(plant_id)]
+    else:  # a plant with real process times takes over an hour, so it runs only when named
+        plants = [plant for plant in registry.plants() if not plant.rig_times]
     return [plant for plant in plants if plant.spec.reference is not None]
 
 
@@ -107,7 +110,9 @@ def build_parser() -> argparse.ArgumentParser:
         ("check-known-bad", "every known-bad program fails with its named assertion"),
     ):
         command = commands.add_parser(name, help=text)
-        command.add_argument("--plant", default=None, help="one plant (default: all)")
+        command.add_argument(
+            "--plant", default=None, help="one plant (default: all but the long ones)"
+        )
     return parser
 
 

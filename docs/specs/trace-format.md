@@ -132,13 +132,18 @@ the following hold:
    signal's range in the reference trace (minimum absolute band 1).
 5. Durations differ by at most 2 steps.
 
+For a plant with real process times ([`plant-format.md`](plant-format.md) §13) the tolerance in rules 3 to 5 is
+100 steps (5 s): sensor noise on a slow curve moves a change by a few seconds. Rule 2 stays the same, so nothing the
+program must do gets more time.
+
 `aiplc_simulator.compare` implements this. The determinism test (a scenario run twice) and the
 CI check of committed reference traces (`aiplc-sim check-reference`) both use it. Failing windows
 are compared through the results in rule 2, not by position.
 
 ## 6. Size and streaming
 
-Traces are at most 12,000 samples ([`plant-format.md`](plant-format.md) §12) × at most 200
+Traces are at most 12,000 samples, or 24,000 for a plant with real process times
+([`plant-format.md`](plant-format.md) §12 and §13) × at most 200
 signals. A 40 s reference trace of a small plant is about 50–100 KB of JSON. The columnar shape
 (`t_ms` and one `values` array per signal) is what F2's viewer decimates. F4's live stream sends the same
 signal values in decimated chunks (`io_sample` in [`run-events.v1`](run-events.md), B4); traces of

@@ -40,6 +40,7 @@ def test_registry_lists_the_reference_plants() -> None:
     assert [plant.id for plant in registry.plants()] == [
         "motor-start-stop",
         "tank-fill-drain",
+        "wastewater-rig",
         "wastewater-sbr",
     ]
     assert registry.get("tank-fill-drain").spec.name

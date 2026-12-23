@@ -9,6 +9,8 @@ real programs are checked on the real runtime by the integration suite
 from __future__ import annotations
 
 from collections.abc import Callable, MutableMapping
+from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -112,7 +114,7 @@ def tank(
     return logic
 
 
-# --- wastewater-sbr -----------------------------------------------------------------------------
+# --- wastewater-sbr and wastewater-rig -----------------------------------------------------------
 
 # Every known-bad program of the plant: the golden program with one mistake.
 WASTEWATER_MISTAKES = (
@@ -138,7 +140,24 @@ WASTEWATER_MISTAKES = (
 )
 
 
-def wastewater(mistake: str | None = None) -> Logic:
+@dataclass(frozen=True)
+class Times:
+    """The program's named process times, in seconds."""
+
+    feed_limit: float = 9
+    aerate: float = 3
+    settle_min: float = 2
+    settle_limit: float = 6
+    decant_limit: float = 8
+    desludge: float = 1.5
+
+
+RIG_TIMES = Times(
+    feed_limit=180, aerate=180, settle_min=120, settle_limit=300, decant_limit=160, desludge=30
+)
+
+
+def wastewater(mistake: str | None = None, times: Times = Times()) -> Logic:
     """The golden program. Steps: 0 idle, 1 feed, 2 aerate, 3 settle, 4 decant, 5 desludge."""
 
     def logic(i: dict[str, IoValue], m: Memory) -> dict[str, IoValue]:
@@ -156,27 +175,34 @@ def wastewater(mistake: str | None = None) -> Logic:
             step = 1
         if stop:
             alarm = sensor_fault = False
-        feed_late = _timer(m, "feed", step == 1, 9) and not bad("no-feed-limit")
+        feed_late = _timer(m, "feed", step == 1, times.feed_limit) and not bad("no-feed-limit")
         if step == 1 and i["T2_HIGH"] and not bad("overfill"):
             step = 2
         elif feed_late:
             alarm = True
-        if _timer(m, "aerate", step == 2, 3):
+        if _timer(m, "aerate", step == 2, times.aerate):
             step = 3
             ignore = clear and not bad("sensor-always-trusted")
             sensor_fault = sensor_fault or (ignore and not bad("sensor-fault-not-shown"))
-        settled = _timer(m, "settle_min", step == 3, 0 if bad("no-settle-minimum") else 2)
-        late = _timer(m, "settle_limit", step == 3, 6) and not bad("no-settle-limit")
+        settled = _timer(
+            m, "settle_min", step == 3, 0 if bad("no-settle-minimum") else times.settle_min
+        )
+        late = _timer(m, "settle_limit", step == 3, times.settle_limit) and not bad(
+            "no-settle-limit"
+        )
         trusted = not ignore or bad("no-settle-minimum")
         if step == 3 and (late or (settled and clear and trusted)):
             step = 4
-        decant_late = _timer(m, "decant", step == 4, 8) and not bad("no-decant-limit")
+        decant_late = _timer(m, "decant", step == 4, times.decant_limit) and not bad(
+            "no-decant-limit"
+        )
         run_on = _timer(m, "run_on", step == 4 and bool(i["T2_LOW"]), 1)
         if step == 4 and (run_on if bad("decant-below-low") else i["T2_LOW"]):
             step = 5
         elif decant_late:
             alarm = True
-        if _timer(m, "desludge", step == 5, 3 if bad("sludge-valve-stays-open") else 1.5):
+        open_for = times.desludge * (2 if bad("sludge-valve-stays-open") else 1)
+        if _timer(m, "desludge", step == 5, open_for):
             repeat = i["MODE_SEL"] or bad("manual-repeats")
             step = 1 if repeat and not bad("auto-stops-after-one") else 0
         overflow = bool(i["T2_OVERFLOW"]) and not bad("overflow-not-alarmed")
@@ -210,6 +236,7 @@ GOLDEN: dict[str, Logic] = {
     "motor-start-stop": motor(),
     "tank-fill-drain": tank(),
     "wastewater-sbr": wastewater(),
+    "wastewater-rig": wastewater(times=RIG_TIMES),
 }
 KNOWN_BAD: dict[tuple[str, str], Logic] = {
     ("motor-start-stop", "known-bad/no-latch.st"): motor(latch=False),
@@ -226,11 +253,16 @@ KNOWN_BAD: dict[tuple[str, str], Logic] = {
         ("wastewater-sbr", f"known-bad/{mistake}.st"): wastewater(mistake)
         for mistake in WASTEWATER_MISTAKES
     },
+    **{
+        ("wastewater-rig", f"known-bad/{mistake}.st"): wastewater(mistake, RIG_TIMES)
+        for mistake in WASTEWATER_MISTAKES
+    },
 }
 
 
+@cache
 def _plant(plant_id: str) -> Plant:
-    return load_plant(PLANTS / plant_id / "plant.yaml")
+    return load_plant(PLANTS / plant_id / "plant.yaml", allow_rig_times=True)
 
 
 def _golden_cases() -> list[tuple[str, str]]:

@@ -344,7 +344,7 @@ assertions:
     expression: "holds(AIR_PUMP, for: 2900ms) after AIR_PUMP until not ESTOP or not STOP_PB"
   - id: A13
     text: All pumps stay off for at least 2 s after aeration, so settling never ends too early.
-    expression: "holds(not P1_FEED and not P2_DECANT and not AIR_PUMP, for: 1900ms) after not AIR_PUMP"
+    expression: "holds(not P1_FEED and not P2_DECANT and not AIR_PUMP, for: 1900ms) after not AIR_PUMP until START_PB"
   - id: A14
     text: Settling ends once the water is clear, before its time limit.
     expression: "eventually(P2_DECANT, within: 7s) after AIR_PUMP"

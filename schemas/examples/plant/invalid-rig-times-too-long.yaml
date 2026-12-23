@@ -1,0 +1,13 @@
+# Invalid: even with real process times a scenario lasts at most 1200 s.
+version: 1
+id: motor-rig
+name: Motor rig
+description: A plant with real process times.
+rig_time_of: motor-start-stop
+io:
+  - { tag: ESTOP, type: BOOL, direction: input, address: 0, description: E-stop, role: estop }
+  - { tag: MOTOR, type: BOOL, direction: output, address: 0, description: Motor, class: actuator }
+components: []
+scenarios:
+  - { id: normal, description: Idle., duration_s: 1201 }
+assertions: []

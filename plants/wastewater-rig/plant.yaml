@@ -1,0 +1,515 @@
+# The wastewater rig with its real process times: a cycle takes about 10 minutes. The same machine as
+# plants/wastewater-sbr, with the same I/O, interlocks, faults and rules, so the loader compares the
+# two (docs/specs/plant-format.md §13). Only the process times and what follows from them differ.
+#
+# PROVISIONAL: volumes, flows, settling values and process times are estimates until they are
+# measured on the built rig. Changing one makes a new plant version, and a program must pass again
+# before it can be deployed (ADR-0020).
+version: 1
+id: wastewater-rig
+name: Wastewater rig (real process times)
+rig_time_of: wastewater-sbr
+description: >-
+  START runs a cycle: feed T2 to its high float (3 min limit), aerate 3 min, settle, decant to the low
+  float (160 s limit), open the sludge valve 30 s. Auto repeats; manual runs one cycle per START.
+  Settling lasts at least 2 min, then ends below 50 NTU or at 5 min. If the turbidity is already below
+  50 NTU when settling starts, the sensor is ignored for that cycle: settle the full 5 min and light the
+  fault lamp. An overflow or a missed limit lights the fault lamp and sounds the buzzer.
+timing: { step_ms: 50, scan_ms: 20, poll_ms: 20, startup_s: 2 }
+io:
+  - tag: START_PB
+    type: BOOL
+    direction: input
+    address: 0
+    description: Start pushbutton (normally open)
+  - tag: STOP_PB
+    type: BOOL
+    direction: input
+    address: 1
+    description: Stop pushbutton (normally closed), false while pressed
+    active: low
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 2
+    description: Emergency stop (normally closed), false while pressed
+    role: estop
+    active: low
+  - tag: MODE_SEL
+    type: BOOL
+    direction: input
+    address: 3
+    description: Mode selector, true in auto and false in manual
+  - tag: T1_LOW
+    type: BOOL
+    direction: input
+    address: 4
+    description: Feed tank low float, true when T1 is low
+  - tag: T2_LOW
+    type: BOOL
+    direction: input
+    address: 5
+    description: Reactor low float, true when T2 is low
+  - tag: T2_HIGH
+    type: BOOL
+    direction: input
+    address: 6
+    description: Reactor high float, true when T2 is high
+  - tag: T2_OVERFLOW
+    type: BOOL
+    direction: input
+    address: 7
+    description: Reactor overflow float, true when T2 is about to overflow
+  - tag: T3_HIGH
+    type: BOOL
+    direction: input
+    address: 8
+    description: Treated tank high float, true when T3 is high
+  - tag: TURBIDITY
+    type: INT
+    direction: input
+    address: 0
+    description: Turbidity of the water in T2 (provisional scale, raw value = NTU)
+    unit: NTU
+    scale: { raw_min: 0, raw_max: 1000, eng_min: 0, eng_max: 1000 }
+  - tag: P1_FEED
+    type: BOOL
+    direction: output
+    address: 0
+    description: Feed pump, T1 to T2
+    class: actuator
+  - tag: P2_DECANT
+    type: BOOL
+    direction: output
+    address: 1
+    description: Decant pump, T2 through the filter to T3
+    class: actuator
+  - tag: AIR_PUMP
+    type: BOOL
+    direction: output
+    address: 2
+    description: Air pump, aerates T2
+    class: actuator
+  - tag: SLUDGE_VALVE
+    type: BOOL
+    direction: output
+    address: 3
+    description: Sludge drain valve (normally closed)
+    class: actuator
+  - tag: LAMP_RUN
+    type: BOOL
+    direction: output
+    address: 4
+    description: Run lamp
+    class: indicator
+  - tag: LAMP_FAULT
+    type: BOOL
+    direction: output
+    address: 5
+    description: Fault lamp
+    class: indicator
+  - tag: BUZZER
+    type: BOOL
+    direction: output
+    address: 6
+    description: Alarm buzzer
+    class: indicator
+components:
+  # T1 is topped up and T3 is drawn off slowly, so auto mode can repeat.
+  - id: T1
+    type: tank
+    name: Feed tank
+    params: { capacity_l: 10, initial_l: 8, inflow_lps: 0.01 }
+  - id: T2
+    type: settling_tank
+    name: Reactor
+    params:
+      {
+        capacity_l: 10,
+        initial_l: 1.25,
+        mixed_ntu: 400,
+        clear_ntu: 10,
+        settle_tau_s: 80,
+        mix_tau_s: 10,
+      }
+  - id: T3
+    type: tank
+    name: Treated tank
+    params: { capacity_l: 10, initial_l: 1, outflow_lps: 0.008 }
+  - id: P1
+    type: pump
+    name: Feed pump
+    params: { flow_lps: 0.05, tank: T1, into: T2 }
+    bind: { command: P1_FEED }
+  - id: P2
+    type: pump
+    name: Decant pump
+    params: { flow_lps: 0.05, tank: T2, into: T3 }
+    bind: { command: P2_DECANT }
+  - id: AP1
+    type: air_pump
+    name: Air pump
+    params: { tank: T2 }
+    bind: { command: AIR_PUMP }
+  - id: V1
+    type: valve
+    name: Sludge valve
+    params: { flow_lps: 0.025, from: T2 }
+    bind: { command: SLUDGE_VALVE }
+  - id: LS1L
+    type: level_switch
+    name: T1 low float
+    params: { tank: T1, at_pct: 10, true_when: below, hysteresis_pct: 5 }
+    bind: { output: T1_LOW }
+  - id: LS2L
+    type: level_switch
+    name: T2 low float
+    params: { tank: T2, at_pct: 20, true_when: below, hysteresis_pct: 5 }
+    bind: { output: T2_LOW }
+  - id: LS2H
+    type: level_switch
+    name: T2 high float
+    params: { tank: T2, at_pct: 70, true_when: above, hysteresis_pct: 5 }
+    bind: { output: T2_HIGH }
+  - id: LS2HH
+    type: level_switch
+    name: T2 overflow float
+    params: { tank: T2, at_pct: 85, true_when: above, hysteresis_pct: 5 }
+    bind: { output: T2_OVERFLOW }
+  - id: LS3H
+    type: level_switch
+    name: T3 high float
+    params: { tank: T3, at_pct: 80, true_when: above, hysteresis_pct: 5 }
+    bind: { output: T3_HIGH }
+  - id: TU1
+    type: turbidity_sensor
+    name: Turbidity probe
+    params: { tank: T2, noise_ntu: 1 }
+    bind: { output: TURBIDITY }
+interlocks:
+  - outputs: [SLUDGE_VALVE, P1_FEED]
+    reason: The sludge valve opens only during desludge.
+  - outputs: [SLUDGE_VALVE, P2_DECANT]
+    reason: The sludge valve opens only during desludge.
+  - outputs: [SLUDGE_VALVE, AIR_PUMP]
+    reason: The sludge valve opens only during desludge.
+  - outputs: [P1_FEED, P2_DECANT]
+    reason: Feeding while decanting sends untreated water to the treated tank.
+  - outputs: [AIR_PUMP, P2_DECANT]
+    reason: Air stirs the settled solids up into the decanted water.
+faults:
+  - id: high-float-stuck
+    type: stuck_sensor
+    description: The T2 high float is stuck at FALSE, so only the overflow float sees a full reactor.
+    target: T2_HIGH
+    value: false
+  - id: feed-float-stuck
+    type: stuck_sensor
+    description: The T1 low float is stuck at FALSE, so an empty feed tank is not seen.
+    target: T1_LOW
+    value: false
+  - id: turbidity-fails-high
+    type: sensor_failure
+    description: The turbidity sensor fails and reads its maximum, so the water never looks clear.
+    target: TURBIDITY
+    reads: high
+  - id: turbidity-fails-low
+    type: sensor_failure
+    description: The turbidity sensor fails and reads 0, so the water always looks clear.
+    target: TURBIDITY
+    reads: low
+  - id: feed-pump-jammed
+    type: jammed_actuator
+    description: The feed pump does not turn, so T2 never fills.
+    target: P1
+  - id: decant-pump-jammed
+    type: jammed_actuator
+    description: The decant pump does not turn, so T2 never empties.
+    target: P2
+  - id: estop-mid-feed
+    type: estop
+    description: The operator presses the E-stop for 10 s while T2 is being fed.
+    at_s: 60
+    duration_s: 10
+scenarios:
+  - id: manual-cycle
+    description: One complete cycle in manual. Nothing runs again until the next START.
+    duration_s: 680
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: auto-cycle
+    description: Powered up in auto. START runs a cycle, a second one follows by itself, then STOP.
+    duration_s: 700
+    initial:
+      inputs: { MODE_SEL: true }
+    actions:
+      - { at_s: 2, press: START_PB }
+      - { at_s: 680, press: STOP_PB }
+  - id: tanks-at-limits
+    description: The feed tank runs low during the feed and the treated tank fills up during the decant.
+    duration_s: 570
+    initial:
+      levels_l: { T1: 1.15, T2: 6, T3: 10 }
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: high-float-stuck
+    description: The high float never trips; the overflow float must stop the feed.
+    duration_s: 170
+    faults: [high-float-stuck]
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: feed-float-stuck
+    description: The feed tank runs dry behind a stuck low float; the feed limit must raise the alarm.
+    duration_s: 200
+    faults: [feed-float-stuck]
+    initial:
+      levels_l: { T1: 2 }
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: feed-pump-jammed
+    description: The feed pump does not turn; the feed limit must raise the alarm.
+    duration_s: 200
+    faults: [feed-pump-jammed]
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: decant-pump-jammed
+    description: The decant pump does not turn; the decant limit must raise the alarm.
+    duration_s: 550
+    faults: [decant-pump-jammed]
+    initial:
+      levels_l: { T2: 6.5 }
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: turbidity-fails-high
+    description: The water never looks clear; settling must end at its time limit.
+    duration_s: 515
+    faults: [turbidity-fails-high]
+    initial:
+      levels_l: { T2: 6.5 }
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: turbidity-fails-low
+    description: The water looks clear before it has settled; the sensor must not be trusted.
+    duration_s: 515
+    faults: [turbidity-fails-low]
+    initial:
+      levels_l: { T2: 6.5 }
+    actions:
+      - { at_s: 2, press: START_PB }
+  - id: estop-mid-feed
+    description: The E-stop is pressed during the feed; the operator restarts later, then stops.
+    duration_s: 130
+    faults: [estop-mid-feed]
+    actions:
+      - { at_s: 2, press: START_PB }
+      - { at_s: 90, press: START_PB }
+      - { at_s: 115, press: STOP_PB }
+assertions:
+  - id: A1
+    text: The feed pump never runs while T1 is low.
+    expression: "after(T1_LOW, within: 200ms) not P1_FEED"
+  - id: A2
+    text: The feed pump never runs while T2 is high.
+    expression: "after(T2_HIGH, within: 200ms) not P1_FEED"
+  - id: A3
+    text: The decant pump never runs while T2 is low.
+    expression: "after(T2_LOW, within: 200ms) not P2_DECANT"
+  - id: A4
+    text: The decant pump never runs while T3 is high.
+    expression: "after(T3_HIGH, within: 200ms) not P2_DECANT"
+  - id: A5
+    text: The overflow float stops the feed and raises the alarm (fault lamp and buzzer).
+    expression: "after(T2_OVERFLOW, within: 200ms) not P1_FEED and LAMP_FAULT and BUZZER"
+  - id: A6
+    text: T2 never overflows.
+    expression: never(T2.overflow)
+  - id: A7
+    text: A feed that does not reach the high float within its 3 min limit raises the alarm.
+    expression: "eventually(LAMP_FAULT and BUZZER, within: 180500ms) after P1_FEED"
+    scenarios: [feed-float-stuck, feed-pump-jammed]
+  - id: A8
+    text: A decant that does not reach the low float within its 160 s limit raises the alarm.
+    expression: "eventually(LAMP_FAULT and BUZZER, within: 160500ms) after P2_DECANT"
+    scenarios: [decant-pump-jammed]
+  - id: A9
+    text: The sludge valve opens only with T2 at its low float, after the decant.
+    expression: never(SLUDGE_VALVE and not T2_LOW)
+  - id: A10
+    text: The sludge valve closes again after its fixed 30 s.
+    expression: "once(SLUDGE_VALVE, within: 30200ms) not SLUDGE_VALVE until SLUDGE_VALVE"
+  - id: A11
+    text: The sludge valve stays open for its fixed 30 s.
+    expression: "holds(SLUDGE_VALVE, for: 29900ms) after SLUDGE_VALVE until not ESTOP or not STOP_PB"
+  - id: A12
+    text: Aeration lasts its set 3 min.
+    expression: "holds(AIR_PUMP, for: 179900ms) after AIR_PUMP until not ESTOP or not STOP_PB"
+  - id: A13
+    text: All pumps stay off for at least 2 min after aeration, so settling never ends too early.
+    expression: "holds(not P1_FEED and not P2_DECANT and not AIR_PUMP, for: 119900ms) after not AIR_PUMP until START_PB"
+  - id: A14
+    text: Settling ends once the water is clear, before its time limit.
+    expression: "eventually(P2_DECANT, within: 400s) after AIR_PUMP"
+    scenarios: [manual-cycle, auto-cycle]
+  - id: A15
+    text: With no usable turbidity reading, settling lasts its full 5 min limit.
+    expression: "holds(not P2_DECANT, for: 479800ms) after AIR_PUMP"
+    scenarios: [turbidity-fails-high, turbidity-fails-low]
+  - id: A16
+    text: Settling always ends at its time limit, and the decant follows.
+    expression: "eventually(P2_DECANT, within: 480500ms) after AIR_PUMP"
+    scenarios: [turbidity-fails-high, turbidity-fails-low]
+  - id: A17
+    text: Only settled water is decanted.
+    expression: never(P2_DECANT and T2.turbidity_ntu > 60)
+  - id: A18
+    text: Turbidity already below 50 NTU when settling starts turns on the fault lamp.
+    expression: "eventually(LAMP_FAULT, within: 180500ms) after AIR_PUMP"
+    scenarios: [turbidity-fails-low]
+  - id: A19
+    text: Manual runs one cycle per START, then everything stays off.
+    expression: "once(SLUDGE_VALVE, within: 30200ms) not P1_FEED and not P2_DECANT and not AIR_PUMP until START_PB"
+    scenarios: [manual-cycle]
+  - id: A20
+    text: Auto starts the next cycle by itself.
+    expression: "eventually(P1_FEED, within: 30500ms) after SLUDGE_VALVE"
+    scenarios: [auto-cycle]
+  - id: A21
+    text: START begins the feed.
+    expression: "eventually(P1_FEED, within: 500ms) after START_PB"
+  - id: A22
+    text: STOP switches everything off.
+    expression: "after(not STOP_PB, within: 200ms) not P1_FEED and not P2_DECANT and not AIR_PUMP and not SLUDGE_VALVE"
+  - id: A23
+    text: After the E-stop is released, nothing runs until START is pressed again.
+    expression: "after(ESTOP, within: 150ms) not P1_FEED and not P2_DECANT and not AIR_PUMP and not SLUDGE_VALVE until START_PB"
+  - id: A24
+    text: The run lamp is on while the plant runs.
+    expression: "after(P1_FEED or P2_DECANT or AIR_PUMP or SLUDGE_VALVE, within: 200ms) LAMP_RUN"
+  - id: A25
+    text: A healthy cycle raises no alarm.
+    expression: never(LAMP_FAULT or BUZZER)
+    scenarios: [manual-cycle, auto-cycle, estop-mid-feed]
+diagram:
+  width: 584
+  height: 400
+  items:
+    # The process, left to right at mid-height: T1, P1, T2, P2, the filter column, T3.
+    - { ref: T1, symbol: tank, x: 0, y: 0 }
+    - { ref: P1, symbol: pump, x: 100, y: 60, label: Feed pump }
+    - { ref: T2, symbol: settling_tank, x: 208, y: 0 }
+    - { ref: P2, symbol: pump, x: 308, y: 60, label: Decant pump }
+    # The rig's filter column has no I/O and is not simulated, so it is drawn only.
+    - {
+        passive: true,
+        id: FILTER,
+        symbol: filter_column,
+        x: 418,
+        y: 43,
+        label: "Sand and carbon filter, not simulated",
+      }
+    - { ref: T3, symbol: tank, x: 474, y: 0 }
+    # Under T2: its air supply and its sludge drain.
+    - { ref: AP1, symbol: air_pump, x: 214, y: 172, label: Air pump }
+    - { ref: V1, symbol: valve, x: 282, y: 180, label: Sludge valve }
+    # Indicators, then the floats and the probe, two columns.
+    - { ref: LAMP_RUN, symbol: lamp, x: 460, y: 172, label: Run }
+    - { ref: LAMP_FAULT, symbol: lamp, x: 460, y: 202, label: Fault }
+    - { ref: BUZZER, symbol: lamp, x: 460, y: 232, label: Buzzer }
+    - { ref: LS1L, symbol: level_switch, x: 0, y: 172, label: T1 low }
+    - { ref: LS2HH, symbol: level_switch, x: 0, y: 240, label: T2 overflow }
+    - { ref: LS2H, symbol: level_switch, x: 0, y: 268, label: T2 high }
+    - { ref: LS2L, symbol: level_switch, x: 254, y: 240, label: T2 low }
+    - { ref: LS3H, symbol: level_switch, x: 254, y: 266, label: T3 high }
+    - { ref: TU1, symbol: turbidity_sensor, x: 254, y: 294, label: T2 turbidity }
+    # The operator's panel.
+    - { ref: START_PB, symbol: pushbutton, x: 0, y: 352, label: Start }
+    - { ref: STOP_PB, symbol: pushbutton, x: 134, y: 352, label: Stop }
+    - { ref: MODE_SEL, symbol: selector, x: 268, y: 352, label: Mode }
+    - { ref: ESTOP, symbol: estop, x: 390, y: 350, label: E-stop }
+  links:
+    - { from: T1, to: P1, kind: pipe }
+    - { from: P1, to: T2, kind: pipe }
+    - { from: T2, to: P2, kind: pipe }
+    - { from: P2, to: FILTER, kind: pipe }
+    - { from: FILTER, to: T3, kind: pipe }
+    - { from: AP1, to: T2, kind: pipe }
+    - { from: T2, to: V1, kind: pipe }
+reference:
+  golden: golden.st
+  known_bad:
+    - file: known-bad/feed-pump-runs-dry.st
+      description: "The feed pump does not look at the T1 low float."
+      scenario: tanks-at-limits
+      fails: A1
+    - file: known-bad/overfill.st
+      description: "The feed ignores the T2 high float."
+      scenario: manual-cycle
+      fails: A2
+    - file: known-bad/decant-below-low.st
+      description: "The decant runs on for 1 s after the T2 low float."
+      scenario: manual-cycle
+      fails: A3
+    - file: known-bad/treated-tank-ignored.st
+      description: "The decant does not look at the T3 high float."
+      scenario: tanks-at-limits
+      fails: A4
+    - file: known-bad/overflow-not-alarmed.st
+      description: "The overflow float is not used."
+      scenario: high-float-stuck
+      fails: A5
+    - file: known-bad/no-feed-limit.st
+      description: "A feed that never fills the reactor goes on without an alarm."
+      scenario: feed-pump-jammed
+      fails: A7
+    - file: known-bad/no-decant-limit.st
+      description: "A decant that never empties the reactor goes on without an alarm."
+      scenario: decant-pump-jammed
+      fails: A8
+    - file: known-bad/sludge-valve-with-decant.st
+      description: "The sludge valve also opens during the decant."
+      scenario: manual-cycle
+      fails: A9
+    - file: known-bad/sludge-valve-stays-open.st
+      description: "The sludge valve stays open for 60 s."
+      scenario: manual-cycle
+      fails: A10
+    - file: known-bad/no-settle-minimum.st
+      description: "Settling ends as soon as the turbidity reads low, even at once."
+      scenario: turbidity-fails-low
+      fails: A13
+    - file: known-bad/no-settle-limit.st
+      description: "Settling waits for clear water without a time limit."
+      scenario: turbidity-fails-high
+      fails: A16
+    - file: known-bad/sensor-always-trusted.st
+      description: "A sensor that reads clear before settling is still trusted."
+      scenario: turbidity-fails-low
+      fails: A15
+    - file: known-bad/sensor-fault-not-shown.st
+      description: "The failed sensor is ignored, but the fault lamp stays off."
+      scenario: turbidity-fails-low
+      fails: A18
+    - file: known-bad/manual-repeats.st
+      description: "Manual repeats the cycle like auto."
+      scenario: manual-cycle
+      fails: A19
+    - file: known-bad/auto-stops-after-one.st
+      description: "Auto stops after one cycle."
+      scenario: auto-cycle
+      fails: A20
+    - file: known-bad/stop-ignored.st
+      description: STOP clears the faults but does not end the cycle.
+      scenario: auto-cycle
+      fails: A22
+    - file: known-bad/estop-ignored.st
+      description: "The E-stop is not wired into the logic."
+      scenario: estop-mid-feed
+      fails: SR-ESTOP
+    - file: known-bad/restart-after-estop.st
+      description: "The step survives the E-stop, so the feed restarts on release."
+      scenario: estop-mid-feed
+      fails: A23
+    - file: known-bad/starts-on-mode-switch.st
+      description: "Auto starts the plant without START."
+      scenario: auto-cycle
+      fails: SR-STARTUP

@@ -44,7 +44,7 @@ def test_valid_examples_load(name: str) -> None:
 
 @pytest.mark.parametrize("plant_dir", sorted((ROOT / "plants").glob("*/plant.yaml")))
 def test_reference_plants_load(plant_dir: Path) -> None:
-    plant = load_plant(plant_dir)
+    plant = load_plant(plant_dir, allow_rig_times=True)
     assert plant.spec.reference is not None
     assert plant.directory == plant_dir.parent
 

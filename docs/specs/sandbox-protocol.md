@@ -63,7 +63,7 @@ for.
 The **canonical JSON** of a trace is `json.dumps(trace, sort_keys=True, separators=(",", ":"),
 ensure_ascii=False)` of the `trace.v1` document, encoded as UTF-8. The worker reassembles the
 chunks, checks `bytes` and `sha256`, rejects a trace over the `trace.v1` bound
-(`trace-format.md` §6: 12,000 samples, 200 signals) and validates it against `trace.v1`. Any
+(`trace-format.md` §6: 12,000 samples, or 24,000 on a plant with real process times, 200 signals) and validates it against `trace.v1`. Any
 failure ends the run `error` (`trace_invalid`).
 
 ## 4. What the worker trusts

@@ -21,7 +21,7 @@ PLANTS = Path(__file__).parents[3] / "plants"
 def _unfaulted_references() -> list[tuple[str, Path]]:
     found: list[tuple[str, Path]] = []
     for plant_dir in sorted(p for p in PLANTS.iterdir() if (p / "plant.yaml").is_file()):
-        plant = load_plant(plant_dir / "plant.yaml")
+        plant = load_plant(plant_dir / "plant.yaml", allow_rig_times=True)
         for scenario in plant.spec.scenarios:
             path = plant_dir / "reference" / f"{scenario.id}.trace.json"
             if not scenario.faults and path.is_file():

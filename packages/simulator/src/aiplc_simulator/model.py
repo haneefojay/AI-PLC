@@ -432,6 +432,8 @@ class PlantSpec(_Model):
     id: str
     name: str
     description: str
+    #: The plant this one stands for with real process times (§13); repository plants only.
+    rig_time_of: str | None = None
     timing: Timing = Timing()
     io: tuple[IoPoint, ...]
     components: tuple[ComponentSpec, ...]
