@@ -2,6 +2,7 @@
 
 import type { ProgramVersionSummary } from "@aiplc/ts-contracts";
 import {
+  DownloadIcon,
   EllipsisIcon,
   FileUpIcon,
   KeyboardIcon,
@@ -143,6 +144,9 @@ export interface WorkspaceToolbarProps {
   canDiscard: boolean;
   onDiscard: () => void;
   onOpenFile: () => void;
+  /** The saved version the editor shows; null when its text is in no version. */
+  exportVersion: number | null;
+  onExport: () => void;
   onShowShortcuts: () => void;
 }
 
@@ -323,6 +327,8 @@ function MoreMenu({
   canDiscard,
   onDiscard,
   onOpenFile,
+  exportVersion,
+  onExport,
   onShowShortcuts,
 }: WorkspaceToolbarProps) {
   return (
@@ -351,6 +357,10 @@ function MoreMenu({
             </DropdownMenuItem>
           </>
         )}
+        <DropdownMenuItem disabled={exportVersion === null} onSelect={onExport}>
+          <DownloadIcon aria-hidden="true" />
+          {exportVersion === null ? "Export: save a version first" : `Export v${exportVersion}…`}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onShowShortcuts}>
           <KeyboardIcon aria-hidden="true" />

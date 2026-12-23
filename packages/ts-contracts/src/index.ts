@@ -123,6 +123,13 @@ export type IoSpec = NonNullable<SpecState["draft"]>;
 export type AgentRound = Schemas["Attempt"];
 export type FailedCheck = Schemas["FailedCheck"];
 
+/** `export.v1` (docs/specs/export.md): what an export says, and which formats a program has. */
+export type ProgramExports = Schemas["ProgramExports"];
+export type ExportFormat = Schemas["ExportFormat"];
+export type ExportFormatInfo = Schemas["ExportFormatOut"];
+export type ExportReason = Schemas["ExportReason"];
+export type ExportVerification = Schemas["ExportVerification"];
+
 /** `run-events.v1` (docs/specs/run-events.md), generated from schemas/run-event.schema.json. */
 export type RunEvent = RunEventRunEventsV1;
 export type RunEventType = RunEvent["type"];

@@ -331,6 +331,10 @@ const BENEFITS: { title: string; text: string; soon?: boolean }[] = [
     text: "Seized motors, stuck switches and E-stops, with the trace when a check fails.",
   },
   {
+    title: "Structured Text to take with you",
+    text: "A .st file or PLCopen XML, each starting with what was verified and what was not.",
+  },
+  {
     title: "A person approves every deploy",
     text: "Nothing reaches a controller until an engineer signs off on site.",
     soon: true,
@@ -437,9 +441,7 @@ function WorksWith() {
         <span className="text-sm text-fg-muted">Works with your tools</span>
         <ul className="flex flex-wrap gap-x-8 gap-y-2.5 font-mono text-sm font-medium">
           <li>IEC 61131-3 Structured Text</li>
-          <li className="flex items-center gap-2">
-            PLCopen XML <ComingSoon className="font-sans" />
-          </li>
+          <li>PLCopen XML</li>
           <li className="flex items-center gap-2">
             CODESYS import <ComingSoon className="font-sans" />
           </li>
@@ -469,7 +471,7 @@ const QUESTIONS = [
   },
   {
     q: "Which controllers does it work with?",
-    a: "Today, programs run on an OpenPLC runtime in simulation. Coming soon: exporting Structured Text or PLCopen XML for your own tools, and deploying to an OpenPLC controller. Direct download to vendor PLCs comes later.",
+    a: "Today, programs run on an OpenPLC runtime in simulation, and you can export them as Structured Text, in a .st file or PLCopen XML, for your own tools. Coming soon: deploying to an OpenPLC controller. Direct download to vendor PLCs comes later.",
   },
   {
     q: "Do I need hardware to try it?",

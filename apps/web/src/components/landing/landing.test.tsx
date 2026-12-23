@@ -56,7 +56,7 @@ describe("Landing", () => {
     for (const title of [
       "Approve and deploy",
       "A person approves every deploy",
-      "PLCopen XML",
+      // Until the import log of docs/evaluation/codesys-import.md says it passed.
       "CODESYS import",
     ]) {
       expect(item(title).getByText("Coming soon")).toBeInTheDocument();
@@ -70,12 +70,16 @@ describe("Landing", () => {
       "Ladder and Structured Text",
       "Faults tried for you",
       "IEC 61131-3 Structured Text",
+      "PLCopen XML",
+      "Structured Text to take with you",
       "OpenPLC runtime",
     ]) {
       expect(item(title).queryByText("Coming soon")).not.toBeInTheDocument();
     }
-    // Four labels, and one answer that says it in its sentence.
-    expect(screen.getAllByText(/coming soon/i)).toHaveLength(5);
+    // Three labels, and one answer that says it in its sentence.
+    expect(screen.getAllByText(/coming soon/i)).toHaveLength(4);
+    // Only Structured Text is exported (export.v1 §7).
+    expect(screen.queryByText(/export[^.]*ladder/i)).not.toBeInTheDocument();
   });
 
   it("sends a signed-in user on to their projects", () => {
