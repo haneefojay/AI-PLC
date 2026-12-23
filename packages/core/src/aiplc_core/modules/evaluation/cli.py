@@ -80,7 +80,7 @@ def write_files(summary: Summary, folder: Path) -> list[Path]:
 async def _with_service(work: Callable[[BenchmarkService], Awaitable[None]]) -> None:
     settings = get_settings()
     kernel = build_kernel(settings)
-    register_jobs(kernel.queue, kernel.run_queue, settings=settings)
+    register_jobs(kernel.queue, kernel.run_queue, kernel.long_run_queue, settings=settings)
     modules = build_modules(kernel)
     await kernel.startup()
     try:

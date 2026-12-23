@@ -14,7 +14,11 @@ from aiplc_core.modules.runs.drafts import delete_member_drafts
 from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.executor import Compile, ExecutorConfig, RunExecutor, SandboxStarter
 from aiplc_core.modules.runs.hooks import AgentProgram, AgentStopError
-from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
+from aiplc_core.modules.runs.jobs import (
+    RunJobContext,
+    register_long_run_jobs,
+    register_run_jobs,
+)
 from aiplc_core.modules.runs.models import (
     OWN_PLANT,
     SCRIPTED_PROVIDER,
@@ -61,6 +65,7 @@ __all__ = [
     "maintenance",
     "plan_for",
     "programs_router",
+    "register_long_run_jobs",
     "register_run_jobs",
     "router",
     "usage_router",

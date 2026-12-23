@@ -21,7 +21,12 @@ def test_catalogue_lists_the_reference_plants() -> None:
     body = response.json()
     assert body["next_cursor"] is None
     by_id = {item["id"]: item for item in body["items"]}
-    assert set(by_id) == {"motor-start-stop", "tank-fill-drain", "wastewater-sbr"}
+    assert {plant: item["rig_time_of"] for plant, item in by_id.items()} == {
+        "motor-start-stop": None,
+        "tank-fill-drain": None,
+        "wastewater-rig": "wastewater-sbr",
+        "wastewater-sbr": None,
+    }
     tank = by_id["tank-fill-drain"]
     assert tank["version"].startswith("sha256:")
     assert tank["io_count"] == 10

@@ -2608,6 +2608,8 @@ export interface components {
             name: string;
             /** Description */
             description: string;
+            /** Rig Time Of */
+            rig_time_of?: string | null;
             /**
              * @default {
              *       "step_ms": 50,
@@ -2654,6 +2656,11 @@ export interface components {
              * @description The definition's content hash, `sha256:` + 64 hex digits.
              */
             version: string;
+            /**
+             * Rig Time Of
+             * @description The plant this one repeats with real process times; null for any other.
+             */
+            rig_time_of: string | null;
             /**
              * Io Count
              * @description Entries in the I/O map.
@@ -3198,6 +3205,12 @@ export interface components {
             seed: number;
         };
         /**
+         * RunLane
+         * @description Which workers take the run (docs/specs/runs.md section 12).
+         * @enum {string}
+         */
+        RunLane: "standard" | "long";
+        /**
          * RunMode
          * @enum {string}
          */
@@ -3235,6 +3248,8 @@ export interface components {
             /** Plant Version */
             plant_version: string;
             mode: components["schemas"]["RunMode"];
+            /** @description `long`: a plant with real process times (section 12). */
+            lane: components["schemas"]["RunLane"];
             /**
              * Scripted
              * @description True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b).
@@ -3254,6 +3269,11 @@ export interface components {
             scenarios_done: number;
             /** Current Scenario */
             current_scenario: string | null;
+            /**
+             * Estimated Seconds Left
+             * @description About how long a running manual run still needs. Null in every other case.
+             */
+            estimated_seconds_left: number | null;
             /** Cancel Requested At */
             cancel_requested_at: string | null;
             /** Last Event Seq */
@@ -3361,6 +3381,10 @@ export interface components {
             active: number;
             /** Concurrent Limit */
             concurrent_limit: number;
+            /** Long Active */
+            long_active: number;
+            /** Long Concurrent Limit */
+            long_concurrent_limit: number;
             /**
              * Resets At
              * Format: date-time

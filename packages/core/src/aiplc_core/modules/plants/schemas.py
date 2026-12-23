@@ -26,6 +26,9 @@ class PlantSummary(BaseModel):
     name: str
     description: str
     version: str = Field(description="The definition's content hash, `sha256:` + 64 hex digits.")
+    rig_time_of: str | None = Field(
+        description="The plant this one repeats with real process times; null for any other."
+    )
     io_count: int = Field(ge=0, description="Entries in the I/O map.")
     scenarios: list[ScenarioSummary]
 

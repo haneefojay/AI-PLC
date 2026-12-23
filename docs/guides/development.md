@@ -38,7 +38,7 @@ make services                             # Postgres 5432, Redis 6379, Mailpit 1
 make migrate                              # apply database migrations (Alembic)
 make seed                                 # optional: demo user, organisations, projects, runs
 make api                                  # API on http://localhost:8000 (docs at /docs)
-make worker                               # both workers: account emails and verification runs
+make worker                               # the workers: account emails, verification runs, long runs
 pnpm dev:web                              # web app on http://localhost:3000
 ```
 
@@ -95,11 +95,14 @@ network but loopback. The compose runtime above is not used by runs.
 
 ```sh
 make compiler-image sandbox-image         # once per version; pull the runtime with make plc-up
-make worker                               # job worker and run worker together
+make worker                               # job worker and both run workers together
 make run-worker                           # or the run worker alone
 make integration-runs                     # runs on real containers (about 25 minutes)
 ```
 
+- **Long runs** on a plant with real process times (`wastewater-rig`, about 75 min) have their own worker
+  (`make long-run-worker`, part of `make worker`), so other runs never wait for one
+  ([`runs.v1`](../specs/runs.md) §12).
 - One run at a time per run worker; `AIPLC_RUN_WORKER_PROCESSES` sets how many. A run pair
   needs about 900 MB with the compiler, so keep one on an 8 GB laptop.
 - Quotas: `AIPLC_RUNS_CONCURRENT_LIMIT` (default 1) and `AIPLC_RUNS_DAILY_LIMIT` (default 50)

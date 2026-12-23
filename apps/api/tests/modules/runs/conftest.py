@@ -93,6 +93,16 @@ def write_short_plant(directory: Path) -> None:
     (plant_dir / "plant.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
 
 
+def write_rig_plant(directory: Path) -> None:
+    """The same machine with "real" process times: the second scenario is the shorter one."""
+    path = directory / "motor-start-stop" / "plant.yaml"
+    document: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
+    document |= {"id": "motor-rig", "name": "Motor rig", "rig_time_of": "motor-start-stop"}
+    document["scenarios"][0]["duration_s"] = 6
+    (directory / "motor-rig").mkdir()
+    (directory / "motor-rig" / "plant.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
+
+
 def fake_compile(source: str) -> CompiledProgram | CompileResult:
     if "SLOW COMPILE" in source:
         raise CompileTimeoutError("Compilation did not finish within 10 seconds.")
@@ -376,7 +386,7 @@ def open_runs(db: Engine, settings: Settings) -> Generator[Runs]:
         worker_id="test-worker",
         worker_version="0.1.0",
         runtime_image="ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:" + "0" * 64,
-        sandbox_image="aiplc/sandbox:0.6.0",
+        sandbox_image="aiplc/sandbox:0.7.0",
         heartbeat_seconds=0.5,
         cancel_poll_seconds=0.2,
         modbus_port=free_port(),

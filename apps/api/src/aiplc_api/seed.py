@@ -255,7 +255,7 @@ async def seed(settings: Settings) -> list[str]:
 async def seed_ladders(settings: Settings) -> list[str]:
     """Ladder programs for the ladder view, saved through the runs module like the API does."""
     kernel = build_kernel(settings)
-    register_jobs(kernel.queue, kernel.run_queue, settings=settings)
+    register_jobs(kernel.queue, kernel.run_queue, kernel.long_run_queue, settings=settings)
     modules = build_modules(kernel)
     await kernel.startup()
     try:
@@ -295,7 +295,7 @@ async def seed_ladders(settings: Settings) -> list[str]:
 async def seed_runs(settings: Settings) -> list[str]:
     """The demo verification runs, queued through the runs module (see the module docstring)."""
     kernel = build_kernel(settings)
-    register_jobs(kernel.queue, kernel.run_queue, settings=settings)
+    register_jobs(kernel.queue, kernel.run_queue, kernel.long_run_queue, settings=settings)
     modules = build_modules(kernel)
     await kernel.startup()
     try:

@@ -917,6 +917,8 @@ Left to right: **Plant** select · `StageTimeline` · elapsed · the main action
 - **Plant select** lists the reference plants (`GET /v1/plants`). Default: the plant of the
   project's latest run, else none ("Choose a plant", and Run disabled with that reason). The choice
   is remembered per project in this browser (a UI preference). Disabled while a run is active.
+  Plants with real process times are a group of their own (B9, `runs.v1` §12). They are for manual
+  runs: the spec view does not offer them, and choosing one leaves the spec's plant as it is.
 - **`StageTimeline`**: `Queued › Compiling › Simulating › Evaluating › Result`, an ordered list
   (`<ol aria-label="Run stages">`), one step per `runs.v1` status before the outcome:
 
@@ -931,7 +933,8 @@ Left to right: **Plant** select · `StageTimeline` · elapsed · the main action
   With no run to show, the timeline reads "No run yet" in `fg-muted`. On the run route it shows the
   pinned run; in the workspace, the active run, else the latest.
 - **Elapsed**: `01:12 / 03:40` (mono, tabular): time since `started_at` against
-  `time_limit_seconds`; while queued, time since `created_at`.
+  `time_limit_seconds`; while queued, time since `created_at`. A long run adds "about 42 min left"
+  (from `estimated_seconds_left`).
 - **Main action**, always at the right end:
 
   | Situation | Button |

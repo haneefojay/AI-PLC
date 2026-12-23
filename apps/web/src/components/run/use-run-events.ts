@@ -26,7 +26,7 @@ const subscribeNothing = () => () => {};
  * report, the project's run list and usage, so the final view is always the stored report.
  */
 export function useRunEvents(
-  run: Pick<Run, "id" | "plant_id" | "project_id"> | null,
+  run: Pick<Run, "id" | "plant_id" | "project_id" | "lane"> | null,
   options: { enabled?: boolean } = {},
 ): RunStreamSnapshot {
   const enabled = options.enabled ?? true;
@@ -34,6 +34,7 @@ export function useRunEvents(
   const runId = run?.id ?? null;
   const plantId = run?.plant_id ?? "";
   const projectId = run?.project_id ?? "";
+  const long = run?.lane === "long";
   // Building the stream has no side effects; the effect below starts and stops it.
   const stream = useMemo(() => {
     if (!runId || !enabled) return null;
@@ -55,8 +56,15 @@ export function useRunEvents(
   useEffect(() => {
     if (!stream || !runId) return;
     let lastStatus: string | null = null;
+    let lastScenario: string | null = null;
     const unsubscribe = stream.subscribe(() => {
-      const status = stream.getSnapshot().live.status;
+      const { status, scenarios } = stream.getSnapshot().live;
+      // The estimate of the time left is the API's: read again as each scenario of a long run starts.
+      const scenario = scenarios.find((s) => s.state === "running")?.id ?? null;
+      if (long && scenario !== null && scenario !== lastScenario) {
+        lastScenario = scenario;
+        void queryClient.invalidateQueries({ queryKey: runKey(runId) });
+      }
       if (status === null || status === lastStatus) return;
       lastStatus = status;
       // A final status comes only from the stored run, re-read on `completed`: written here it
@@ -72,7 +80,7 @@ export function useRunEvents(
       unsubscribe();
       stream.stop();
     };
-  }, [stream, runId, queryClient]);
+  }, [stream, runId, long, queryClient]);
 
   return useSyncExternalStore(
     stream?.subscribe ?? subscribeNothing,

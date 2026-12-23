@@ -96,10 +96,14 @@ def build_modules(kernel: Kernel) -> Modules:
 def register_jobs(
     queue: TaskiqJobQueue,
     run_queue: TaskiqJobQueue | None = None,
+    long_run_queue: TaskiqJobQueue | None = None,
     *,
     settings: Settings | None = None,
 ) -> None:
     """Every job: the kernel's on ``queue``; verification runs on ``run_queue`` (ADR-0016),
-    which defaults to ``queue`` (tests use one in-memory queue)."""
+    and long ones on ``long_run_queue`` (ADR-0020). Each defaults to the one before it (tests use
+    one in-memory queue)."""
     register_kernel_jobs(queue)
-    runs.register_run_jobs(run_queue or queue, settings or get_settings())
+    settings = settings or get_settings()
+    runs.register_run_jobs(run_queue or queue, settings)
+    runs.register_long_run_jobs(long_run_queue or run_queue or queue, settings)

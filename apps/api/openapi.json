@@ -9985,6 +9985,17 @@
             "type": "string",
             "title": "Description"
           },
+          "rig_time_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rig Time Of"
+          },
           "timing": {
             "$ref": "#/components/schemas/Timing",
             "default": {
@@ -10160,6 +10171,18 @@
             "title": "Version",
             "description": "The definition's content hash, `sha256:` + 64 hex digits."
           },
+          "rig_time_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rig Time Of",
+            "description": "The plant this one repeats with real process times; null for any other."
+          },
           "io_count": {
             "type": "integer",
             "minimum": 0.0,
@@ -10180,6 +10203,7 @@
           "name",
           "description",
           "version",
+          "rig_time_of",
           "io_count",
           "scenarios"
         ],
@@ -11511,6 +11535,15 @@
         ],
         "title": "RunCreate"
       },
+      "RunLane": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "long"
+        ],
+        "title": "RunLane",
+        "description": "Which workers take the run (docs/specs/runs.md section 12)."
+      },
       "RunMode": {
         "type": "string",
         "enum": [
@@ -11587,6 +11620,10 @@
           "mode": {
             "$ref": "#/components/schemas/RunMode"
           },
+          "lane": {
+            "$ref": "#/components/schemas/RunLane",
+            "description": "`long`: a plant with real process times (section 12)."
+          },
           "scripted": {
             "anyOf": [
               {
@@ -11649,6 +11686,18 @@
               }
             ],
             "title": "Current Scenario"
+          },
+          "estimated_seconds_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Seconds Left",
+            "description": "About how long a running manual run still needs. Null in every other case."
           },
           "cancel_requested_at": {
             "anyOf": [
@@ -11718,6 +11767,7 @@
           "plant_id",
           "plant_version",
           "mode",
+          "lane",
           "scripted",
           "status",
           "failure_category",
@@ -11727,6 +11777,7 @@
           "scenarios_total",
           "scenarios_done",
           "current_scenario",
+          "estimated_seconds_left",
           "cancel_requested_at",
           "last_event_seq",
           "created_by_user_id",
@@ -12003,6 +12054,14 @@
             "type": "integer",
             "title": "Concurrent Limit"
           },
+          "long_active": {
+            "type": "integer",
+            "title": "Long Active"
+          },
+          "long_concurrent_limit": {
+            "type": "integer",
+            "title": "Long Concurrent Limit"
+          },
           "resets_at": {
             "type": "string",
             "format": "date-time",
@@ -12017,6 +12076,8 @@
           "remaining_today",
           "active",
           "concurrent_limit",
+          "long_active",
+          "long_concurrent_limit",
           "resets_at"
         ],
         "title": "RunsUsage"

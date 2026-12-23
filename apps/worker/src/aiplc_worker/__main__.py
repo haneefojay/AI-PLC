@@ -5,6 +5,8 @@
 - ``uv run python -m aiplc_worker runs`` (``make run-worker``): the run worker on
   ``aiplc:runs``, one run at a time per process, with the Docker socket. Processes:
   ``AIPLC_RUN_WORKER_PROCESSES`` (default 1).
+- ``uv run python -m aiplc_worker long-runs``: the same for long runs on real process times, on
+  ``aiplc:long-runs`` (ADR-0020). Processes: ``AIPLC_LONG_RUN_WORKER_PROCESSES`` (default 1).
 """
 
 from __future__ import annotations
@@ -15,22 +17,23 @@ from aiplc_core.kernel.config import get_settings
 from aiplc_core.kernel.jobs import run_worker
 
 BROKER = "aiplc_worker.app:broker"
-RUN_BROKER = "aiplc_worker.runs:broker"
+RUN_BROKERS = {"runs": "aiplc_worker.runs:broker", "long-runs": "aiplc_worker.long_runs:broker"}
 
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     settings = get_settings()
-    if args == ["runs"]:
+    if len(args) == 1 and args[0] in RUN_BROKERS:
+        long = args[0] == "long-runs"
         return run_worker(
-            RUN_BROKER,
-            workers=settings.run_worker_processes,
+            RUN_BROKERS[args[0]],
+            workers=settings.long_run_worker_processes if long else settings.run_worker_processes,
             max_async_tasks=1,
             shutdown_timeout=settings.run_shutdown_grace_seconds + 60,
             wait_tasks_timeout=settings.run_shutdown_grace_seconds,
         )
     if args:
-        print("usage: python -m aiplc_worker [runs]", file=sys.stderr)
+        print("usage: python -m aiplc_worker [runs | long-runs]", file=sys.stderr)
         return 2
     return run_worker(BROKER, workers=settings.worker_processes)
 

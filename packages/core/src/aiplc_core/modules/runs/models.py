@@ -66,6 +66,13 @@ class VerificationLevel(StrEnum):
     BENCHMARK_TASK = "benchmark_task"
 
 
+class RunLane(StrEnum):
+    """Which workers take the run (docs/specs/runs.md section 12)."""
+
+    STANDARD = "standard"
+    LONG = "long"
+
+
 #: These runs carry their own plant definition in ``plan["bench"]``.
 OWN_PLANT = frozenset({VerificationLevel.SPECIFICATION, VerificationLevel.BENCHMARK_TASK})
 
@@ -267,6 +274,8 @@ class Run(IdMixin, Base):
         Index("ix_runs_benchmark", "benchmark_id", postgresql_where="benchmark_id IS NOT NULL"),
         CheckConstraint(_check_in("status", RunStatus), name="status"),
         CheckConstraint(_check_in("mode", RunMode), name="mode"),
+        CheckConstraint(_check_in("lane", RunLane), name="lane"),
+        CheckConstraint("lane = 'standard' OR mode = 'manual'", name="long_is_manual"),
         CheckConstraint(
             "(mode='manual' AND spec_version_id IS NULL AND program_id IS NOT NULL "
             "AND program_sha256 IS NOT NULL) OR (mode='agent' AND spec_version_id IS NOT NULL)",
@@ -306,6 +315,7 @@ class Run(IdMixin, Base):
     plant_id: Mapped[str] = mapped_column(String(64))
     plant_version: Mapped[str] = mapped_column(String(80))
     mode: Mapped[str] = mapped_column(String(16))
+    lane: Mapped[str] = mapped_column(String(16), server_default=RunLane.STANDARD.value)
     status: Mapped[str] = mapped_column(String(16))
     failure_category: Mapped[str | None] = mapped_column(String(32))
     error_message: Mapped[str | None] = mapped_column(String(500))
@@ -314,13 +324,14 @@ class Run(IdMixin, Base):
     scenarios_total: Mapped[int] = mapped_column(Integer)
     scenarios_done: Mapped[int] = mapped_column(Integer, default=0)
     current_scenario: Mapped[str | None] = mapped_column(String(64))
+    scenario_started_at: Mapped[datetime | None]
     cancel_requested_at: Mapped[datetime | None]
     last_event_seq: Mapped[int] = mapped_column(BigInteger, default=0)
     worker_id: Mapped[str | None] = mapped_column(String(128))
     attempt: Mapped[int] = mapped_column(Integer, default=0)
     heartbeat_at: Mapped[datetime | None]
     # The plant's name and its scenarios at creation (id, description, faults, duration_ms), in
-    # plant order: what the report lists even if the plant changes later.
+    # run order: what the report lists even if the plant changes later.
     plan: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The model settings an agent run was created with (section 10a). Never returned by the API.
     agent_config: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))

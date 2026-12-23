@@ -65,6 +65,8 @@ export const USAGE = {
     remaining_today: 47,
     active: 0,
     concurrent_limit: 1,
+    long_active: 0,
+    long_concurrent_limit: 1,
     resets_at: "2026-12-22T00:00:00Z",
   },
   ai: { used_usd: 0.4, limit_usd: 10, remaining_usd: 9.6 },

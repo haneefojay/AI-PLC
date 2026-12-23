@@ -47,6 +47,20 @@ export function manualPlantId(
   return plants?.find((plant) => plant.id === candidate)?.id ?? null;
 }
 
+/** A plant with real process times: for manual runs only, never for a spec or the agent (runs.md §12). */
+export function hasRealTimes(
+  id: string | null | undefined,
+  plants: readonly { id: string; rig_time_of: string | null }[] | undefined,
+): boolean {
+  return plants?.some((plant) => plant.id === id && plant.rig_time_of !== null) ?? false;
+}
+
+/** `about 42 min left`, from the API's estimate and the seconds since it was read (§13.2). */
+export function timeLeftWords(estimate: number, sinceRead: number): string {
+  const minutes = Math.ceil(Math.max(0, estimate - sinceRead) / 60);
+  return minutes > 1 ? `about ${minutes} min left` : "about 1 min left";
+}
+
 /** Why Run cannot be pressed (design spec §13.2), in the order the engineer can act on them. */
 export function runDisabledReason(input: {
   online: boolean;
@@ -56,6 +70,8 @@ export function runDisabledReason(input: {
   sourceEmpty: boolean;
   draftReady: boolean;
   refused: string | null;
+  /** The chosen plant has real process times, so the run has a limit of its own. */
+  long?: boolean;
   /** The edited ladder has problems, so it cannot become a version. */
   ladderFaults?: boolean;
 }): string | null {
@@ -66,7 +82,9 @@ export function runDisabledReason(input: {
   if (runs && runs.remaining_today <= 0) {
     return `Daily limit reached · next run at ${formatTime(runs.resets_at)}`;
   }
-  if (runs && runs.active >= runs.concurrent_limit) return "A run is already active";
+  if (runs && input.long && runs.long_active >= runs.long_concurrent_limit)
+    return "A long run is already active";
+  if (runs && !input.long && runs.active >= runs.concurrent_limit) return "A run is already active";
   if (!input.draftReady) return "Loading the program…";
   if (input.sourceEmpty) return "Write a program first";
   if (input.ladderFaults) return "Fix the ladder's problems first";

@@ -49,6 +49,7 @@ def _summary(plant: Plant) -> PlantSummary:
         name=spec.name,
         description=spec.description,
         version=plant.version,
+        rig_time_of=spec.rig_time_of,
         io_count=len(spec.io),
         scenarios=[
             ScenarioSummary(

@@ -49,6 +49,7 @@ from aiplc_core.modules.runs.schemas import (
     RunsUsage,
     UsageOut,
 )
+from aiplc_core.modules.runs.service import estimated_seconds_left
 from aiplc_core.modules.usage import BudgetGuard
 from aiplc_ladder import LadderModel
 
@@ -94,6 +95,7 @@ def run_out(run: Run, queue_position: int | None = None) -> RunOut:
         plant_version=run.plant_version,
         scripted=run.scripted,
         mode=run.mode,  # pyright: ignore[reportArgumentType]
+        lane=run.lane,  # pyright: ignore[reportArgumentType]
         status=run.status,  # pyright: ignore[reportArgumentType]
         failure_category=run.failure_category,  # pyright: ignore[reportArgumentType]
         seed=run.seed,
@@ -102,6 +104,7 @@ def run_out(run: Run, queue_position: int | None = None) -> RunOut:
         scenarios_total=run.scenarios_total,
         scenarios_done=run.scenarios_done,
         current_scenario=run.current_scenario,
+        estimated_seconds_left=estimated_seconds_left(run),
         cancel_requested_at=run.cancel_requested_at,
         last_event_seq=run.last_event_seq,
         created_by_user_id=run.created_by_user_id,
@@ -479,6 +482,8 @@ async def get_usage(
             remaining_today=max(0, usage.daily_limit - usage.used_today),
             active=usage.active,
             concurrent_limit=usage.concurrent_limit,
+            long_active=usage.long_active,
+            long_concurrent_limit=usage.long_concurrent_limit,
             resets_at=usage.resets_at,
         ),
     )

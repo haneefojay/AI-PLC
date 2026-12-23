@@ -53,6 +53,10 @@ export function UsageSection() {
           <dd className="text-right font-mono tabular-nums">
             {runs.active} of {runs.concurrent_limit}
           </dd>
+          <dt className="text-fg-muted">Long runs at the same time</dt>
+          <dd className="text-right font-mono tabular-nums">
+            {runs.long_active} of {runs.long_concurrent_limit}
+          </dd>
           <dt className="text-fg-muted">The count resets</dt>
           <dd className="text-right">{formatDateTime(runs.resets_at)}</dd>
         </dl>

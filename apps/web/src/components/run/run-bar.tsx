@@ -20,6 +20,7 @@ import { isTerminal } from "@/lib/api/runs";
 import { cn } from "@/lib/utils";
 
 import { formatClock } from "./outcome";
+import { timeLeftWords } from "./run-view";
 import { StageTimeline, type TimelineRun } from "./stage-timeline";
 
 /** The main action at the right end of the run bar (design spec §13.2). */
@@ -41,7 +42,10 @@ export type RunAction =
   | { kind: "none" };
 
 export type RunBarRun = TimelineRun &
-  Pick<Run, "created_at" | "time_limit_seconds" | "finished_at">;
+  Pick<
+    Run,
+    "created_at" | "time_limit_seconds" | "finished_at" | "lane" | "estimated_seconds_left"
+  >;
 
 export interface RunBarProps {
   /** The reference plants; null while they load. */
@@ -52,6 +56,8 @@ export interface RunBarProps {
   /** No plant change while a run is active, or on the run route. */
   plantLocked: boolean;
   run: RunBarRun | null;
+  /** When the run was read from the API: its estimate of the time left counts from there. */
+  runReadAt?: number;
   action: RunAction;
   /** At the start: opens the Program pane while it is collapsed, then the stages. */
   start?: ReactNode;
@@ -62,6 +68,9 @@ export interface RunBarProps {
 /** The select's value for "No plant": Radix keeps "" for "nothing chosen". */
 const NONE = "none";
 
+/** The group of the plants with real process times, which only a manual run uses (runs.md §12). */
+const REAL_TIMES = "Level 3 at real process times: long manual runs";
+
 /** Plant · stages · elapsed · Run or Stop run (design spec §13.2), 44 px. */
 export function RunBar({
   plants,
@@ -69,10 +78,12 @@ export function RunBar({
   onPlantChange,
   plantLocked,
   run,
+  runReadAt = 0,
   action,
   start,
   beforeAction,
 }: RunBarProps) {
+  const realTimes = (plants ?? []).filter((plant) => plant.rig_time_of !== null);
   return (
     <div
       role="toolbar"
@@ -113,12 +124,24 @@ export function RunBar({
               </SelectGroup>
               <SelectGroup>
                 <SelectLabel>{LEVEL_3}</SelectLabel>
-                {(plants ?? []).map((plant) => (
-                  <SelectItem key={plant.id} value={plant.id}>
-                    {plant.name}
-                  </SelectItem>
-                ))}
+                {(plants ?? [])
+                  .filter((plant) => plant.rig_time_of === null)
+                  .map((plant) => (
+                    <SelectItem key={plant.id} value={plant.id}>
+                      {plant.name}
+                    </SelectItem>
+                  ))}
               </SelectGroup>
+              {realTimes.length ? (
+                <SelectGroup>
+                  <SelectLabel>{REAL_TIMES}</SelectLabel>
+                  {realTimes.map((plant) => (
+                    <SelectItem key={plant.id} value={plant.id}>
+                      {plant.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ) : null}
             </SelectContent>
           </Select>
         </div>
@@ -126,6 +149,9 @@ export function RunBar({
           <StageTimeline run={run} />
         </div>
         {run ? <Elapsed run={run} /> : null}
+        {run?.lane === "long" && !isTerminal(run.status) && run.estimated_seconds_left !== null ? (
+          <TimeLeft seconds={run.estimated_seconds_left} readAt={runReadAt} />
+        ) : null}
         {beforeAction}
         <MainAction action={action} />
       </div>
@@ -168,6 +194,19 @@ function Elapsed({ run }: { run: RunBarRun }) {
       <span className="sr-only">Elapsed </span>
       {formatClock(seconds)}
       <span className="text-fg-muted"> / {formatClock(run.time_limit_seconds)}</span>
+    </span>
+  );
+}
+
+/** A long run says how long it still takes (design spec §13.2). */
+function TimeLeft({ seconds, readAt }: { seconds: number; readAt: number }) {
+  const now = useNowSecond(true);
+  return (
+    <span
+      className="shrink-0 text-body-sm text-fg-muted tabular-nums"
+      title="Estimated from the scenarios still to run"
+    >
+      {timeLeftWords(seconds, readAt ? Math.max(0, now - readAt) / 1000 : 0)}
     </span>
   );
 }

@@ -39,7 +39,7 @@ def _cases() -> list[Any]:
     cases: list[Any] = []
     for plant in REGISTRY.plants():
         reference = plant.spec.reference
-        if reference is None:
+        if reference is None or plant.rig_times:
             continue
         long = plant.id == "wastewater-sbr"
         if not long:
