@@ -19,6 +19,7 @@ licence review before the public beta (B12), and before B9 ships anything to a u
 | Run sandbox driver image | `aiplc/sandbox:0.4.0`, built from `infra/images/sandbox` on `python:3.13-slim-bookworm` pinned by digest; Python dependencies pinned by version and hash in `requirements.txt` (exported from `uv.lock`: Pydantic, PyYAML, jsonschema, httpx2, structlog and their dependencies, all MIT, BSD or Apache-2.0) | Python: PSF-2.0; Debian packages under their own licences; the simulator and adapter inside are our own code | Run sandbox pair, on our servers ([ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md)) | No (hosted) |
 | Node.js base image | `node:22-bookworm-slim`, digest in the Dockerfile | MIT (Node.js); Debian packages under their own licences | Compile sandbox image | No |
 | GCC (`g++`) | Debian bookworm package | GPL-3.0-or-later with the GCC Runtime Library Exception | Compile sandbox image (ST unit tests) | No |
+| Winloop | `==0.8.4` (Windows development only) | MIT / Apache-2.0 | Async database and Docker subprocess support | No |
 | pymodbus | `>=3.16,<4` (dev dependency only) | BSD-3-Clause | Test suite: conformance client for our Modbus slave | No |
 | Taskiq | `==0.13.0` (exact; pre-1.0) | MIT | API and worker: job queue ([ADR-0015](../adr/0015-taskiq-redis-streams-queue.md)) | No |
 | taskiq-redis | `==1.2.4` (exact) | MIT | API and worker: Redis Streams broker | No |

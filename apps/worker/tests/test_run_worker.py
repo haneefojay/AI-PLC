@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from aiplc_core.modules.runs import maintenance
 from aiplc_plc.errors import CompilerUnavailableError
 from aiplc_worker import runs as worker
 
@@ -45,3 +47,18 @@ async def test_a_failed_warm_up_does_not_stop_the_worker(monkeypatch: pytest.Mon
         raise CompilerUnavailableError("The compiler is unavailable.")
 
     assert await _start(monkeypatch, fail) == ["warm_up", "ready"]
+
+
+async def test_cancelled_sweep_does_not_create_later_coroutines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sweep = AsyncMock(side_effect=asyncio.CancelledError)
+    later = AsyncMock()
+    monkeypatch.setattr(maintenance, "sweep_queued", sweep)
+    for step in ("expire_lost", "reap_sandboxes", "delete_expired_idempotency"):
+        monkeypatch.setattr(maintenance, step, later)
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker._maintenance(Mock(), "test-worker")  # pyright: ignore[reportPrivateUsage]
+    sweep.assert_awaited_once()
+    later.assert_not_called()

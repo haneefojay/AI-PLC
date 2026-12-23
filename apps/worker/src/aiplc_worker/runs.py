@@ -54,27 +54,30 @@ def _worker_id() -> str:
 async def _maintenance(executor: runs.RunExecutor, worker_id: str) -> None:
     sessions = kernel.session_factory
     module = modules.runs
+    # Create each coroutine only when it is about to be awaited. Shutdown can cancel any step.
+    steps = {
+        "sweep": lambda: runs.maintenance.sweep_queued(
+            sessions, module.runs, kernel.run_queue.enqueue
+        ),
+        "expire": lambda: runs.maintenance.expire_lost(
+            sessions,
+            kernel.redis,
+            module.runs,
+            heartbeat_timeout=timedelta(seconds=settings.run_heartbeat_timeout_seconds),
+        ),
+        "reap": lambda: runs.maintenance.reap_sandboxes(
+            sessions,
+            module.runs,
+            sandboxes,
+            worker_id=worker_id,
+            current_run=executor.current_run,
+        ),
+        "idempotency": lambda: runs.maintenance.delete_expired_idempotency(sessions),
+    }
     while True:
-        steps = {
-            "sweep": runs.maintenance.sweep_queued(sessions, module.runs, kernel.run_queue.enqueue),
-            "expire": runs.maintenance.expire_lost(
-                sessions,
-                kernel.redis,
-                module.runs,
-                heartbeat_timeout=timedelta(seconds=settings.run_heartbeat_timeout_seconds),
-            ),
-            "reap": runs.maintenance.reap_sandboxes(
-                sessions,
-                module.runs,
-                sandboxes,
-                worker_id=worker_id,
-                current_run=executor.current_run,
-            ),
-            "idempotency": runs.maintenance.delete_expired_idempotency(sessions),
-        }
         for name, step in steps.items():
             try:
-                await step
+                await step()
             except Exception as exc:  # one failing step never stops the others or the worker
                 log.warning("maintenance.failed", step=name, error=type(exc).__name__)
         await asyncio.sleep(runs.maintenance.INTERVAL_SECONDS)
