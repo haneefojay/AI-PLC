@@ -44,8 +44,8 @@ def _in(address: str, networks: list[str]) -> bool:
 def came_from(request: Request, networks: list[str]) -> bool:
     """Whether every address the request passed is in ``networks``: the peer and each hop.
 
-    Unlike :func:`client_ip` it trusts no proxy: a forged ``X-Forwarded-For`` can only make a
-    request look further away, because the proxies in front of us add the address they saw.
+    Only as good as the proxy: Next.js itself adds no address and passes a forged one on. Ask this
+    only for a request whose proxy has proved that it adds the address it saw.
     """
     if request.client is None:
         return False

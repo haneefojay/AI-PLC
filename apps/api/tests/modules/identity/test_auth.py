@@ -413,6 +413,10 @@ def enable_totp(harness: Harness, client: TestClient) -> tuple[TOTP, list[str]]:
     assert body["otpauth_uri"].startswith("otpauth://totp/Zoralogic:")
     totp = TOTP(body["secret"])
     # The previous time step is still accepted, which leaves the current one for sign-in.
+    # Near the end of a step it would be too old on arrival, so wait for the next one.
+    left = 30 - time.time() % 30
+    if left < 2:
+        time.sleep(left + 0.05)
     confirm = client.post("/v1/auth/mfa/totp/confirm", json={"code": totp.at(time.time() - 30)})
     assert confirm.status_code == 200, confirm.text
     codes: list[str] = confirm.json()["recovery_codes"]

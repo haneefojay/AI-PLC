@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError
 
 from ...conftest import PASSWORD
 from ..identity.test_auth import make_stale
-from .conftest import OTHER, Rig
+from .conftest import OTHER, WEB_SECRET, Rig
 
 
 def code(response: Any) -> str:
@@ -72,12 +72,15 @@ def test_only_at_the_rig(
     path = f"/v1/deployments/{deployment['id']}/approval-token"
     away = rig.at(ada, ("192.168.1.20", 50000))
     assert code(away.post(path)) == "off_site"
-    forged = away.post(path, headers={"X-Forwarded-For": "127.0.0.1"})
+    # A browser elsewhere that claims to be here: the web server adds where it really is.
+    forged = away.post(path, headers={"X-Forwarded-For": "127.0.0.1, 192.168.1.20"})
     assert code(forged) == "off_site"
-    # Through the web server on the rig's machine, from another computer.
-    proxied = ada.post(path, headers={"X-Forwarded-For": "127.0.0.1, 192.168.1.20"})
-    assert code(proxied) == "off_site"
-    assert ada.post(path, headers={"X-Forwarded-For": "::ffff:127.0.0.1"}).status_code == 201
+    # Next.js without the site's server passes a forged address on and proves nothing.
+    for proof in ("", "guess", WEB_SECRET[:-1]):
+        headers = {"X-Forwarded-For": "127.0.0.1", "X-Aiplc-Site-Proof": proof}
+        assert code(ada.post(path, headers=headers)) == "off_site"
+    local = ada.post(path, headers={"X-Forwarded-For": "::ffff:127.0.0.1"})
+    assert local.status_code == 201
     review = rig.review(ada, deployment["id"])
     assert code(rig.send_approval(away, review)) == "off_site"
     assert away.get("/v1/site").json()["on_site"] is False

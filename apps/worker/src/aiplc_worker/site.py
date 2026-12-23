@@ -153,6 +153,8 @@ async def check_site(settings: Settings) -> list[str]:
     lines = [f"!! {problem}" for problem in missing_settings(settings)]
     if lines or settings.site_id is None or settings.site_board_link is None:
         return lines
+    if settings.site_web_secret is None:
+        lines.append("!! AIPLC_SITE_WEB_SECRET is not set, so nothing can be approved here.")
     async with open_site(settings) as site:
         try:
             version = await site.runtime.version()

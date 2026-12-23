@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:site": "NODE_ENV=production node site-server.mjs",
+    "dev:site": "node site-server.mjs --dev",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",

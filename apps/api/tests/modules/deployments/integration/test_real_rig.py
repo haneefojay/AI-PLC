@@ -29,7 +29,7 @@ from aiplc_simulator.target import load_target_profile
 
 from ....conftest import make_settings
 from ...runs.conftest import Runs
-from ..conftest import PLANT, SITE, Rig, open_rig, rig_profile
+from ..conftest import PLANT, SITE, WEB_SECRET, Rig, open_rig, rig_profile
 
 pytestmark = pytest.mark.integration
 
@@ -128,7 +128,7 @@ def bench(db: Engine, database_url: str, redis_url: str, rig_plants: Path) -> It
         verify=tls_verification(real.plc_runtime_ca_file, verify=real.plc_runtime_tls_verify),
     )
     port = free_port()
-    settings = make_settings(database_url, redis_url, site_id=SITE)
+    settings = make_settings(database_url, redis_url, site_id=SITE, site_web_secret=WEB_SECRET)
     plant = PlantRegistry(rig_plants).get(PLANT)
     profile = load_target_profile(rig_profile(plant.document))
     board = SimulatedBoard(plant, profile)

@@ -23,7 +23,8 @@ when the PLC goes silent. The spike added facts about OpenPLC Runtime v4.4.1:
 
 - A **site** is one API instance and one site worker on the machine that is connected to the rig, marked with
   `AIPLC_SITE_ID`. Only that instance registers a target and approves a deployment, and only for requests that come
-  from the machine itself (loopback by default, `AIPLC_SITE_APPROVAL_ADDRESSES`).
+  from the machine itself (loopback by default, `AIPLC_SITE_APPROVAL_ADDRESSES`). The site's web server vouches for the
+  address with a shared secret, because the proxy of Next.js passes a forged address on.
 - A site has **one target**, and a target runs one deployment at a time.
 - The runtime's address, its password and the board's port are **site settings**, not part of the target profile.
   A user who could type an address could point our server at any machine on its network.

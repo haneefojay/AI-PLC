@@ -44,6 +44,7 @@ from ..organizations.test_organizations import create_team, join
 from ..runs.conftest import Runs, fake_compile, open_runs, write_short_plant
 
 SITE = "lab-rig"
+WEB_SECRET = "w" * 32
 AT_THE_RIG = ("127.0.0.1", 50000)
 PLANT = "motor-start-stop"
 SOURCE = """PROGRAM motor_control
@@ -166,9 +167,14 @@ class Rig:
         return self.runs.portal
 
     def at(self, client: TestClient, address: tuple[str, int] = AT_THE_RIG) -> TestClient:
-        """The same browser session, seen from ``address``."""
+        """The same browser session through the site's web server, which saw ``address``."""
+        headers = {
+            "Origin": ORIGIN,
+            "X-Forwarded-For": address[0],
+            "X-Aiplc-Site-Proof": WEB_SECRET,
+        }
         browser = TestClient(
-            self.harness.app, base_url=BASE_URL, headers={"Origin": ORIGIN}, client=address
+            self.harness.app, base_url=BASE_URL, headers=headers, client=("127.0.0.1", 40000)
         )
         browser.portal = self.portal
         browser.cookies = client.cookies
@@ -369,7 +375,7 @@ def open_rig(
 
 @pytest.fixture
 def rig(db: Engine, database_url: str, redis_url: str, rig_plants: Path) -> Iterator[Rig]:
-    settings = make_settings(database_url, redis_url, site_id=SITE)
+    settings = make_settings(database_url, redis_url, site_id=SITE, site_web_secret=WEB_SECRET)
     runtime = RigRuntime()
     with open_rig(
         db, settings, rig_plants, lambda _: nullcontext(runtime), compile_for_rig

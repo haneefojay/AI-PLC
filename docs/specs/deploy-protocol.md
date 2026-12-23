@@ -126,12 +126,19 @@ worker runs for a site: a second one refuses to start. If it dies while deployin
 
 Asking for a token and approving both need, at that moment:
 
-- the site instance, and a request that comes from the site's machine: otherwise `403 off_site`. Every address the
-  request passed (the peer and each `X-Forwarded-For` entry) must be in `AIPLC_SITE_APPROVAL_ADDRESSES`, so a forged header
-  can only make a request look further away;
+- the site instance, and a request that comes from the site's machine: otherwise `403 off_site`. See
+  "At the rig" below;
 - the role owner or administrator in the deployment's organisation: otherwise `403 forbidden`;
 - a TOTP or recovery code entered on this session within the last 10 minutes ([`auth.v1`](auth.md) §7.4): otherwise
   `403 mfa_required`, or `403 mfa_setup_required` when the account has no TOTP.
+
+**At the rig.** The browser talks to the web server, so the API sees the web server's address, not the browser's.
+Next.js itself passes on whatever `X-Forwarded-For` a browser sends and adds nothing. The rig's computer therefore runs
+the web app with `make site-web`. That server appends the address it saw and proves with `AIPLC_SITE_WEB_SECRET` (header
+`X-Aiplc-Site-Proof`) that it did. A request counts as "at the rig" only with that proof, and only if every address it
+passed is in `AIPLC_SITE_APPROVAL_ADDRESSES`. Without the proof the answer is `403 off_site`, also for a request straight to
+the API. Nothing may stand in front of the site's web server that hides the caller's address, for example a tunnel that
+ends on the same computer.
 
 **The token** is 32 random bytes, stored as a hash, valid for 5 minutes and used once. It belongs to one deployment, one
 person, one session and one program to replace. Asking again makes the older token useless. If the token is not valid, or
@@ -244,6 +251,7 @@ firmware checks the map again at start-up: if it is incomplete, it touches no pi
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `AIPLC_SITE_ID` | none | Marks this instance and its worker as the site. Lowercase letters, digits and `-`, 3 to 48 characters |
+| `AIPLC_SITE_WEB_SECRET` | none | At least 32 characters, shared by the API and the web server at the rig. Without it nothing can be registered or approved |
 | `AIPLC_SITE_APPROVAL_ADDRESSES` | `["127.0.0.1/32", "::1/128"]` | Networks a registration or an approval may come from |
 | `AIPLC_SITE_RUNTIME_URL`, `_USERNAME`, `_PASSWORD`, `_CA_FILE` | none | The runtime at the rig |
 | `AIPLC_SITE_BOARD_LINK` | none | `rtu:/dev/ttyRIG` or `tcp:host:port`, as the runtime sees it |

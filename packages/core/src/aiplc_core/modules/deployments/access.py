@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -14,6 +15,8 @@ from aiplc_core.modules.deployments.roles import require_role
 from aiplc_core.modules.identity import AuthContext, AuthDep, IdentityDep, require_recent_mfa
 from aiplc_core.modules.organizations import Action, CurrentOrgDep, OrgContext
 
+SITE_PROOF_HEADER = "X-Aiplc-Site-Proof"
+
 
 def get_deployments(request: Request) -> DeploymentsModule:
     module: DeploymentsModule = request.app.state.modules.deployments
@@ -24,8 +27,19 @@ DeploymentsDep = Annotated[DeploymentsModule, Depends(get_deployments)]
 
 
 def is_on_site(request: Request, settings: SettingsDep) -> bool:
-    """Whether this instance is a site and the request comes from its own machine."""
-    return settings.site_id is not None and came_from(request, settings.site_approval_addresses)
+    """Whether this instance is a site and the request comes from its own machine.
+
+    The web server at the rig says where a request came from and proves with a secret that it is
+    the one who says so (``apps/web/site-server.mjs``). Without the proof the answer is no, also for
+    a request straight to the API: any proxy on this machine would look like that.
+    """
+    secret = settings.site_web_secret
+    if settings.site_id is None or secret is None:
+        return False
+    proof = request.headers.get(SITE_PROOF_HEADER, "").encode()
+    if not hmac.compare_digest(proof, secret.get_secret_value().encode()):
+        return False
+    return came_from(request, settings.site_approval_addresses)
 
 
 IsOnSiteDep = Annotated[bool, Depends(is_on_site)]

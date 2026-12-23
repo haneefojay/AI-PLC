@@ -155,6 +155,8 @@ class Settings(BaseSettings):
     site_id: str | None = Field(default=None, pattern=r"^[a-z0-9-]{3,48}$")
     # Networks from which this instance takes a registration or an approval.
     site_approval_addresses: list[str] = Field(default_factory=lambda: ["127.0.0.1/32", "::1/128"])
+    # Shared with the web server at the rig, which vouches for the address of each request.
+    site_web_secret: SecretStr | None = Field(default=None, min_length=32)
     # The runtime at the rig. Never a value a user can type.
     site_runtime_url: str | None = Field(default=None, pattern=r"^https://")
     site_runtime_username: str = "aiplc"
@@ -182,6 +184,7 @@ class Settings(BaseSettings):
         "smtp_password",
         "run_idle_timeout_seconds",
         "site_id",
+        "site_web_secret",
         "site_runtime_url",
         "site_runtime_password",
         "site_runtime_ca_file",
