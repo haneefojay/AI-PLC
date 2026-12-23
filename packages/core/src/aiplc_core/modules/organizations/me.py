@@ -67,6 +67,7 @@ async def build_me(db: DbDep, identity: IdentityDep, user: User, session: UserSe
         active_organization_id=active,
         memberships=memberships,
         recent_auth_expires_at=SessionService.recent_auth_expires_at(session),
+        recent_mfa_expires_at=SessionService.recent_mfa_expires_at(session),
     )
 
 

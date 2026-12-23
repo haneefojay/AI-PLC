@@ -12,6 +12,7 @@ from aiplc_core.modules.identity.deps import (
     IdentityDep,
     OptionalUserDep,
     RecentAuthDep,
+    RecentMfaDep,
     VerifiedUserDep,
 )
 from aiplc_core.modules.identity.emails import EmailTemplate
@@ -42,6 +43,7 @@ __all__ = [
     "OptionalUserDep",
     "PasswordHasher",
     "RecentAuthDep",
+    "RecentMfaDep",
     "SessionService",
     "User",
     "UserRegisteredHook",

@@ -23,10 +23,12 @@ from aiplc_core.modules.identity.cookies import (
 from aiplc_core.modules.identity.deps import (
     AuthDep,
     CurrentUserDep,
+    FactorChangeDep,
     IdentityDep,
     RecentAuthDep,
     require_recent_auth,
 )
+from aiplc_core.modules.identity.models import MfaMethod
 from aiplc_core.modules.identity.schemas import (
     Accepted,
     CodeRequest,
@@ -219,7 +221,9 @@ async def reauthenticate(
     uow: UowDep,
     meta: MetaDep,
 ) -> None:
-    """Confirm the password (or a TOTP code) to unlock step-up actions for 10 minutes."""
+    """Confirm the password, or a TOTP or recovery code, to unlock step-up actions for 10 minutes.
+
+    Only a code unlocks the actions that need the second factor (``mfa_required``)."""
     token = await identity.accounts.reauthenticate(
         uow, session=auth.session, user=auth.user, password=body.password, code=body.code, meta=meta
     )
@@ -341,6 +345,7 @@ async def mfa_totp_confirm(
     if codes is None:
         raise InvalidCredentialsError("The code is incorrect.")
     token = await identity.sessions.rotate(db, auth.session)
+    identity.sessions.mark_mfa_verified(auth.session, MfaMethod.TOTP)
     record(db, AuditType.MFA_ENABLED, meta, actor_user_id=auth.user.id)
     await db.commit()
     set_session_cookie(response, settings, token, auth.session.absolute_expires_at)
@@ -351,7 +356,7 @@ async def mfa_totp_confirm(
     "/mfa/totp", status_code=status.HTTP_204_NO_CONTENT, responses=responses_for(401, 403, 409)
 )
 async def mfa_totp_disable(
-    auth: RecentAuthDep,
+    auth: FactorChangeDep,
     response: Response,
     identity: IdentityDep,
     settings: SettingsDep,
@@ -360,6 +365,7 @@ async def mfa_totp_disable(
 ) -> None:
     if not await identity.mfa.disable(db, auth.user.id):
         raise ConflictError("Two-step verification is not on.")
+    await identity.sessions.forget_mfa(db, auth.user.id)
     token = await identity.sessions.rotate(db, auth.session)
     record(db, AuditType.MFA_DISABLED, meta, actor_user_id=auth.user.id)
     await db.commit()
@@ -368,7 +374,7 @@ async def mfa_totp_disable(
 
 @router.post("/mfa/recovery-codes", responses=responses_for(401, 403, 409))
 async def mfa_regenerate_recovery_codes(
-    auth: RecentAuthDep, identity: IdentityDep, db: DbDep, meta: MetaDep
+    auth: FactorChangeDep, identity: IdentityDep, db: DbDep, meta: MetaDep
 ) -> RecoveryCodes:
     if not await identity.mfa.is_enabled(db, auth.user.id):
         raise ConflictError("Two-step verification is not on.")

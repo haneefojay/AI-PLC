@@ -220,7 +220,9 @@ export interface paths {
         put?: never;
         /**
          * Reauthenticate
-         * @description Confirm the password (or a TOTP code) to unlock step-up actions for 10 minutes.
+         * @description Confirm the password, or a TOTP or recovery code, to unlock step-up actions for 10 minutes.
+         *
+         *     Only a code unlocks the actions that need the second factor (``mfa_required``).
          */
         post: operations["reauthenticate_v1_auth_reauthenticate_post"];
         delete?: never;
@@ -1701,7 +1703,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "bad_request" | "invalid_token" | "unauthorized" | "invalid_credentials" | "forbidden" | "email_not_verified" | "reauthentication_required" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "validation_error" | "rate_limited" | "internal_error" | "service_unavailable" | "timeout";
+        ErrorCode: "bad_request" | "invalid_token" | "unauthorized" | "invalid_credentials" | "forbidden" | "email_not_verified" | "reauthentication_required" | "mfa_required" | "mfa_setup_required" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "validation_error" | "rate_limited" | "internal_error" | "service_unavailable" | "timeout";
         /**
          * ErrorResponse
          * @description The body of every error response.
@@ -2321,6 +2323,8 @@ export interface components {
             memberships: components["schemas"]["MembershipInfo"][];
             /** Recent Auth Expires At */
             recent_auth_expires_at: string | null;
+            /** Recent Mfa Expires At */
+            recent_mfa_expires_at: string | null;
         };
         /** MeUpdate */
         MeUpdate: {

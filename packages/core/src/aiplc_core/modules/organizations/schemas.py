@@ -104,6 +104,7 @@ class Me(BaseModel):
     active_organization_id: uuid.UUID | None
     memberships: list[MembershipInfo]
     recent_auth_expires_at: datetime | None
+    recent_mfa_expires_at: datetime | None
 
 
 class MeUpdate(BaseModel):

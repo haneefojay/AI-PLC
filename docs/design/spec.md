@@ -843,8 +843,10 @@ Works on the active organisation. Title "<organisation>" with its kind ("Persona
   security, enter your password to continue. This lasts 10 minutes." Password field
   (`current-password`), or, with MFA on, a choice between "Authentication code" and "Password".
   Buttons: Cancel (initial focus), Confirm. On success the original action runs once more; if it
-  fails again the error shows on the screen that started it. Triggered only by `403
-  reauthentication_required`.
+  fails again the error shows on the screen that started it. Triggered by `403
+  reauthentication_required`, and from B9 by `403 mfa_required`, which offers no password: the
+  choice is "Authentication code" or "Recovery code", with the text "This needs a code, not your
+  password. It lasts 10 minutes."
 - **What sign-out clears.** The TanStack Query cache and the playground's scratch drafts; any
   pending invitation token in `sessionStorage`. Kept: the theme and UI layout flags (no user
   content). The same clearing happens when the sign-out call fails, when any call answers `401`,

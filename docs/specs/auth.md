@@ -139,12 +139,22 @@ recent authentication and sends the same notice.
 
 | Method and path | Session | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `POST /v1/auth/reauthenticate` | yes | exactly one of `password` or `code` (TOTP, only when MFA is on) | `204`, session rotated | `401 invalid_credentials`, 422, 429 |
+| `POST /v1/auth/reauthenticate` | yes | exactly one of `password` or `code` (TOTP, or a recovery code from B9; only when MFA is on) | `204`, session rotated | `401 invalid_credentials`, 422, 429 |
 
-Actions marked **step-up** below, and later approving a program and deploying to hardware (B9),
-need a password or TOTP entry within the last 10 minutes on this session. Otherwise they answer
+Actions marked **step-up** below need a password or TOTP entry within the last 10 minutes on this session. Otherwise they answer
 `403 reauthentication_required` ("Confirm your password to continue."). The client asks for the
 password, calls `reauthenticate` and repeats the action.
+
+**Second factor (added in B9).** Some actions need the second factor itself: approving a deployment
+([`deploy.v1`](deploy-protocol.md) §4), and turning two-step verification off or getting new recovery codes, because
+a password alone could otherwise replace the factor. They need a TOTP or recovery code entered on this session within
+the last 10 minutes, at sign-in, in `reauthenticate` or when two-step verification was turned on. A password never
+counts. Otherwise they answer `403 mfa_required`, or `403 mfa_setup_required` when the account has no two-step
+verification, so the client can explain why, link to its setup and come back.
+
+The session stores the time and the method (`sessions.mfa_verified_at`, `sessions.mfa_method`: `totp` or
+`recovery_code`), and the audit event of the action names the method. Turning two-step verification off clears both on
+every session of the user. B13 uses the same proof for platform administration (ADR-0018).
 
 ### 7.5 Sessions
 
@@ -167,8 +177,8 @@ out everywhere; ending the current one is the same as signing out and does not.
 | `GET /v1/auth/mfa` | yes | none | `200 {"totp_enabled": bool, "recovery_codes_remaining": int}` | none |
 | `POST /v1/auth/mfa/totp/setup` | step-up | none | `200 {"secret": "BASE32…", "otpauth_uri": "otpauth://totp/Zoralogic:…"}` | `409 conflict` (already enabled) |
 | `POST /v1/auth/mfa/totp/confirm` | step-up | `code` | `200 {"recovery_codes": ["xxxx-xxxx-xxxx", … 10]}`, session rotated | `401 invalid_credentials`, `409 conflict` (no setup pending) |
-| `DELETE /v1/auth/mfa/totp` | step-up | none | `204`, session rotated | `409 conflict` (not enabled) |
-| `POST /v1/auth/mfa/recovery-codes` | step-up | none | `200 {"recovery_codes": [...]}`, older codes revoked | `409 conflict` (not enabled) |
+| `DELETE /v1/auth/mfa/totp` | second factor | none | `204`, session rotated | `409 conflict` (not enabled) |
+| `POST /v1/auth/mfa/recovery-codes` | second factor | none | `200 {"recovery_codes": [...]}`, older codes revoked | `409 conflict` (not enabled) |
 
 TOTP: RFC 6238, SHA-1, 6 digits, 30-second step, one step of clock drift accepted either way. A
 code is accepted at most once (the last used step is stored). The secret is encrypted at rest
@@ -181,9 +191,14 @@ rationale with mitigating controls. B3 keeps it optional by the developer's deci
 first users are students and engineers trying the product, and nothing in B3 touches hardware.
 The mitigations are the breached and common password list (§4), per-account and per-IP backoff
 (§9), no account enumeration (§6), short sessions with rotation ([session policy](session-policy.md)),
-step-up before security changes now and before approving or deploying (B9), and a person on site
-for any deployment (ADR-0009). Making MFA mandatory for approvers is recorded as a Candidate and
-should be decided before B9 ships hardware deployment.
+step-up before security changes, and a person on site for any deployment (ADR-0009).
+
+**Closed for deployment approval only (B9, 23 Dec).** Approving a deployment always needs the second factor
+([ADR-0021](../adr/0021-deploy-on-site-with-a-fail-safe-board.md), [`deploy.v1`](deploy-protocol.md) §4). It stays
+optional for everything else.
+
+**The second factor needs no internet.** TOTP depends only on the clocks of the server and the phone. More than 30 s
+of difference makes correct codes fail, so the site check shows the server's clock.
 
 ### 7.7 Current user (`me`)
 
@@ -195,7 +210,8 @@ should be decided before B9 ships hardware deployment.
 
 `Me`: `user` (`id`, `email`, `display_name`, `email_verified`, `mfa_enabled`, `created_at`),
 `active_organization_id`, `memberships` (each `organization` {`id`, `name`, `personal`} and
-`role`), `recent_auth_expires_at` (when step-up lapses, or null).
+`role`), `recent_auth_expires_at` (when step-up lapses, or null), `recent_mfa_expires_at` (when the proof of the
+second factor lapses, or null; added in B9).
 
 ## 8. Error codes added by this contract
 
@@ -204,6 +220,8 @@ should be decided before B9 ships hardware deployment.
 | 401 | `invalid_credentials` | Wrong email, password or code; missing or expired MFA challenge |
 | 403 | `email_not_verified` | The action needs a verified email address |
 | 403 | `reauthentication_required` | The action needs a step-up within the last 10 minutes |
+| 403 | `mfa_required` | The action needs a TOTP or recovery code entered on this session within the last 10 minutes (added in B9) |
+| 403 | `mfa_setup_required` | The same, but the account has no two-step verification yet (added in B9) |
 | 400 | `invalid_token` | An email token is unknown, expired or already used |
 
 `401 unauthorized` (no or invalid session) and `403 forbidden` (untrusted origin, or a role that

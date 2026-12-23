@@ -18,6 +18,8 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "forbidden"
     EMAIL_NOT_VERIFIED = "email_not_verified"
     REAUTHENTICATION_REQUIRED = "reauthentication_required"
+    MFA_REQUIRED = "mfa_required"
+    MFA_SETUP_REQUIRED = "mfa_setup_required"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     CONFLICT = "conflict"
@@ -38,6 +40,8 @@ ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
     ErrorCode.FORBIDDEN: (403, "You are not allowed to do this.", False),
     ErrorCode.EMAIL_NOT_VERIFIED: (403, "Verify your email address to continue.", False),
     ErrorCode.REAUTHENTICATION_REQUIRED: (403, "Confirm your password to continue.", False),
+    ErrorCode.MFA_REQUIRED: (403, "Enter a code from your authenticator app to continue.", False),
+    ErrorCode.MFA_SETUP_REQUIRED: (403, "Turn on two-step verification to continue.", False),
     ErrorCode.NOT_FOUND: (404, "Not found.", False),
     ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed.", False),
     ErrorCode.CONFLICT: (409, "The request conflicts with the current state.", False),
@@ -101,6 +105,18 @@ class EmailNotVerifiedError(AppError):
 
 class ReauthenticationRequiredError(AppError):
     code = ErrorCode.REAUTHENTICATION_REQUIRED
+
+
+class MfaRequiredError(AppError):
+    """The session has no recent proof of the second factor."""
+
+    code = ErrorCode.MFA_REQUIRED
+
+
+class MfaSetupRequiredError(AppError):
+    """The account has no second factor to prove."""
+
+    code = ErrorCode.MFA_SETUP_REQUIRED
 
 
 class ForbiddenError(AppError):

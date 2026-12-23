@@ -660,7 +660,7 @@
           "auth"
         ],
         "summary": "Reauthenticate",
-        "description": "Confirm the password (or a TOTP code) to unlock step-up actions for 10 minutes.",
+        "description": "Confirm the password, or a TOTP or recovery code, to unlock step-up actions for 10 minutes.\n\nOnly a code unlocks the actions that need the second factor (``mfa_required``).",
         "operationId": "reauthenticate_v1_auth_reauthenticate_post",
         "requestBody": {
           "content": {
@@ -7303,6 +7303,8 @@
           "forbidden",
           "email_not_verified",
           "reauthentication_required",
+          "mfa_required",
+          "mfa_setup_required",
           "not_found",
           "method_not_allowed",
           "conflict",
@@ -9292,6 +9294,18 @@
               }
             ],
             "title": "Recent Auth Expires At"
+          },
+          "recent_mfa_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Mfa Expires At"
           }
         },
         "type": "object",
@@ -9299,7 +9313,8 @@
           "user",
           "active_organization_id",
           "memberships",
-          "recent_auth_expires_at"
+          "recent_auth_expires_at",
+          "recent_mfa_expires_at"
         ],
         "title": "Me"
       },

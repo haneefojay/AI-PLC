@@ -15,6 +15,7 @@ ASVS 4.0 level 1 guidance and does not apply here. This document is that record.
 | Inactivity (idle) timeout | **24 hours** | `AIPLC_SESSION_IDLE_TIMEOUT_SECONDS` |
 | Absolute lifetime | **14 days** from sign-in | `AIPLC_SESSION_ABSOLUTE_LIFETIME_SECONDS` |
 | Recent authentication (step-up) window | **10 minutes** | fixed in code |
+| Second factor window (a code on this session, B9) | **10 minutes** | fixed in code |
 | MFA challenge (password accepted, code pending) | **5 minutes** | fixed in code |
 | Activity tracking precision | 5 minutes (`last_seen_at` is written at most once every 5 minutes) | fixed in code |
 
@@ -26,10 +27,13 @@ Zoralogic is a daily engineering tool. Signing engineers out after short breaks 
 towards weaker habits (shared accounts, saved passwords in plain sight) without protecting what
 matters. The high-impact actions are protected separately and do not rely on the session's age:
 
-- **Step-up for high-impact actions.** Approving a program, deploying to hardware (B9) and
-  changing security settings (password, MFA, recovery codes) need the password or a TOTP code
-  entered within the last 10 minutes on that session. A stolen or unattended session cannot
-  push logic to a plant.
+- **Step-up for high-impact actions.** Changing security settings needs the password or a TOTP code
+  entered within the last 10 minutes on that session. Approving a deployment (B9), turning two-step
+  verification off and getting new recovery codes need the second factor itself: a TOTP or recovery
+  code within the last 10 minutes, never a password. A stolen or unattended session cannot push
+  logic to a plant, and neither can a stolen password.
+- **Stopping a machine is never held up.** Stopping a deployment needs only a signed-in member: no
+  code, no password and no typed confirmation.
 - **Cookie protections.** The token is opaque, random and stored only as a hash; the cookie is
   `HttpOnly` (unreadable by scripts), `Secure`, `SameSite=Lax` and `__Host-` prefixed in
   production (bound to the exact origin). State-changing requests also pass an `Origin` check.
@@ -54,8 +58,8 @@ bounds the value of any token that leaks.
 ## Review triggers
 
 Revisit these values when any of these happen: the product handles regulated data or customer
-production plants at scale; a customer asks for stricter values (they stay configurable); MFA
-becomes mandatory for approvers; or a security review finds a reason.
+production plants at scale; a customer asks for stricter values (they stay configurable); or a security
+review finds a reason. MFA became mandatory for approving deployments in B9; the values were reviewed then and kept.
 
 ## Candidate / Deferred
 

@@ -29,6 +29,7 @@ export function me({ emailVerified = true, mfaEnabled = false }: MeOptions = {})
       { organization: { id: TEAM_ID, name: "Demo Water Works", personal: false }, role: "admin" },
     ],
     recent_auth_expires_at: null,
+    recent_mfa_expires_at: null,
   };
 }
 
