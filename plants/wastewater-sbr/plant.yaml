@@ -398,7 +398,14 @@ diagram:
     - { ref: T2, symbol: settling_tank, x: 208, y: 0 }
     - { ref: P2, symbol: pump, x: 308, y: 60, label: Decant pump }
     # The rig's filter column has no I/O and is not simulated, so it is drawn only.
-    - { passive: true, id: FILTER, symbol: filter_column, x: 418, y: 43, label: "Sand and carbon filter, not simulated" }
+    - {
+        passive: true,
+        id: FILTER,
+        symbol: filter_column,
+        x: 418,
+        y: 43,
+        label: "Sand and carbon filter, not simulated",
+      }
     - { ref: T3, symbol: tank, x: 474, y: 0 }
     # Under T2: its air supply and its sludge drain.
     - { ref: AP1, symbol: air_pump, x: 214, y: 172, label: Air pump }

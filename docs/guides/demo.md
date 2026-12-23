@@ -81,8 +81,8 @@ is therefore started before it is explained.
 | 5:20 | Type: *Treat wastewater in batches: feed, aerate, settle, decant and desludge. The first attempt fails.* Send it, and answer the question with *Yes, it runs until it is stopped.* | "The engineer describes the process. The agent asks before it assumes. The last sentence tells the script to begin with a wrong program, so that you can see a repair." |
 | 6:00 | Press **Review the spec**. Show the I/O table and the checks, then press **Confirm spec v1**. | "Nothing is generated until a person confirms this. The I/O and the safety rules come from the plant. The agent cannot change them." |
 | 6:30 | While round 1 runs, show the live values, then the **Ladder** and **Structured Text** panes. | "The program is a ladder. The Structured Text is compiled from it by our own compiler, so the two always agree." |
-| 9:45 | Round 1 fails on **A15**. Open the round. | "The same mistake, found by the same check. The failure goes back to the agent, which must repair it." |
-| 10:15 | Round 2 runs. Show what changed between the two versions. | "The agent never decides that it is finished. Only the checks do." |
+| 9:45 | In the agent pane, round 1 shows **4 checks failed**, A15 among them. | "The same mistake as mine, found by the same checks. The failure goes back to the agent, which must repair it." |
+| 10:15 | Round 2 runs. Press **Review changes** to compare the two versions. | "The agent never decides that it is finished. Only the checks do." |
 
 Round 2 ends at about **13:00**. Go on with part 3 meanwhile, with the run in "Agent fallback", and come back when
 it has passed.

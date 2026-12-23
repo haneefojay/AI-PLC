@@ -2326,6 +2326,21 @@ that: about $13 at 4 / 20. Requests are 9 to 32 kB; output is an estimate of 8,0
   circuit diagram, so that a broken wire reads as the safe state.
 - A program that hangs the PLC runtime ends as a sandbox fault, so its repeat is dropped and counted, not scored.
 
+### Added in F7 (23 Dec 2026)
+
+- **Scripted model.** Runs, reports and program versions say whether the scripted model wrote them (`scripted`: true,
+  false, or null when it was not recorded). It is read from the settings pinned on the run; program versions store it
+  (migration `0010`, filled in for existing versions). [`runs.md`](../specs/runs.md) §10b.
+- **Passive diagram items** ([`plant-format.md`](../specs/plant-format.md) §8): drawing only. The loader refuses a tag,
+  state or component on one. The filter column gives the wastewater plant a new version. Its ten reference traces were
+  recorded again and are equivalent to the old ones; besides the plant version, only the count of Modbus requests in the
+  run statistics differs. `benchmark/tasks/v1/lock.json` is unchanged.
+- **Sandbox image `0.6.0`.** The driver in `0.5.0` refuses the new plant file, so every wastewater run would end as an
+  internal error. Rebuild with `make sandbox-image`.
+- **The AI ceiling** is stored by the first call that can cost money. A free scripted call used to store it, at zero by
+  default, and every real call after that was refused.
+- `initial` on the scenarios of `GET /v1/plants`.
+
 ---
 
 # B8 — Export & Interoperability
