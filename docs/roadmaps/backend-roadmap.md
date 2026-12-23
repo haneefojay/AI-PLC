@@ -59,7 +59,7 @@ notes** are added when the phase closes.
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
 | B8  | Export & Interoperability                 | —                              | F8            | PARTIAL     |
-| B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
+| B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | IN PROGRESS |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
@@ -2472,7 +2472,7 @@ results log and tick item 3. If CODESYS refuses or drops something, fix the expo
 
 # B9 — Hardware Targets & Deployment
 
-**Status:** NOT STARTED · **Gating ADRs:** 0004, 0009, 0011 · **Frontend pair:** F9 · **Target window:** March–April
+**Status:** IN PROGRESS (started 23 Dec 2026) · **Gating ADRs:** 0004, 0009, 0011 · **Frontend pair:** F9 · **Target window:** March–April
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.deployments`.
 

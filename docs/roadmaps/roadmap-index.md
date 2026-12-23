@@ -414,7 +414,7 @@ reference plant, hardware deployment, and the §5 matrix.
    **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is complete** (22 Dec).
    **B7 is closed as PARTIAL** (23 Dec). **F7 is closed as PARTIAL** (23 Dec).
    **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
-   **F8 is complete** (23 Dec). **Next is B9.** Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
+   **F8 is complete** (23 Dec). **B9 is in progress** (started 23 Dec). Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
    the benchmark run. The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
    B6 notes), then B7's benchmark run (backend roadmap, B7 notes, "Before the paid run").
