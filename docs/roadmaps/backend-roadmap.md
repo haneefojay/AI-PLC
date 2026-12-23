@@ -2338,7 +2338,7 @@ that: about $13 at 4 / 20. Requests are 9 to 32 kB; output is an estimate of 8,0
 - **Sandbox image `0.6.0`.** The driver in `0.5.0` refuses the new plant file, so every wastewater run would end as an
   internal error. Rebuild with `make sandbox-image`.
 - **The AI ceiling** is stored by the first call that can cost money. A free scripted call used to store it, at zero by
-  default, and every real call after that was refused.
+  default, and every real call after that was refused. Migration `0011` removes such a zero from existing databases.
 - `initial` on the scenarios of `GET /v1/plants`.
 
 ---

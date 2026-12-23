@@ -142,3 +142,23 @@ def test_scripted_programs_are_marked_from_what_wrote_them(empty_database_url: s
             c.execute(sa.text("UPDATE program_versions SET scripted = true"))
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("limit", "paused", "kept"), [(0, False, False), (0, True, True), (5_000_000, False, True)]
+)
+def test_only_a_ceiling_of_zero_is_forgotten(
+    empty_database_url: str, limit: int, paused: bool, kept: bool
+) -> None:
+    """0011: a zero left by a free scripted call; never a pause or a limit someone chose."""
+    config = config_for(empty_database_url)
+    command.upgrade(config, "0010")
+    engine = sa.create_engine(empty_database_url)
+    try:
+        with engine.begin() as c:
+            _insert(c, "usage_budget", id=1, limit_usd_micros=limit, paused=paused)
+        command.upgrade(config, "head")
+        with engine.connect() as c:
+            assert c.scalar(sa.text("SELECT count(*) FROM usage_budget")) == int(kept)
+    finally:
+        engine.dispose()

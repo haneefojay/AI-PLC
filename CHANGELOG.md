@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - A free call of the scripted model no longer stores the global AI spending limit. It could fix the limit at zero, and
-  a later change in `.env` had no effect.
+  a later change in `.env` had no effect. Migration `0011` removes such a zero.
 - Opening a finished run with a long history no longer freezes the page. The workspace drew itself once per stored event.
 - The trace's list of signals can be scrolled with the keyboard.
 - A program that compiles but cannot run on the PLC (no `CONFIGURATION Config0`, or a named constant as a `CASE`
