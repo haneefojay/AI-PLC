@@ -2038,6 +2038,14 @@ B5's loop and B2's reference plants.
 - In the real sandbox the scripted agent passes the conveyor, the batch mixer, the motor and the tank,
   and repairs a failing first attempt on the conveyor and the tank.
 
+### Fixed after the merge (23 Dec)
+
+- The CI job "Run workspace end-to-end" failed on `main`. It gives the scripted model a small budget at
+  high prices, and B6's higher output limit and longer prompt made the first call reserve more than all
+  of it. The job now fixes its own output limit and uses prices that hardly depend on the prompt's
+  length. No product code changed. The job needs real sandboxes, so `make check` does not run it: run
+  it locally when a change touches the agent's calls or limits.
+
 ### The live check (item 5): how to run it and what it costs
 
 Command and settings: [`packages/agent/README.md`](../../packages/agent/README.md#provider-smoke). It
