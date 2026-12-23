@@ -5,7 +5,7 @@
   [ADR-0021](../adr/0021-deploy-on-site-with-a-fail-safe-board.md)
 - **Environment:** the cloud development container, OpenPLC Runtime v4.4.1 as pinned. The board was a small Modbus RTU
   slave in Python on a pseudo-terminal, given to the container as `/dev/ttyRIG`. **No Arduino was used**: what depends
-  on real USB hardware is listed in §6
+  on real USB hardware is listed in §7
 
 ## 1. The serial link works
 
@@ -58,7 +58,18 @@ closed contact that reads closed proves that the board answers.
 No process-time window has to be wider because of drift. The trace fits the limits of
 [ADR-0016](../adr/0016-run-sandbox-and-trace-storage.md) (64 MiB a trace, 256 MB for the driver) unchanged.
 
-## 6. Open until there is an Arduino
+## 6. Afterwards: the firmware without an Arduino
+
+Added at the end of B9, once the firmware existed:
+
+- The runtime polled the firmware's logic over a serial line (a pseudo-terminal, 115200 baud, every 20 ms) for 30 s
+  without a loss.
+- The program compiled for the ATmega2560 ran in the emulator simavr 1.6, with test-only pins. Every output was off
+  before its pin became an output. It stayed latched for a command with a pump on, was released after the zeros, switched
+  off after 495 ms of silence, and did not obey the old command when it came back.
+- The Arduino tool `arduino-cli` compiled the sketch as the Arduino IDE does: 6.7 kB of program, 0.9 kB of memory.
+
+## 7. Open until there is an Arduino
 
 - **Reset when the port opens.** Opening the USB serial port of a Mega usually resets it. The runtime closes and opens
   the port again after each failed request. If the first request arrives while the bootloader still runs, it fails, and

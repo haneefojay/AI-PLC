@@ -42,6 +42,9 @@ make worker                               # the workers: account emails, verific
 pnpm dev:web                              # web app on http://localhost:3000
 ```
 
+At the rig, or with the simulated board, three more commands exist: `make site-check`, `make site-worker` and
+`uv run aiplc-sim board --plant wastewater-rig`. The [serial test](rig-serial-test.md) explains their settings.
+
 Stop services with `docker compose down` (data is kept in Docker volumes).
 
 - **One origin.** Use the web app at `http://localhost:3000`: it proxies `/api/*` to the API

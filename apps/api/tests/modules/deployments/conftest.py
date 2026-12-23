@@ -13,10 +13,11 @@ import io
 import json
 import re
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -25,6 +26,7 @@ from fastapi.testclient import TestClient
 from pyotp.totp import TOTP
 from sqlalchemy import Engine
 
+from aiplc_core.kernel.config import Settings
 from aiplc_core.modules import deployments
 from aiplc_plc.compiler import CompiledProgram, CompileResult
 from aiplc_plc.debug import WatchedVariable
@@ -330,27 +332,46 @@ def rig_plants(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return directory
 
 
-@pytest.fixture
-def rig(db: Engine, database_url: str, redis_url: str, rig_plants: Path) -> Iterator[Rig]:
-    settings = make_settings(database_url, redis_url, site_id=SITE)
-    with open_runs(db, settings) as opened:
+@contextmanager
+def open_rig(
+    db: Engine,
+    settings: Settings,
+    plants: Path,
+    connect: Callable[[Runs], AbstractContextManager[deployments.SiteRuntime]],
+    compile_program: Callable[[str], CompiledProgram | CompileResult],
+    *,
+    board_link: str = "tcp:127.0.0.1:5020",
+    poll_seconds: float = 0.01,
+    stop_timeout_seconds: float = 0.2,
+) -> Generator[Rig]:
+    with open_runs(db, settings) as opened, connect(opened) as runtime:
         kernel, modules = opened.harness.app.state.kernel, opened.harness.app.state.modules
-        runtime = RigRuntime()
         worker = deployments.SiteWorker(
             site_id=SITE,
-            board_link="tcp:127.0.0.1:5020",
+            board_link=board_link,
             engine=kernel.engine,
             session_factory=kernel.session_factory,
             service=modules.deployments.deployments,
             runs=modules.runs,
             plants=modules.plants.registry,
             runtime=runtime,
-            compile_program=compile_for_rig,
-            stop_timeout_seconds=0.2,
-            poll_seconds=0.01,
+            compile_program=compile_program,
+            stop_timeout_seconds=stop_timeout_seconds,
+            poll_seconds=poll_seconds,
         )
-        document = yaml.safe_load((rig_plants / PLANT / "plant.yaml").read_text(encoding="utf-8"))
-        found = Rig(opened, runtime, worker, rig_profile(document))
+        document = yaml.safe_load((plants / PLANT / "plant.yaml").read_text(encoding="utf-8"))
+        # The real runtime has none of the switches of ``RigRuntime``; its tests use none.
+        found = Rig(opened, cast("RigRuntime", runtime), worker, rig_profile(document))
         yield found
         for browser in found._browsers:  # pyright: ignore[reportPrivateUsage]
             browser.close()
+
+
+@pytest.fixture
+def rig(db: Engine, database_url: str, redis_url: str, rig_plants: Path) -> Iterator[Rig]:
+    settings = make_settings(database_url, redis_url, site_id=SITE)
+    runtime = RigRuntime()
+    with open_rig(
+        db, settings, rig_plants, lambda _: nullcontext(runtime), compile_for_rig
+    ) as opened:
+        yield opened

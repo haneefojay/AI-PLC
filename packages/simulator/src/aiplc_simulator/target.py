@@ -222,3 +222,11 @@ def parse_board_link(link: str) -> str | tuple[str, int]:
     if match is None or ".." in link or (match.group(3) and not 1 <= int(match.group(3)) <= 65535):
         raise ValueError(f"not a board link: {link!r} (use rtu:/dev/<port> or tcp:<host>:<port>)")
     return match.group(1) or (match.group(2), int(match.group(3)))
+
+
+def plant_profile(plant: Plant) -> TargetProfile:
+    """The profile that belongs to a plant of the repository, ``profile.yaml`` beside it."""
+    path = plant.directory / "profile.yaml" if plant.directory else None
+    if path is None or not path.is_file():
+        raise TargetProfileError(plant.id, ["this plant has no profile.yaml"])
+    return read_target_profile(path)

@@ -31,6 +31,8 @@ licence review before the public beta (B12), and before B9 ships anything to a u
 | Common-password list | NCSC "100k most used passwords" via SecLists (`Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`, SHA-256 `c2e56968…c576e0`), NFKC-normalised, case-folded, 8+ characters kept | MIT (SecLists) | API: password blocklist, `aiplc_core/modules/identity/data/common-passwords.txt.gz` | Yes, inside our package (attribution kept here) |
 | Mailpit | Docker image pinned in `compose.yaml` | MIT | Local development only: SMTP catcher | No |
 | import-linter | `==2.18` (dev dependency only) | BSD-2-Clause | Development and CI: enforces the backend module boundaries ([ADR-0017](../adr/0017-modular-monolith-backend.md)) | No |
+| pyserial | `>=3.5,<4` (dev dependency only) | BSD-3-Clause | Tests, and the serial gateway for Windows (`firmware/mega-io/tools/`), whose user installs it | No |
+| Arduino core for AVR, avr-gcc, avr-libc | Ubuntu packages in CI; the Arduino IDE's own when a person loads the board | LGPL-2.1, GPL-3.0 with the runtime exception, BSD | Compile the I/O board's firmware. Our sketch is linked with the core on our own Mega | No |
 | xmlschema (with elementpath) | `>=4.1` (dev dependency only) | MIT | Tests: validates PLCopen XML exports | No |
 | PLCopen TC6 XML schema | 2.01, SHA-256 in `scripts/fetch-tc6-schema.sh` | None stated ("All rights reserved" in its document) | Tests only: downloaded from plcopen.org by `make tc6-schema`, **never committed** | No |
 
@@ -57,7 +59,8 @@ drivers that run combined with it". For B9 that means one of:
 2. Buy a commercial runtime licence per target from Autonomy Logic, which removes the GPLv3
    obligations for that device.
 
-The choice is recorded in B9's ADR. Until then nothing is deployed to user hardware.
+[ADR-0021](../adr/0021-deploy-on-site-with-a-fail-safe-board.md) chose option 1 for our own rig. Deploying to hardware of
+other people needs this decision again, before it is offered.
 
 **Our own modifications.** We do not patch STruC++ or the runtime. If we ever do, the patch is
 published with the image that contains it, and this register says so.

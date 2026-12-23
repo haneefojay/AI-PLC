@@ -364,6 +364,23 @@ class SiteWorker:
         """Compile the empty program now, so that a stop never waits for the compiler."""
         await self._empty()
 
+    async def idle(self) -> bool:
+        """Nothing runs at the site and nothing is about to."""
+        async with self._sessions() as db:
+            target = await self._service.site_target(db, self._site)
+            if target is None:
+                return True
+            open_ = (
+                DeploymentStatus.APPROVED,
+                DeploymentStatus.DEPLOYING,
+                DeploymentStatus.RUNNING,
+            )
+            return not await self._rows(db, target, *open_)
+
+    async def clear(self) -> None:
+        """Stop what runs and load the empty program, after a test that this worker locked out."""
+        await self._clear()
+
     # --- deploying ------------------------------------------------------------------------
 
     async def _deploy(self, deployment_id: uuid.UUID) -> None:

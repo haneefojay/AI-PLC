@@ -198,6 +198,10 @@ USB for the Mega, RTU or TCP for the simulated board. Tables and addresses are t
 | 1, 2, 4 | Read coils, discrete inputs, input registers |
 | 5, 15 | Write coils |
 
+Tables start at address 0 and end at the highest address in the profile, at most 63 for bits and 31 for registers. An
+address in between that no point uses reads 0. A register is the converter's reading on the straight line of `scale`,
+from 0 to 32767. It is not limited to `value_min` and `value_max`, so a program can see that a sensor is out of range.
+
 Other functions answer exception 1, an address outside the profile exception 2, a wrong count or value exception 3. A
 frame with a wrong checksum or another slave id gets no answer.
 
@@ -212,8 +216,9 @@ output**. A request with an error does not count.
 
 It is released when both are true, in this order:
 
-1. The master has read the zeros for 500 ms, counted from its first read of a normally closed input after the latch.
-   The program has then seen its E-stop pressed.
+1. The master has read the zeros for 500 ms, counted from its first read of every E-stop input after the latch. The
+   count starts again when 250 ms pass without such a read, because an answer may then have been lost. The program has
+   now seen its E-stop pressed.
 2. After that, a command writes every output and **every actuator in it is off**. Lamps may be on.
 
 **Why the zeros first.** Between two steps, for example while the tank settles, a program commands every pump off without
@@ -221,6 +226,15 @@ being reset. A board that only waited for "all off" would let that cycle go on a
 
 **What this relies on.** The program stops on its E-stop input and waits for START. Every verified program was tested for
 the first (`SR-ESTOP`). The rig's plant tests the second (`A23`).
+
+**One core.** The rules of this section are one C++ file without Arduino code (`firmware/mega-io/src/`). The Mega runs
+it, and the simulated board runs the same file on the PC. The Mega's own watchdog resets the board if the firmware hangs.
+
+**During a reset** the Mega's pins are inputs, for about 1 to 2 s until the firmware runs. The circuit must hold each
+output off then, with a resistor to its off level. The bench checklist tests it.
+
+**A build without pins.** `aiplc-sim board-map --no-pins` makes a map for testing the serial link before anything is
+wired. The firmware then touches no pin except the Mega's own lamp, and reads every button as not pressed.
 
 **Blank pins.** The generator refuses a profile with a blank value. The build stops without a generated pin map, and the
 firmware checks the map again at start-up: if it is incomplete, it touches no pin and answers nothing.
@@ -236,6 +250,10 @@ firmware checks the map again at start-up: if it is incomplete, it touches no pi
 
 The site worker is `python -m aiplc_worker site`. `python -m aiplc_worker site-check` reads the runtime's version, the
 board link, the target and the clock, and prints what is wrong.
+
+`python -m aiplc_worker site-link-test` tries the link to the board with a small program that has no outputs. It refuses
+while a program is deployed or a site worker runs, and clears the runtime afterwards
+([guide](../guides/rig-serial-test.md)).
 
 **The clock.** A TOTP code is made from the time, so it needs no internet, and it fails when the machine's clock is more
 than about 30 seconds wrong. The check prints the time to compare with the phone.

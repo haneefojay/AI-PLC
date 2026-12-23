@@ -53,7 +53,14 @@ needs none.
 5. **Make the fallback run:** go through part 2 below once, to the end, in a project called "Agent fallback".
 6. **Offline check:** turn off Wi-Fi and unplug the network. Reload the app, open a report, play a trace, open
    `/benchmark`, and start a run. Everything must work. Then leave the network off for the demonstration.
-7. Rehearse the script once with a clock.
+7. **Only if a deployment will be shown** (F9, with the simulated board or the rig): approving asks for a code from the
+   phone, and codes fail when a clock is more than about 30 seconds wrong.
+   - Run `make site-check`. It prints the laptop's time: compare it with the phone's, to the second. If they differ, set
+     both to automatic time while there is internet. The laptop keeps its time without internet for the day.
+   - **With the internet off** on the laptop and the phone, sign in with a code once. It must work: a code is made from
+     the time only.
+   - Keep one recovery code at hand, on paper. Each works once.
+8. Rehearse the script once with a clock.
 
 On the day: laptop on mains power, sleep and notifications off, browser at 100 % zoom and at least 1440 px wide,
 the four terminals running, nothing waiting in the queue, and the backup video on the laptop itself.
@@ -108,6 +115,7 @@ run executes at a time, so do it after part 2.
 | A page does not load | Reload once. Then play the backup video from the part you were in. |
 | Runs stay **Queued** | The worker is not running: start `make worker` again. |
 | Every run ends with an internal error at once | The sandbox image is older than the plants: `make sandbox-image`, then run again. |
+| A code is refused | Compare the laptop's clock with the phone's. Use the recovery code. |
 | The laptop fails | Play the backup video from another computer. |
 
 Never present the video or the fallback as live.

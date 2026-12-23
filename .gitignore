@@ -58,3 +58,6 @@ Thumbs.db
 
 # Redis snapshots written by a local redis-server
 dump.rdb
+
+# The pin map of the board: always made from the target profile
+/firmware/mega-io/src/pin_map.h
