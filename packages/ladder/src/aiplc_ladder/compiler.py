@@ -52,11 +52,15 @@ class CompiledLadder:
     source_map: tuple[RungLines, ...]
 
 
+def comment_text(text: str) -> str:
+    """``text`` on one line, without anything that starts or ends an ST comment."""
+    printable = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in text)
+    return " ".join(printable.split()).replace("(*", "( *").replace("*)", "* )")
+
+
 def comment(text: str) -> str:
     """``text`` as an ST comment that it cannot end, whatever it contains."""
-    printable = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in text)
-    safe = " ".join(printable.split()).replace("(*", "( *").replace("*)", "* )")
-    return f"(* {safe} *)"
+    return f"(* {comment_text(text)} *)"
 
 
 # --- Conditions ---------------------------------------------------------------------------------
