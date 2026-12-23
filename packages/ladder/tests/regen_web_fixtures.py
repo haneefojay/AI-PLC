@@ -20,6 +20,7 @@ MODELS = {
     "batch-mixer": ROOT / "schemas/examples/ladder/valid-batch-mixer.json",
     "motor-start-stop": ROOT / "plants/motor-start-stop/golden.ladder.json",
     "tank-fill-drain": ROOT / "plants/tank-fill-drain/golden.ladder.json",
+    "wastewater-sbr": ROOT / "plants/wastewater-sbr/golden.ladder.json",
 }
 
 

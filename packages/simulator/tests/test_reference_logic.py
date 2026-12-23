@@ -112,7 +112,105 @@ def tank(
     return logic
 
 
-GOLDEN: dict[str, Logic] = {"motor-start-stop": motor(), "tank-fill-drain": tank()}
+# --- wastewater-sbr -----------------------------------------------------------------------------
+
+# Every known-bad program of the plant: the golden program with one mistake.
+WASTEWATER_MISTAKES = (
+    "feed-pump-runs-dry",
+    "overfill",
+    "decant-below-low",
+    "treated-tank-ignored",
+    "overflow-not-alarmed",
+    "no-feed-limit",
+    "no-decant-limit",
+    "sludge-valve-with-decant",
+    "sludge-valve-stays-open",
+    "no-settle-minimum",
+    "no-settle-limit",
+    "sensor-always-trusted",
+    "sensor-fault-not-shown",
+    "manual-repeats",
+    "auto-stops-after-one",
+    "stop-ignored",
+    "estop-ignored",
+    "restart-after-estop",
+    "starts-on-mode-switch",
+)
+
+
+def wastewater(mistake: str | None = None) -> Logic:
+    """The golden program. Steps: 0 idle, 1 feed, 2 aerate, 3 settle, 4 decant, 5 desludge."""
+
+    def logic(i: dict[str, IoValue], m: Memory) -> dict[str, IoValue]:
+        def bad(name: str) -> bool:
+            assert name in WASTEWATER_MISTAKES
+            return mistake == name
+
+        step = int(m.get("step", 0))  # type: ignore[call-overload]
+        alarm, sensor_fault, ignore = (_flag(m, k) for k in ("alarm", "sensor_fault", "ignore"))
+        stop = not i["STOP_PB"]  # normally closed: FALSE while pressed
+        estop_ok = bool(i["ESTOP"]) or bad("estop-ignored")
+        clear = int(i["TURBIDITY"]) < 50
+        start = i["START_PB"] or (bad("starts-on-mode-switch") and i["MODE_SEL"])
+        if start and step == 0 and not alarm:
+            step = 1
+        if stop:
+            alarm = sensor_fault = False
+        feed_late = _timer(m, "feed", step == 1, 9) and not bad("no-feed-limit")
+        if step == 1 and i["T2_HIGH"] and not bad("overfill"):
+            step = 2
+        elif feed_late:
+            alarm = True
+        if _timer(m, "aerate", step == 2, 3):
+            step = 3
+            ignore = clear and not bad("sensor-always-trusted")
+            sensor_fault = sensor_fault or (ignore and not bad("sensor-fault-not-shown"))
+        settled = _timer(m, "settle_min", step == 3, 0 if bad("no-settle-minimum") else 2)
+        late = _timer(m, "settle_limit", step == 3, 6) and not bad("no-settle-limit")
+        trusted = not ignore or bad("no-settle-minimum")
+        if step == 3 and (late or (settled and clear and trusted)):
+            step = 4
+        decant_late = _timer(m, "decant", step == 4, 8) and not bad("no-decant-limit")
+        run_on = _timer(m, "run_on", step == 4 and bool(i["T2_LOW"]), 1)
+        if step == 4 and (run_on if bad("decant-below-low") else i["T2_LOW"]):
+            step = 5
+        elif decant_late:
+            alarm = True
+        if _timer(m, "desludge", step == 5, 3 if bad("sludge-valve-stays-open") else 1.5):
+            repeat = i["MODE_SEL"] or bad("manual-repeats")
+            step = 1 if repeat and not bad("auto-stops-after-one") else 0
+        overflow = bool(i["T2_OVERFLOW"]) and not bad("overflow-not-alarmed")
+        alarm = alarm or overflow
+        if (
+            alarm
+            or (stop and not bad("stop-ignored"))
+            or not (estop_ok or bad("restart-after-estop"))
+        ):
+            step = 0
+        m.update(step=step, alarm=alarm, sensor_fault=sensor_fault, ignore=ignore)
+        feed_ok = not i["T1_LOW"] or bad("feed-pump-runs-dry")
+        feed_ok = feed_ok and (not i["T2_HIGH"] or bad("overfill")) and not overflow
+        decant_ok = not i["T2_LOW"] or bad("decant-below-low")
+        decant_ok = decant_ok and (not i["T3_HIGH"] or bad("treated-tank-ignored"))
+        early_sludge = bad("sludge-valve-with-decant") and step == 4
+        return {
+            "P1_FEED": step == 1 and estop_ok and feed_ok,
+            "AIR_PUMP": step == 2 and estop_ok,
+            "P2_DECANT": step == 4 and estop_ok and decant_ok,
+            "SLUDGE_VALVE": estop_ok and ((step == 5 and bool(i["T2_LOW"])) or early_sludge),
+            "LAMP_RUN": step != 0,
+            "LAMP_FAULT": alarm or sensor_fault,
+            "BUZZER": alarm,
+        }
+
+    return logic
+
+
+GOLDEN: dict[str, Logic] = {
+    "motor-start-stop": motor(),
+    "tank-fill-drain": tank(),
+    "wastewater-sbr": wastewater(),
+}
 KNOWN_BAD: dict[tuple[str, str], Logic] = {
     ("motor-start-stop", "known-bad/no-latch.st"): motor(latch=False),
     ("motor-start-stop", "known-bad/estop-ignored.st"): motor(estop=False),
@@ -124,6 +222,10 @@ KNOWN_BAD: dict[tuple[str, str], Logic] = {
     ("tank-fill-drain", "known-bad/stuck-switch-ignored.st"): tank(backstop=False),
     ("tank-fill-drain", "known-bad/no-sensor-alarm.st"): tank(sensor_alarm=False),
     ("tank-fill-drain", "known-bad/pump-runs-dry.st"): tank(run_on_s=3.0),
+    **{
+        ("wastewater-sbr", f"known-bad/{mistake}.st"): wastewater(mistake)
+        for mistake in WASTEWATER_MISTAKES
+    },
 }
 
 
@@ -169,3 +271,35 @@ def test_tank_golden_writes_the_level_register() -> None:
     trace = run_soft(_plant("tank-fill-drain"), "normal", GOLDEN["tank-fill-drain"])
     hmi: Callable[[], list[bool | int | float]] = lambda: trace.signal("HMI_LEVEL").values  # noqa: E731
     assert max(hmi()) >= 80
+
+
+def test_a_missing_feed_limit_is_caught_by_both_feed_faults() -> None:
+    """One known-bad program covers two faults: a jammed pump and a feed tank run dry unseen."""
+    for scenario in ("feed-pump-jammed", "feed-float-stuck"):
+        trace = run_soft(_plant("wastewater-sbr"), scenario, wastewater("no-feed-limit"))
+        assert trace.result("A7").status == "failed"
+
+
+def test_every_wastewater_fault_has_a_scenario_and_a_failing_program() -> None:
+    plant = _plant("wastewater-sbr")
+    assert plant.spec.reference is not None
+    used = {fault for scenario in plant.spec.scenarios for fault in scenario.faults}
+    assert used == {fault.id for fault in plant.spec.faults}
+    covered = {entry.scenario for entry in plant.spec.reference.known_bad} | {"feed-float-stuck"}
+    assert {s.id for s in plant.spec.scenarios if s.faults} <= covered
+
+
+def test_every_wastewater_check_can_fail() -> None:
+    """No check is empty: for each one, some mistake makes it fail."""
+    plant = _plant("wastewater-sbr")
+    failed = {
+        result.id
+        for mistake in WASTEWATER_MISTAKES
+        for scenario in plant.spec.scenarios
+        for result in run_soft(plant, scenario.id, wastewater(mistake)).assertions
+        if result.status == "failed"
+    }
+    dark = wastewater()
+    trace = run_soft(plant, "manual-cycle", lambda i, m: {**dark(i, m), "LAMP_RUN": False})
+    failed |= {result.id for result in trace.assertions if result.status == "failed"}
+    assert {a.id for a in plant.spec.assertions} <= failed

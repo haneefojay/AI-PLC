@@ -42,7 +42,7 @@ def _source(name: str) -> str:
     return compile_ladder(parse_ladder(_read(name))).source
 
 
-@pytest.mark.parametrize("plant_id", ["motor-start-stop", "tank-fill-drain"])
+@pytest.mark.parametrize("plant_id", ["motor-start-stop", "tank-fill-drain", "wastewater-sbr"])
 async def test_golden_ladders_match_the_reference_traces(
     runner: ScenarioRunner, plant_id: str
 ) -> None:
@@ -62,6 +62,7 @@ async def test_golden_ladders_match_the_reference_traces(
     [
         ("motor-start-stop", "no-latch", "normal", "A2"),
         ("tank-fill-drain", "stuck-switch-ignored", "stuck-high-switch", "A1"),
+        ("wastewater-sbr", "sensor-always-trusted", "turbidity-fails-low", "A15"),
     ],
 )
 async def test_known_bad_ladders_fail_their_named_assertion(

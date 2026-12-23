@@ -37,7 +37,11 @@ def test_motor_device_has_no_register_blocks() -> None:
 
 def test_registry_lists_the_reference_plants() -> None:
     registry = PlantRegistry(PLANTS)
-    assert [plant.id for plant in registry.plants()] == ["motor-start-stop", "tank-fill-drain"]
+    assert [plant.id for plant in registry.plants()] == [
+        "motor-start-stop",
+        "tank-fill-drain",
+        "wastewater-sbr",
+    ]
     assert registry.get("tank-fill-drain").spec.name
 
 

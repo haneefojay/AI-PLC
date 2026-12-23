@@ -1,7 +1,10 @@
 """Runs on the real sandbox pair (docs/specs/runs.md, ADR-0016; roadmap index section 5, P4).
 
 - Every golden program passes and every known-bad program fails naming its ``fails`` assertion,
-  for both reference plants, through the API, the executor, the compiler and the sandbox.
+  for the motor and tank plants, through the API, the executor, the compiler and the sandbox.
+  The wastewater plant takes over 3 minutes a run, so one known-bad program stands for it here and
+  its golden ladder in ``test_ladder_values.py``. All its programs run on the real runtime in the
+  simulator's suite (``make integration K=wastewater``).
 - The runtime container is isolated: non-root, read-only, no capabilities, only loopback, no
   DNS, no egress, the host and other runs unreachable.
 - Cancel and the time limit end the run and tear the pair down.
@@ -28,6 +31,8 @@ from .conftest import RealRuns, docker, labelled_containers, sandbox_config
 pytestmark = pytest.mark.integration
 
 REGISTRY = PlantRegistry(REPO / "plants")
+#: Of the wastewater plant's programs, only these run here.
+WASTEWATER = {"estop-ignored"}
 
 
 def _cases() -> list[Any]:
@@ -36,9 +41,15 @@ def _cases() -> list[Any]:
         reference = plant.spec.reference
         if reference is None:
             continue
-        cases.append(pytest.param(plant.id, reference.golden, None, None, id=f"{plant.id}-golden"))
+        long = plant.id == "wastewater-sbr"
+        if not long:
+            cases.append(
+                pytest.param(plant.id, reference.golden, None, None, id=f"{plant.id}-golden")
+            )
         for entry in reference.known_bad:
             name = Path(entry.file).stem
+            if long and name not in WASTEWATER:
+                continue
             cases.append(
                 pytest.param(
                     plant.id, entry.file, entry.scenario, entry.fails, id=f"{plant.id}-{name}"

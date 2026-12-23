@@ -20,7 +20,7 @@ from .conftest import RealRuns
 pytestmark = pytest.mark.integration
 
 
-@pytest.mark.parametrize("plant_id", ["motor-start-stop", "tank-fill-drain"])
+@pytest.mark.parametrize("plant_id", ["motor-start-stop", "tank-fill-drain", "wastewater-sbr"])
 def test_a_golden_ladder_passes_with_its_internal_values(
     real_runs: RealRuns, plant_id: str
 ) -> None:

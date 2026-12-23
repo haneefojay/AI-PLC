@@ -11,13 +11,15 @@ plants/<id>/
   golden.st                     must pass every assertion and safety rule in every scenario
   known-bad/*.st                each must fail the assertion its plant.yaml entry names
   reference/<scenario>.trace.json   the golden program's committed trace (trace.v1)
+  golden.ladder.json            the same machine as a ladder (ladder.v1); known-bad/ may hold ladders too
+  profile.yaml                  only with real hardware: tag to I/O board pin (draft until B9)
 ```
 
 | Plant | Exercises | Scenarios | Phase |
 | --- | --- | --- | --- |
 | `motor-start-stop` | Latching, active-high E-stop, run feedback with a fault lamp, restart lock-out | normal, estop-mid-run, feedback-lost | B2 |
 | `tank-fill-drain` | Valve and pump on one tank, level switches, analog transmitter (FC4) and HMI register (FC16), interlock, active-low E-stop, alarms | normal, stuck-high-switch, sensor-failure, estop-mid-fill | B2 |
-| `wastewater-sbr` | Pump sequencing, timed aeration, settling, overflow alarm, desludge; matches the hardware rig | | B7 |
+| `wastewater-sbr` | The hardware rig: a five-step sequence in auto and manual, transfers between tanks, settling with a turbidity sensor, time limits, overflow alarm, normally-closed STOP | manual-cycle, auto-cycle, tanks-at-limits, high-float-stuck, feed-float-stuck, feed-pump-jammed, decant-pump-jammed, turbidity-fails-high, turbidity-fails-low, estop-mid-feed | B7 |
 | `bottling-line`, `traffic-junction` | Counters, timed state machines | | Stretch |
 
 ## Working with the reference suites

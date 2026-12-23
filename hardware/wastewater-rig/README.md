@@ -4,6 +4,11 @@ Physical reference plant: a small sequencing batch reactor (feed, aerate, settle
 desludge) on 12 V DC, controlled by the verified program through the Arduino Mega I/O board.
 Synthetic wastewater only (tap water with kaolin or fine clay).
 
+- [`control-rules.md`](control-rules.md): the control rules and the check that proves each one
+- [`io-map.md`](io-map.md): tags and addresses, generated from the plant definition
+
+The simulated rig is the reference plant [`wastewater-sbr`](../../plants/wastewater-sbr/plant.yaml).
+
 Planned contents:
 
 - `block-diagram/`: system, software and prototype control block diagrams (revision 2 done)
