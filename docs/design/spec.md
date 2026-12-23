@@ -1129,7 +1129,9 @@ shows "Live" (`ConnectionIndicator`): connecting, connected (neutral), reconnect
 updates paused · the run continues on the server"), offline (danger). Events are merged by `seq`; a
 duplicate is dropped. A close with `1000` or a `completed` event re-reads the run and its report.
 A run that finished while the page was disconnected shows its stored report as soon as the page
-reconnects. `4404` shows "Run not found"; `4401` runs the expired-session flow (§12.1).
+reconnects. `4404` shows "Run not found"; `4401` runs the expired-session flow (§12.1). Every event is applied
+as it arrives, and the page redraws at most every 50 ms, so that opening a run with thousands of stored events
+does not freeze it.
 
 ### 13.11 Status bar
 

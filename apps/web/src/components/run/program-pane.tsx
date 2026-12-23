@@ -235,7 +235,7 @@ function Versions({ versions, openVersionId, draftBaseId, onSelectVersion }: Pro
                   </span>
                 ) : null}
               </span>
-              <span className="flex gap-2 text-body-sm text-fg-muted">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm whitespace-nowrap text-fg-muted">
                 <time dateTime={v.created_at} title={formatDateTime(v.created_at)}>
                   {relativeTime(v.created_at, now)}
                 </time>
