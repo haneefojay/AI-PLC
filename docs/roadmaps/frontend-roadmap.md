@@ -1456,7 +1456,9 @@ Let users take verified programs and reports out of the product in standard form
 
 ## Scope
 
-- Export menu: `.st`, PLCopen XML, with the program's verification status shown before download.
+- Export menu: `.st`, PLCopen XML, with the program's verification status shown before download
+  (`GET /v1/programs/{id}/exports`). A format that is not available is not offered, and its reason is shown.
+- Both formats are Structured Text. The menu never suggests that the ladder itself is exported (decided 23 Dec 2026).
 - Print styles for the report and ladder diagram (A4, black on white, page breaks between
   sections).
 - Landing page: remove the "Coming soon" labels listed for F8 in design spec §12.2.
@@ -1482,7 +1484,7 @@ Downloads via authenticated fetch and object URLs.
 
 ## API calls
 
-`GET /v1/programs/{id}/export?format=st|plcopen-xml`
+`GET /v1/programs/{id}/exports` · `GET /v1/programs/{id}/export?format=st|plcopen-xml`
 
 ## Live-run and real-time considerations
 

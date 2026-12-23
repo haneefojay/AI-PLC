@@ -672,8 +672,8 @@ ships a feature removes its labels, in `components/landing/landing.tsx` and its 
 | Phase | Labels it removes |
 | --- | --- |
 | F5 (done 23 Dec, with F6) | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
-| F6 (done) | "Ladder and Structured Text". Its export wording is gone until F8. Step Generate names the ladder |
-| F8 | The export wording of "Ladder and Structured Text"; PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
+| F6 (done) | "Ladder and Structured Text". Its export wording is gone and does not come back: only Structured Text is exported. Step Generate names the ladder |
+| F8 | An export line that says Structured Text only, never the ladder (`export.v1` §7); PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
 | F9 | Step Approve and deploy; "A person approves every deploy"; deployment in the FAQ answer on controllers |
 
 ### 12.3 Sign-in, sign-up and forgot-password

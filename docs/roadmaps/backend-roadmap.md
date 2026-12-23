@@ -2358,8 +2358,12 @@ import.
 
 - `.st` export with a header comment block: project, program version hash, verification result
   and level, provenance, draft label.
-- PLCopen XML (TC6) export: POU with ST body (and LD body where feasible from the ladder model),
-  variable declarations with addresses; validated against the official TC6 schema.
+- PLCopen XML (TC6) export: POUs with an ST body, validated against the official TC6 schema.
+  *Corrected 23 Dec 2026 (developer), both parts:*
+  - **I/O variables are declared without addresses** (this line asked for addresses). In CODESYS `%QW0` and `%QX0.0`
+    are the same memory, so the tank program's display value would overwrite two actuators, and an address could match real
+    equipment by accident. Each variable's comment and an I/O table hold the verified address instead.
+  - **No LD body** (this line said "where feasible"). ST is what was verified; see Deferred items.
 - CODESYS import procedure (manual, on Windows), logged per release in `docs/evaluation/`.
 - Report data needed for a printable ladder and verification report (F8 renders and prints).
 
@@ -2373,7 +2377,7 @@ import.
 
 ## Modules and services
 
-`packages/ladder/export`: `StExporter`, `PlcopenXmlExporter`.
+`packages/ladder/export`: `StExporter`, `PlcopenXmlExporter`. `aiplc_core.modules.exports` serves them.
 
 ## API work
 
@@ -2383,6 +2387,7 @@ import.
 | -------------------------------------------------------- | ------------------------------- |
 | `GET /v1/programs/{program_id}/export?format=st`         | Download `.st`                  |
 | `GET /v1/programs/{program_id}/export?format=plcopen-xml` | Download PLCopen XML            |
+| `GET /v1/programs/{program_id}/exports`                  | The verification status and which formats are available, so F8 can show them before a download (added 23 Dec) |
 
 ## Database work
 
@@ -2429,6 +2434,10 @@ A Windows machine with CODESYS for the manual import test.
 ## Deferred items
 
 - TIA Portal and Studio 5000 import tests (need licences or trials).
+- **LD body in the PLCopen XML** (decided 23 Dec 2026). It starts only after the ST import has passed in CODESYS, and needs
+  its own check that the exported ladder behaves exactly like the verified ST. Until that check passes, an LD
+  export must not carry the verified label.
+- An audit event per export; choosing which run an export cites.
 
 ---
 
@@ -2533,7 +2542,8 @@ B9 starts.
 
 ## Integration dependencies
 
-Rig built (H2), firmware (H3), laptop OS confirmed for the USB serial link.
+Rig built (H2), firmware (H3). The laptop runs **Windows 11** (confirmed 23 Dec 2026): the Mega connects over USB on Windows while
+the PLC runtime runs in Docker, so the serial link from the container to the Mega needs its own test before the rig is wired.
 
 ## Definition of Done
 

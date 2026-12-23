@@ -298,7 +298,8 @@ A backend phase is ready for its frontend pair when:
 | P4 | Sandbox orchestration on an 8 GB laptop (one runtime per run) | One worker locally. Cloud figures recorded in B4 (pair ready in 2–3 s, reset about 3.8 s per scenario, runtime about 115 MiB); laptop figures still to record |
 | P5 | Model quality on step-bit ladder sequences | First seen in the live check (deferred 23 Dec, so unknown until it runs), then measured in B7's benchmark. First fallback: a sequence element our compiler expands into rungs; hybrid is the last resort (ADR-0005) |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
-| P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
+| P9 | The Arduino Mega connects over USB on Windows 11 while the PLC runtime runs in Docker | OS confirmed 23 Dec. The serial link needs its own test before the rig is wired; native runtime fallback |
+| P8 | CODESYS may refuse or drop something the TC6 schema allows | Manual import of the three reference programs on Haneef's laptop, logged in `docs/evaluation/`; repeated after any fix |
 | P9 | The rig's times must be verified before deployment, but its 10 to 15 minute cycle does not fit a 120 s scenario or, over several scenarios, a one-hour run | Open question for B9 (raised 23 Dec): times are named values, a changed time is a new version that must pass, never changed at deployment |
 | P9 | Rig parts not bought or not working in time | Hardware track starts right after the proposal seminar (§10) |
 | P13 | A staff account is taken over: every tenant's metadata and the platform controls are exposed | Roles only from the command line, TOTP required, MFA-verified sessions, step-up and reasons for writes, staff cannot act on staff, every access audited (ADR-0018); separate origin is a Candidate |
@@ -420,6 +421,6 @@ reference plant, hardware deployment, and the §5 matrix.
    after F11 and before B12.
 6. **B1 onward runs on the laptop** in Claude Code (Docker, OpenPLC runtime, later the Mega over
    USB). Cloud sessions cannot pull Docker Hub images unless `registry-1.docker.io` is allowed.
-7. **Answer the open questions**: laptop operating system (for B9 and the Mega link); seminar
-   dates once the department confirms them.
+7. **Answer the open question**: seminar dates once the department confirms them. (The laptop runs Windows 11,
+   answered 23 Dec; B9 must test the serial link from Docker to the Mega first.)
 8. **Secure the name**: Zoralogic domain, CAC business-name search, trademark search.
