@@ -135,9 +135,10 @@ Send the exact message. Two spare files help to find the cause:
 ## Results log
 
 One row per program and sitting. The hash is the SHA-256 of the XML file, from `SHA256SUMS.txt`.
+The files of 23 Dec 2026 were downloaded from the API after real runs that passed every scenario: motor 3, tank 4, wastewater 10.
 
 | Date | CODESYS | Windows | File | SHA-256 | Import | Compile | Comments and table | Nothing linked | Row 0 | Simulation | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | 11 | motor | | | | | | | | Not run yet |
-| | | 11 | tank | | | | | | | | Not run yet |
-| | | 11 | wastewater | | | | | | | | Not run yet |
+| | | 11 | motor | `08c743575aa8f0e9162a571e13de7201af2e90f3755df19c9bed63a2f6734e5d` | | | | | | | Not run yet |
+| | | 11 | tank | `1ab65ef9a2d34f5d432c6519d4455a070e57ee9feca24c32ee31ef53ff3618dc` | | | | | | | Not run yet |
+| | | 11 | wastewater | `e52549416efc824e717f952f32ab96f404a51d26cb8f0561e5d76356477c7b6a` | | | | | | | Not run yet |
