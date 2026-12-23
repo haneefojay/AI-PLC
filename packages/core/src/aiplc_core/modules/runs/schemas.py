@@ -19,6 +19,11 @@ from aiplc_core.modules.runs.models import (
 from aiplc_ladder import LadderModel
 from aiplc_simulator.model import ScenarioStart
 
+SCRIPTED = (
+    "True: the scripted model stood in for a real one. Null: made by an agent before this was"
+    " recorded (docs/specs/runs.md section 10b)."
+)
+
 
 class _In(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -59,6 +64,7 @@ class ProgramVersionSummary(BaseModel):
     version: int
     label: str | None
     origin: ProgramOrigin = Field(description="Who wrote it.")
+    scripted: bool | None = Field(description=SCRIPTED)
     source_kind: SourceKind = Field(description="What it was written in.")
     sha256: str
     size_bytes: int
@@ -142,6 +148,7 @@ class RunOut(BaseModel):
     plant_id: str
     plant_version: str
     mode: RunMode
+    scripted: bool | None = Field(description=SCRIPTED)
     status: RunStatus
     failure_category: FailureCategory | None
     seed: int
@@ -198,6 +205,7 @@ class ReportProgram(BaseModel):
     id: uuid.UUID
     version: int
     sha256: str
+    scripted: bool | None = Field(description=SCRIPTED)
 
 
 class ReportPlant(BaseModel):
@@ -229,6 +237,7 @@ class RunReport(BaseModel):
     failure_category: FailureCategory | None
     verification_level: Literal["reference_plant", "specification", "benchmark_task"]
     draft_label: Literal["Draft — requires engineer review"]
+    scripted: bool | None = Field(description=SCRIPTED)
     program: ReportProgram | None
     plant: ReportPlant
     summary: ReportSummary

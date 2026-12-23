@@ -8,9 +8,8 @@ from pydantic import BaseModel, ConfigDict
 
 from aiplc_agent import engine
 from aiplc_core.kernel.config import AIProvider, Environment, Settings
+from aiplc_core.modules.runs import SCRIPTED_PROVIDER
 
-#: The scripted model (``AIPLC_AI_FAKE``, agent.v1): development and CI only.
-SCRIPTED = "fixture"
 #: Extra calls a run may spend on ladders that the validator refused (agent.v1).
 MAX_LADDER_RETRIES = 3
 
@@ -34,7 +33,7 @@ class AgentConfig(BaseModel):
 
     @property
     def scripted(self) -> bool:
-        return self.provider == SCRIPTED
+        return self.provider == SCRIPTED_PROVIDER
 
     @property
     def ready(self) -> bool:
@@ -50,7 +49,7 @@ def scripted_allowed(settings: Settings) -> bool:
 def generation(settings: Settings) -> AgentConfig:
     fake = scripted_allowed(settings)
     return AgentConfig(
-        provider=SCRIPTED if fake else settings.ai_provider.value,
+        provider=SCRIPTED_PROVIDER if fake else settings.ai_provider.value,
         model="scripted" if fake else settings.ai_model,
         input_usd_per_million=settings.ai_input_usd_per_million,
         output_usd_per_million=settings.ai_output_usd_per_million,

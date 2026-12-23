@@ -6704,7 +6704,14 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/DiagramItem"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DiagramItem"
+                },
+                {
+                  "$ref": "#/components/schemas/PassiveItem"
+                }
+              ]
             },
             "type": "array",
             "title": "Items"
@@ -9382,6 +9389,48 @@
         "title": "Part",
         "description": "A stage's program on the visible scenarios, or on the held-out one."
       },
+      "PassiveItem": {
+        "properties": {
+          "passive": {
+            "type": "boolean",
+            "const": true,
+            "title": "Passive"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "symbol": {
+            "type": "string",
+            "const": "filter_column",
+            "title": "Symbol"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "passive",
+          "id",
+          "symbol",
+          "x",
+          "y",
+          "label"
+        ],
+        "title": "PassiveItem",
+        "description": "Equipment drawn for orientation only: no tag, component or state, and not simulated."
+      },
       "PasswordChange": {
         "properties": {
           "current_password": {
@@ -10004,6 +10053,18 @@
             "$ref": "#/components/schemas/ProgramOrigin",
             "description": "Who wrote it."
           },
+          "scripted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripted",
+            "description": "True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b)."
+          },
           "source_kind": {
             "$ref": "#/components/schemas/SourceKind",
             "description": "What it was written in."
@@ -10046,6 +10107,7 @@
           "version",
           "label",
           "origin",
+          "scripted",
           "source_kind",
           "sha256",
           "size_bytes",
@@ -10091,6 +10153,18 @@
             "$ref": "#/components/schemas/ProgramOrigin",
             "description": "Who wrote it."
           },
+          "scripted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripted",
+            "description": "True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b)."
+          },
           "source_kind": {
             "$ref": "#/components/schemas/SourceKind",
             "description": "What it was written in."
@@ -10129,6 +10203,7 @@
           "version",
           "label",
           "origin",
+          "scripted",
           "source_kind",
           "sha256",
           "size_bytes",
@@ -10747,13 +10822,26 @@
           "sha256": {
             "type": "string",
             "title": "Sha256"
+          },
+          "scripted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripted",
+            "description": "True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b)."
           }
         },
         "type": "object",
         "required": [
           "id",
           "version",
-          "sha256"
+          "sha256",
+          "scripted"
         ],
         "title": "ReportProgram"
       },
@@ -11002,6 +11090,18 @@
           "mode": {
             "$ref": "#/components/schemas/RunMode"
           },
+          "scripted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripted",
+            "description": "True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b)."
+          },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
           },
@@ -11121,6 +11221,7 @@
           "plant_id",
           "plant_version",
           "mode",
+          "scripted",
           "status",
           "failure_category",
           "seed",
@@ -11199,6 +11300,18 @@
             "type": "string",
             "const": "Draft — requires engineer review",
             "title": "Draft Label"
+          },
+          "scripted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripted",
+            "description": "True: the scripted model stood in for a real one. Null: made by an agent before this was recorded (docs/specs/runs.md section 10b)."
           },
           "program": {
             "anyOf": [
@@ -11279,6 +11392,7 @@
           "failure_category",
           "verification_level",
           "draft_label",
+          "scripted",
           "program",
           "plant",
           "summary",

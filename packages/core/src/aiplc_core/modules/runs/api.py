@@ -68,6 +68,7 @@ def _summary(program: ProgramVersion) -> dict[str, Any]:
         "version": program.version,
         "label": program.label,
         "origin": program.origin,
+        "scripted": program.scripted,
         "source_kind": program.source_kind,
         "sha256": program.sha256,
         "size_bytes": program.size_bytes,
@@ -91,6 +92,7 @@ def run_out(run: Run, queue_position: int | None = None) -> RunOut:
         program_sha256=run.program_sha256,
         plant_id=run.plant_id,
         plant_version=run.plant_version,
+        scripted=run.scripted,
         mode=run.mode,  # pyright: ignore[reportArgumentType]
         status=run.status,  # pyright: ignore[reportArgumentType]
         failure_category=run.failure_category,  # pyright: ignore[reportArgumentType]

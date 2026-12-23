@@ -605,6 +605,7 @@ class BenchmarkService:
                     label="Structured Text baseline",
                     created_by=place.user_id,
                     origin=ProgramOrigin.AGENT,
+                    scripted=work.config.scripted,
                 )
                 program_id = str(version.id)
             found = {

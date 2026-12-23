@@ -37,6 +37,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from aiplc_core.kernel.db.base import Base, IdMixin, utcnow
 
+#: ``agent_config["provider"]`` of a run made with the scripted model (runs.md section 10b).
+SCRIPTED_PROVIDER = "fixture"
+
 
 class ProgramOrigin(StrEnum):
     MANUAL = "manual"
@@ -185,6 +188,7 @@ class ProgramVersion(IdMixin, Base):
         CheckConstraint("size_bytes BETWEEN 1 AND 65536", name="size"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
         CheckConstraint(_check_in("origin", ProgramOrigin), name="origin"),
+        CheckConstraint("origin = 'agent' OR scripted IS FALSE", name="scripted"),
         CheckConstraint(_check_in("source_kind", SourceKind), name="source_kind"),
         CheckConstraint(
             "(source_kind = 'ladder') = (ladder_model IS NOT NULL)"
@@ -200,6 +204,8 @@ class ProgramVersion(IdMixin, Base):
     version: Mapped[int] = mapped_column(Integer)
     label: Mapped[str | None] = mapped_column(String(120))
     origin: Mapped[str] = mapped_column(String(16))
+    #: Written by the scripted model; None: an agent wrote it before this was recorded (10b).
+    scripted: Mapped[bool | None]
     sha256: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(Text)
@@ -332,6 +338,15 @@ class Run(IdMixin, Base):
     enqueued_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+
+    @property
+    def scripted(self) -> bool | None:
+        """Made with the scripted model, by the settings pinned at creation. None: not recorded."""
+        if self.mode != RunMode.AGENT:
+            return False
+        if not self.agent_config:
+            return None
+        return self.agent_config.get("provider") == SCRIPTED_PROVIDER
 
 
 class RunScenario(IdMixin, Base):
