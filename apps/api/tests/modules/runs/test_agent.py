@@ -309,6 +309,20 @@ def test_spec_prices(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch) -> Non
     assert c.get("/v1/me/usage").json()["ai"]["used_usd"] == 0.000005
 
 
+def test_the_scripted_conversation_costs_the_conversation_prices(runs_harness: Runs) -> None:
+    """Not the program prices: the budget of the browser tests counts programs only."""
+    r = runs_harness
+    settings = r.harness.settings
+    settings.ai_fake = True
+    settings.ai_monthly_budget_usd = 1
+    settings.ai_output_usd_per_million = Decimal("5000")
+    c = r.harness.user("scripted-pricing@example.com")
+    path = f"/v1/projects/{r.project(c)}/spec/messages"
+    response = c.post(path, json={"revision": 0, "message": "Start the motor."})
+    assert '"done"' in response.text
+    assert c.get("/v1/me/usage").json()["ai"]["used_usd"] == 0
+
+
 def test_cancel_during_provider_failure(
     runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -65,8 +65,9 @@ def conversation(settings: Settings) -> AgentConfig:
     config = generation(settings).model_copy(
         update={"max_output_tokens": settings.ai_spec_max_output_tokens}
     )
-    model = settings.ai_spec_model
-    if config.scripted or not model or model == settings.ai_model:
+    # The scripted model stands in for either one, so here it costs the conversation's prices.
+    model = config.model if config.scripted else settings.ai_spec_model
+    if not model or model == settings.ai_model:
         return config
     return config.model_copy(
         update={
