@@ -121,17 +121,10 @@ function Hero() {
           PLC code, <span className="text-primary">verified before it runs.</span>
         </h1>
         <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
-          <div className="flex max-w-150 flex-col gap-3">
-            <p className="text-[1.3125rem] leading-normal text-fg-muted">
-              Describe your process. Get Structured Text checked against a simulated plant, faults
-              included.
-            </p>
-            <p className="text-[15px] text-fg-muted">
-              <ComingSoon className="mr-1.5 align-[1px]" />
-              The agent that writes the code for you. Today you write the Structured Text, and
-              Zoralogic checks it.
-            </p>
-          </div>
+          <p className="max-w-150 text-[1.3125rem] leading-normal text-fg-muted">
+            Describe your process. Get Structured Text checked against a simulated plant, faults
+            included.
+          </p>
           <div className="flex flex-col items-start gap-2.5 xl:items-end">
             <div className="flex flex-wrap gap-2.5">
               <Link
@@ -241,8 +234,8 @@ function Comparison() {
               </li>
             </ul>
             <p className="text-sm text-fg-muted">
-              Round 1 missed the fault lamp when the motor seized, and the trace showed it. Coming
-              soon: the agent fixes it before you see the code.
+              Round 1 missed the fault lamp when the motor seized. The trace showed it, and the
+              agent fixed it before you saw the code.
             </p>
           </div>
         </div>
@@ -258,14 +251,13 @@ const STEPS: {
   loop?: boolean;
   soon?: boolean;
 }[] = [
-  { title: "Describe", text: "Say what the process must do, in plain English.", soon: true },
+  { title: "Describe", text: "Say what the process must do, in plain English." },
   {
     title: "Confirm the spec",
     text: "Check the I/O, timers and interlocks it will be held to.",
     needsYou: true,
-    soon: true,
   },
-  { title: "Generate", text: "A ladder model, compiled into Structured Text.", soon: true },
+  { title: "Generate", text: "A ladder model, compiled into Structured Text." },
   { title: "Verify", text: "Run against the plant, faults included.", loop: true },
   {
     title: "Approve and deploy",
@@ -309,7 +301,7 @@ function HowItWorks() {
               {step.loop ? (
                 <span className="mt-1 inline-flex items-center gap-1.5 self-start rounded-sm border border-primary px-2 py-0.5 text-xs leading-snug font-semibold text-primary">
                   <RotateCwIcon aria-hidden="true" className="size-3.5 flex-none" />
-                  Coming soon: repairs and reruns, up to ~5 rounds
+                  Fails? Repairs and reruns, up to ~5 rounds
                 </span>
               ) : null}
               {step.soon ? (
@@ -329,12 +321,10 @@ const BENEFITS: { title: string; text: string; soon?: boolean }[] = [
   {
     title: "A spec you confirm",
     text: "Inputs, outputs, timers and interlocks, agreed before any code exists.",
-    soon: true,
   },
   {
     title: "Ladder and Structured Text",
-    text: "One model behind both, exported as .st or PLCopen XML.",
-    soon: true,
+    text: "One model behind both: see the power flow of a run, and edit a contact or a preset.",
   },
   {
     title: "Faults tried for you",
@@ -475,7 +465,7 @@ const QUESTIONS = [
   },
   {
     q: "What if it can’t make the program pass?",
-    a: "Coming soon with the agent: it stops after about five repair rounds and tells you exactly which checks still fail, with the trace.",
+    a: "It stops after about five repair rounds and tells you exactly which checks still fail, with the trace.",
   },
   {
     q: "Which controllers does it work with?",

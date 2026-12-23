@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import ssl
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -20,6 +21,7 @@ import httpx2
 import structlog
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from aiplc_plc.debug import DebugReader, WatchedVariable
 from aiplc_plc.errors import (
     RuntimeBuildError,
     RuntimeCommandError,
@@ -175,6 +177,8 @@ class OpenPlcV4Adapter:
         self._password = password
         self._image = image
         self._build_timeout = build_timeout_seconds
+        self._base_url = base_url
+        self._verify = verify
         self._client = httpx2.AsyncClient(
             base_url=f"{base_url.rstrip('/')}/api",
             verify=verify,
@@ -272,7 +276,15 @@ class OpenPlcV4Adapter:
         response = await self._request("GET", "/runtime-logs", params=params)
         return _parse(_LogsReply, response).entries
 
+    def debug_reader(self, watched: Sequence[WatchedVariable]) -> DebugReader:
+        """A connection that reads ``watched`` from the running program (ADR-0019)."""
+        return DebugReader(self._base_url, self._debug_token, watched, verify=self._verify)
+
     # --- internals ----------------------------------------------------------------------
+
+    async def _debug_token(self) -> str:
+        await self._ensure_session()
+        return self._session.token or ""
 
     async def _command(self, path: str, *, expected: str) -> None:
         response = await self._request("GET", path)

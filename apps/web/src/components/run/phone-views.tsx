@@ -17,6 +17,7 @@ import { isTerminal, programListQuery, reportQuery, runQuery } from "@/lib/api/r
 import { specQuery } from "@/lib/api/spec";
 import { formatDateTime } from "@/lib/time";
 
+import { NarrowLadder } from "./ladder-pane";
 import { EMPTY_LIVE_RUN, type LiveRun } from "./live-run";
 import { OutcomeBadge } from "./outcome";
 import { mergeLive, runProgramLabel } from "./run-view";
@@ -156,7 +157,8 @@ export function NarrowRun({ project, run, live, report, ...props }: NarrowRunPro
               The report is written when the run finishes.
             </p>
           )}
-          <p className="px-3 pb-4">
+          {run.program_id ? <NarrowLadder programId={run.program_id} /> : null}
+          <p className="px-3 pt-3 pb-4">
             <Link
               href={`/projects/${project.id}`}
               className="text-body-md text-primary underline-offset-2 hover:underline"

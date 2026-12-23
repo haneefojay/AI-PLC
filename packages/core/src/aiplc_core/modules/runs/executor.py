@@ -37,6 +37,7 @@ from aiplc_core.kernel.logging import get_logger
 from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.events import EventType, Outbox
 from aiplc_core.modules.runs.hooks import AgentStopError
+from aiplc_core.modules.runs.internals import InternalsCollector, InternalValuesStore, watch_list
 from aiplc_core.modules.runs.limits import (
     LIVE_CHUNK_MS,
     MAX_TRACE_BYTES,
@@ -63,6 +64,7 @@ from aiplc_simulator import __version__ as simulator_version
 from aiplc_simulator.driver.protocol import (
     MAX_INBOUND_LINE,
     DriverError,
+    Internals,
     Job,
     ProtocolError,
     Ready,
@@ -71,6 +73,7 @@ from aiplc_simulator.driver.protocol import (
     Stop,
     TraceChunk,
     TraceEnd,
+    WatchItem,
     dump_line,
     parse_outbound,
 )
@@ -178,6 +181,8 @@ class _Judged:
     canonical: str
     sha256: str
     trace: Trace
+    #: The scenario's ``internal-values.v1`` record, if there is one (display only).
+    internals: str | None = None
 
 
 @dataclass
@@ -213,6 +218,7 @@ class RunExecutor:
         runs: RunService,
         programs: ProgramService,
         traces: TraceStore,
+        internals: InternalValuesStore,
         plants: PlantRegistry,
         compile_program: Compile,
         sandboxes: SandboxStarter,
@@ -224,6 +230,7 @@ class RunExecutor:
         self._runs = runs
         self._programs = programs
         self._traces = traces
+        self._internals = internals
         self._plants = plants
         self._compile = compile_program
         self._sandboxes = sandboxes
@@ -525,7 +532,7 @@ class RunExecutor:
         worker = self._config.worker_id
         async with self._sessions() as db:
             program = await self._programs.get_any(db, run.program_id)
-            source = program.source
+            source, ladder = program.source, program.ladder_model
         plant = self._plant(run)
         if plant.version != run.plant_version or plant.document is None:
             raise _error(FailureCategory.INTERNAL, "the plant changed since the run was created")
@@ -555,7 +562,8 @@ class RunExecutor:
         self._pair = pair
         try:
             await self._log(run.id, f"Sandbox ready in {time.monotonic() - started:.1f} s.")
-            await self._simulate(run, plant, source, compiled, pair, progress)
+            watch = self._watch(run, ladder, compiled)
+            await self._simulate(run, plant, source, compiled, pair, progress, watch)
         except BaseException:
             # Hand the pair to the caller's ``finally`` through the exception path.
             await asyncio.shield(self._teardown(pair))
@@ -612,8 +620,25 @@ class RunExecutor:
             if await self._runs.cancel_requested(db, run_id):
                 raise RunEnded(RunStatus.CANCELLED, FailureCategory.CANCELLED)
 
+    @staticmethod
+    def _watch(
+        run: Run, ladder: dict[str, Any] | None, compiled: CompiledProgram
+    ) -> list[WatchItem]:
+        """What to record for the ladder view. A problem here records nothing (ADR-0019)."""
+        try:
+            return watch_list(ladder, compiled.files)
+        except Exception:
+            log.exception("run.watch_list_failed", run_id=str(run.id))
+            return []
+
     def _job(
-        self, run: Run, plant: Plant, source: str, compiled: CompiledProgram, pair: Sandbox
+        self,
+        run: Run,
+        plant: Plant,
+        source: str,
+        compiled: CompiledProgram,
+        pair: Sandbox,
+        watch: list[WatchItem],
     ) -> Job:
         identity = compiled.result.compiler
         return Job.model_validate(
@@ -641,6 +666,7 @@ class RunExecutor:
                     "sample_every_steps": sample_every_steps(plant.spec.timing.step_ms),
                     "chunk_ms": LIVE_CHUNK_MS,
                 },
+                "watch": watch,
             }
         )
 
@@ -652,15 +678,18 @@ class RunExecutor:
         compiled: CompiledProgram,
         pair: Sandbox,
         progress: _Progress,
+        watch: list[WatchItem],
     ) -> None:
         try:
             await pair.send(
-                dump_line(self._job(run, plant, source, compiled, pair), limit=MAX_INBOUND_LINE)
+                dump_line(
+                    self._job(run, plant, source, compiled, pair, watch), limit=MAX_INBOUND_LINE
+                )
             )
         except (ProtocolError, SandboxError, OSError) as exc:
             raise _error(FailureCategory.SANDBOX_ERROR, f"job: {exc}") from exc
 
-        reader = asyncio.create_task(self._read_driver(run, plant, pair, progress))
+        reader = asyncio.create_task(self._read_driver(run, plant, pair, progress, watch))
         cancel_watch = asyncio.create_task(self._watch_cancel(run.id))
         try:
             done, _ = await asyncio.wait(
@@ -689,8 +718,16 @@ class RunExecutor:
                     return
 
     async def _read_driver(
-        self, run: Run, plant: Plant, pair: Sandbox, progress: _Progress
+        self,
+        run: Run,
+        plant: Plant,
+        pair: Sandbox,
+        progress: _Progress,
+        watch: list[WatchItem],
     ) -> None:
+        step_ms = plant.spec.timing.step_ms
+        live_every_ms = sample_every_steps(step_ms) * step_ms
+        internals: InternalsCollector | None = None
         expected = [s["id"] for s in run.plan["scenarios"]]
         worker = self._config.worker_id
         chunks: list[str] = []
@@ -716,6 +753,7 @@ class RunExecutor:
                 if index >= len(expected) or message.scenario != expected[index] or current:
                     raise _error(FailureCategory.TRACE_INVALID, "scenario out of order")
                 current, chunks, received = message.scenario, [], 0
+                internals = InternalsCollector(watch, current, step_ms=step_ms) if watch else None
                 # The live header comes from the trusted engine, the same one that writes the
                 # stored trace (run-events.md section 4); the driver's list must agree with it.
                 header = signal_header(plant, message.scenario)
@@ -751,6 +789,10 @@ class RunExecutor:
                     raise _error(FailureCategory.TRACE_INVALID, "samples for another scenario")
                 data = message.model_dump(mode="json", exclude={"v", "type"})
                 await self._emit(run.id, (EventType.IO_SAMPLE, data))
+            elif isinstance(message, Internals):
+                shown = internals and internals.add(message, live_every_ms=live_every_ms)
+                if shown:
+                    await self._emit(run.id, (EventType.INTERNAL_SAMPLE, shown))
             elif isinstance(message, TraceChunk):
                 if message.scenario != current or message.index != len(chunks):
                     raise _error(FailureCategory.TRACE_INVALID, "trace chunk out of order")
@@ -764,6 +806,7 @@ class RunExecutor:
                 judged = self._check_trace(
                     run, plant, message, "".join(chunks), len(progress.judged)
                 )
+                judged.internals = internals.text() if internals else None
                 if progress.round_number:
                     # Only acknowledge the scheduled faults after checking the trace.
                     for _ in judged.trace.faults:
@@ -886,6 +929,14 @@ class RunExecutor:
                 scenario_id=judged.scenario,
                 canonical_text=judged.canonical,
             )
+            if judged.internals is not None:
+                await self._internals.save(
+                    db,
+                    run_id=run.id,
+                    organization_id=run.organization_id,
+                    scenario_id=judged.scenario,
+                    text=judged.internals,
+                )
             for position, result in enumerate(judged.trace.assertions):
                 db.add(
                     AssertionResultRow(

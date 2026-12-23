@@ -129,6 +129,35 @@
               "minimum": 100
             }
           }
+        },
+        "watch": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "type", "array", "element"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "type": {
+                "enum": ["BOOL", "INT", "TIME"]
+              },
+              "array": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "element": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            }
+          }
         }
       }
     },
@@ -257,6 +286,39 @@
             "type": "array",
             "items": {
               "type": ["boolean", "number"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "v", "scenario", "t_ms", "values"],
+      "properties": {
+        "type": {
+          "const": "internals"
+        },
+        "v": {
+          "const": 1
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenarioId"
+        },
+        "t_ms": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 1
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": ["boolean", "integer"]
             }
           }
         }

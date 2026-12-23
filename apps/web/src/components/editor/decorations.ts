@@ -100,6 +100,30 @@ export function highlightDecorations(lines: readonly number[], lineCount: number
     }));
 }
 
+/** The selected rung's lines (design spec §15.4): neutral, because red means a problem. */
+export function rungDecorations(
+  lines: readonly [number, number] | null,
+  lineCount: number,
+): Decoration[] {
+  if (!lines || lines[0] > lineCount) return [];
+  return [
+    {
+      range: {
+        startLineNumber: lines[0],
+        startColumn: 1,
+        endLineNumber: Math.min(lines[1], lineCount),
+        endColumn: 1,
+      },
+      options: {
+        description: "st-rung",
+        isWholeLine: true,
+        className: "st-line-rung",
+        linesDecorationsClassName: "st-line-rung-bar",
+      },
+    },
+  ];
+}
+
 export function selectionDecorations(ranges: readonly EditorRange[]): Decoration[] {
   return ranges.map((range) => ({
     range,

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import itertools
 import json
 import socket
 from pathlib import Path
@@ -13,12 +14,14 @@ from typing import Any, Self
 import pytest
 from jsonschema import Draft202012Validator
 
+from aiplc_plc.debug import DebugReadError, DebugReading
 from aiplc_simulator.driver.main import LiveSampler, Writer, run_job, serve, signal_infos
 from aiplc_simulator.driver.protocol import (
     MAX_INBOUND_LINE,
     MAX_OUTBOUND_LINE,
     Done,
     DriverError,
+    Internals,
     Job,
     ProtocolError,
     Ready,
@@ -88,7 +91,8 @@ class Capture(io.BytesIO):
 def test_every_message_model_validates_against_the_schema(
     short_plant: Plant, prepared_program: PreparedProgram
 ) -> None:
-    job = make_job(short_plant, prepared_program, modbus_port=1502)
+    watch = [{"name": "T1.Q", "type": "BOOL", "array": 0, "element": 3}]
+    job = make_job(short_plant, prepared_program, modbus_port=1502, watch=watch)
     signal = SignalInfo(name="START_PB", kind="input", type="BOOL")
     messages = [
         job,
@@ -104,6 +108,7 @@ def test_every_message_model_validates_against_the_schema(
             signals=[signal],
         ),
         SamplesChunk(scenario="short", t_ms=[0, 100], values={"START_PB": [False, True]}),
+        Internals(scenario="short", t_ms=[3, 53], values={"T1.ET": [0, 50], "T1.Q": [False, True]}),
         TraceChunk(scenario="short", index=0, data="{}"),
         TraceEnd(scenario="short", chunks=1, bytes=2, sha256="a" * 64),
         DriverError(code="plant_not_polled", message="…", scenario="short"),
@@ -173,10 +178,42 @@ def test_signal_infos_follow_trace_order(short_plant: Plant) -> None:
 # --- whole jobs over Modbus ----------------------------------------------------------------
 
 
-def runtime_factory(fake_runtime_cls: type[Any], **kwargs: Any) -> Any:
+class FakeReader:
+    """Reads of a program with one bit and one timer; ``fail`` scripts what goes wrong."""
+
+    def __init__(self, fail: str) -> None:
+        self.fail = fail
+        self.is_open = True
+        self.reads = 0
+
+    async def __aenter__(self) -> Self:
+        if self.fail == "open":
+            raise DebugReadError("closed")
+        if self.fail == "crash":
+            raise RuntimeError("a bug")
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        self.is_open = False
+
+    async def read(self) -> DebugReading:
+        self.reads += 1
+        if self.fail == "hang":
+            await asyncio.Event().wait()
+        if self.fail == "always" or (self.fail == "some" and 20 <= self.reads < 30):
+            raise DebugReadError("refused")
+        if self.fail == "misfit":  # cannot be sent, not even by the last flush
+            return DebugReading(scan=self.reads, values=(True,))
+        return DebugReading(scan=self.reads, values=(self.reads % 2 == 0, self.reads))
+
+
+def runtime_factory(fake_runtime_cls: type[Any], fail: str = "", **kwargs: Any) -> Any:
     class SandboxFake(fake_runtime_cls):  # type: ignore[misc, valid-type]
         async def version(self) -> str:
             return "fake"
+
+        def debug_reader(self, watched: object) -> FakeReader:
+            return FakeReader(fail)
 
         async def __aenter__(self) -> Self:
             return self
@@ -211,6 +248,45 @@ async def test_a_job_streams_samples_and_a_trace_the_worker_can_verify(
     assert canonical_json(trace) == text  # the worker recomputes it exactly
     assert trace.outcome == "passed"
     assert trace.provenance.program_sha256 == prepared_program.sha256
+
+
+WATCH = [
+    {"name": "RUN", "type": "BOOL", "array": 0, "element": 0},
+    {"name": "T1.ET", "type": "TIME", "array": 0, "element": 1},
+]
+
+
+@pytest.mark.parametrize("fail", ["", "some", "always", "hang", "open", "crash", "misfit"])
+async def test_reading_internal_values_never_changes_the_run(
+    fail: str,
+    short_plant: Plant,
+    prepared_program: PreparedProgram,
+    fake_runtime_cls: type[Any],
+) -> None:
+    out = Capture()
+    job = make_job(short_plant, prepared_program, watch=WATCH)
+    await run_job(job, Writer(out), runtime_factory=runtime_factory(fake_runtime_cls, fail))
+    messages = out.messages()
+    trace = Trace.model_validate_json(
+        "".join(m.data for m in messages if isinstance(m, TraceChunk))
+    )
+    assert trace.outcome == "passed"
+    assert trace.stats.late_steps == 0
+    assert "T1.ET" not in {s.name for s in trace.signals}  # trace.v1 is what it was
+
+    internals = [m for m in messages if isinstance(m, Internals)]
+    t = [t for m in internals for t in m.t_ms]
+    if fail not in ("", "some"):
+        assert t == []
+        return
+    assert max(len(m.t_ms) for m in internals) <= 10
+    assert all(set(m.values) == {"RUN", "T1.ET"} for m in internals)
+    assert t == sorted(set(t))
+    gaps = [b - a for a, b in itertools.pairwise(t)]
+    assert (max(gaps) > 400) == (fail == "some")  # ten failed reads are a gap, not values
+    # They are sent before the trace, while the worker still has the scenario open.
+    last = max(i for i, m in enumerate(messages) if isinstance(m, Internals))
+    assert last < min(i for i, m in enumerate(messages) if isinstance(m, TraceChunk))
 
 
 async def test_a_plant_that_does_not_match_its_version_is_refused(

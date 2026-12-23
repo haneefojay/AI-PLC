@@ -22,6 +22,7 @@ from typing import BinaryIO, Protocol, Self
 import structlog
 
 from aiplc_plc.compiler import CompiledProgram, CompileResult
+from aiplc_plc.debug import WatchedVariable
 from aiplc_plc.diagnostics import CompilerIdentity
 from aiplc_plc.errors import (
     PlcError,
@@ -29,12 +30,14 @@ from aiplc_plc.errors import (
     RuntimeUnavailableError,
 )
 from aiplc_plc.runtime import OpenPlcV4Adapter
+from aiplc_simulator.driver.internals import InternalsRecorder, ReadsInternals
 from aiplc_simulator.driver.protocol import (
     MAX_INBOUND_LINE,
     MAX_OUTBOUND_LINE,
     Done,
     DriverError,
     ErrorCode,
+    Internals,
     Job,
     LiveValue,
     ProtocolError,
@@ -92,6 +95,7 @@ class Writer:
         message: Ready
         | ScenarioStarted
         | SamplesChunk
+        | Internals
         | TraceChunk
         | TraceEnd
         | DriverError
@@ -160,10 +164,14 @@ class SandboxRuntime(ScenarioRuntime, Protocol):
     ) -> None: ...
 
 
-RuntimeFactory = Callable[[Job], SandboxRuntime]
+class DebuggableRuntime(SandboxRuntime, ReadsInternals, Protocol):
+    """A sandbox runtime whose variables can be read while it runs."""
 
 
-def openplc_runtime(job: Job) -> SandboxRuntime:
+RuntimeFactory = Callable[[Job], DebuggableRuntime]
+
+
+def openplc_runtime(job: Job) -> DebuggableRuntime:
     """The real runtime: OpenPLC v4 on loopback, verified with the run's own certificate."""
     return OpenPlcV4Adapter(
         job.runtime.url,
@@ -218,6 +226,23 @@ def _send_trace(writer: Writer, scenario: str, text: str) -> None:
     )
 
 
+def _recorder(
+    job: Job, runtime: ReadsInternals, writer: Writer, scenario: str, step_ms: int
+) -> InternalsRecorder | None:
+    """The recorder of the job's watch list, or None when there is nothing to record."""
+    if not job.watch:
+        return None
+    watched = [WatchedVariable(w.name, w.type, w.array, w.element) for w in job.watch]
+    return InternalsRecorder(
+        lambda: runtime.debug_reader(watched),
+        writer.send,
+        [w.name for w in job.watch],
+        scenario,
+        step_ms=step_ms,
+        chunk_ms=job.live.chunk_ms,
+    )
+
+
 async def run_job(
     job: Job, writer: Writer, *, runtime_factory: RuntimeFactory = openplc_runtime
 ) -> None:
@@ -262,9 +287,23 @@ async def run_job(
                 every=job.live.sample_every_steps,
                 chunk_ms=job.live.chunk_ms,
             )
+            recorder = _recorder(job, runtime, writer, scenario_id, step_ms)
+
+            def on_sample(
+                step: int,
+                sample: Mapping[str, bool | int | float],
+                sampler: LiveSampler = sampler,
+                recorder: InternalsRecorder | None = recorder,
+            ) -> None:
+                sampler(step, sample)
+                if recorder is not None:
+                    recorder.on_step(step)
+
             try:
+                if recorder is not None:
+                    recorder.start()
                 trace = await runner.run(
-                    plant, program, scenario_id, seed=job.seed, on_sample=sampler
+                    plant, program, scenario_id, seed=job.seed, on_sample=on_sample
                 )
             except PlantNotPolledError as error:
                 raise _Abort("plant_not_polled", str(error), scenario_id) from error
@@ -280,6 +319,9 @@ async def run_job(
                 raise _Abort(
                     "runtime_error", "The PLC runtime reported an error.", scenario_id
                 ) from error
+            finally:
+                if recorder is not None:
+                    await recorder.stop()
             sampler.flush()
             _send_trace(writer, scenario_id, canonical_json(trace))
 

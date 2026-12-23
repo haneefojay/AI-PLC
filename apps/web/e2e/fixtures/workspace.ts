@@ -1,6 +1,7 @@
 import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 
 import clean from "./compile/clean.json";
+import motorLadder from "./ladder/motor-start-stop.json";
 import motorDetail from "./plants/motor-start-stop.json";
 import motorNormal from "./plants/motor-start-stop.normal.trace.json";
 import plants from "./plants/plants.json";
@@ -18,7 +19,46 @@ export const LIVE_RUN = "01a29a00-0000-7000-8000-000000000001";
 export const SOURCE = programs[1].source; // v2, the known-bad program: the latest version here
 export const TS = "2026-12-21T10:00:00Z";
 
+/** The motor's ladder program, as the version the run on screen verified. */
+export const LADDER_SOURCE = motorLadder.source;
+
+/** What the server does with a ladder, as far as these tests change one: its presets. */
+function compiled(ladder: typeof motorLadder.ladder) {
+  const block = ladder.rungs.map((rung) => rung.block).find((b) => b);
+  return motorLadder.source.replace("T#2000ms", `T#${block?.preset_ms}ms`);
+}
+
+/** What the PLC held inside during the recorded trace, with the timer running from `since`. */
+function internalValues(since: number) {
+  const t_ms = motorNormal.t_ms.map((t) => t + 6);
+  const { io, variables } = motorLadder.ladder;
+  const plain = [...io.map((p) => ({ ...p, name: p.tag })), ...variables].map(({ name, type }) => ({
+    name,
+    type,
+    values:
+      motorNormal.signals.find((s) => s.name === name)?.values ??
+      t_ms.map(() => (type === "BOOL" ? false : 0)),
+  }));
+  const elapsed = t_ms.map((t) => Math.min(2000, Math.max(0, t - since)));
+  return {
+    version: 1,
+    scenario: "normal",
+    t_ms,
+    values: [
+      ...plain,
+      { name: "FEEDBACK_TMR.Q", type: "BOOL", values: elapsed.map((ms) => ms === 2000) },
+      { name: "FEEDBACK_TMR.ET", type: "TIME", values: elapsed },
+    ],
+  };
+}
+
 export interface MockOptions {
+  /** The latest version is a ladder program. */
+  ladder?: boolean;
+  /** The run recorded the PLC's internal values; the timer has run since `at_ms`. */
+  timerSince?: number;
+  /** `POST /v1/ladder/compile` answers this in place of a compilation. */
+  refuseLadder?: ReturnType<typeof apiError>;
   archived?: boolean;
   bench?: boolean;
   exhausted?: boolean;
@@ -55,6 +95,10 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
   await mockSignedIn(page);
   const calls = {
     saves: 0,
+    /** The kind of each saved program. */
+    kinds: [] as string[],
+    /** The program of each run asked for. */
+    ran: [] as unknown[],
     runs: [] as (string | undefined)[],
     puts: [] as string[],
     cancels: 0,
@@ -120,7 +164,12 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
             plant: { ...failedReport.plant, id: "spec-bench", name: "Specification bench" },
           }
         : failedReport;
-  const versions = options.empty ? [] : [programs[1], programs[2]];
+  const versions = options.empty
+    ? []
+    : options.ladder
+      ? [{ ...programs[1], source_kind: "ladder", label: null, source: LADDER_SOURCE }, programs[2]]
+      : [programs[1], programs[2]];
+  const ladders = new Map([[programs[1].id, motorLadder.ladder]]);
   let draft: Record<string, unknown> | null = null;
   let revision = 0;
   let live: Record<string, unknown> | null = null;
@@ -222,13 +271,42 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
       if (at("projects", PROJECT, "programs")) {
         if (method === "POST") {
           calls.saves += 1;
-          const { source } = request.postDataJSON() as { source: string };
+          const body = request.postDataJSON() as {
+            source_kind: string;
+            source?: string;
+            ladder?: typeof motorLadder.ladder;
+          };
+          calls.kinds.push(body.source_kind);
+          const source = body.ladder ? compiled(body.ladder) : String(body.source);
           if (versions[0]?.source === source) return json(versions[0]);
-          const saved = { ...programs[0], source, version: (versions[0]?.version ?? 0) + 1 };
+          const saved = {
+            ...programs[0],
+            source,
+            source_kind: body.source_kind,
+            version: (versions[0]?.version ?? 0) + 1,
+          };
+          if (body.ladder) ladders.set(saved.id, body.ladder);
           versions.unshift(saved);
           return json(saved, 201);
         }
         return json({ items: versions, next_cursor: null });
+      }
+      if (at("ladder", "compile")) {
+        if (options.refuseLadder) return route.fulfill(options.refuseLadder);
+        const { ladder } = request.postDataJSON() as { ladder: typeof motorLadder.ladder };
+        return json({ source: compiled(ladder), source_map: motorLadder.source_map });
+      }
+      if (at("programs", "*", "ladder")) {
+        const found = versions.find((p) => p.id === parts[1]);
+        if (!found) return route.fulfill(apiError(404, "not_found", "Not found."));
+        const isLadder = found.source_kind === "ladder";
+        return json({
+          program_id: found.id,
+          source_kind: found.source_kind,
+          source: found.source,
+          ladder: isLadder ? ladders.get(found.id) : null,
+          source_map: isLadder ? motorLadder.source_map : null,
+        });
       }
       if (at("programs", "*")) {
         const found = [...versions, ...programs].find((p) => p.id === parts[1]);
@@ -259,15 +337,19 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
       }
       if (at("projects", PROJECT, "runs"))
         return json({
-          items: [...(live ? [live] : []), ...(options.empty ? [] : [run])],
+          items: [...(live ? [live] : []), ...(options.empty ? [] : [run])].filter((r) =>
+            [null, r.program_id].includes(new URL(request.url()).searchParams.get("program_id")),
+          ),
           next_cursor: null,
         });
       if (at("runs") && method === "POST") {
         calls.runs.push(request.headers()["idempotency-key"]);
         if (options.refuseRun) return route.fulfill(options.refuseRun);
         const asked = request.postDataJSON() as Record<string, unknown>;
+        calls.ran.push(asked.program_id);
         live = {
           ...failedRun,
+          ...(asked.program_id ? { program_id: asked.program_id } : {}),
           ...(asked.spec_version_id
             ? { mode: "agent", program_id: null, spec_version_id: asked.spec_version_id }
             : {}),
@@ -296,6 +378,8 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
       if (at("runs", failedRun.id)) return json(run);
       if (at("runs", failedRun.id, "report")) return json(report);
       if (at("runs", "*", "trace")) return json(motorNormal);
+      if (at("runs", "*", "internal-values") && options.timerSince !== undefined)
+        return json(internalValues(options.timerSince));
       return route.fulfill(apiError(404, "not_found", "Not found."));
     },
   );

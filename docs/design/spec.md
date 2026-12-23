@@ -337,7 +337,7 @@ nothing. Examples are fixtures shipped with the web app; they open read-only.
 | `Ctrl Shift M` | Anywhere in the editor column | Focus the problems list |
 | `F6` / `Shift F6` | Workspace | Move focus to the next / previous pane: stage bar → spec → program → evidence → agent |
 | `Ctrl Shift 1` / `2` / `3` | Workspace | Collapse or expand the left pane / the evidence dock / the right pane (Ctrl on macOS too: `⌘ Shift 3` and `4` are the system's screenshot keys) |
-| `Alt Shift 1` / `2` / `3` | Program pane | ST / Changes / Ladder (from F6) |
+| `Alt Shift 1` / `2` / `3` / `4` | Program pane | ST / Changes / Spec (F5) / Ladder (F6) |
 | `Ctrl G` | Editor | Go to line |
 | `Ctrl Space` | Editor | Snippets and completion (snippets in F1; tag completion deferred) |
 | `Ctrl Enter` | Composer | Send to the agent |
@@ -662,15 +662,14 @@ sections:
    **Browse the plants**; then a footer with the draft and safety line.
 
 **"Coming soon" labels** (22 Dec 2026). The page describes the whole product, so whatever a visitor
-cannot use yet carries a neutral "Coming soon" label or says so in its sentence. The hero also says
-what works today: you write the Structured Text, and Zoralogic checks it. The phase that ships a
-feature removes its labels, in `components/landing/landing.tsx` and its test:
+cannot use yet carries a neutral "Coming soon" label or says so in its sentence. The phase that
+ships a feature removes its labels, in `components/landing/landing.tsx` and its test:
 
 | Phase | Labels it removes |
 | --- | --- |
-| F5 | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
-| F6 | "Ladder and Structured Text" (its export part waits for F8) and the ladder wording in step Generate |
-| F8 | PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
+| F5 (done 23 Dec, with F6) | Hero line on the agent; the agent's repair in the comparison; steps Describe, Confirm the spec and Generate; the repair loop in Verify; "A spec you confirm"; the FAQ answer on a program that cannot pass. It also restores the full page description in `app/page.tsx` |
+| F6 (done) | "Ladder and Structured Text". Its export wording is gone until F8. Step Generate names the ladder |
+| F8 | The export wording of "Ladder and Structured Text"; PLCopen XML, CODESYS import, and export in the FAQ answer on controllers |
 | F9 | Step Approve and deploy; "A person approves every deploy"; deployment in the FAQ answer on controllers |
 
 ### 12.3 Sign-in, sign-up and forgot-password
@@ -1268,3 +1267,139 @@ A **level 1** run shows its assertions and traces like any other, without the pl
 
 Below 1024 px, read-only as in §13.9: the conversation, the spec's groups, the rounds and the report.
 
+## 15. F6 in detail: the ladder view
+
+**Status:** Follows the plan approved by Haneef on 22 Dec, written before the screens from the
+existing tokens, like §12 to §14. It traces to the F6 roadmap scope,
+[`ladder-model.md`](../specs/ladder-model.md) and
+[ADR-0019](../adr/0019-record-internal-values-for-display.md).
+
+| Question | Decision (22 Dec) |
+| --- | --- |
+| Layout | The centre switches **ST \| Ladder \| Changes**. The ladder has the full width, with a short ST strip under it |
+| Strip | Read-only, shows the selected rung's ST lines, collapsible, its state remembered in this browser |
+| Selection | One selection for the ladder, the strip and the ST view |
+| Power flow | Recorded values only. A value that was not recorded says so and is never drawn as off |
+
+### 15.1 Where it appears
+
+- In the draft, in a read-only version and on the run route (**Report | Ladder | Program**).
+- A ladder program opens on Ladder. An ST program has no Ladder button: there is no ladder to show.
+- `Alt Shift 4` opens it. The draft label and the verification status stay in the toolbar.
+
+### 15.2 Drawing
+
+```text
+ 1  Latch on START. STOP, the E-stop or a fault drop the motor.              seal_in
+ ┃    START_PB        STOP_PB        ESTOP          FAULT            MOTOR    ┃
+ ┣━━━━┥ ┝━━━━━┳━━━━━━━┥/┝━━━━━━━━━━━━┥/┝━━━━━━━━━━━━┥/┝━━━━━━━━━━━━━━( )━━━━━━┫
+ ┃    MOTOR   ┃                                                               ┃
+ ┣━━━━┥ ┝━━━━━┛                                                               ┃
+```
+
+- **Rung header:** number, comment, and the rung's id. The number and comment are always visible.
+- **Contacts, coils, `(S)`, `(R)`** follow IEC 61131-3. The tag is above the element. Its address
+  shows below it on hover, focus and selection, and always in print.
+- **Timers and counters** are boxes with the name above, the type inside and named pins: `IN`, `PT`,
+  `Q`, `ET`, or `CU`/`CD`, `R`/`LD`, `PV`, `Q`, `CV`. Presets are written as time (`T#2s`) or a count.
+  The `R` or `LD` conditions are drawn from the left rail into their pin.
+- **Comparison and move** are boxes: the operator with its two operands, and `MOVE` with value and tag.
+- **Several outputs** branch after the conditions, first at the top.
+- **ST block:** a box across the rung, titled "ST block", with its lines in mono.
+- **Long rungs wrap** at the pane's width, between the items of the outer series. A numbered arrow marks
+  where the line stops and where it goes on.
+- **Zoom** 50 to 200 %: `+`, `−`, `0` (100 %), and **Fit width**, the largest zoom up to 100 % at which
+  no rung wraps. Zoom is remembered in this browser. **Print** is beside it (§15.9).
+
+### 15.3 Power flow
+
+Three states, each with a line style and words, never colour alone:
+
+| State | Line | Words |
+| --- | --- | --- |
+| On | `energised`, 3 px | "on" |
+| Off | `fg-muted`, 1.5 px | "off" |
+| Not recorded | `fg-muted`, 1.5 px, dashed | "not recorded" |
+
+- Contacts, comparisons and wires follow the rules of `ladder.v1` §2 from recorded values. A coil is
+  drawn from its tag's own recorded value; the wire before it from the power.
+- Power after a timer or counter is its recorded `Q`. `ET` and `CV` show their recorded value.
+- The bar above the ladder says what is shown: "Run of v4 · stuck-high-switch · 14.25 s", with a legend
+  of the three states. It follows the trace cursor, in playback and live.
+- The legend lists the dashed line, "not recorded in this run", when a part was not recorded.
+- Values inside the PLC come from the run's internal values, all from one read
+  ([`internal-values.v1`](../specs/internal-values.md) §4). Without that record only the I/O is lit.
+- The run on screen must have run the program on screen. If not, the ladder is drawn without power
+  flow and says: "The last run verified v2, not this program."
+- No run: "Run the program to see its power flow." No power flow is drawn.
+
+### 15.4 Selection and the ST strip
+
+- Click or press `Enter` on an element to select it, or on a rung's header to select the rung.
+- **Strip:** "Rung 3 · seal_in · lines 18–19" and those lines, with line numbers. Up to six lines, then
+  it scrolls. **Show in ST** opens the ST view on them.
+- In the ST view the selected rung's lines have a neutral band (`sunken`) and a `primary` left bar. Red
+  stays for problems and failures. Moving the text cursor into another rung selects it.
+- `Esc` clears the selection.
+
+### 15.5 Editing the ST of a ladder program
+
+While the text differs from its ladder version, a `warning` notice stays above the code: "Saving or
+running this creates an ST version without a ladder view. Ladder version v3 stays in the history."
+It goes away when the text is the same again. The Ladder view then shows v3 with "The ST has edits
+that this ladder does not show." and cannot be edited.
+
+Text that is unchanged is not a new version: Run runs v3 itself, and Save version saves its ladder.
+
+### 15.6 Light editing
+
+One row between the ladder and the strip, for the selected element:
+
+| Selected | Control |
+| --- | --- |
+| Contact | **NO \| NC** |
+| Timer | Preset, a number with `ms`, `s`, `min` or `h` |
+| Counter | Preset, a whole number |
+| Rung header | Comment, 1 to 200 characters |
+| Anything else | "Ask the agent, or edit the ST, to change this." |
+
+- Each edit is compiled as a preview. The strip then shows the rung's lines as in Changes, `+` and `−`.
+- Problems are shown at their rung and in the row, in the compiler's words. Nothing can be saved or
+  run until they are fixed.
+- Edited elements carry an "edited" mark. The row counts them ("2 edits not saved") and has **Discard**
+  and **Save version**. Run saves them first.
+- The new version shows "Not verified" until it is run. An edited ladder shows no power flow.
+- Edits stay in this tab until saved; leaving the page warns. Until then the ST is read-only and says
+  why, so the two never have edits at the same time.
+- Editing is off, with the reason in the row: the ST has unsaved edits, an archived project, a read-only
+  version or run. Changing structure, tags and values is not part of version 1.
+
+### 15.7 States
+
+| State | What shows |
+| --- | --- |
+| Loading | Static skeleton of three rungs |
+| Failed to load | `ErrorState` with Retry; the ST view still works |
+| Preview failed (offline, rate limit) | The edit stays; "Could not check this edit." with Retry |
+| Power flow gap or older run | §15.3, "not recorded" |
+
+### 15.8 Keyboard and screen readers
+
+| Keys | Action |
+| --- | --- |
+| `Tab` | Into the diagram (one stop), then to the edit row and the strip |
+| `←` / `→` | Previous / next element of the rung |
+| `↑` / `↓` | Rung above / below, the nearest element |
+| `Home` / `End` | First / last element of the rung |
+| `Enter`, `Space` | Select |
+| `+` / `−` / `0` | Zoom in / out / 100 % |
+
+Every element has a name in words: "START_PB, normally open contact, %IX0.0, on". Every rung has a
+sentence: "Rung 1, seal_in: when START_PB or MOTOR is on, and STOP_PB is off, … MOTOR is on." The same
+sentences are the diagram's text equivalent. Values are not announced as they change.
+
+### 15.9 Narrow windows and print
+
+- 1024 px: as above. Below 1024 px, read-only on the run route: the ladder without editing or strip.
+- **Print, A4 landscape:** light colours, 100 % or smaller, header with project, version, hash, status
+  and the draft label, every address shown, no controls. A rung is never split across pages.

@@ -8,6 +8,7 @@ from aiplc_core.kernel.app import Kernel
 from aiplc_core.modules.plants import PlantsModule
 from aiplc_core.modules.projects import ProjectsModule
 from aiplc_core.modules.runs.drafts import DraftService
+from aiplc_core.modules.runs.internals import InternalValuesStore
 from aiplc_core.modules.runs.programs import ProgramService
 from aiplc_core.modules.runs.report import ReportService
 from aiplc_core.modules.runs.service import RunService
@@ -22,6 +23,7 @@ class RunsModule:
     runs: RunService
     reports: ReportService
     traces: TraceStore
+    internals: InternalValuesStore
 
 
 def build(
@@ -40,4 +42,5 @@ def build(
         ),
         reports=ReportService(programs),
         traces=TraceStore(),
+        internals=InternalValuesStore(),
     )

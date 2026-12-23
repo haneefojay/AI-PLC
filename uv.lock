@@ -312,6 +312,7 @@ dependencies = [
     { name = "httpx2" },
     { name = "pydantic" },
     { name = "structlog" },
+    { name = "websockets" },
 ]
 
 [package.metadata]
@@ -319,6 +320,7 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2.18" },
     { name = "pydantic", specifier = ">=2.10" },
     { name = "structlog", specifier = ">=24.4" },
+    { name = "websockets", specifier = ">=15" },
 ]
 
 [[package]]

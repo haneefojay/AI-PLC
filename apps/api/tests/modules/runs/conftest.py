@@ -20,7 +20,7 @@ import socket
 import time
 import uuid
 import zipfile
-from collections.abc import Awaitable, Callable, Generator, Iterator
+from collections.abc import Awaitable, Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +41,7 @@ from aiplc_core.kernel.mail.job import EmailJobContext
 from aiplc_core.kernel.mail.sender import MemoryMailSender
 from aiplc_core.modules import register_jobs, runs
 from aiplc_plc.compiler import CompiledProgram, CompileResult
+from aiplc_plc.debug import DebugReadError, DebugReading, WatchedVariable
 from aiplc_plc.diagnostics import CompilerIdentity, Diagnostic
 from aiplc_plc.errors import CompileTimeoutError
 from aiplc_plc.runtime import BuildResult, RuntimeState, RuntimeStatus
@@ -55,6 +56,15 @@ GOOD = "PROGRAM Main\n  (* latch *)\nEND_PROGRAM\n"
 BAD = "PROGRAM Main\n  (* BAD: never runs the motor *)\nEND_PROGRAM\n"
 BROKEN = "PROGRAM Main\n  SYNTAX ERROR\nEND_PROGRAM\n"
 COMPILER = CompilerIdentity(name="strucpp", version="1.0.0")
+
+
+#: The variables ``LatchReader`` answers for, as the compiler's debug map names them.
+DEBUG_LEAVES = [
+    {"arrayIdx": 0, "elemIdx": i, "path": f"MAIN_INST.{name}", "type": kind}
+    for i, (name, kind) in enumerate(
+        [("MOTOR", "BOOL"), ("FEEDBACK_TMR.Q", "BOOL"), ("FEEDBACK_TMR.ET", "TIME")]
+    )
+]
 
 
 def write_short_plant(directory: Path) -> None:
@@ -99,8 +109,37 @@ def fake_compile(source: str) -> CompiledProgram | CompileResult:
     return CompiledProgram(
         source=source,
         result=result,
-        files={"generated.hpp": "class Configuration_CONFIG0 : public ConfigurationInstance {};"},
+        files={
+            "generated.hpp": "class Configuration_CONFIG0 : public ConfigurationInstance {};",
+            "debug-map.json": json.dumps({"leaves": DEBUG_LEAVES}),
+        },
     )
+
+
+class LatchReader:
+    """The debug interface of ``LatchRuntime``: the motor's state, and a timer that counts."""
+
+    is_open = True
+
+    def __init__(self, runtime: LatchRuntime, watched: Sequence[WatchedVariable]) -> None:
+        self._runtime = runtime
+        self._names = [variable.name for variable in watched]
+        self._reads = 0
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        self.is_open = False
+
+    async def read(self) -> DebugReading:
+        if self._runtime.debug == "broken":
+            raise DebugReadError("refused")
+        self._reads += 1
+        timer = True if self._runtime.debug == "lies" else self._reads
+        known = {"FEEDBACK_TMR.ET": timer, "MOTOR": self._runtime.running}
+        values = tuple(known.get(name, False) for name in self._names)
+        return DebugReading(scan=self._reads, values=values)
 
 
 class LatchRuntime:
@@ -109,8 +148,10 @@ class LatchRuntime:
     A program whose source says ``BAD`` never runs the motor (so A1 fails).
     """
 
-    def __init__(self, job: Job, *, poll: bool = True) -> None:
+    def __init__(self, job: Job, *, poll: bool = True, debug: str = "") -> None:
         self.bad = "BAD" in job.program.source
+        self.debug = debug
+        self.running = False
         self.poll = poll
         self.state = RuntimeState.STOPPED
         self.port: int | None = None
@@ -129,6 +170,9 @@ class LatchRuntime:
         traceback: TracebackType | None,
     ) -> None:
         await self.stop()
+
+    def debug_reader(self, watched: Sequence[WatchedVariable]) -> LatchReader:
+        return LatchReader(self, watched)
 
     async def upload(self, package: bytes) -> BuildResult:
         with zipfile.ZipFile(io.BytesIO(package)) as archive:
@@ -165,6 +209,7 @@ class LatchRuntime:
                 bits = (await client.read_discrete_inputs(0, count=4)).bits
                 start, stop, estop = bits[0], bits[1], bits[2]
                 running = (start or running) and not stop and not estop and not self.bad
+                self.running = running
                 await client.write_coils(0, [running, False])
                 await asyncio.sleep(0.02)
         finally:
@@ -210,10 +255,12 @@ class InProcessSandbox:
 @dataclass
 class InProcessSandboxes:
     poll: bool = True
+    #: How the debug interface behaves: well, "broken" or "lies" (values of a wrong type).
+    debug: str = ""
     started: list[InProcessSandbox] = field(default_factory=list[InProcessSandbox])
 
     async def start(self, run_id: uuid.UUID, *, attempt: int, worker_id: str) -> InProcessSandbox:
-        sandbox = InProcessSandbox(lambda job: LatchRuntime(job, poll=self.poll))
+        sandbox = InProcessSandbox(lambda job: LatchRuntime(job, poll=self.poll, debug=self.debug))
         self.started.append(sandbox)
         return sandbox
 
@@ -322,7 +369,7 @@ def open_runs(db: Engine, settings: Settings) -> Generator[Runs]:
         worker_id="test-worker",
         worker_version="0.1.0",
         runtime_image="ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:" + "0" * 64,
-        sandbox_image="aiplc/sandbox:0.3.0",
+        sandbox_image="aiplc/sandbox:0.4.0",
         heartbeat_seconds=0.5,
         cancel_poll_seconds=0.2,
         modbus_port=free_port(),
@@ -359,6 +406,7 @@ def build_runs[S: runs.SandboxStarter](
         runs=modules.runs.runs,
         programs=modules.runs.programs,
         traces=modules.runs.traces,
+        internals=modules.runs.internals,
         plants=modules.plants.registry,
         compile_program=compiler(modules),
         sandboxes=sandboxes,

@@ -102,7 +102,7 @@ export type IncomingEvent = RunEvent | UnknownEvent;
 
 export interface MergeResult {
   state: LiveRun;
-  /** Events applied, in order (the hook forwards `io_sample` ones to the live traces). */
+  /** Events applied, in order (the hook forwards the sample ones to the live traces). */
   applied: RunEvent[];
   /** True when an event skipped a `seq`: stop and reconnect from `state.lastSeq`. */
   gap: boolean;
@@ -234,6 +234,7 @@ function apply(state: LiveRun, event: RunEvent): LiveRun {
         completed: true,
       };
     case "io_sample":
+    case "internal_sample":
       return base; // drawn by the live trace stores, not kept here
   }
 }
@@ -253,6 +254,7 @@ const KNOWN: ReadonlySet<string> = new Set([
   "log",
   "scenario_started",
   "io_sample",
+  "internal_sample",
   "assertion_result",
   "scenario_finished",
   "completed",

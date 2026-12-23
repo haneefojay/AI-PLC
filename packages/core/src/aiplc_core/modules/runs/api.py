@@ -6,6 +6,7 @@ runs answer 404. No route changes a run's outcome: only the run worker's evaluat
 
 from __future__ import annotations
 
+import gzip
 import uuid
 from typing import Annotated, Any
 
@@ -28,6 +29,7 @@ from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
 from aiplc_core.modules.runs.deps import RunsDep
 from aiplc_core.modules.runs.drafts import draft_out
 from aiplc_core.modules.runs.events import Outbox
+from aiplc_core.modules.runs.internals import InternalValues
 from aiplc_core.modules.runs.models import ProgramVersion, Run, RunMode
 from aiplc_core.modules.runs.schemas import (
     AgentRunCreate,
@@ -423,6 +425,39 @@ async def get_trace(
     trace = await module.traces.load(db, run.id, scenario)
     headers["ETag"] = f'"{trace.sha256}"'
     return Response(trace.text.encode("utf-8"), media_type="application/json", headers=headers)
+
+
+@router.get(
+    "/runs/{run_id}/internal-values",
+    responses={
+        200: {
+            "description": "The scenario's `internal-values.v1` record",
+            "model": InternalValues,
+        }
+    }
+    | responses_for(401, 404, 422),
+    response_class=Response,
+)
+async def get_internal_values(
+    run_id: uuid.UUID,
+    request: Request,
+    org: CurrentOrgDep,
+    module: RunsDep,
+    db: DbDep,
+    scenario: Annotated[str, Query(min_length=1, max_length=64, pattern=SCENARIO_PATTERN)],
+) -> Response:
+    """What the PLC held inside while the scenario ran, for the ladder view. Display only.
+
+    404 when nothing was recorded: ST programs, runs from before this was added, failed reads.
+    """
+    run = await module.runs.get(db, org.organization.id, run_id)
+    data = await module.internals.load_gzip(db, run.id, scenario)
+    headers = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Accept-Encoding"}
+    if "gzip" in request.headers.get("accept-encoding", "").lower():
+        headers["Content-Encoding"] = "gzip"
+    else:
+        data = gzip.decompress(data)
+    return Response(data, media_type="application/json", headers=headers)
 
 
 # --- usage ------------------------------------------------------------------------------------

@@ -372,6 +372,33 @@ class RunEvent(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JSONB)
 
 
+class RunInternalValues(Base):
+    """A ladder's internal values in one scenario (ADR-0019). Display only: no verdict reads it."""
+
+    __tablename__ = "run_internal_values"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "scenario_id"],
+            ["run_scenarios.run_id", "run_scenarios.scenario_id"],
+            ondelete="CASCADE",
+            name="fk_run_internal_values_run_scenario",
+        ),
+        CheckConstraint("size_bytes > 0 AND compressed_bytes > 0", name="sizes"),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    scenario_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    compressed_bytes: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+
+
 class RunTrace(Base):
     __tablename__ = "run_traces"
     __table_args__ = (

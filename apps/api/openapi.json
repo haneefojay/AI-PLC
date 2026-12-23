@@ -4658,6 +4658,92 @@
         }
       }
     },
+    "/v1/runs/{run_id}/internal-values": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get Internal Values",
+        "description": "What the PLC held inside while the scenario ran, for the ladder view. Display only.\n\n404 when nothing was recorded: ST programs, runs from before this was added, failed reads.",
+        "operationId": "get_internal_values_v1_runs__run_id__internal_values_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "scenario",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The scenario's `internal-values.v1` record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalValues"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{project_id}/spec": {
       "get": {
         "tags": [
@@ -7231,6 +7317,87 @@
           "reason"
         ],
         "title": "Interlock"
+      },
+      "InternalValue": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "As the ladder reads it: a tag, a variable, `T1.Q`, `C1.CV`."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOOL",
+              "INT",
+              "TIME"
+            ],
+            "title": "Type",
+            "description": "TIME values are milliseconds."
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "One value per entry of `t_ms`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "values"
+        ],
+        "title": "InternalValue",
+        "description": "One value of the ladder at every read."
+      },
+      "InternalValues": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "t_ms": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "T Ms",
+            "description": "When each read was made, on the scenario's clock."
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/InternalValue"
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "scenario",
+          "t_ms",
+          "values"
+        ],
+        "title": "InternalValues",
+        "description": "`internal-values.v1`: what the PLC held inside while a scenario ran. For display only."
       },
       "InvitationAccept": {
         "properties": {

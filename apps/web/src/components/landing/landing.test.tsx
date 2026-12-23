@@ -54,12 +54,7 @@ describe("Landing", () => {
       return within(element);
     };
     for (const title of [
-      "Describe",
-      "Confirm the spec",
-      "Generate",
       "Approve and deploy",
-      "A spec you confirm",
-      "Ladder and Structured Text",
       "A person approves every deploy",
       "PLCopen XML",
       "CODESYS import",
@@ -67,14 +62,20 @@ describe("Landing", () => {
       expect(item(title).getByText("Coming soon")).toBeInTheDocument();
     }
     for (const title of [
+      "Describe",
+      "Confirm the spec",
+      "Generate",
       "Verify",
+      "A spec you confirm",
+      "Ladder and Structured Text",
       "Faults tried for you",
       "IEC 61131-3 Structured Text",
       "OpenPLC runtime",
     ]) {
       expect(item(title).queryByText("Coming soon")).not.toBeInTheDocument();
     }
-    expect(screen.getByText(/Today you write the Structured Text/)).toBeInTheDocument();
+    // Four labels, and one answer that says it in its sentence.
+    expect(screen.getAllByText(/coming soon/i)).toHaveLength(5);
   });
 
   it("sends a signed-in user on to their projects", () => {

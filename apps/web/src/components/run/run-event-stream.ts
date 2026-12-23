@@ -1,5 +1,6 @@
 import { TraceStore } from "@/components/trace/trace-store";
 
+import { InternalsLog } from "./internals-log";
 import { EMPTY_LIVE_RUN, type LiveRun, mergeEvents, parseFrame } from "./live-run";
 
 /**
@@ -34,6 +35,8 @@ export interface RunStreamSnapshot {
   traces: ReadonlyMap<string, TraceStore>;
   /** Scenarios whose live trace could not be drawn (the stored one is used once finished). */
   brokenTraces: ReadonlySet<string>;
+  /** What the PLC holds inside, by scenario id: only for ladder programs (display only). */
+  internals: ReadonlyMap<string, InternalsLog>;
 }
 
 /** The part of `WebSocket` the stream uses (replaced in tests). */
@@ -67,6 +70,7 @@ export class RunEventStream {
     connection: "connecting",
     traces: new Map(),
     brokenTraces: new Set(),
+    internals: new Map(),
   };
   private readonly listeners = new Set<Listener>();
   private readonly options: RunEventStreamOptions;
@@ -154,7 +158,7 @@ export class RunEventStream {
   private applyToTraces(events: ReturnType<typeof mergeEvents>["applied"]): void {
     for (const event of events) {
       if (event.type === "round_started") {
-        this.set({ traces: new Map(), brokenTraces: new Set() });
+        this.set({ traces: new Map(), brokenTraces: new Set(), internals: new Map() });
       } else if (event.type === "scenario_started") {
         const traces = new Map(this.snapshot.traces);
         traces.set(
@@ -175,7 +179,11 @@ export class RunEventStream {
             })),
           }),
         );
-        this.set({ traces });
+        const internals = new Map(this.snapshot.internals);
+        internals.set(event.scenario, new InternalsLog());
+        this.set({ traces, internals });
+      } else if (event.type === "internal_sample") {
+        this.snapshot.internals.get(event.scenario)?.append(event);
       } else if (event.type === "io_sample") {
         const store = this.snapshot.traces.get(event.scenario);
         if (!store || this.snapshot.brokenTraces.has(event.scenario)) continue;

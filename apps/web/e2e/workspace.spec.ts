@@ -26,6 +26,7 @@ test("a double click is one save and one run, followed live to its stored report
   const api = await mockWorkspace(page);
   await open(page);
   await expect(editor(page).locator(".view-lines")).toBeVisible();
+  await typeAtStart(page, "(* edited *) "); // unchanged text would run its own version, unsaved
   await expect(runButton(page)).toBeEnabled();
   await runButton(page).dblclick();
 

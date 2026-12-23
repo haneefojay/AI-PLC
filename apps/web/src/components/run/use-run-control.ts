@@ -1,11 +1,12 @@
 "use client";
 
-import type { ProgramVersion, Run } from "@aiplc/ts-contracts";
+import type { LadderModel, ProgramVersion, Run } from "@aiplc/ts-contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ApiError, isApiError } from "@/lib/api/errors";
+import { saveLadder } from "@/lib/api/ladder";
 import {
   cancelRun,
   createRun,
@@ -40,14 +41,23 @@ function newKey(): string {
 }
 
 /**
- * Run and Stop (design spec §13.2). Run saves the editor as a version (the API returns the latest
- * one unchanged when the text is the same), then starts a run on it with one idempotency key per
- * click: a double click or a retried request never starts two runs.
+ * What Run runs. Text that is unchanged since its version is that version: saving it again would
+ * turn an older ladder program into an ST version without its ladder (design spec §15.5).
+ */
+export type ProgramToRun =
+  | { kind: "saved"; id: string }
+  | { kind: "st"; source: string }
+  /** A ladder with edits that are not saved. */
+  | { kind: "ladder"; ladder: LadderModel };
+
+/**
+ * Run and Stop (design spec §13.2). Run saves an edited program as a version, then starts a run on
+ * it with one idempotency key per click: a double click or a retried request never starts two runs.
  */
 export function useRunControl(options: {
   projectId: string;
   /** Before the run: the version was saved (the draft moves onto it). */
-  onVersionSaved: (version: ProgramVersion) => Promise<void> | void;
+  onVersionSaved: (version: ProgramVersion, kind: "st" | "ladder") => Promise<void> | void;
   onStarted?: (run: Run) => void;
 }) {
   const queryClient = useQueryClient();
@@ -84,11 +94,16 @@ export function useRunControl(options: {
     }
   };
 
-  const start = (source: string, plantId: string) =>
+  const start = (program: ProgramToRun, plantId: string) =>
     startWith(async (key) => {
-      const version = await saveProgram(options.projectId, { source });
+      if (program.kind === "saved")
+        return createRun({ program_id: program.id, plant_id: plantId }, key);
+      const version =
+        program.kind === "ladder"
+          ? await saveLadder(options.projectId, program.ladder)
+          : await saveProgram(options.projectId, { source: program.source });
       void queryClient.invalidateQueries({ queryKey: programListKey(options.projectId) });
-      await options.onVersionSaved(version);
+      await options.onVersionSaved(version, program.kind);
       return createRun({ program_id: version.id, plant_id: plantId }, key);
     });
 

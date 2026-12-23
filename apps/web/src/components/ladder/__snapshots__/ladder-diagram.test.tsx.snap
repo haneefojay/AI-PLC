@@ -1,0 +1,1592 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`LadderDiagram > draws the batch mixer ladder as it did before 1`] = `
+"<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M402.8 32H926.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="START_PB, normally open contact, %IX0.0" data-rung-id="start_batch" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="53.8" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">START_PB</text>
+<path d="M18 32H47.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M59.8 32H89.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M47.8 21V43M59.8 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="53.8" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.0</text>
+</g>
+<g aria-label="STEP_FILL, normally closed contact" data-rung-id="start_batch" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="91.6" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="128.75" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_FILL</text>
+<path d="M89.6 32H122.75" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M134.75 32H167.9" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M122.75 21V43M134.75 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M119.75 43L137.75 21" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="STEP_HEAT, normally closed contact" data-rung-id="start_batch" data-path="logic.items[2]" data-element="nc" class="ladder-element">
+<rect x="169.9" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="207.05" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_HEAT</text>
+<path d="M167.9 32H201.05" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M213.05 32H246.20000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M201.05 21V43M213.05 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M198.05 43L216.05 21" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="STEP_MIX, normally closed contact" data-rung-id="start_batch" data-path="logic.items[3]" data-element="nc" class="ladder-element">
+<rect x="248.20000000000002" y="0" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="282" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_MIX</text>
+<path d="M246.20000000000002 32H276" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M288 32H317.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M276 21V43M288 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M273 43L291 21" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="STEP_DRAIN, normally closed contact" data-rung-id="start_batch" data-path="logic.items[4]" data-element="nc" class="ladder-element">
+<rect x="319.8" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="360.3" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M317.8 32H354.3" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M366.3 32H402.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M354.3 21V43M366.3 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M351.3 43L369.3 21" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="STEP_FILL, set coil" data-rung-id="start_batch" data-path="outputs[0]" data-element="set" class="ladder-element">
+<rect x="928.7" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="965.85" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_FILL</text>
+<path d="M926.7 32H954.85" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M976.85 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M959.85 21Q949.85 32 959.85 43M971.85 21Q981.85 32 971.85 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="965.85" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">S</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M174.60000000000002 32H914.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914.7 32H920.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M920.7 32H926.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M920.7 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M920.7 94H926.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 94H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_FILL, normally open contact" data-rung-id="filled" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="57.150000000000006" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_FILL</text>
+<path d="M18 32H51.150000000000006" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M63.150000000000006 32H96.30000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M51.150000000000006 21V43M63.150000000000006 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="TANK_FULL, normally open contact, %IX0.3" data-rung-id="filled" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="98.30000000000001" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="135.45000000000002" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">TANK_FULL</text>
+<path d="M96.30000000000001 32H129.45000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M141.45000000000002 32H174.60000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M129.45000000000002 21V43M141.45000000000002 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="135.45000000000002" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
+</g>
+<g aria-label="STEP_FILL, reset coil" data-rung-id="filled" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="928.7" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="965.85" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_FILL</text>
+<path d="M926.7 32H954.85" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M976.85 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M959.85 21Q949.85 32 959.85 43M971.85 21Q981.85 32 971.85 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="965.85" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<g aria-label="STEP_HEAT, set coil" data-rung-id="filled" data-path="outputs[1]" data-element="set" class="ladder-element">
+<rect x="928.7" y="62" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="965.85" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_HEAT</text>
+<path d="M926.7 94H954.85" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M976.85 94H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M959.85 83Q949.85 94 959.85 105M971.85 83Q981.85 94 971.85 105" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="965.85" y="98" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">S</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M224.10000000000002 32H914.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914.7 32H920.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M920.7 32H926.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M920.7 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M920.7 94H926.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M998.3000000000001 94H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_HEAT, normally open contact" data-rung-id="heated" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="57.150000000000006" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_HEAT</text>
+<path d="M18 32H51.150000000000006" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M63.150000000000006 32H96.30000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M51.150000000000006 21V43M63.150000000000006 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="TEMPERATURE is at least 6000, comparison, %IW0" data-rung-id="heated" data-path="logic.items[1]" data-element="compare" class="ladder-element">
+<rect x="98.30000000000001" y="18" width="123.8" height="76" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<path d="M96.30000000000001 32H105.30000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M215.10000000000002 32H224.10000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<rect x="105.30000000000001" y="20" width="109.8" height="46" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="160.20000000000002" y="35" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">&gt;=</text>
+<text x="160.20000000000002" y="48" font-size="11" text-anchor="middle" class="fill-fg font-mono">TEMPERATURE</text>
+<text x="160.20000000000002" y="61" font-size="11" text-anchor="middle" class="fill-fg font-mono">6000</text>
+<text x="160.20000000000002" y="90" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IW0</text>
+</g>
+<g aria-label="STEP_HEAT, reset coil" data-rung-id="heated" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="928.7" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="965.85" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_HEAT</text>
+<path d="M926.7 32H954.85" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M976.85 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M959.85 21Q949.85 32 959.85 43M971.85 21Q981.85 32 971.85 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="965.85" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<g aria-label="STEP_MIX, set coil" data-rung-id="heated" data-path="outputs[1]" data-element="set" class="ladder-element">
+<rect x="928.7" y="62" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="962.5" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_MIX</text>
+<path d="M926.7 94H951.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M973.5 94H998.3000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M956.5 83Q946.5 94 956.5 105M968.5 83Q978.5 94 968.5 105" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="962.5" y="98" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">S</text>
+</g>
+<path d="M0 40H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M89.6 40H786.9" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M890 40H908" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M908 40H914" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 40H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M991.6 40H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 40V102" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 102H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 102H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_MIX, normally open contact" data-rung-id="mix_time" data-path="logic" data-element="no" class="ladder-element">
+<rect x="20" y="8" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="53.8" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_MIX</text>
+<path d="M18 40H47.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M59.8 40H89.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M47.8 29V51M59.8 29V51" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="MIX_TMR, on-delay timer, preset T#5s" data-rung-id="mix_time" data-path="block" data-element="ton" class="ladder-element">
+<rect x="788.9" y="0" width="99.10000000000001" height="81" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="838.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">MIX_TMR</text>
+<rect x="786.9" y="16" width="103.10000000000001" height="65" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="838.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON</text>
+<g>
+<text x="792.9" y="44" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">IN</tspan>
+</text>
+<text x="884" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+</g>
+<g>
+<text x="792.9" y="59" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">PT</tspan> T#5s</text>
+</g>
+<g>
+<text x="792.9" y="74" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">ET</tspan>
+</text>
+</g>
+</g>
+<g aria-label="STEP_MIX, reset coil" data-rung-id="mix_time" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="922" y="8" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="955.8" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_MIX</text>
+<path d="M920 40H944.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M966.8 40H991.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M949.8 29Q939.8 40 949.8 51M961.8 29Q971.8 40 961.8 51" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="955.8" y="44" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<g aria-label="STEP_DRAIN, set coil" data-rung-id="mix_time" data-path="outputs[1]" data-element="set" class="ladder-element">
+<rect x="922" y="70" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="962.5" y="84" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M920 102H951.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M973.5 102H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M956.5 91Q946.5 102 956.5 113M968.5 91Q978.5 102 968.5 113" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="962.5" y="106" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">S</text>
+</g>
+<path d="M0 40H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M188 40H928.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M0 108H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M109.7 108H928.7" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_DRAIN, normally open contact" data-rung-id="count_batches" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="8" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="60.5" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M18 40H54.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M66.5 40H103" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M54.5 29V51M66.5 29V51" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="TANK_EMPTY, normally open contact, %IX0.4" data-rung-id="count_batches" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="105" y="8" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="145.5" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">TANK_EMPTY</text>
+<path d="M103 40H139.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M151.5 40H188" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M139.5 29V51M151.5 29V51" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="145.5" y="65" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.4</text>
+</g>
+<g aria-label="BATCH_CTR.Q, normally open contact" data-rung-id="count_batches" data-path="block.reset" data-element="no" class="ladder-element">
+<rect x="20" y="76" width="87.7" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="63.85" y="90" font-size="11" text-anchor="middle" class="fill-fg font-mono">BATCH_CTR.Q</text>
+<path d="M18 108H57.85" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M69.85 108H109.7" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M57.85 97V119M69.85 97V119" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="BATCH_CTR, up counter, preset 10000" data-rung-id="count_batches" data-path="block" data-element="ctu" class="ladder-element">
+<rect x="930.7" y="0" width="72.30000000000001" height="119" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="966.85" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">BATCH_CTR</text>
+<rect x="928.7" y="16" width="76.30000000000001" height="103" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="966.85" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">CTU</text>
+<g>
+<text x="934.7" y="44" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">CU</tspan>
+</text>
+<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+</g>
+<g>
+<text x="934.7" y="59" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">PV</tspan> 10000</text>
+</g>
+<g>
+<text x="934.7" y="74" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">CV</tspan>
+</text>
+</g>
+<g>
+<text x="934.7" y="112" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">R</tspan>
+</text>
+</g>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M188 32H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_DRAIN, normally open contact" data-rung-id="drained" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="60.5" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M18 32H54.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M66.5 32H103" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M54.5 21V43M66.5 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="TANK_EMPTY, normally open contact, %IX0.4" data-rung-id="drained" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="105" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="145.5" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">TANK_EMPTY</text>
+<path d="M103 32H139.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M151.5 32H188" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M139.5 21V43M151.5 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="145.5" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.4</text>
+</g>
+<g aria-label="STEP_DRAIN, reset coil" data-rung-id="drained" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="922" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="962.5" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M920 32H951.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M973.5 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M956.5 21Q946.5 32 956.5 43M968.5 21Q978.5 32 968.5 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="962.5" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M18 32H24" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M104 32H110" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M98 32H104" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M104 94V32" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 94H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M98 94H104" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M110 32H908" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M908 32H914" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 32H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M998.3 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 94H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M998.3 94H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 94V156" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 156H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M991.6 156H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 156V218" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M914 218H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 218H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STOP_PB, normally open contact, %IX0.1" data-rung-id="stop_batch" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="32" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="64" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STOP_PB</text>
+<path d="M30 32H58" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M70 32H98" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 21V43M70 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="64" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.1</text>
+</g>
+<g aria-label="ESTOP, normally closed contact, %IX0.2" data-rung-id="stop_batch" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="32" y="62" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="64" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M30 94H58" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M70 94H98" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 83V105M70 83V105" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M55 105L73 83" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="64" y="119" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="STEP_FILL, reset coil" data-rung-id="stop_batch" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="922" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="959.15" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_FILL</text>
+<path d="M920 32H948.15" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M970.15 32H998.3" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M953.15 21Q943.15 32 953.15 43M965.15 21Q975.15 32 965.15 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="959.15" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<g aria-label="STEP_HEAT, reset coil" data-rung-id="stop_batch" data-path="outputs[1]" data-element="reset" class="ladder-element">
+<rect x="922" y="62" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="959.15" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_HEAT</text>
+<path d="M920 94H948.15" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M970.15 94H998.3" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M953.15 83Q943.15 94 953.15 105M965.15 83Q975.15 94 965.15 105" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="959.15" y="98" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<g aria-label="STEP_MIX, reset coil" data-rung-id="stop_batch" data-path="outputs[2]" data-element="reset" class="ladder-element">
+<rect x="922" y="124" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="955.8" y="138" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_MIX</text>
+<path d="M920 156H944.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M966.8 156H991.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M949.8 145Q939.8 156 949.8 167M961.8 145Q971.8 156 961.8 167" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="955.8" y="160" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<g aria-label="STEP_DRAIN, reset coil" data-rung-id="stop_batch" data-path="outputs[3]" data-element="reset" class="ladder-element">
+<rect x="922" y="186" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="962.5" y="200" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M920 218H951.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M973.5 218H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M956.5 207Q946.5 218 956.5 229M968.5 207Q978.5 218 968.5 229" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="962.5" y="222" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M242.60000000000002 32H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_FILL, normally open contact" data-rung-id="fill_valve" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="57.150000000000006" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_FILL</text>
+<path d="M18 32H51.150000000000006" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M63.150000000000006 32H96.30000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M51.150000000000006 21V43M63.150000000000006 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="TANK_FULL, normally closed contact, %IX0.3" data-rung-id="fill_valve" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="98.30000000000001" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="135.45000000000002" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">TANK_FULL</text>
+<path d="M96.30000000000001 32H129.45000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M141.45000000000002 32H174.60000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M129.45000000000002 21V43M141.45000000000002 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M126.45000000000002 43L144.45000000000002 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="135.45000000000002" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
+</g>
+<g aria-label="ESTOP, normally open contact, %IX0.2" data-rung-id="fill_valve" data-path="logic.items[2]" data-element="no" class="ladder-element">
+<rect x="176.60000000000002" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="208.60000000000002" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M174.60000000000002 32H202.60000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M214.60000000000002 32H242.60000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M202.60000000000002 21V43M214.60000000000002 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="208.60000000000002" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="FILL_VALVE, coil, %QX0.0" data-rung-id="fill_valve" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="922" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="962.5" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FILL_VALVE</text>
+<path d="M920 32H951.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M973.5 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M956.5 21Q946.5 32 956.5 43M968.5 21Q978.5 32 968.5 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="962.5" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.0</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M242.60000000000002 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_HEAT, normally open contact" data-rung-id="heater" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="57.150000000000006" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_HEAT</text>
+<path d="M18 32H51.150000000000006" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M63.150000000000006 32H96.30000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M51.150000000000006 21V43M63.150000000000006 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="TANK_FULL, normally open contact, %IX0.3" data-rung-id="heater" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="98.30000000000001" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="135.45000000000002" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">TANK_FULL</text>
+<path d="M96.30000000000001 32H129.45000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M141.45000000000002 32H174.60000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M129.45000000000002 21V43M141.45000000000002 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="135.45000000000002" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
+</g>
+<g aria-label="ESTOP, normally open contact, %IX0.2" data-rung-id="heater" data-path="logic.items[2]" data-element="no" class="ladder-element">
+<rect x="176.60000000000002" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="208.60000000000002" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M174.60000000000002 32H202.60000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M214.60000000000002 32H242.60000000000002" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M202.60000000000002 21V43M214.60000000000002 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="208.60000000000002" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="HEATER, coil, %QX0.1" data-rung-id="heater" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">HEATER</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.1</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M157.6 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_MIX, normally open contact" data-rung-id="mixer" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="53.8" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_MIX</text>
+<path d="M18 32H47.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M59.8 32H89.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M47.8 21V43M59.8 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="ESTOP, normally open contact, %IX0.2" data-rung-id="mixer" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="91.6" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="123.6" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M89.6 32H117.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M129.6 32H157.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M117.6 21V43M129.6 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="123.6" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="MIXER, coil, %QX0.2" data-rung-id="mixer" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">MIXER</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.2</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M256 32H913.3" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_DRAIN, normally open contact" data-rung-id="drain_valve" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="60.5" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M18 32H54.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M66.5 32H103" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M54.5 21V43M66.5 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="TANK_EMPTY, normally closed contact, %IX0.4" data-rung-id="drain_valve" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="105" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="145.5" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">TANK_EMPTY</text>
+<path d="M103 32H139.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M151.5 32H188" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M139.5 21V43M151.5 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M136.5 43L154.5 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="145.5" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.4</text>
+</g>
+<g aria-label="ESTOP, normally open contact, %IX0.2" data-rung-id="drain_valve" data-path="logic.items[2]" data-element="no" class="ladder-element">
+<rect x="190" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="222" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M188 32H216" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M228 32H256" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M216 21V43M228 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="222" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="DRAIN_VALVE, coil, %QX0.3" data-rung-id="drain_valve" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="915.3" y="0" width="87.7" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="959.15" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">DRAIN_VALVE</text>
+<path d="M913.3 32H948.15" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M970.15 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M953.15 21Q943.15 32 953.15 43M965.15 21Q975.15 32 965.15 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="959.15" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.3</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M18 32H24" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M121 32H127" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M108.30000000000001 32H115" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M115 32H121" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M121 94V32" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 94H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M108.30000000000001 94H115" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M115 94H121" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 94V156" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M121 156V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 156H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M101.6 156H115" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M115 156H121" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 156V218" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M121 218V156" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 218H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M115 218H121" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M127 32H920" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STEP_FILL, normally open contact" data-rung-id="cycle_lamp" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="32" y="0" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="69.15" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_FILL</text>
+<path d="M30 32H63.150000000000006" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M75.15 32H108.30000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M63.150000000000006 21V43M75.15 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="STEP_HEAT, normally open contact" data-rung-id="cycle_lamp" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="32" y="62" width="74.30000000000001" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="69.15" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_HEAT</text>
+<path d="M30 94H63.150000000000006" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M75.15 94H108.30000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M63.150000000000006 83V105M75.15 83V105" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="STEP_MIX, normally open contact" data-rung-id="cycle_lamp" data-path="logic.items[2]" data-element="no" class="ladder-element">
+<rect x="32" y="124" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="65.8" y="138" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_MIX</text>
+<path d="M30 156H59.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M71.8 156H101.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M59.8 145V167M71.8 145V167" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="STEP_DRAIN, normally open contact" data-rung-id="cycle_lamp" data-path="logic.items[3]" data-element="no" class="ladder-element">
+<rect x="32" y="186" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="72.5" y="200" font-size="11" text-anchor="middle" class="fill-fg font-mono">STEP_DRAIN</text>
+<path d="M30 218H66.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M78.5 218H115" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M66.5 207V229M78.5 207V229" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="CYCLE_LAMP, coil, %QX0.4" data-rung-id="cycle_lamp" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="922" y="0" width="81" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="962.5" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">CYCLE_LAMP</text>
+<path d="M920 32H951.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M973.5 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M956.5 21Q946.5 32 956.5 43M968.5 21Q978.5 32 968.5 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="962.5" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.4</text>
+</g>
+<path d="M0 18H870.5" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 18H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="Move BATCH_CTR.CV to BATCH_COUNT, %QW0" data-rung-id="show_count" data-path="outputs[0]" data-element="move" class="ladder-element">
+<rect x="872.5" y="0" width="130.5" height="80" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<path d="M870.5 18H879.5" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M996 18H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<rect x="879.5" y="4" width="116.5" height="46" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="937.75" y="17" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">MOVE</text>
+<text x="885.5" y="31" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">IN </tspan>BATCH_CTR.CV</text>
+<text x="885.5" y="44" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">OUT </tspan>BATCH_COUNT</text>
+<text x="937.75" y="74" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QW0</text>
+</g>
+<path d="M0 18H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 18H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g data-slot="ladder-st">
+<rect x="18" y="6" width="987" height="48" rx="2" stroke-width="1.5" class="fill-panel stroke-fg">
+</rect>
+<text x="28" y="21" font-size="11" font-weight="700" class="fill-fg">ST block</text>
+<text x="28" y="39" font-size="11" class="fill-fg font-mono whitespace-pre">TEMP_HMI := TEMPERATURE / 100;</text>
+</g>"
+`;
+
+exports[`LadderDiagram > draws the motor ladder as it did before 1`] = `
+"<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M18 32H24" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M107.6 32H113.6" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M101.6 32H107.6" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M107.6 94V32" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 94H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M98 94H101.6" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M101.6 94H107.6" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M317.6 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="START_PB, normally open contact, %IX0.0" data-rung-id="run_motor" data-path="logic.items[0].items[0]" data-element="no" class="ladder-element">
+<rect x="32" y="0" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="65.8" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">START_PB</text>
+<path d="M30 32H59.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M71.8 32H101.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M59.8 21V43M71.8 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="65.8" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.0</text>
+</g>
+<g aria-label="MOTOR, normally open contact, %QX0.0" data-rung-id="run_motor" data-path="logic.items[0].items[1]" data-element="no" class="ladder-element">
+<rect x="32" y="62" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="64" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">MOTOR</text>
+<path d="M30 94H58" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M70 94H98" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 83V105M70 83V105" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="64" y="119" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.0</text>
+</g>
+<g aria-label="STOP_PB, normally closed contact, %IX0.1" data-rung-id="run_motor" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="115.6" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="147.6" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STOP_PB</text>
+<path d="M113.6 32H141.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M153.6 32H181.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M141.6 21V43M153.6 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M138.6 43L156.6 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="147.6" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.1</text>
+</g>
+<g aria-label="ESTOP, normally closed contact, %IX0.2" data-rung-id="run_motor" data-path="logic.items[2]" data-element="nc" class="ladder-element">
+<rect x="183.6" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="215.6" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M181.6 32H209.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M221.6 32H249.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M209.6 21V43M221.6 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M206.6 43L224.6 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="215.6" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="FAULT, normally closed contact, %QX0.1" data-rung-id="run_motor" data-path="logic.items[3]" data-element="nc" class="ladder-element">
+<rect x="251.6" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="283.6" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FAULT</text>
+<path d="M249.6 32H277.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M289.6 32H317.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M277.6 21V43M289.6 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M274.6 43L292.6 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="283.6" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.1</text>
+</g>
+<g aria-label="MOTOR, coil, %QX0.0" data-rung-id="run_motor" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">MOTOR</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.0</text>
+</g>
+<path d="M0 40H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M154 40H901.9" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="MOTOR, normally open contact, %QX0.0" data-rung-id="feedback_time" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="8" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">MOTOR</text>
+<path d="M18 40H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 40H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 29V51M58 29V51" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="52" y="65" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.0</text>
+</g>
+<g aria-label="RUN_FB, normally closed contact, %IX0.3" data-rung-id="feedback_time" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="88" y="8" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="120" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">RUN_FB</text>
+<path d="M86 40H114" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M126 40H154" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M114 29V51M126 29V51" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M111 51L129 29" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="120" y="65" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
+</g>
+<g aria-label="FEEDBACK_TMR, on-delay timer, preset T#2s" data-rung-id="feedback_time" data-path="block" data-element="ton" class="ladder-element">
+<rect x="903.9" y="0" width="99.10000000000001" height="81" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="953.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">FEEDBACK_TMR</text>
+<rect x="901.9" y="16" width="103.10000000000001" height="65" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="953.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON</text>
+<g>
+<text x="907.9" y="44" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">IN</tspan>
+</text>
+<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+</g>
+<g>
+<text x="907.9" y="59" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">PT</tspan> T#2s</text>
+</g>
+<g>
+<text x="907.9" y="74" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">ET</tspan>
+</text>
+</g>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M18 32H24" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M147.8 32H153.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M141.8 32H141.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M141.8 32H147.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M147.8 94V32" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 94H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M98 94H141.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M141.8 94H147.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M221.8 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="FEEDBACK_TMR.Q, normally open contact" data-rung-id="fault_latch" data-path="logic.items[0].items[0]" data-element="no" class="ladder-element">
+<rect x="32" y="0" width="107.8" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="85.9" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FEEDBACK_TMR.Q</text>
+<path d="M30 32H79.9" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M91.9 32H141.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M79.9 21V43M91.9 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="FAULT, normally open contact, %QX0.1" data-rung-id="fault_latch" data-path="logic.items[0].items[1]" data-element="no" class="ladder-element">
+<rect x="32" y="62" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="64" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">FAULT</text>
+<path d="M30 94H58" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M70 94H98" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 83V105M70 83V105" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="64" y="119" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.1</text>
+</g>
+<g aria-label="ESTOP, normally closed contact, %IX0.2" data-rung-id="fault_latch" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="155.8" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="187.8" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M153.8 32H181.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M193.8 32H221.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M181.8 21V43M193.8 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M178.8 43L196.8 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="187.8" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="FAULT, coil, %QX0.1" data-rung-id="fault_latch" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FAULT</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.1</text>
+</g>"
+`;
+
+exports[`LadderDiagram > draws the tank ladder as it did before 1`] = `
+"<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M157.6 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="START_PB, normally open contact, %IX0.0" data-rung-id="start_cycle" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="67.6" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="53.8" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">START_PB</text>
+<path d="M18 32H47.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M59.8 32H89.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M47.8 21V43M59.8 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="53.8" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.0</text>
+</g>
+<g aria-label="ALARM, normally closed contact, %QX0.2" data-rung-id="start_cycle" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="91.6" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="123.6" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ALARM</text>
+<path d="M89.6 32H117.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M129.6 32H157.6" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M117.6 21V43M129.6 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M114.6 43L132.6 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="123.6" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.2</text>
+</g>
+<g aria-label="RUNNING, set coil" data-rung-id="start_cycle" data-path="outputs[0]" data-element="set" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">RUNNING</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">S</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M18 32H24" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M104 32H110" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M98 32H104" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32V94" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M104 94V32" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 94H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M98 94H104" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M110 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STOP_PB, normally open contact, %IX0.1" data-rung-id="stop_cycle" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="32" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="64" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STOP_PB</text>
+<path d="M30 32H58" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M70 32H98" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 21V43M70 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="64" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.1</text>
+</g>
+<g aria-label="ESTOP, normally closed contact, %IX0.2" data-rung-id="stop_cycle" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="32" y="62" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="64" y="76" font-size="11" text-anchor="middle" class="fill-fg font-mono">ESTOP</text>
+<path d="M30 94H58" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M70 94H98" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 83V105M70 83V105" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M55 105L73 83" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="64" y="119" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.2</text>
+</g>
+<g aria-label="RUNNING, reset coil" data-rung-id="stop_cycle" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">RUNNING</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M154 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="LS_LOW, normally open contact, %IX0.4" data-rung-id="start_filling" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">LS_LOW</text>
+<path d="M18 32H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 32H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 21V43M58 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="52" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.4</text>
+</g>
+<g aria-label="LS_HIGH, normally closed contact, %IX0.3" data-rung-id="start_filling" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="88" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="120" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">LS_HIGH</text>
+<path d="M86 32H114" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M126 32H154" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M114 21V43M126 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M111 43L129 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="120" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
+</g>
+<g aria-label="FILLING, set coil" data-rung-id="start_filling" data-path="outputs[0]" data-element="set" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FILLING</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">S</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M86 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="LS_HIGH, normally open contact, %IX0.3" data-rung-id="stop_filling" data-path="logic" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">LS_HIGH</text>
+<path d="M18 32H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 32H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 21V43M58 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="52" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
+</g>
+<g aria-label="FILLING, reset coil" data-rung-id="stop_filling" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FILLING</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<path d="M0 40H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M281.8 40H901.9" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="RUNNING, normally open contact" data-rung-id="sensor_check" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="8" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">RUNNING</text>
+<path d="M18 40H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 40H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 29V51M58 29V51" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="LEVEL is below 500, comparison, %IW0" data-rung-id="sensor_check" data-path="logic.items[1]" data-element="compare" class="ladder-element">
+<rect x="88" y="26" width="123.8" height="76" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<path d="M86 40H95" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M204.8 40H213.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<rect x="95" y="28" width="109.8" height="46" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="149.9" y="43" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">&lt;</text>
+<text x="149.9" y="56" font-size="11" text-anchor="middle" class="fill-fg font-mono">LEVEL</text>
+<text x="149.9" y="69" font-size="11" text-anchor="middle" class="fill-fg font-mono">500</text>
+<text x="149.9" y="98" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IW0</text>
+</g>
+<g aria-label="LS_LOW, normally closed contact, %IX0.4" data-rung-id="sensor_check" data-path="logic.items[2]" data-element="nc" class="ladder-element">
+<rect x="215.8" y="8" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="247.8" y="22" font-size="11" text-anchor="middle" class="fill-fg font-mono">LS_LOW</text>
+<path d="M213.8 40H241.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M253.8 40H281.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M241.8 29V51M253.8 29V51" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M238.8 51L256.8 29" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="247.8" y="65" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.4</text>
+</g>
+<g aria-label="SENSOR_TMR, on-delay timer, preset T#1s" data-rung-id="sensor_check" data-path="block" data-element="ton" class="ladder-element">
+<rect x="903.9" y="0" width="99.10000000000001" height="81" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="953.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">SENSOR_TMR</text>
+<rect x="901.9" y="16" width="103.10000000000001" height="65" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="953.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON</text>
+<g>
+<text x="907.9" y="44" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">IN</tspan>
+</text>
+<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+</g>
+<g>
+<text x="907.9" y="59" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">PT</tspan> T#1s</text>
+</g>
+<g>
+<text x="907.9" y="74" font-size="11" class="fill-fg font-mono">
+<tspan class="fill-fg-muted">ET</tspan>
+</text>
+</g>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M18 32H24" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M163.8 32H169.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M157.8 32H157.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M157.8 32H163.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 32V126" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M163.8 126V32" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M24 126H30" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M128.4 126H157.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M157.8 126H163.8" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M169.8 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="LEVEL is at least 9200, comparison, %IW0" data-rung-id="raise_alarm" data-path="logic.items[0]" data-element="compare" class="ladder-element">
+<rect x="32" y="18" width="123.8" height="76" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<path d="M30 32H39.00000000000001" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M148.8 32H157.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<rect x="39" y="20" width="109.8" height="46" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="93.9" y="35" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">&gt;=</text>
+<text x="93.9" y="48" font-size="11" text-anchor="middle" class="fill-fg font-mono">LEVEL</text>
+<text x="93.9" y="61" font-size="11" text-anchor="middle" class="fill-fg font-mono">9200</text>
+<text x="93.9" y="90" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IW0</text>
+</g>
+<g aria-label="SENSOR_TMR.Q, normally open contact" data-rung-id="raise_alarm" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="32" y="94" width="94.4" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="79.2" y="108" font-size="11" text-anchor="middle" class="fill-fg font-mono">SENSOR_TMR.Q</text>
+<path d="M30 126H73.2" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M85.2 126H128.4" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M73.2 115V137M85.2 115V137" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="ALARM, set coil, %QX0.2" data-rung-id="raise_alarm" data-path="outputs[0]" data-element="set" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ALARM</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">S</text>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.2</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M86 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="STOP_PB, normally open contact, %IX0.1" data-rung-id="clear_alarm" data-path="logic" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">STOP_PB</text>
+<path d="M18 32H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 32H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 21V43M58 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="52" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.1</text>
+</g>
+<g aria-label="ALARM, reset coil, %QX0.2" data-rung-id="clear_alarm" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ALARM</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.2</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M86 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="ALARM, normally open contact, %QX0.2" data-rung-id="alarm_stops" data-path="logic" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">ALARM</text>
+<path d="M18 32H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 32H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 21V43M58 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="52" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.2</text>
+</g>
+<g aria-label="RUNNING, reset coil" data-rung-id="alarm_stops" data-path="outputs[0]" data-element="reset" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">RUNNING</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="36" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">R</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M349.8 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="RUNNING, normally open contact" data-rung-id="inlet_valve" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">RUNNING</text>
+<path d="M18 32H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 32H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 21V43M58 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="FILLING, normally open contact" data-rung-id="inlet_valve" data-path="logic.items[1]" data-element="no" class="ladder-element">
+<rect x="88" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="120" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FILLING</text>
+<path d="M86 32H114" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M126 32H154" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M114 21V43M126 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="LS_HIGH, normally closed contact, %IX0.3" data-rung-id="inlet_valve" data-path="logic.items[2]" data-element="nc" class="ladder-element">
+<rect x="156" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="188" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">LS_HIGH</text>
+<path d="M154 32H182" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M194 32H222" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M182 21V43M194 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M179 43L197 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="188" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
+</g>
+<g aria-label="LEVEL is below 9200, comparison, %IW0" data-rung-id="inlet_valve" data-path="logic.items[3]" data-element="compare" class="ladder-element">
+<rect x="224" y="18" width="123.8" height="76" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<path d="M222 32H230.99999999999997" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M340.79999999999995 32H349.8" class="stroke-fg" stroke-width="1.5">
+</path>
+<rect x="231" y="20" width="109.8" height="46" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
+</rect>
+<text x="285.9" y="35" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">&lt;</text>
+<text x="285.9" y="48" font-size="11" text-anchor="middle" class="fill-fg font-mono">LEVEL</text>
+<text x="285.9" y="61" font-size="11" text-anchor="middle" class="fill-fg font-mono">9200</text>
+<text x="285.9" y="90" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IW0</text>
+</g>
+<g aria-label="INLET, coil, %QX0.0" data-rung-id="inlet_valve" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">INLET</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.0</text>
+</g>
+<path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M222 32H937" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 32H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g aria-label="RUNNING, normally open contact" data-rung-id="drain_pump" data-path="logic.items[0]" data-element="no" class="ladder-element">
+<rect x="20" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="52" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">RUNNING</text>
+<path d="M18 32H46" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M58 32H86" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M46 21V43M58 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="FILLING, normally closed contact" data-rung-id="drain_pump" data-path="logic.items[1]" data-element="nc" class="ladder-element">
+<rect x="88" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="120" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">FILLING</text>
+<path d="M86 32H114" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M126 32H154" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M114 21V43M126 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M111 43L129 21" class="stroke-fg" stroke-width="1.5">
+</path>
+</g>
+<g aria-label="LS_LOW, normally closed contact, %IX0.4" data-rung-id="drain_pump" data-path="logic.items[2]" data-element="nc" class="ladder-element">
+<rect x="156" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="188" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">LS_LOW</text>
+<path d="M154 32H182" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M194 32H222" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M182 21V43M194 21V43" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M179 43L197 21" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="188" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.4</text>
+</g>
+<g aria-label="DRAIN, coil, %QX0.1" data-rung-id="drain_pump" data-path="outputs[0]" data-element="coil" class="ladder-element">
+<rect x="939" y="0" width="64" height="62" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
+</rect>
+<text x="971" y="14" font-size="11" text-anchor="middle" class="fill-fg font-mono">DRAIN</text>
+<path d="M937 32H960" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M982 32H1005" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M965 21Q955 32 965 43M977 21Q987 32 977 43" fill="none" class="stroke-fg" stroke-width="1.5">
+</path>
+<text x="971" y="57" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%QX0.1</text>
+</g>
+<path d="M0 18H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<path d="M1005 18H1023" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
+</path>
+<g data-slot="ladder-st">
+<rect x="18" y="6" width="987" height="48" rx="2" stroke-width="1.5" class="fill-panel stroke-fg">
+</rect>
+<text x="28" y="21" font-size="11" font-weight="700" class="fill-fg">ST block</text>
+<text x="28" y="39" font-size="11" class="fill-fg font-mono whitespace-pre">HMI_LEVEL := LEVEL / 100;</text>
+</g>"
+`;

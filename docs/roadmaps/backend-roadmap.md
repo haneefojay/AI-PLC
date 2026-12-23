@@ -605,6 +605,17 @@ B1's adapter and test plant.
     `tank-fill-drain/stuck-high-switch` names an `actual_signal` (`LS_HIGH` → `LSH.active`).
   - `make openapi`: the `Trace` schema gains the field; TS contracts regenerated.
 
+## Post-completion addition (2026-12-22, from F6): recording internal values
+
+The sandbox driver can read a program's variables after each step (`driver/internals.py`,
+`aiplc_plc.debug`), in a task of its own. The engine, `trace.v1` and the simulator version are unchanged.
+See B4's note and [ADR-0019](../adr/0019-record-internal-values-for-display.md).
+
+**Candidate (found here, older than F6):** if the driver's process is paused for more than about 0.5 s as a
+scenario starts, the runner catches up without giving other tasks a turn, and its polling check can end the
+run as `plant_not_polled`. No verdict can be wrong because of it. Seen once, in
+`test_a_trace_whose_verdict_disagrees_with_the_worker_is_an_error`, whose PLC shares that process.
+
 ---
 
 # B3 — Accounts, Organisations & Projects
@@ -1633,6 +1644,18 @@ deploy.
 - A compile timeout in a run keeps `error` / `internal` and gets its own message. The compile limit
   is unchanged.
 
+## Post-completion addition (2026-12-22, from F6): internal values of a ladder run
+
+For display only ([`internal-values.v1`](../specs/internal-values.md), ADR-0019): no verdict reads them, and
+every failure is logged while the run goes on.
+
+- Sandbox protocol: `job.watch` and the `internals` message; image `aiplc/sandbox:0.4.0` (adds
+  `websockets`). `RunExecutor` builds the watch list from the ladder and the compiler's debug map, checks every
+  chunk again and stores the record after the trace, in a savepoint.
+- `GET /v1/runs/{id}/internal-values`, event `internal_sample`, table `run_internal_values` (migration
+  `0007`, reversible, immutable rows).
+- Retention joins the traces' in B12.
+
 ---
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
@@ -1895,7 +1918,7 @@ Built on `feature/f5-agent-workspace`, contracts first ([io-spec.md](../specs/io
   against mocked SDKs only; the live check below is what proves it.
 - The agent writes ladders, not ST. `test_live_tank` became `test_live_generation` in
   `test_live_agent.py`: motor, tank and a four-step batch mixer under one spending limit. **Item 5 stays
-  open** and is closed by the same live check as B6 item 5, before B7 starts.
+  open** and is closed by the same live check as B6 item 5 (deferred 23 Dec; it does not block B7).
 - A draft whose tag is a reserved word of the PLC language is refused: no program could declare it.
 
 ## Deferred items
@@ -1992,8 +2015,9 @@ B5's loop and B2's reference plants.
 4. [x] Property tests pass; compiled ST always compiles.
 5. [ ] **Open: the live check.** Agent generates ladder models that pass on the motor and tank plants.
        Passes with the scripted model. A real model has not been tried. The check also covers the
-       four-step batch mixer. It must run **before B7 starts**, together with B5 item 5, and only once
-       the developer approves a spending limit.
+       four-step batch mixer. **Deferred by the developer on 23 Dec** (no budget now), so it no longer
+       blocks B7. It runs together with B5 item 5, only once the developer approves a spending limit, and
+       before B7's benchmark run.
 6. [x] `ladder.v1` published.
 
 ## Exit criteria
@@ -2073,6 +2097,10 @@ suggested**: the budget guard stops the test before a call that could pass it.
 
 - Function Block Diagram and Sequential Function Chart (product overview: Later).
 
+## Post-completion addition (2026-12-22, from F6)
+
+`value_names(model)` lists every value a ladder view can show; the run worker records those.
+
 ---
 
 # B7 — Wastewater Plant & Benchmark v0
@@ -2105,8 +2133,12 @@ Wastewater design draft and block diagram (hardware track)
 
 ## Dependencies
 
-**Depends on:** B6, including its open item 5: **the paid live check (B5 item 5 and B6 item 5) must
-pass before B7 starts.** **Depended on by:** B9, B11; F7.
+**Depends on:** B6. Its paid live check (B5 item 5 and B6 item 5) was deferred on 23 Dec and does not
+block this phase. **Depended on by:** B9, B11; F7.
+
+**Without a paid model:** items 1, 2, 3 and 5 can be finished, with the scripted model in the tests. Item 4
+needs a real provider: it waits for the live check and an approved spending limit. Results of the scripted
+model are never published as benchmark results. If item 4 is still open at the end, B7 closes as `PARTIAL`.
 
 ## Modules and services
 

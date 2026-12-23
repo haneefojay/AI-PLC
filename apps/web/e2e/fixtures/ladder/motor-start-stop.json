@@ -1,0 +1,179 @@
+{
+  "program_id": "00000000-0000-4000-8000-000000000004",
+  "source_kind": "ladder",
+  "ladder": {
+    "version": 1,
+    "name": "motor_control",
+    "io": [
+      {
+        "tag": "START_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 0,
+        "class": null,
+        "description": "Start pushbutton (normally open)"
+      },
+      {
+        "tag": "STOP_PB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 1,
+        "class": null,
+        "description": "Stop pushbutton (normally open)"
+      },
+      {
+        "tag": "ESTOP",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 2,
+        "class": null,
+        "description": "Emergency stop, true while pressed"
+      },
+      {
+        "tag": "RUN_FB",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 3,
+        "class": null,
+        "description": "Contactor auxiliary contact (motor running)"
+      },
+      {
+        "tag": "MOTOR",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 0,
+        "class": "actuator",
+        "description": "Motor contactor"
+      },
+      {
+        "tag": "FAULT",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 1,
+        "class": "indicator",
+        "description": "Fault lamp"
+      }
+    ],
+    "variables": [],
+    "rungs": [
+      {
+        "id": "run_motor",
+        "kind": "logic",
+        "comment": "Latch on START; STOP, the E-stop or a fault drop the motor.",
+        "logic": {
+          "type": "series",
+          "items": [
+            {
+              "type": "parallel",
+              "items": [
+                {
+                  "type": "no",
+                  "tag": "START_PB"
+                },
+                {
+                  "type": "no",
+                  "tag": "MOTOR"
+                }
+              ]
+            },
+            {
+              "type": "nc",
+              "tag": "STOP_PB"
+            },
+            {
+              "type": "nc",
+              "tag": "ESTOP"
+            },
+            {
+              "type": "nc",
+              "tag": "FAULT"
+            }
+          ]
+        },
+        "block": null,
+        "outputs": [
+          {
+            "type": "coil",
+            "tag": "MOTOR"
+          }
+        ]
+      },
+      {
+        "id": "feedback_time",
+        "kind": "logic",
+        "comment": "A running motor must confirm within 2 s.",
+        "logic": {
+          "type": "series",
+          "items": [
+            {
+              "type": "no",
+              "tag": "MOTOR"
+            },
+            {
+              "type": "nc",
+              "tag": "RUN_FB"
+            }
+          ]
+        },
+        "block": {
+          "type": "ton",
+          "name": "FEEDBACK_TMR",
+          "preset_ms": 2000
+        },
+        "outputs": []
+      },
+      {
+        "id": "fault_latch",
+        "kind": "logic",
+        "comment": "The fault latches until the E-stop resets it.",
+        "logic": {
+          "type": "series",
+          "items": [
+            {
+              "type": "parallel",
+              "items": [
+                {
+                  "type": "no",
+                  "tag": "FEEDBACK_TMR.Q"
+                },
+                {
+                  "type": "no",
+                  "tag": "FAULT"
+                }
+              ]
+            },
+            {
+              "type": "nc",
+              "tag": "ESTOP"
+            }
+          ]
+        },
+        "block": null,
+        "outputs": [
+          {
+            "type": "coil",
+            "tag": "FAULT"
+          }
+        ]
+      }
+    ]
+  },
+  "source": "(* Compiled from the ladder model motor_control (ladder.v1). *)\nPROGRAM motor_control\n  VAR\n    START_PB AT %IX0.0 : BOOL;  (* Start pushbutton (normally open) *)\n    STOP_PB AT %IX0.1 : BOOL;  (* Stop pushbutton (normally open) *)\n    ESTOP AT %IX0.2 : BOOL;  (* Emergency stop, true while pressed *)\n    RUN_FB AT %IX0.3 : BOOL;  (* Contactor auxiliary contact (motor running) *)\n    MOTOR AT %QX0.0 : BOOL;  (* Motor contactor *)\n    FAULT AT %QX0.1 : BOOL;  (* Fault lamp *)\n    FEEDBACK_TMR : TON;\n  END_VAR\n\n  (* run_motor: Latch on START; STOP, the E-stop or a fault drop the motor. *)\n  MOTOR := (START_PB OR MOTOR) AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;\n\n  (* feedback_time: A running motor must confirm within 2 s. *)\n  FEEDBACK_TMR(IN := MOTOR AND NOT RUN_FB, PT := T#2000ms);\n\n  (* fault_latch: The fault latches until the E-stop resets it. *)\n  FAULT := (FEEDBACK_TMR.Q OR FAULT) AND NOT ESTOP;\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : motor_control;\n  END_RESOURCE\nEND_CONFIGURATION\n",
+  "source_map": [
+    {
+      "rung": "run_motor",
+      "start_line": 13,
+      "end_line": 14
+    },
+    {
+      "rung": "feedback_time",
+      "start_line": 16,
+      "end_line": 17
+    },
+    {
+      "rung": "fault_latch",
+      "start_line": 19,
+      "end_line": 20
+    }
+  ]
+}

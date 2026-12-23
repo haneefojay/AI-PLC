@@ -1,6 +1,7 @@
 import type { SpecSync } from "@/components/agent/spec-sync";
 
 import type { DraftSync } from "./draft-sync";
+import type { LadderEditStore } from "./use-ladder-edits";
 
 /**
  * One `DraftSync` per user and project, for as long as the app is open. The workspace and the run
@@ -40,10 +41,29 @@ export function sharedSpecSync(
   return sync;
 }
 
+/** Unsaved ladder edits (design spec §15.6): the workspace and the run route share them. */
+const ladders = new Map<string, LadderEditStore>();
+
+export function sharedLadderEdits(
+  userId: string,
+  projectId: string,
+  create: () => LadderEditStore,
+): LadderEditStore {
+  const key = `${userId}/${projectId}`;
+  let store = ladders.get(key);
+  if (!store) {
+    store = create();
+    ladders.set(key, store);
+  }
+  return store;
+}
+
 /** The session ended: stop every pending save and forget the text (auth.md §12). */
 export function forgetDraftSyncs(): void {
   for (const sync of drafts.values()) sync.dispose();
   drafts.clear();
   for (const sync of specs.values()) sync.dispose();
   specs.clear();
+  for (const store of ladders.values()) store.set(null);
+  ladders.clear();
 }

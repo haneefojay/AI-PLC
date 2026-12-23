@@ -41,7 +41,52 @@ import { cn } from "@/lib/utils";
 
 import type { DraftSyncState } from "./draft-sync";
 
-export type EditorView = "edit" | "diff";
+export type EditorView = "edit" | "ladder" | "diff";
+
+const VIEWS: readonly [EditorView, string, string][] = [
+  ["edit", "ST", "Alt+Shift+1"],
+  ["ladder", "Ladder", "Alt+Shift+4"],
+  ["diff", "Changes", "Alt+Shift+2"],
+];
+
+/** ST, Ladder and Changes; Ladder only for a ladder program, Changes only where there is a draft. */
+export function ViewSwitch({
+  view,
+  onChange,
+  hasLadder,
+  hasChanges = true,
+}: {
+  view: EditorView;
+  onChange: (view: EditorView) => void;
+  hasLadder: boolean;
+  hasChanges?: boolean;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="View"
+      className="flex shrink-0 items-center rounded-sm border border-border bg-sunken p-0.5"
+    >
+      {VIEWS.filter(([value]) =>
+        value === "ladder" ? hasLadder : value === "diff" ? hasChanges : true,
+      ).map(([value, label, keys]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={view === value}
+          aria-keyshortcuts={keys}
+          onClick={() => onChange(value)}
+          className={cn(
+            "h-6 rounded-sm border border-transparent px-2 text-label-md text-fg-muted hover:text-fg",
+            view === value && "border-border bg-panel text-fg",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** The sync state badge (design spec §13.4): tone and text, always both. */
 export function syncBadge(
@@ -78,6 +123,8 @@ export interface WorkspaceToolbarProps {
   readOnly: boolean;
   view: EditorView;
   onViewChange: (view: EditorView) => void;
+  /** The program is a ladder program, so it has a Ladder view (design spec §15.1). */
+  hasLadder: boolean;
   /** Versions to compare against in Changes. */
   versions: readonly ProgramVersionSummary[];
   diffAgainst: string | null;
@@ -114,7 +161,7 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
       <div
         className={cn(
           "flex min-h-9 items-center gap-2 px-2",
-          view === "diff"
+          view === "diff" || props.hasLadder
             ? "@max-[750px]/toolbar:flex-wrap @max-[750px]/toolbar:gap-y-1 @max-[750px]/toolbar:py-1"
             : "@max-[640px]/toolbar:flex-wrap @max-[640px]/toolbar:gap-y-1 @max-[640px]/toolbar:py-1",
         )}
@@ -136,32 +183,7 @@ export function WorkspaceToolbar(props: WorkspaceToolbarProps) {
             Read-only
           </Badge>
         ) : null}
-        <div
-          role="group"
-          aria-label="View"
-          className="flex shrink-0 items-center rounded-sm border border-border bg-sunken p-0.5"
-        >
-          {(
-            [
-              ["edit", "ST"],
-              ["diff", "Changes"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              aria-keyshortcuts={value === "edit" ? "Alt+Shift+1" : "Alt+Shift+2"}
-              onClick={() => onViewChange(value)}
-              className={cn(
-                "h-6 rounded-sm border border-transparent px-2 text-label-md text-fg-muted hover:text-fg",
-                view === value && "border-border bg-panel text-fg",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ViewSwitch view={view} onChange={onViewChange} hasLadder={props.hasLadder} />
         {view === "diff" && props.versions.length ? (
           <Select value={props.diffAgainst ?? ""} onValueChange={props.onDiffAgainstChange}>
             <SelectTrigger size="sm" aria-label="Compare against" className="h-6 shrink-0">

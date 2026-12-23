@@ -926,6 +926,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runs/{run_id}/internal-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Internal Values
+         * @description What the PLC held inside while the scenario ran, for the ladder view. Display only.
+         *
+         *     404 when nothing was recorded: ST programs, runs from before this was added, failed reads.
+         */
+        get: operations["get_internal_values_v1_runs__run_id__internal_values_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/spec": {
         parameters: {
             query?: never;
@@ -1600,6 +1622,48 @@ export interface components {
             ];
             /** Reason */
             reason: string;
+        };
+        /**
+         * InternalValue
+         * @description One value of the ladder at every read.
+         */
+        InternalValue: {
+            /**
+             * Name
+             * @description As the ladder reads it: a tag, a variable, `T1.Q`, `C1.CV`.
+             */
+            name: string;
+            /**
+             * Type
+             * @description TIME values are milliseconds.
+             * @enum {string}
+             */
+            type: "BOOL" | "INT" | "TIME";
+            /**
+             * Values
+             * @description One value per entry of `t_ms`.
+             */
+            values: (boolean | number)[];
+        };
+        /**
+         * InternalValues
+         * @description `internal-values.v1`: what the PLC held inside while a scenario ran. For display only.
+         */
+        InternalValues: {
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Scenario */
+            scenario: string;
+            /**
+             * T Ms
+             * @description When each read was made, on the scenario's clock.
+             */
+            t_ms: number[];
+            /** Values */
+            values: components["schemas"]["InternalValue"][];
         };
         /** InvitationAccept */
         InvitationAccept: {
@@ -7091,6 +7155,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Trace"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_internal_values_v1_runs__run_id__internal_values_get: {
+        parameters: {
+            query: {
+                scenario: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scenario's `internal-values.v1` record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalValues"];
                 };
             };
             /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */

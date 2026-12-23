@@ -23,3 +23,4 @@ for a new record and add it to the table.
 | [0016](0016-run-sandbox-and-trace-storage.md) | Run each verification in a network-less sandbox pair, keep traces in Postgres, and give runs their own queue and worker | Accepted |
 | [0017](0017-modular-monolith-backend.md) | Organise the backend as a modular monolith | Accepted |
 | [0018](0018-platform-administration.md) | Give the Zoralogic team a platform administration console, built as its own module and phase | Accepted |
+| [0019](0019-record-internal-values-for-display.md) | Record a ladder's internal values for display only | Accepted |

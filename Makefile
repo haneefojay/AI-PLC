@@ -7,7 +7,7 @@
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
 COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
 # The run sandbox driver (ADR-0016); AIPLC_SANDBOX_IMAGE must name the same tag.
-SANDBOX_IMAGE ?= aiplc/sandbox:0.3.0
+SANDBOX_IMAGE ?= aiplc/sandbox:0.4.0
 # Behind a TLS-intercepting proxy: make compiler-image EXTRA_CA=/path/to/ca.pem
 EXTRA_CA ?=
 comma := ,
