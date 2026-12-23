@@ -59,7 +59,7 @@ notes** are added when the phase closes.
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
 | B8  | Export & Interoperability                 | —                              | F8            | PARTIAL     |
-| B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | IN PROGRESS |
+| B9  | Hardware Targets & Deployment             | 0004, 0009, 0011, 0020, 0021   | F9            | PARTIAL     |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
@@ -785,7 +785,7 @@ Postgres and Redis from Compose; Mailpit from Compose (local SMTP). No third-par
 - **B12:** email deliverability (domain mailbox, SPF, DKIM, DMARC); audit-log retention;
   account deletion and data export.
 - SSO and billing (product overview: Later).
-- **Candidate (from the ASVS review):** mandatory MFA for approvers, decided before B9 (V6.3.3);
+- **Candidate (from the ASVS review):** ~~mandatory MFA for approvers~~ (done in B9, V6.3.3);
   emails on MFA changes and suspicious sign-ins (V6.3.5, V6.3.7); a concurrent-session cap if
   abuse is seen.
 
@@ -880,7 +880,7 @@ meets them anyway or where they shaped a decision.
 | 6.2.12 | L2 | Partly met | The local list comes from breach corpora (NCSC/Pwned Passwords top 100k); a full breached-password check would need an external call, ruled out for now (Candidate) |
 | 6.3.1 | L1 | Met | Per-account and per-IP sliding windows with progressive backoff in Redis, never a permanent lock (tested) |
 | 6.3.2 | L1 | Met | No default accounts; the seed script refuses to run in production |
-| 6.3.3 | L2 | **Not met, documented deviation** | MFA is optional in B3 by the developer's decision. The rationale and mitigating controls are in `auth.md` §7.6, as 6.3.3 allows. Mandatory MFA for approvers is a Candidate to decide before B9 |
+| 6.3.3 | L2 | **Met for deployment approval (B9); elsewhere a documented deviation** | MFA is optional in B3 by the developer's decision. The rationale and mitigating controls are in `auth.md` §7.6, as 6.3.3 allows. Since B9, approving a deployment needs a TOTP or recovery code entered within the last 10 minutes |
 | 6.3.4 | L2 | Met | No undocumented pathways; the route sweep test classifies every route as public or protected |
 | 6.3.5, 6.3.7 | L3 | Partly | A password change emails the owner; notice of suspicious sign-ins and of MFA changes is a Candidate |
 | 6.3.8 | L3 | Met | Same responses and comparable timing for unknown accounts (dummy hash; tested) |
@@ -914,7 +914,7 @@ meets them anyway or where they shaped a decision.
 | 7.4.5 | L2 | Deferred to B13 | No operator console in B3; the B13 console ([ADR-0018](../adr/0018-platform-administration.md)) ends one user's or everyone's sessions (re-targeted 18 Dec from B12) |
 | 7.5.1 | L2 | Met | MFA changes need step-up; a password change needs the current password; email change does not exist yet (Candidate) |
 | 7.5.2 | L2 | Met | List sessions; ending another session needs step-up (fixed in this phase) |
-| 7.5.3 | L3 | Met in design | Step-up before approve and deploy is specified; B9 attaches it |
+| 7.5.3 | L3 | Met | Step-up before approving a deployment (B9, `require_recent_mfa`) |
 | 7.6.x | L2 | Not applicable | No identity provider |
 
 **V8 Authorisation**
@@ -2472,7 +2472,7 @@ results log and tick item 3. If CODESYS refuses or drops something, fix the expo
 
 # B9 — Hardware Targets & Deployment
 
-**Status:** IN PROGRESS (started 23 Dec 2026) · **Gating ADRs:** 0004, 0009, 0011 · **Frontend pair:** F9 · **Target window:** March–April
+**Status:** PARTIAL (23 Dec 2026; items 4 and 5 wait for the rig) · **Gating ADRs:** 0004, 0009, 0011, 0020, 0021 · **Frontend pair:** F9 · **Target window:** March–April
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.deployments`.
 
@@ -2553,9 +2553,8 @@ The deployed program is the exact verified version (hash checked at upload and r
 audit event). That includes its process times: a program verified with short times is a different
 version from the one with the rig's times, and only the one that passed can be deployed.
 
-**Open question (raised 23 Dec 2026):** how to verify a 10 to 15 minute cycle within the run time limit. A
-scenario lasts at most 120 s and runs in real time, and a run is capped at one hour. It must be answered before
-B9 starts.
+**Answered (23 Dec 2026):** a 10 to 15 minute cycle is verified in real time, in a lane of its own
+([ADR-0020](../adr/0020-verify-rig-times-in-real-time.md)).
 
 ## Testing requirements
 
@@ -2576,11 +2575,11 @@ the PLC runtime runs in Docker, so the serial link from the container to the Meg
 
 ## Definition of Done
 
-1. [ ] Target profile spec and schema written.
-2. [ ] Deployment lifecycle, site-only approval and audit implemented.
-3. [ ] Unverified programs cannot be deployed, and a program whose process times changed counts as unverified.
-4. [ ] The verified wastewater program runs the physical rig.
-5. [ ] Bench checklist passed and logged.
+1. [x] Target profile spec and schema written.
+2. [x] Deployment lifecycle, site-only approval and audit implemented.
+3. [x] Unverified programs cannot be deployed, and a program whose process times changed counts as unverified.
+4. [ ] The verified wastewater program runs the physical rig. **Open: the rig is not built.**
+5. [ ] Bench checklist passed and logged. **Open: the [checklist](../evaluation/rig-bench-checklist.md) is ready, the rig is not.**
 
 ## Exit criteria
 
@@ -2589,6 +2588,89 @@ the PLC runtime runs in Docker, so the serial link from the container to the Meg
 ## Deferred items
 
 - Remote bridge for users' own controllers (ADR-0009). Raspberry Pi target.
+- **Candidate:** scenarios of a long run side by side. A run would take minutes instead of about 75 (ADR-0020).
+- **Candidate:** an organisation setting "a different person must approve". Requester and approver are stored
+  separately already, so it needs no change of the data.
+
+## Implementation notes (2026-12-23)
+
+### What was built
+
+- **Named process times** (`ladder.v1` `times`): a timer preset, or a comparison with a timer's `ET`, may name a time.
+  It compiles to `VAR CONSTANT … : TIME`. `same_logic` says whether two programs differ only in the values of their
+  named times. The agent writes named times (prompt v4), and the ladder view shows and edits them.
+- **The plant `wastewater-rig`** (`rig_time_of: wastewater-sbr`): the same machine, rules and tolerances with a cycle of about
+  11 minutes. Its volumes, flows and settling values are **provisional** until they are measured on the rig. A new value is a
+  new plant version, and the program must pass again. The agent and the benchmark never run on it.
+- **Long runs:** their own stream, worker (`long-runs`) and limits. The server first checks that the same logic passed on the
+  current `wastewater-sbr`. The shortest scenario comes first, and the first failure ends the run.
+- **Second factor for approval:** `sessions.mfa_verified_at` and its method, set by a code only. B13 reuses it.
+- **Module `deployments`** and [`deploy.v1`](../specs/deploy-protocol.md): targets with fixed versions, requests, approval at the
+  rig, stop, status, audit. Rules that must never break are also constraints and triggers in the database
+  (migration `0014`).
+- **Site worker** (`make site-worker`): the only code that talks to the runtime at the rig (`compose.rig.yaml`). It recompiles the
+  verified source, stops the old program, uploads, starts, and lets the runtime prove by its MD5 which program runs.
+- **Board firmware** (`firmware/mega-io/`) with a fail-safe core that is also the simulated board (`aiplc-sim board`), a
+  generator for the pin map, a link test (`make site-link-test`), and a gateway for Windows.
+
+### Differences from the plan above
+
+- **The runtime's address is not in the target profile.** It is a site setting. A user who could type an address could
+  point our server at any machine on its network.
+- **Stop needs no step-up** and approving needs more than `RecentAuthDep`: a TOTP or recovery code (decided 23 Dec).
+- **No `deploy_program` job.** The site worker reads the database twice a second. A stop cannot be lost, or wait behind a
+  deployment, in a queue.
+- **The rig has its own runtime**, separate from the one for development, so that a test can never load a program that moves
+  the rig.
+
+### Found on the way
+
+- **A forged address passed as "at the rig".** The proxy of Next.js adds no client address and passes a forged
+  `X-Forwarded-For` on. A live check found it. The web server at the rig (`make site-web`) now adds the address and proves it
+  with a secret (`AIPLC_SITE_WEB_SECRET`); without the proof nothing can be approved. **Still open for B12:** behind `next start`
+  alone, the same header lets a client choose the address that rate limits and audit events see. The production proxy must
+  set it.
+- **A stopped program came back** when the runtime restarted. After a stop, the worker loads an empty program.
+- **A program that crashed cannot be stopped** through the runtime's API. The worker loads the empty program over it.
+- **A returning link brings the old command first.** That is why the board waits until the program has read its zeros
+  ([spike](../spikes/b9-site-link.md)).
+- **Check A13** (minimum settling time) blamed a correct program when START was pressed within two seconds after the air
+  pump had stopped. Fixed in both plants, so `wastewater-sbr` has a new version.
+- **A test run ended a real run.** Two installations on one machine removed each other's sandbox containers, because each
+  cleared away every run that its own database did not know. With runs of 75 minutes that matters. Sandboxes now carry a
+  label for their installation (ADR-0016).
+- Disabling TOTP and making new recovery codes now ask for a code, not only for a password.
+
+### How it was tested
+
+- **On the real runtime, simulated board, end to end:** deploy, E-stop, a short and a long cable pull, a restarted board, a
+  killed runtime, a stop, and a restart after the stop. The motor stopped each time, and nothing moved again before
+  START. The test runs in CI.
+- **The firmware** in an emulated ATmega2560, and over a serial line with the runtime. No Arduino was used.
+- **The rig plant on the real runtime:** the golden program passed all ten scenarios (75 minutes, no late step). Of its
+  19 known-bad programs, 15 have failed their named check there so far, and the other four are still running. All 19 fail
+  it on the soft PLC.
+- **`wastewater-sbr` again** on the real runtime after the change of A13: the golden program passed, and all 19
+  known-bad programs failed their named check.
+- **Live, through the app:** the server refused the rig run until the same logic had passed on `wastewater-sbr`. A normal run
+  passed in 64 s beside the long run, and a second long run was refused. **Not finished yet:** the long run itself, and the
+  deployment of its program to the simulated rig.
+
+### Before items 4 and 5 can close
+
+1. The developer runs the [serial test](../guides/rig-serial-test.md) as soon as there is a Mega, before anything is wired. The reset
+   problem in its step 6 is the most likely trouble.
+2. The circuit diagram fills in [`profile.yaml`](../../plants/wastewater-rig/profile.yaml): pins, levels and pull-ups, and a resistor
+   from each output to its off level. Nothing is guessed, and until then the firmware does not build.
+3. The rig is built and the [bench checklist](../evaluation/rig-bench-checklist.md) is passed.
+4. Volumes, flows and settling values are measured and put in the plant, and the program passes again.
+
+### For later phases
+
+- **F9** builds on `deploy.v1`; the handover is in the frontend roadmap.
+- **B13** must refuse platform staff for registering a target, requesting, approving and stopping (`roles.require_role` is
+  the one place), with a test for each. The developer then needs a separate account without a staff role at the rig.
+- `motor-start-stop` and the other small plants cannot be deployed: their E-stop is not normally closed.
 
 ---
 
@@ -3092,6 +3174,8 @@ needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in w
 9. [ ] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
 10. [ ] Seed data and the staff Playwright fixture exist.
 11. [ ] Architecture overview, glossary and CHANGELOG updated.
+12. [ ] Platform staff are refused all four deployment actions of B9 (register a target, request, approve, stop), with a
+    test for each.
 
 ## Exit criteria
 

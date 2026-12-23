@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Two installations on one machine, such as the tests beside a real run, no longer remove each other's sandbox containers.
 - A free call of the scripted model no longer stores the global AI spending limit. It could fix the limit at zero, and
   a later change in `.env` had no effect. Migration `0011` removes such a zero.
 - Opening a finished run with a long history no longer freezes the page. The workspace drew itself once per stored event.
@@ -32,6 +33,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase B9 (partial): verified programs can be deployed to a rig ([`deploy.v1`](docs/specs/deploy-protocol.md)). There is no screen for it
+  yet (F9), and the rig itself is not built.
+  - **Deployment.** A member requests, and an owner or administrator approves on the rig's own computer with a sign-in code.
+    Only a program that passed on the rig's plant, unchanged, can be deployed. Anyone in the organisation can stop, without
+    a code. Every step is audited.
+  - **Fail-safe board.** The Arduino Mega firmware switches every output off when it starts, resets, or hears nothing for
+    half a second. Nothing moves again before START. `aiplc-sim board` runs the same logic without hardware.
+  - **Real process times.** Process times have names, in the ladder view too. The plant `wastewater-rig` runs the rig's
+    11-minute cycle in real time, in a queue of its own, once the same logic has passed the short plant.
+  - **New settings, services and image.** `AIPLC_SITE_*`, `compose.rig.yaml`, `make site-worker`, `make site-web`, migrations `0012` to
+    `0014`, and the sandbox image `0.7.0` (`make sandbox-image`).
+  - **Open:** the serial test with a real Mega, the circuit's pin numbers, and the bench checklist.
 - Phase F8: export and print in the web app ([interface design §17](docs/design/spec.md)).
   - **Export** on a version, a run, a report and in the editor's menu. A dialog shows the verification status first, then
     saves the program as Structured Text or PLCopen XML. A format that is not available says why.
@@ -94,6 +107,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Turning off two-factor sign-in and making new recovery codes now ask for a code. A password alone is no longer enough.
+- The wastewater plant has a new version: the check of the minimum settling time (A13) blamed a correct
+  program when START was pressed right after the air pump had stopped. Programs
+  verified on the old version must pass again before they can go to the rig.
 - Phase F5: describe a process, confirm its spec and follow the agent
   ([interface design §14](docs/design/spec.md)).
   - **Agent pane.** The right pane holds the conversation, the open questions and the rounds; run
