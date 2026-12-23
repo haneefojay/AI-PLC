@@ -1918,7 +1918,7 @@ Built on `feature/f5-agent-workspace`, contracts first ([io-spec.md](../specs/io
   against mocked SDKs only; the live check below is what proves it.
 - The agent writes ladders, not ST. `test_live_tank` became `test_live_generation` in
   `test_live_agent.py`: motor, tank and a four-step batch mixer under one spending limit. **Item 5 stays
-  open** and is closed by the same live check as B6 item 5, before B7 starts.
+  open** and is closed by the same live check as B6 item 5 (deferred 23 Dec; it does not block B7).
 - A draft whose tag is a reserved word of the PLC language is refused: no program could declare it.
 
 ## Deferred items
@@ -2015,8 +2015,9 @@ B5's loop and B2's reference plants.
 4. [x] Property tests pass; compiled ST always compiles.
 5. [ ] **Open: the live check.** Agent generates ladder models that pass on the motor and tank plants.
        Passes with the scripted model. A real model has not been tried. The check also covers the
-       four-step batch mixer. It must run **before B7 starts**, together with B5 item 5, and only once
-       the developer approves a spending limit.
+       four-step batch mixer. **Deferred by the developer on 23 Dec** (no budget now), so it no longer
+       blocks B7. It runs together with B5 item 5, only once the developer approves a spending limit, and
+       before B7's benchmark run.
 6. [x] `ladder.v1` published.
 
 ## Exit criteria
@@ -2132,8 +2133,12 @@ Wastewater design draft and block diagram (hardware track)
 
 ## Dependencies
 
-**Depends on:** B6, including its open item 5: **the paid live check (B5 item 5 and B6 item 5) must
-pass before B7 starts.** **Depended on by:** B9, B11; F7.
+**Depends on:** B6. Its paid live check (B5 item 5 and B6 item 5) was deferred on 23 Dec and does not
+block this phase. **Depended on by:** B9, B11; F7.
+
+**Without a paid model:** items 1, 2, 3 and 5 can be finished, with the scripted model in the tests. Item 4
+needs a real provider: it waits for the live check and an approved spending limit. Results of the scripted
+model are never published as benchmark results. If item 4 is still open at the end, B7 closes as `PARTIAL`.
 
 ## Modules and services
 

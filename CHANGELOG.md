@@ -42,7 +42,7 @@ All notable changes to this project are documented here. The format follows
     `source_kind` on program versions; `ladder` programs can be saved (migration `0006`).
   - **Agent.** The agent writes ladders instead of ST. An invalid ladder is asked again with its problems.
   - Reference ladders for the motor, the tank and a four-step batch mixer, also in `make seed`.
-  - **Open:** the paid check with a real model, required before B7.
+  - **Open:** the paid check with a real model. Deferred; it does not block B7.
 
 ### Changed
 
