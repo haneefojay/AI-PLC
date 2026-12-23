@@ -64,7 +64,7 @@ to remain a member (403 for other members).
   and prompt fingerprints in place of customer content in operational logs.
 - `GET /v1/me/usage` adds ai monthly USD limit, used and remaining for the caller.
   Before each call, including retries, reserve the maximum charge against user and global
-  monthly caps and check pause state. Settle actual usage once. Unknown charges remain reserved.
+  monthly caps and check pause state. Settle actual usage once. An HTTP error status instead of an answer settles at zero. Unknown charges (a timeout, a broken stream) remain reserved.
 
 ## Scripted model (development and CI only)
 

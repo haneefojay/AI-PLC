@@ -108,6 +108,45 @@ def test_reference_programs_on_the_real_pair(
     assert statuses[fails] == "failed", f"{fails} must fail in {scenario}: {statuses}"
 
 
+REFUSED_BUILD = """
+PROGRAM Main
+  VAR
+    START_PB AT %IX0.0 : BOOL;
+    MOTOR AT %QX0.0 : BOOL;
+    STEP : INT;
+  END_VAR
+  VAR CONSTANT
+    IDLE : INT := 0;
+  END_VAR
+  CASE STEP OF
+    IDLE: MOTOR := START_PB;
+  END_CASE;
+END_PROGRAM
+
+CONFIGURATION Config0
+  RESOURCE Res0 ON PLC
+    TASK T0(INTERVAL := T#20ms, PRIORITY := 0);
+    PROGRAM I0 WITH T0 : Main;
+  END_RESOURCE
+END_CONFIGURATION
+"""
+
+
+def test_a_program_that_the_real_runtime_refuses_to_build_did_not_compile(
+    real_runs: RealRuns,
+) -> None:
+    """The compiler takes a named constant as a CASE label; the runtime's build does not."""
+    ada = real_runs.harness.user("ada@example.com")
+    program = real_runs.program(ada, real_runs.project(ada), REFUSED_BUILD)
+    run = real_runs.create(ada, program["id"], plant_id="motor-start-stop")
+    real_runs.execute(run["id"])
+    report: dict[str, Any] = ada.get(f"/v1/runs/{run['id']}/report").json()
+    assert (report["status"], report["failure_category"]) == ("failed", "compile_error"), report
+    [problem] = report["compile"]["diagnostics"]
+    assert "cannot build this program" in problem["message"]
+    assert "case IDLE" in problem["message"]
+
+
 # --- isolation ---------------------------------------------------------------------------------
 
 PROBE = r"""

@@ -150,7 +150,13 @@ TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
         }
     ),
     RunStatus.SIMULATING: frozenset(
-        {RunStatus.EVALUATING, RunStatus.CANCELLED, RunStatus.TIMED_OUT, RunStatus.ERROR}
+        {
+            RunStatus.EVALUATING,
+            RunStatus.FAILED,  # only for compile_error: the runtime could not build it
+            RunStatus.CANCELLED,
+            RunStatus.TIMED_OUT,
+            RunStatus.ERROR,
+        }
     ),
     RunStatus.EVALUATING: frozenset(
         {

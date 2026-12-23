@@ -15,7 +15,11 @@ from .models import Run
 
 
 class AgentStopError(Exception):
-    """Safe failure category for an interrupted model call."""
+    """Safe failure category for an interrupted model call, and how often the model was asked."""
+
+    def __init__(self, category: str, attempts: int = 0) -> None:
+        super().__init__(category)
+        self.attempts = attempts
 
 
 @dataclass(frozen=True)

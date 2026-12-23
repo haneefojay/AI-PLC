@@ -57,7 +57,7 @@ for.
 | `internals` | `scenario`, `t_ms`, `values` (name → list) | Reads of the job's `watch` list, every read, about every 500 ms and before the scenario's first `trace_chunk`. Display only: missing or refused `internals` never end a run. |
 | `trace_chunk` | `scenario`, `index` (0-based), `data` (a piece of the trace's canonical JSON, at most 512 KiB) | The scenario's trace, in order. |
 | `trace_end` | `scenario`, `chunks`, `bytes`, `sha256` (of the whole canonical JSON) | The trace is complete. |
-| `error` | `code` (`plant_mismatch`, `runtime_unavailable`, `build_failed`, `plant_not_polled`, `runtime_error`, `internal`), `message`, `scenario` (or null) | The run cannot continue. The driver exits after it. |
+| `error` | `code` (`plant_mismatch`, `runtime_unavailable`, `build_failed`, `build_refused`, `plant_not_polled`, `runtime_error`, `internal`), `message`, `scenario` (or null) | The run cannot continue. The driver exits after it. `build_refused`: the runtime's own build reported an error in the program, and `message` is that error; every other failed build is `build_failed`. |
 | `done` | none | Every scenario sent; the driver exits with status 0. |
 
 The **canonical JSON** of a trace is `json.dumps(trace, sort_keys=True, separators=(",", ":"),

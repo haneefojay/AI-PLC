@@ -199,3 +199,63 @@ def test_the_ceiling_counts_only_its_own_benchmark(runs_harness: Runs) -> None:
     with pytest.raises(BudgetError, match="budget_exhausted"):
         reserve(41, BENCHMARK)
     reserve(40, BENCHMARK)
+
+
+def test_a_round_that_the_runtime_refuses_to_build_is_repaired(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our own ladder compiler never makes such a program; if it did, the loop goes on."""
+    r = runs_harness
+    r.harness.settings.ai_fake = True
+    asked: list[dict[str, Any]] = []
+
+    def fixture(payload: str) -> str:
+        asked.append(json.loads(payload))
+        answer = ladder(GOOD)
+        if len(asked) == 1:
+            answer["rungs"][0]["comment"] = "NO BUILD"
+        return json.dumps(answer)
+
+    monkeypatch.setattr(r.harness.app.state.modules.agent, "fixture", fixture)
+    c = r.harness.user("refused@example.com")
+    run = start(r, c)
+    r.execute(run)
+    report = c.get(f"/v1/runs/{run}/report").json()
+    assert report["status"] == "passed", report
+    assert [a["stage"] for a in asked] == ["generate", "repair"]
+    [problem] = asked[1]["data"]["feedback"]["compile"]["diagnostics"]
+    assert "cannot build" in problem["message"]
+    # Every tool that the live log says was called also has its one result.
+    events = r.harness.sql(
+        "SELECT type, data FROM run_events WHERE run_id = :id AND type LIKE 'tool%' ORDER BY seq",
+        id=run,
+    )
+    first = [(e.type, e.data["tool"]) for e in events if e.data["round"] == 1]
+    assert first[-4:] == [
+        ("tool_call", "compile_program"),
+        ("tool_result", "compile_program"),
+        ("tool_call", "run_simulation"),
+        ("tool_result", "run_simulation"),
+    ]
+
+
+def test_the_versions_survive_a_retry_that_ends_in_a_refusal(
+    runs_harness: Runs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = runs_harness
+    r.harness.settings.ai_fake = True
+
+    def fixture(payload: str) -> str:
+        answer = ladder(GOOD)
+        answer["rungs"][0]["comment"] = "NO BUILD"
+        return json.dumps(answer)
+
+    monkeypatch.setattr(r.harness.app.state.modules.agent, "fixture", fixture)
+    fail_starts(r, monkeypatch, 1)
+    c = r.harness.user("retried@example.com")
+    run = start(r, c, round_cap=1)
+    r.execute(run)
+    report = c.get(f"/v1/runs/{run}/report").json()
+    assert (report["status"], report["failure_category"]) == ("failed", "compile_error")
+    assert report["provenance"]["simulation_retries"] == 1
+    assert report["provenance"]["runtime"]["version"] == "v4.4.1"

@@ -18,7 +18,7 @@ from aiplc_plc.errors import (
     RuntimeUnavailableError,
     RuntimeUploadError,
 )
-from aiplc_plc.runtime import OpenPlcV4Adapter, RuntimeState, tls_verification
+from aiplc_plc.runtime import OpenPlcV4Adapter, RuntimeState, build_refusal, tls_verification
 
 IMAGE = "ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:abc"
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -175,6 +175,54 @@ async def test_failed_build_carries_the_runtime_log() -> None:
         with pytest.raises(RuntimeBuildError) as caught:
             await plc.upload(b"zip")
     assert caught.value.logs == ["[ERROR] missing file"]
+    assert caught.value.refusal is None
+
+
+@pytest.mark.parametrize(
+    ("logs", "refusal"),
+    [
+        (
+            [
+                "g++ -c core/generated/pou_P.cpp",
+                "core/generated/pou_P.cpp:18:14: error: use of 'this' in a constant expression",
+                "   18 |         case S0:",
+                "core/generated/pou_P.cpp:23:14: error: another one",
+            ],
+            "use of 'this' in a constant expression (generated code: case S0:)",
+        ),
+        (
+            ["core/generated/pou_P.cpp:9:3: error: 'FOOBAR' was not declared in this scope"],
+            "'FOOBAR' was not",
+        ),
+        # A name of the program is not a sign of a broken build.
+        (
+            [
+                "core/generated/pou_KILLED.cpp:9:3: error: 'X' was not declared",
+                "    9 |         case No space left on device:",
+                "make: *** [scripts/Makefile.strucpp:178: build/pou_KILLED.o] Error 1",
+            ],
+            "'X' was not declared",
+        ),
+        # An error outside the generated code: the image is broken, not the program.
+        (["core/src/plc_app/shim.cpp:41:9: error: no member named get_tasks"], None),
+        (["/usr/include/c++/14/cstdio:42:1: error: expected ';'"], None),
+        # The build itself broke: nothing is known about the program.
+        (["g++: fatal error: Killed signal terminated program cc1plus"], None),
+        (
+            [
+                "core/generated/pou_P.cpp:9:3: error: expected ';'",
+                "cc1plus: No space left on device",
+            ],
+            None,
+        ),
+        (["core/generated/pou_P.cpp:9:3: internal compiler error: Segmentation fault"], None),
+        (["make: *** [scripts/Makefile.strucpp:178: build/pou_P.o] Error 1"], None),
+        ([], None),
+    ],
+)
+def test_only_an_error_in_the_program_is_a_refusal(logs: list[str], refusal: str | None) -> None:
+    found = build_refusal(logs)
+    assert (found is None) if refusal is None else (found or "").startswith(refusal)
 
 
 async def test_build_that_never_finishes_times_out() -> None:

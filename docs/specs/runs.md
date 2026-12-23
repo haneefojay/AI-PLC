@@ -122,7 +122,8 @@ the run verifies that version.
 
 ```text
 queued ─► compiling ─► simulating ─► evaluating ─► passed | failed
-   │          │  └─► failed (compile_error)       │
+   │          │            │                       │
+   │          ├────────────┴─► failed (compile_error)
    │          │            │                       │
    └──────────┴────────────┴───────────────────────┴──► cancelled | timed_out | error
 ```
@@ -134,13 +135,13 @@ queued ─► compiling ─► simulating ─► evaluating ─► passed | fail
 | `simulating` | The sandbox is running scenarios. |
 | `evaluating` | Every scenario has a trace; results are being judged and stored. |
 | `passed` | **Every** plant assertion and safety rule passed in **every** required scenario and fault case. |
-| `failed` | The program did not compile, or at least one assertion or safety rule failed. |
+| `failed` | The program did not compile or could not be built for the PLC, or at least one assertion or safety rule failed. |
 | `cancelled` | A member cancelled it. |
 | `timed_out` | It reached its time limit. |
 | `error` | The product could not finish the verification (sandbox, runtime, worker or trace problem). Nothing is concluded about the program. |
 
-**Allowed transitions** are exactly the arrows above: `compiling → failed` only with
-`compile_error`, and `evaluating → failed` only with `assertions_failed`. A queued run can end
+**Allowed transitions** are exactly the arrows above: `compiling → failed` and
+`simulating → failed` only with `compile_error`, and `evaluating → failed` only with `assertions_failed`. A queued run can end
 `cancelled` (a member), `timed_out` or `error` (maintenance) without ever being claimed. A
 terminal status never changes. A run ending `passed`, or `failed` / `assertions_failed`, must
 have every planned scenario and its trace stored; `passed` needs every scenario passed and
@@ -159,6 +160,12 @@ worker crash, a lost worker, a sandbox failure or an invalid trace end the run `
 | `cancelled` | `cancelled` |
 | `timed_out` | `time_limit` |
 | `error` | `sandbox_error`, `runtime_error`, `plant_not_polled`, `trace_invalid`, `worker_lost`, `worker_shutdown`, `internal`; agent runs also `provider_error`, `ai_paused`, `budget_exhausted` and `no_usable_program` (§10a) |
+
+**A program that compiles and cannot run** (added in B7). The compiler accepts some programs that the PLC runtime
+cannot take: one without `CONFIGURATION Config0`, or one whose generated code does not build, for example with a
+named constant as a `CASE` label. The program is at fault, so the run ends `failed` / `compile_error`, `compile.ok` is
+false and a diagnostic says why. It has no line, because the runtime reports a place in generated code. A build
+that failed for another reason (time, memory, disk) stays `error` / `runtime_error`.
 
 **Compile timeout.** A compile that passes the compiler's own limit
 ([toolchain.v1 §4](toolchain.md#4-limits)) ends the run `error` / `internal`, and the message says

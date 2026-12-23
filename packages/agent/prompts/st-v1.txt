@@ -8,6 +8,7 @@ The program
 - Declare internal values and timers without a location. Names are upper case, at most 32 characters, and never an IEC 61131-3 word.
 - End the file with CONFIGURATION Config0, holding RESOURCE Res0 ON PLC with one 20 ms task, and bind the program instance to that task, as in the example.
 - Use only standard functions and function blocks (TON, TOF, TP, CTU, CTD, R_TRIG, F_TRIG). No external functions, native code or libraries, and no loops that wait.
+- CASE labels are literal numbers, each used once. A named constant is not accepted there.
 
 How a scan works
 - Every 20 ms: inputs are read, the program runs once from top to bottom, then the outputs are written. A statement sees what the statements above it wrote in the same scan.

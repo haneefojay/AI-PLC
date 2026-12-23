@@ -44,7 +44,7 @@ BEGIN
             AND NEW.status IN ('compiling', 'cancelled', 'timed_out', 'error'))
         OR (OLD.status = 'compiling'
             AND NEW.status IN ('simulating', 'cancelled', 'timed_out', 'error'))
-        OR (OLD.status = 'compiling' AND NEW.status = 'failed'
+        OR (OLD.status {refused} AND NEW.status = 'failed'
             AND NEW.failure_category = 'compile_error')
         OR (OLD.status = 'simulating'
             AND NEW.status IN ('evaluating', 'cancelled', 'timed_out', 'error'))
@@ -89,7 +89,8 @@ FAILURE = """COALESCE(((status IN ('queued', 'compiling', 'simulating', 'evaluat
 
 
 def guards(pinned: bool) -> None:
-    op.execute(GUARD.replace("{pins}", PINS if pinned else ""))
+    refused = "IN ('compiling', 'simulating')" if pinned else "= 'compiling'"
+    op.execute(GUARD.replace("{pins}", PINS if pinned else "").replace("{refused}", refused))
     op.drop_constraint("failure_category", "runs", type_="check")
     more = ", 'no_usable_program'" if pinned else ""
     op.create_check_constraint("failure_category", "runs", FAILURE.replace("{more}", more))

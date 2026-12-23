@@ -103,7 +103,7 @@ def _reference(path: str, about: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Answer:
-    """What a model said, how often it was asked and what the last call cost."""
+    """What a model said, how often it was asked and what all the attempts were charged."""
 
     text: str
     unusable: str | None
@@ -306,11 +306,12 @@ class AgentService:
         ceiling = None
         if benchmark is not None and config.spending_limit_usd_micros is not None:
             ceiling = Ceiling(benchmark, config.spending_limit_usd_micros)
+        charged = 0
         for attempt in range(3):
             if run is not None and attempt:
                 async with self.kernel.session_factory() as db:
                     if await self.runs.runs.cancel_requested(db, run):
-                        raise AgentStopError("cancelled")
+                        raise AgentStopError("cancelled", attempt)
             try:
                 ref = await self.budget.reserve(
                     user=user,
@@ -323,7 +324,7 @@ class AgentService:
                     ceiling=ceiling,
                 )
             except BudgetError as exc:
-                raise AgentStopError(str(exc)) from None
+                raise AgentStopError(str(exc), attempt) from None
             if config.scripted:
                 script = self._fixture_source if request.tool == providers.ST_TOOL else self.fixture
                 text = await asyncio.to_thread(script, request.content)
@@ -337,10 +338,13 @@ class AgentService:
                     status = getattr(exc, "status_code", None)
                     # Never the message: it can hold the prompt.
                     log.warning("agent.provider_failed", status=status, error=type(exc).__name__)
-                    if status in (400, 401, 403, 404, 422, 429):
+                    if isinstance(status, int) and status >= 400:
+                        # An error status instead of an answer: nothing was generated.
                         await self.budget.settle(ref, 0, 0, 0)
+                    else:
+                        charged += maximum  # unknown, so the reservation stays
                     if status in (400, 401, 403, 404, 422) or attempt == 2:
-                        raise AgentStopError("provider_error") from None
+                        raise AgentStopError("provider_error", attempt + 1) from None
                     await asyncio.sleep(2**attempt)
                     continue
             cost = math.ceil(found.inputs * ip + found.outputs * op)
@@ -349,9 +353,14 @@ class AgentService:
                 # Never repaired by guessing; an empty answer fails its parser.
                 log.warning("agent.answer_unusable", reason=found.unusable, model=model)
             return Answer(
-                found.text, found.unusable, attempt + 1, found.inputs, found.outputs, cost
+                found.text,
+                found.unusable,
+                attempt + 1,
+                found.inputs,
+                found.outputs,
+                charged + cost,
             )
-        raise AgentStopError("provider_error")
+        raise AgentStopError("provider_error", 3)
 
     @staticmethod
     def _request_data(
@@ -451,7 +460,9 @@ class AgentService:
                     benchmark=run.benchmark_id,
                 )
             except AgentStopError as exc:
-                await self._log_result(row.id, {**entry, "result": str(exc)})
+                await self._log_result(
+                    row.id, {**entry, "result": str(exc), "attempts": exc.attempts}
+                )
                 raise
             entry["attempts"] = answer.attempts
             kept = answer.text if first else None
