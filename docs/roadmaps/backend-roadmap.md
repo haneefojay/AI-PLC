@@ -2647,14 +2647,17 @@ the PLC runtime runs in Docker, so the serial link from the container to the Meg
   killed runtime, a stop, and a restart after the stop. The motor stopped each time, and nothing moved again before
   START. The test runs in CI.
 - **The firmware** in an emulated ATmega2560, and over a serial line with the runtime. No Arduino was used.
-- **The rig plant on the real runtime:** the golden program passed all ten scenarios (75 minutes, no late step). Of its
-  19 known-bad programs, 15 have failed their named check there so far, and the other four are still running. All 19 fail
-  it on the soft PLC.
+- **The rig plant on the real runtime:** the golden program passed all ten scenarios (75 minutes, no late step). All 19
+  known-bad programs failed their named check there too, also without a late step.
 - **`wastewater-sbr` again** on the real runtime after the change of A13: the golden program passed, and all 19
   known-bad programs failed their named check.
-- **Live, through the app:** the server refused the rig run until the same logic had passed on `wastewater-sbr`. A normal run
-  passed in 64 s beside the long run, and a second long run was refused. **Not finished yet:** the long run itself, and the
-  deployment of its program to the simulated rig.
+- **Live, through the app:** the server refused the rig run until the same logic had passed on `wastewater-sbr`. The long run
+  then passed all ten scenarios in 71 minutes. Beside it a normal run passed in 64 s, a second long run was refused, and
+  the sandbox tests ran for 38 minutes without disturbing it. Its program was approved with a code and deployed to the
+  simulated rig. It ran after START, went off at a pulled cable and at the E-stop, and moved again only after START.
+  The stop took 3.7 s with everything cleared.
+- **Browser:** 155 mocked specs, and the live specs for sign-in, MFA, organisations, projects, plants and playground. The
+  changed screens were looked at in 1440 and 1024 px. The live run and agent specs (`runs-browser`) run in CI only.
 
 ### Before items 4 and 5 can close
 
@@ -2883,6 +2886,8 @@ security and held within cost limits.
   through the same workflow, with a reason.
 - Email deliverability for account email (B3): a domain mailbox with SPF, DKIM and DMARC.
 - Audit-log retention policy (B3's `audit_events` holds IP addresses and user agents).
+- **From B9:** the production proxy must set `X-Forwarded-For` itself. Behind `next start` alone a client chooses the address
+  that the rate limits and the audit log see.
 - Security review (OWASP ASVS 5.0: re-check B3's level 2 checklist for authentication and sessions,
   level 1 elsewhere, and B13's checklist for the admin console and every `platform.py`),
   dependency and container scanning (Trivy),
