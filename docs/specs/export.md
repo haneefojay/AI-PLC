@@ -86,6 +86,9 @@ The addresses are the verified ones. The header warns that they are for the Open
 - **Header.** At the top of the first `PROGRAM` body: the provenance, the two differences above, an I/O table, "Link every point
   before use", and what an unlinked input does. An unlinked input reads FALSE. For an E-stop that is TRUE while pressed, that
   means "not pressed", so the header names each such tag.
+- **Integer arithmetic.** Both formats warn when a program adds, subtracts or multiplies integers of 16 bits or fewer: STruC++ keeps
+  intermediate results in 32 bits, other controllers use their own native size, so a 16-bit one can overflow where this
+  one did not. (Found in B6.)
 - Declared names that are IEC keywords (for example `step`) are listed, because other tools may refuse them.
 
 **Where meanings come from:** the plant the deciding run used, when that exact version is still available; otherwise the

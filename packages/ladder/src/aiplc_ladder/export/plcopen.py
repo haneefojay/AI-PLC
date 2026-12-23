@@ -12,7 +12,15 @@ from datetime import UTC, datetime
 
 from aiplc_ladder.compiler import comment_text
 from aiplc_ladder.export.check import check_export
-from aiplc_ladder.export.header import ExportHeader, IoMeaning, block, opening, table, wrapped
+from aiplc_ladder.export.header import (
+    ExportHeader,
+    IoMeaning,
+    block,
+    opening,
+    table,
+    width_note,
+    wrapped,
+)
 from aiplc_ladder.export.reader import (
     ArrayType,
     DataType,
@@ -86,10 +94,9 @@ def _direction(address: str) -> str:
 
 
 class _Document:
-    def __init__(
-        self, program: SourceProgram, header: ExportHeader, io: Mapping[str, IoMeaning]
-    ) -> None:
-        self.program = program
+    def __init__(self, source: str, header: ExportHeader, io: Mapping[str, IoMeaning]) -> None:
+        self.program: SourceProgram = read_program(source)
+        self.width_note = width_note(source)
         self.header = header
         self.io = io
 
@@ -135,6 +142,7 @@ class _Document:
             first="  ",
             rest="     ",
         )
+        yield from self.width_note
         points = list(self.points())
         if points:
             yield ""
@@ -260,7 +268,7 @@ class PlcopenXmlExporter:
         Raises :class:`ExportRefusedError` when the program has no such export, and
         :class:`ExportCheckError` when the result is not the saved program.
         """
-        project = _Document(read_program(source), header, io or {}).build(saved_at)
+        project = _Document(source, header, io or {}).build(saved_at)
         ET.indent(project)
         text = ET.tostring(project, encoding="unicode")
         document = f'<?xml version="1.0" encoding="utf-8"?>\n{text}\n'.encode()

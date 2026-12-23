@@ -2090,8 +2090,8 @@ suggested**: the budget guard stops the test before a call that could pass it.
 - The sequence element, the first fallback if step-bit quality is poor (ADR-0005).
 - A round whose ladder cannot be used ends the run as an error instead of reporting the best earlier
   attempt, as malformed output already did.
-- B8: other vendors compute INT expressions in 16 bits, STruC++ in 32. Exported ST blocks need a check
-  or wider intermediates.
+- B8: other vendors can compute INT expressions in 16 bits, STruC++ in 32. *Done in B8 (23 Dec 2026):* an exported program
+  that adds, subtracts or multiplies integers says so in its header. CODESYS uses the native size of the target.
 
 ## Deferred items
 

@@ -165,6 +165,24 @@ def test_the_st_file_is_a_header_and_the_exact_source(ending: str) -> None:
     assert hashlib.sha256(rest).hexdigest() in head.decode()
 
 
+@pytest.mark.parametrize(
+    ("logic", "warned"),
+    [
+        ("A := A + 1;", True),
+        ("A := (A)*2;", True),
+        ("A := ADD(A, 1);", True),
+        ("A := A - 1;", True),
+        ("A := -1;", False),
+        ("A := A / 100; (* A + 1 *)", False),
+        ("A := MAX(A, -5);", False),
+    ],
+)
+def test_integer_arithmetic_is_pointed_out(logic: str, warned: bool) -> None:
+    source = f"PROGRAM p VAR A : INT; END_VAR {logic} END_PROGRAM\n"
+    for file in (StExporter().export(source, header()), export(source)):
+        assert ("keeps the steps of a calculation" in " ".join(file.decode().split())) is warned
+
+
 def test_the_st_file_warns_about_its_addresses() -> None:
     text = " ".join(st("tank-fill-drain", "st").decode().split())
     assert "The I/O addresses are for the OpenPLC runtime" in text

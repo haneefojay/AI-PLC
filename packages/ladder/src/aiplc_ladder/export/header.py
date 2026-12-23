@@ -9,9 +9,11 @@ from __future__ import annotations
 import textwrap
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Literal
 
 from aiplc_ladder.compiler import comment_text
+from aiplc_ladder.export.tokens import Kind, scan
 
 WIDTH = 96
 
@@ -57,6 +59,30 @@ LADDER_NOTE = (
     "Written in ladder and exported as Structured Text, which is what was compiled and run. The "
     "ladder itself is not in this file. Each rung's id and comment stand above its statements."
 )
+
+WIDTH_NOTE = (
+    "This program adds, subtracts or multiplies integers. The compiler used here keeps the steps "
+    "of a calculation in 32 bits. A controller that keeps them in 16 bits can overflow and give "
+    "another result, so check each calculation before you use the program there."
+)
+_INTEGERS = {"SINT", "INT", "USINT", "UINT"}
+_OPERATORS = {"+", "-", "*"}
+_FUNCTIONS = {"ADD", "SUB", "MUL"}
+
+
+def width_note(source: str) -> list[str]:
+    """A warning for programs whose results can depend on how wide a controller calculates.
+
+    It reads words and signs, not types, so it can warn too often but not too rarely.
+    """
+    tokens = [token for token in scan(source).tokens if token.kind is not Kind.COMMENT]
+    if not any(token.key in _INTEGERS for token in tokens):
+        return []
+    for before, token in pairwise(tokens):
+        sign = token.text in _OPERATORS and (before.kind is not Kind.SYMBOL or before.text in ")]")
+        if sign or (before.key in _FUNCTIONS and token.text == "("):
+            return ["", *wrapped(WIDTH_NOTE)]
+    return []
 
 
 def wrapped(text: str, *, first: str = "", rest: str = "") -> list[str]:

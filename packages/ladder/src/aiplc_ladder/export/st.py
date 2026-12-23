@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 
-from aiplc_ladder.export.header import ExportHeader, block, opening, wrapped
+from aiplc_ladder.export.header import ExportHeader, block, opening, width_note, wrapped
 
 HASH_NOTE = (
     "The program starts after the empty line below this comment and is exactly the saved text. Its "
@@ -23,5 +23,12 @@ class StExporter:
     def export(self, source: str, header: ExportHeader) -> bytes:
         stored = source.encode("utf-8")
         note = HASH_NOTE.format(sha256=hashlib.sha256(stored).hexdigest())
-        lines = [*opening(header), "", *wrapped(note), "", *wrapped(ADDRESS_NOTE)]
+        lines = [
+            *opening(header),
+            "",
+            *wrapped(note),
+            "",
+            *wrapped(ADDRESS_NOTE),
+            *width_note(source),
+        ]
         return f"{block(lines)}\n\n".encode() + stored
