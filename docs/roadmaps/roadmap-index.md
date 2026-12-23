@@ -297,6 +297,7 @@ A backend phase is ready for its frontend pair when:
 | P5 | Model quality on step-bit ladder sequences | First seen in the live check (deferred 23 Dec, so unknown until it runs), then measured in B7's benchmark. First fallback: a sequence element our compiler expands into rungs; hybrid is the last resort (ADR-0005) |
 | P5 | AI API cost during development and benchmarking | Per-user and global caps (B5); fixture-based tests in CI |
 | P9 | Arduino Mega USB link into Docker depends on the laptop's OS | Haneef's OS answer; native runtime fallback |
+| P9 | The rig's times must be verified before deployment, but its 10 to 15 minute cycle does not fit a 120 s scenario or, over several scenarios, a one-hour run | Open question for B9 (raised 23 Dec): times are named values, a changed time is a new version that must pass, never changed at deployment |
 | P9 | Rig parts not bought or not working in time | Hardware track starts right after the proposal seminar (§10) |
 | P13 | A staff account is taken over: every tenant's metadata and the platform controls are exposed | Roles only from the command line, TOTP required, MFA-verified sessions, step-up and reasons for writes, staff cannot act on staff, every access audited (ADR-0018); separate origin is a Candidate |
 | P13 | Cross-tenant `platform.py` code is called by product code | Only `modules.admin` may import it (import-linter); B12's review checks every `platform.py` |

@@ -2160,6 +2160,15 @@ the control rules.
 draft is silent: auto repeats the cycle, manual runs one cycle per START, every interlock stays active, P2 never
 runs while `T3_HIGH` is TRUE, and settling ends below the turbidity setpoint or at the time limit.
 
+**Turbidity rule.** Settling never ends before a minimum time. If `TURBIDITY` is already below the setpoint when
+settling starts, the sensor is not trusted: the program ignores it for that cycle, settles for the full time
+limit, turns on `LAMP_FAULT` and continues. This covers a sensor that fails low, which reads as clear water. The
+plant has a check for the rule and a fault case for a sensor that fails low.
+
+**Process times.** Every process time is a named value in one place. Changing one makes a new program version,
+which must pass verification with those times before it can be deployed; times are never changed at deployment.
+B9 carries this as a requirement, with the open question it raises.
+
 **Benchmark tasks.** Ten tasks across the three plants, simple to hard, at least three on the wastewater plant.
 Every check follows from the description, the I/O map or the fixed safety rules. Each task has one held-out
 scenario that the agent never sees; its pass rate is reported separately. Tasks are frozen and versioned before
@@ -2353,6 +2362,10 @@ person approves at the rig, with every deployment audited.
   in B3 (a database trigger already rejects update and delete).
 - **Step-up:** approving and deploying use `RecentAuthDep` from B3 (password or TOTP within the
   last 10 minutes), with tests that a stale session is refused.
+- **Process times** *(decided 23 Dec 2026)*: every process time of a program is a named value in one place.
+  Changing one creates a new program version, which must pass verification with those times before it can be
+  deployed. Times are never changed at deployment, so the request and approval endpoints accept none. A ladder
+  timer holds its preset as a number (`ladder.v1`), so named times need an addition to the ladder model first.
 - **Device status:** runtime state and I/O board link health through the adapter.
 - **Firmware link:** integrate with hardware track H3 (Mega Modbus RTU firmware) and test on the
   bench.
@@ -2403,7 +2416,12 @@ Tables `targets`, `deployments`, `audit_events` (append-only trigger).
 ## Verification-integrity considerations
 
 The deployed program is the exact verified version (hash checked at upload and recorded in the
-audit event).
+audit event). That includes its process times: a program verified with short times is a different
+version from the one with the rig's times, and only the one that passed can be deployed.
+
+**Open question (raised 23 Dec 2026):** how to verify a 10 to 15 minute cycle within the run time limit. A
+scenario lasts at most 120 s and runs in real time, and a run is capped at one hour. It must be answered before
+B9 starts.
 
 ## Testing requirements
 
@@ -2425,7 +2443,7 @@ Rig built (H2), firmware (H3), laptop OS confirmed for the USB serial link.
 
 1. [ ] Target profile spec and schema written.
 2. [ ] Deployment lifecycle, site-only approval and audit implemented.
-3. [ ] Unverified programs cannot be deployed.
+3. [ ] Unverified programs cannot be deployed, and a program whose process times changed counts as unverified.
 4. [ ] The verified wastewater program runs the physical rig.
 5. [ ] Bench checklist passed and logged.
 
