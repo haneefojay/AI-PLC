@@ -13,7 +13,7 @@ import io
 import json
 import re
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -49,14 +49,10 @@ class ModbusIoPoint(BaseModel):
         return value
 
 
-class ModbusTcpDevice(BaseModel):
-    """A Modbus TCP slave the runtime polls: a simulated plant or the rig's I/O board."""
-
+class _ModbusDevice(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     name: str
-    host: str
-    port: int = Field(default=502, ge=1, le=65535)
     slave_id: int = Field(default=1, ge=0, le=255)
     timeout_ms: int = Field(default=1000, ge=50, le=60_000)
     io_points: list[ModbusIoPoint] = Field(min_length=1)
@@ -71,7 +67,37 @@ class ModbusTcpDevice(BaseModel):
         return value
 
 
-def modbus_master_config(devices: list[ModbusTcpDevice]) -> list[dict[str, object]]:
+class ModbusTcpDevice(_ModbusDevice):
+    """A Modbus TCP slave the runtime polls: a simulated plant or a simulated I/O board."""
+
+    host: str
+    port: int = Field(default=502, ge=1, le=65535)
+
+    def transport(self) -> dict[str, object]:
+        return {"transport": "tcp", "host": self.host, "port": self.port, "reconnect": True}
+
+
+class ModbusRtuDevice(_ModbusDevice):
+    """A Modbus RTU slave on a serial port of the runtime: the rig's I/O board."""
+
+    serial_port: str = Field(pattern=r"^/dev/[A-Za-z0-9._/-]{1,64}$")
+    baud: int = 115_200
+
+    def transport(self) -> dict[str, object]:
+        return {
+            "transport": "rtu",
+            "serial_port": self.serial_port,
+            "baud_rate": self.baud,
+            "parity": "N",
+            "stop_bits": 1,
+            "data_bits": 8,
+        }
+
+
+type ModbusDevice = ModbusTcpDevice | ModbusRtuDevice
+
+
+def modbus_master_config(devices: Sequence[ModbusDevice]) -> list[dict[str, object]]:
     """The runtime ``modbus_master`` plugin's configuration for ``devices``."""
     return [
         {
@@ -79,10 +105,7 @@ def modbus_master_config(devices: list[ModbusTcpDevice]) -> list[dict[str, objec
             "protocol": "MODBUS",
             "config": {
                 "type": "SLAVE",
-                "transport": "tcp",
-                "host": device.host,
-                "port": device.port,
-                "reconnect": True,
+                **device.transport(),
                 "timeout_ms": device.timeout_ms,
                 "slave_id": device.slave_id,
                 "io_points": [
@@ -113,7 +136,7 @@ class ProgramPackager:
     """Packs a compiled program into the runtime's upload ZIP, deterministically."""
 
     def package(
-        self, program: CompiledProgram, devices: list[ModbusTcpDevice] | None = None
+        self, program: CompiledProgram, devices: Sequence[ModbusDevice] | None = None
     ) -> bytes:
         problem = deployment_problem(program.files)
         if problem:

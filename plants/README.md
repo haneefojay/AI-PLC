@@ -12,7 +12,7 @@ plants/<id>/
   known-bad/*.st                each must fail the assertion its plant.yaml entry names
   reference/<scenario>.trace.json   the golden program's committed trace (trace.v1); .json.gz with real process times
   golden.ladder.json            the same machine as a ladder (ladder.v1); known-bad/ may hold ladders too
-  profile.yaml                  only with real hardware: tag to I/O board pin (draft until B9)
+  profile.yaml                  only with real hardware: the pin of each tag (docs/specs/deploy-protocol.md)
 ```
 
 | Plant | Exercises | Scenarios | Phase |

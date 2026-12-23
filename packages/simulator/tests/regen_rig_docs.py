@@ -1,6 +1,6 @@
 """Write the rig's I/O table from its plant definition.
 
-``plants/wastewater-sbr/plant.yaml`` is the only place the rig's addresses are written.
+``plants/wastewater-rig/plant.yaml`` is the only place the rig's addresses are written.
 ``hardware/wastewater-rig/io-map.md`` is generated from it, and a test fails when it is out of date:
 ``uv run python packages/simulator/tests/regen_rig_docs.py``.
 """
@@ -13,7 +13,7 @@ from aiplc_simulator.loader import load_plant
 from aiplc_simulator.model import IoPoint, PlantSpec
 
 ROOT = Path(__file__).parents[3]
-PLANT = ROOT / "plants/wastewater-sbr/plant.yaml"
+PLANT = ROOT / "plants/wastewater-rig/plant.yaml"
 IO_MAP = ROOT / "hardware/wastewater-rig/io-map.md"
 
 
@@ -39,11 +39,11 @@ def io_map(spec: PlantSpec) -> str:
     outputs = [p for p in spec.io if p.direction == "output"]
     return f"""# Rig I/O map
 
-Generated from [`plants/wastewater-sbr/plant.yaml`](../../plants/wastewater-sbr/plant.yaml).
+Generated from [`plants/wastewater-rig/plant.yaml`](../../plants/wastewater-rig/plant.yaml).
 Do not edit it. After a change to the plant, run
 `uv run python packages/simulator/tests/regen_rig_docs.py`.
 
-Mega pin numbers are blank in [`profile.yaml`](../../plants/wastewater-sbr/profile.yaml) until
+Mega pin numbers are blank in [`profile.yaml`](../../plants/wastewater-rig/profile.yaml) until
 the circuit diagram fixes them.
 
 ## Inputs ({len(inputs)})
@@ -63,4 +63,4 @@ The emergency stop rule covers the actuators. The indicators may stay on while i
 
 
 if __name__ == "__main__":
-    IO_MAP.write_text(io_map(load_plant(PLANT).spec), encoding="utf-8")
+    IO_MAP.write_text(io_map(load_plant(PLANT, allow_rig_times=True).spec), encoding="utf-8")

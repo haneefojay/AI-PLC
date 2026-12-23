@@ -7,7 +7,8 @@ Synthetic wastewater only (tap water with kaolin or fine clay).
 - [`control-rules.md`](control-rules.md): the control rules and the check that proves each one
 - [`io-map.md`](io-map.md): tags and addresses, generated from the plant definition
 
-The simulated rig is the reference plant [`wastewater-sbr`](../../plants/wastewater-sbr/plant.yaml).
+The simulated rig is the reference plant [`wastewater-rig`](../../plants/wastewater-rig/plant.yaml). A program is
+written and tried on [`wastewater-sbr`](../../plants/wastewater-sbr/plant.yaml), the same rig with a 20-second cycle.
 
 Planned contents:
 

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zoralogic.dev/schemas/target-profile.schema.json",
+  "title": "target-profile.v1",
+  "description": "One controller's I/O board: which pin carries each tag (docs/specs/deploy-protocol.md section 1). A null value is not known yet. Never guess one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "plant", "board", "points"],
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^\\S(.*\\S)?$" },
+    "plant": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "board": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "baud", "slave_id", "watchdog_ms"],
+      "properties": {
+        "type": { "enum": ["arduino-mega-2560", "simulated"] },
+        "baud": { "enum": [9600, 19200, 38400, 57600, 115200] },
+        "slave_id": { "type": "integer", "minimum": 1, "maximum": 247 },
+        "watchdog_ms": { "type": "integer", "minimum": 200, "maximum": 2000 }
+      }
+    },
+    "points": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 192,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/digitalInput" },
+          { "$ref": "#/$defs/analogInput" },
+          { "$ref": "#/$defs/digitalOutput" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "tag": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,31}$" },
+    "address": { "type": "integer", "minimum": 0, "maximum": 63 },
+    "digitalPin": {
+      "description": "2 to 69, or A0 to A15 (the same pins as 54 to 69). Pins 0 and 1 carry the serial link.",
+      "oneOf": [
+        { "type": "integer", "minimum": 2, "maximum": 69 },
+        { "$ref": "#/$defs/analogName" },
+        { "type": "null" }
+      ]
+    },
+    "analogName": { "type": "string", "pattern": "^A([0-9]|1[0-5])$" },
+    "level": { "enum": ["low", "high", null] },
+    "digitalInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tag", "type", "direction", "address", "pin", "true_level", "pull_up"],
+      "properties": {
+        "tag": { "$ref": "#/$defs/tag" },
+        "type": { "const": "BOOL" },
+        "direction": { "const": "input" },
+        "address": { "$ref": "#/$defs/address" },
+        "pin": { "$ref": "#/$defs/digitalPin" },
+        "true_level": { "$ref": "#/$defs/level" },
+        "pull_up": { "type": ["boolean", "null"] }
+      }
+    },
+    "analogInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tag", "type", "direction", "address", "pin", "scale"],
+      "properties": {
+        "tag": { "$ref": "#/$defs/tag" },
+        "type": { "const": "INT" },
+        "direction": { "const": "input" },
+        "address": { "$ref": "#/$defs/address" },
+        "pin": { "oneOf": [{ "$ref": "#/$defs/analogName" }, { "type": "null" }] },
+        "scale": {
+          "description": "A straight line from the reading of the converter to the tag's value.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["adc_min", "adc_max", "value_min", "value_max"],
+              "properties": {
+                "adc_min": { "type": "integer", "minimum": 0, "maximum": 1023 },
+                "adc_max": { "type": "integer", "minimum": 0, "maximum": 1023 },
+                "value_min": { "type": "integer", "minimum": -32768, "maximum": 32767 },
+                "value_max": { "type": "integer", "minimum": -32768, "maximum": 32767 }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "digitalOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tag", "type", "direction", "address", "class", "pin", "on_level"],
+      "properties": {
+        "tag": { "$ref": "#/$defs/tag" },
+        "type": { "const": "BOOL" },
+        "direction": { "const": "output" },
+        "address": { "$ref": "#/$defs/address" },
+        "class": { "enum": ["actuator", "indicator"] },
+        "pin": { "$ref": "#/$defs/digitalPin" },
+        "on_level": { "$ref": "#/$defs/level" }
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 # Rig control rules
 
 The rules the rig's program must follow, and the check in
-[`plants/wastewater-sbr/plant.yaml`](../../plants/wastewater-sbr/plant.yaml) that proves each one in simulation.
+[`plants/wastewater-rig/plant.yaml`](../../plants/wastewater-rig/plant.yaml) that proves each one in simulation.
 Source: the design draft of 7 December 2026 and the decisions of 23 December 2026
 ([B7](../../docs/roadmaps/backend-roadmap.md)). Tags and addresses: [`io-map.md`](io-map.md).
 
@@ -49,8 +49,9 @@ These fill gaps so that the reference plant can run. They are easy to change.
 Every time is a named value in one place in the program. Changing one makes a new program version, which must
 pass verification with those times before it can be deployed. Times are never changed at deployment.
 
-The plant uses short times so that a cycle takes about 20 s. The rig's cycle takes 10 to 15 minutes. How to
-verify a cycle that long is an open question for B9.
+`wastewater-sbr` uses short times, so a cycle takes about 20 s. `wastewater-rig` is the same rig with a cycle of 10 to
+15 minutes. A program must pass on both, with only its named times different
+([ADR-0020](../../docs/adr/0020-verify-rig-times-in-real-time.md)).
 
 ## Open items
 
@@ -58,7 +59,7 @@ verify a cycle that long is an open question for B9.
   the safe state. The draft lists five vertical floats, normally open. For `T1_LOW`, `T2_HIGH`, `T2_OVERFLOW` and
   `T3_HIGH`, TRUE is the value that stops a pump. `T2_LOW` needs care: TRUE stops P2, but it also lets the
   sludge valve open.
-- **Mega pins.** Blank in [`profile.yaml`](../../plants/wastewater-sbr/profile.yaml) until the circuit diagram
+- **Mega pins.** Blank in [`profile.yaml`](../../plants/wastewater-rig/profile.yaml) until the circuit diagram
   fixes them.
 - **Turbidity scale.** Raw value = NTU, 0 to 1000, until the sensor is chosen. Its range and its behaviour in
   clay-laden water are still to be confirmed.
