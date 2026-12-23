@@ -25,6 +25,7 @@ from aiplc_core.kernel.logging import configure_logging
 from aiplc_core.modules import (
     agent,
     build_modules,
+    deployments,
     evaluation,
     exports,
     identity,
@@ -59,6 +60,7 @@ def build_api_router() -> APIRouter:
     router.include_router(agent.router)
     router.include_router(evaluation.router)
     router.include_router(runs.usage_router)
+    router.include_router(deployments.router)
     router.include_router(runs.events_router)
     return router
 

@@ -14,6 +14,7 @@ from aiplc_core.modules.identity.deps import (
     RecentAuthDep,
     RecentMfaDep,
     VerifiedUserDep,
+    require_recent_mfa,
 )
 from aiplc_core.modules.identity.emails import EmailTemplate
 from aiplc_core.modules.identity.hooks import ActiveOrganizationResolver, UserRegisteredHook
@@ -54,6 +55,7 @@ __all__ = [
     "clear_active_organization",
     "get_user",
     "normalize_email",
+    "require_recent_mfa",
     "router",
     "set_display_name",
     "set_session_cookie",

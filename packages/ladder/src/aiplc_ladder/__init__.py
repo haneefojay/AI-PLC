@@ -16,6 +16,7 @@ from aiplc_ladder.models import (
     Rung,
     value_names,
 )
+from aiplc_ladder.outline import ProgramOutline, outline
 from aiplc_ladder.reserved import RESERVED
 from aiplc_ladder.validator import check_document, parse_ladder, validate
 
@@ -32,10 +33,12 @@ __all__ = [
     "LadderTooLargeError",
     "LadderVariable",
     "Problem",
+    "ProgramOutline",
     "Rung",
     "RungLines",
     "check_document",
     "compile_ladder",
+    "outline",
     "parse_ladder",
     "same_logic",
     "validate",

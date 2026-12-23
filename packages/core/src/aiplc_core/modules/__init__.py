@@ -17,6 +17,7 @@ from aiplc_core.kernel.jobs import TaskiqJobQueue
 from aiplc_core.modules import (
     agent,
     audit,
+    deployments,
     evaluation,
     exports,
     identity,
@@ -34,6 +35,7 @@ __all__ = [
     "agent",
     "audit",
     "build_modules",
+    "deployments",
     "evaluation",
     "exports",
     "identity",
@@ -60,6 +62,7 @@ class Modules:
     agent: agent.AgentService
     evaluation: evaluation.BenchmarkService
     exports: exports.ExportService
+    deployments: deployments.DeploymentsModule
 
 
 def build_modules(kernel: Kernel) -> Modules:
@@ -90,6 +93,9 @@ def build_modules(kernel: Kernel) -> Modules:
             kernel, projects_module.projects, run_module, agent_module
         ),
         exports=exports.ExportService(projects_module, plants_module, run_module, agent_module),
+        deployments=deployments.build(
+            projects=projects_module, plants=plants_module, runs=run_module
+        ),
     )
 
 

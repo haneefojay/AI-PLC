@@ -190,3 +190,29 @@ async def test_a_refused_connection_is_a_read_error() -> None:
     with pytest.raises(DebugReadError):  # nothing listens any more
         async with reader:
             pass
+
+
+def md5_reply(text: str, *, status: str = "7e", end: str = "adde") -> str:
+    data = bytes.fromhex(f"45{status}{text.encode().hex()}{end}").hex(" ")
+    return event({"success": True, "data": data})
+
+
+async def test_reads_which_program_runs() -> None:
+    digest = "0123456789abcdef" * 2
+    async with runtime(md5_reply(digest)) as (reader, seen), reader:
+        assert await reader.program_md5() == digest
+        assert '"45 de ad 00 00"' in seen[-1]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        md5_reply("", status="83", end=""),  # no program runs
+        md5_reply("0123"),
+        event({"success": False, "error": "not loaded"}),
+    ],
+)
+async def test_an_unnamed_program_is_a_read_error(answer: str) -> None:
+    async with runtime(answer) as (reader, _), reader:
+        with pytest.raises(DebugReadError):
+            await reader.program_md5()

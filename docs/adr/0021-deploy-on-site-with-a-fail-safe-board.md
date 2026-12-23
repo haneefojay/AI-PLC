@@ -27,7 +27,8 @@ when the PLC goes silent. The spike added facts about OpenPLC Runtime v4.4.1:
 - A site has **one target**, and a target runs one deployment at a time.
 - The runtime's address, its password and the board's port are **site settings**, not part of the target profile.
   A user who could type an address could point our server at any machine on its network.
-- The API never talks to the runtime. The site worker does, on a stream of its own.
+- The API never talks to the runtime. The site worker does. It reads what to do from the database, not from the job queue: a
+  stop must not wait behind a deployment or be lost.
 
 ### 2. Approval
 

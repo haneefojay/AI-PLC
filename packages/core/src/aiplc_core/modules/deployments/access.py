@@ -1,0 +1,72 @@
+"""The request dependencies that let a person act, at the rig or anywhere (spec section 4)."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from aiplc_core.kernel.errors import OffSiteError
+from aiplc_core.kernel.http.deps import DbDep, SettingsDep
+from aiplc_core.kernel.http.request import came_from
+from aiplc_core.modules.deployments.module import DeploymentsModule
+from aiplc_core.modules.deployments.roles import require_role
+from aiplc_core.modules.identity import AuthContext, AuthDep, IdentityDep, require_recent_mfa
+from aiplc_core.modules.organizations import Action, CurrentOrgDep, OrgContext
+
+
+def get_deployments(request: Request) -> DeploymentsModule:
+    module: DeploymentsModule = request.app.state.modules.deployments
+    return module
+
+
+DeploymentsDep = Annotated[DeploymentsModule, Depends(get_deployments)]
+
+
+def is_on_site(request: Request, settings: SettingsDep) -> bool:
+    """Whether this instance is a site and the request comes from its own machine."""
+    return settings.site_id is not None and came_from(request, settings.site_approval_addresses)
+
+
+IsOnSiteDep = Annotated[bool, Depends(is_on_site)]
+
+
+def current_site(_auth: AuthDep, on_site: IsOnSiteDep, settings: SettingsDep) -> str:
+    """A session comes first: someone without one learns nothing about the site."""
+    if not on_site or settings.site_id is None:
+        raise OffSiteError()
+    return settings.site_id
+
+
+#: The id of this site, or ``403 off_site``.
+SiteDep = Annotated[str, Depends(current_site)]
+
+
+async def requester(org: CurrentOrgDep) -> OrgContext:
+    require_role(org.membership, Action.REQUEST_DEPLOYMENTS)
+    return org
+
+
+async def stopper(org: CurrentOrgDep) -> OrgContext:
+    """Nothing but membership: no code, password or confirmation may delay a stop."""
+    require_role(org.membership, Action.STOP_DEPLOYMENTS)
+    return org
+
+
+async def target_manager(_site: SiteDep, org: CurrentOrgDep) -> OrgContext:
+    require_role(org.membership, Action.MANAGE_TARGETS)
+    return org
+
+
+async def approver(
+    _site: SiteDep, org: CurrentOrgDep, auth: AuthDep, identity: IdentityDep, db: DbDep
+) -> AuthContext:
+    """In this order: at the rig, allowed by the role, and the second factor proved just now."""
+    require_role(org.membership, Action.APPROVE_DEPLOYMENTS)
+    return await require_recent_mfa(auth, identity, db)
+
+
+RequesterDep = Annotated[OrgContext, Depends(requester)]
+StopperDep = Annotated[OrgContext, Depends(stopper)]
+TargetManagerDep = Annotated[OrgContext, Depends(target_manager)]
+ApproverDep = Annotated[AuthContext, Depends(approver)]

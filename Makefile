@@ -1,7 +1,7 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down migrate seed api worker run-worker long-run-worker web lint lint-imports format typecheck test e2e openapi contracts check \
+.PHONY: help setup services services-down migrate seed api worker run-worker long-run-worker site-worker site-check web lint lint-imports format typecheck test e2e openapi contracts check \
 	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-tasks rig-times integration-runs tc6-schema
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
@@ -44,6 +44,12 @@ run-worker:      ## Run only the run worker (needs Docker and make sandbox-image
 
 long-run-worker: ## Run only the worker for long runs on real process times
 	uv run python -m aiplc_worker long-runs
+
+site-worker:     ## At the rig: deploy approved programs and stop them (docs/specs/deploy-protocol.md)
+	uv run python -m aiplc_worker site
+
+site-check:      ## At the rig: say what is not ready
+	uv run python -m aiplc_worker site-check
 
 web:             ## Run the web app
 	pnpm dev:web

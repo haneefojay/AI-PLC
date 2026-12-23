@@ -1,0 +1,40 @@
+# The PLC runtime at the rig (docs/specs/deploy-protocol.md, docs/guides/rig-serial-test.md).
+#   docker compose -f compose.rig.yaml up -d
+#
+# Only on the machine that is connected to the rig. It is another runtime than the one for
+# development (compose.yaml, profile plc), with its own data, so a test can never load a program
+# that moves the rig. Only the site worker talks to it (make site-worker).
+
+name: aiplc-rig
+
+services:
+  rig-runtime:
+    image: ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:01190a7eb7409c4ac874d9cc91b469c85c7de94f2fa53aadf3ba403111849095
+    cap_add: ["SYS_NICE"]
+    # The board's USB port. Leave RIG_SERIAL_PORT at /dev/null when the board is reached over TCP
+    # (AIPLC_SITE_BOARD_LINK=tcp:host.docker.internal:5020).
+    devices:
+      - "${RIG_SERIAL_PORT:-/dev/null}:/dev/ttyRIG"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8453:8443"
+    volumes:
+      - rig-runtime-data:/var/run/runtime
+      - ./var/plc-certs/runtime.crt:/workdir/webserver/certOPENPLC.pem:ro
+      - ./var/plc-certs/runtime.key:/workdir/webserver/keyOPENPLC.pem:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsk", "https://localhost:8443/api/version"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+    # After a power cut the runtime starts its last program again. The board then keeps every
+    # output off until the program has seen the emergency stop and START is pressed (ADR-0021).
+    restart: unless-stopped
+
+volumes:
+  rig-runtime-data:

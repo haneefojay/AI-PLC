@@ -30,6 +30,8 @@ def _in(address: str, networks: list[str]) -> bool:
         ip = ipaddress.ip_address(address)
     except ValueError:
         return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped  # a server that listens on [::] sees IPv4 peers like this
     for entry in networks:
         try:
             if ip in ipaddress.ip_network(entry, strict=False):
@@ -37,6 +39,19 @@ def _in(address: str, networks: list[str]) -> bool:
         except ValueError:
             continue
     return False
+
+
+def came_from(request: Request, networks: list[str]) -> bool:
+    """Whether every address the request passed is in ``networks``: the peer and each hop.
+
+    Unlike :func:`client_ip` it trusts no proxy: a forged ``X-Forwarded-For`` can only make a
+    request look further away, because the proxies in front of us add the address they saw.
+    """
+    if request.client is None:
+        return False
+    header = ",".join(request.headers.getlist("x-forwarded-for"))
+    hops = [request.client.host, *(hop.strip() for hop in header.split(",") if hop.strip())]
+    return all(_in(hop, networks) for hop in hops)
 
 
 def client_ip(request: Request, trusted_proxies: list[str]) -> str | None:

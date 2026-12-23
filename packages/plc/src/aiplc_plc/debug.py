@@ -1,8 +1,9 @@
 """Reading a running program's variables through the runtime's debug interface (ADR-0019).
 
 OpenPLC Runtime v4 answers debug commands on a Socket.IO namespace, ``/api/debug``. The protocol
-is described in ``docs/spikes/f6-internal-values.md``. This client sends one command only, "read
-these variables" (``0x44``). It has no way to send the command that forces a variable.
+is described in ``docs/spikes/f6-internal-values.md``. This client sends two commands only, "read
+these variables" (``0x44``) and "which program is this" (``0x45``). It has no way to send the
+command that forces a variable.
 
 The runtime executes the user's program, so its replies are untrusted: frames, waiting times and
 the number of frames per read are limited, and a reply is used only if it has exactly the size of
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import ssl
 import struct
 from collections.abc import Awaitable, Callable, Iterable, Sequence
@@ -41,6 +43,9 @@ MAX_WATCHED = 512
 MAX_WATCHED_BYTES = 4000
 
 _READ_LIST = 0x44
+#: Asks for the MD5 of the program that runs. The argument is a marker that comes back.
+_READ_MD5 = "45 de ad 00 00"
+_MD5_REPLY = re.compile(r"457e((?:[0-9a-f]{2}){32})(?:adde|dead)")
 _OK = 0x7E
 _HEADER = struct.Struct(">BBHIH")  # command, status, last index, scan counter, size
 
@@ -186,11 +191,22 @@ class DebugReader:
         await self._close()
 
     async def read(self) -> DebugReading:
+        return parse_reading(await self._ask(self._request), self._watched)
+
+    async def program_md5(self) -> str:
+        """The MD5 of the source of the program that runs, as written in its ``defines.h``."""
+        data = await self._ask(_event("debug_command", {"command": _READ_MD5}))
+        match = _MD5_REPLY.fullmatch(data.replace(" ", "").lower())
+        if match is None:
+            raise DebugReadError("The PLC runtime did not say which program it runs.")
+        return bytes.fromhex(match.group(1)).decode("ascii", "replace")
+
+    async def _ask(self, request: str) -> str:
         if self._socket is None:
             raise DebugReadError("The debug interface is not open.")
         try:
             async with asyncio.timeout(READ_TIMEOUT_S):
-                await self._socket.send(self._request)
+                await self._socket.send(request)
                 frame = await self._answer(f'42{NAMESPACE},["debug_response",')
         except (OSError, TimeoutError, WebSocketException) as error:
             # A late reply would be taken for the next one: this connection is finished.
@@ -207,7 +223,7 @@ class DebugReader:
         data = reply.get("data")
         if reply.get("success") is not True or not isinstance(data, str):
             raise DebugReadError("The PLC runtime refused to read the variables.")
-        return parse_reading(data, self._watched)
+        return data
 
     @property
     def is_open(self) -> bool:

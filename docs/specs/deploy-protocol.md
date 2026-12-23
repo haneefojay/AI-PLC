@@ -62,7 +62,7 @@ A run can be deployed to a target when all of these hold. Each problem has a sta
 | `wrong_plant` | The run verified the program on another plant than the target's |
 | `plant_changed` | The plant has a newer version than the one the run used |
 | `scripted_program` | The scripted model of development wrote the program |
-| `io_mismatch` | The profile's points differ from the plant's I/O map, or the program uses an address that is in neither |
+| `io_mismatch` | The profile's points differ from the plant's I/O map, the program uses an address that is in neither, or its name and addresses cannot be read (a pragma, for example) |
 | `estop_not_fail_safe` | An E-stop input of the plant is not normally closed (`active: low`) |
 | `blank_values` | The profile has a blank value (a `simulated` board needs none) |
 
@@ -84,8 +84,8 @@ requested ─► approved ─► deploying ─► running ─► stopped
 | `approved` | A person at the rig approved it. The site worker has not started yet |
 | `deploying` | The site worker is replacing the program on the runtime |
 | `running` | The runtime confirmed that this program runs |
-| `failed` | The deployment did not finish. `failure` says why. The runtime was left stopped |
-| `stopped` | A member stopped it, withdrew the request, or another deployment replaced it (`stop_reason`) |
+| `failed` | The deployment did not finish. `failure` says why |
+| `stopped` | It ended without a fault. `stop_reason`: `member` (a member stopped it), `withdrawn` (before it was started) or `replaced` |
 | `expired` | Nobody approved the request in time |
 
 - A target has at most one deployment that is `approved`, `deploying` or `running`, except that a running one stays
@@ -94,14 +94,25 @@ requested ─► approved ─► deploying ─► running ─► stopped
   every change to what was requested or approved.
 - `running` says what we last commanded and confirmed. Whether it is true now is the target's status (§5).
 
-`failure`: `runtime_unreachable`, `stop_failed` (the old program did not stop), `compile_failed`, `program_changed` (the
+`failure`: `approval_outdated` (the run, the plant or the target changed since the approval), `runtime_unreachable`,
+`stop_failed` (the old program did not stop), `compile_failed`, `program_changed` (the
 hash is not that of the run), `toolchain_changed` (the compiler or runtime differs from the run's), `build_failed`,
 `start_failed`, `worker_lost`, `internal`.
 
-**Deploying.** The site worker does this, in order: check that nothing changed since the approval; compile the stored
-source with the compiler version of the run; check the source's SHA-256; stop the running program and wait for the
-runtime to confirm; mark the old deployment `stopped` (`replaced`); load the new program; start it; read from the
-runtime that this program runs. If a step fails, it stops the runtime and clears it as in §6.
+**Deploying.** The site worker does this, in order.
+
+1. **Prepare.** Check that nothing changed since the approval; check the source's SHA-256; compare the runtime's version
+   and the compiler's with those of the run; compile the stored source. A failure here touches nothing: the old
+   program runs on.
+2. **Replace.** Stop the running program and wait for the runtime to confirm; mark the old deployment `stopped`
+   (`replaced`); load the new program; start it; read from the runtime that this program runs. After a failure here
+   the worker stops the runtime and clears it as in §6. The old program is not started again.
+
+When the old program does not stop (`stop_failed`), the worker goes on trying to stop it.
+
+**The site worker** reads what to do from the database, twice a second. A stop can therefore not be lost in a queue. One
+worker runs for a site: a second one refuses to start. If it dies while deploying, the next one ends that deployment
+`failed` (`worker_lost`) and leaves the runtime stopped.
 
 ## 4. Request and approval
 
@@ -109,13 +120,15 @@ runtime that this program runs. If a step fails, it stops the runtime and clears
    run and the target version.
 2. **Review.** At the rig, an owner or administrator asks for an approval token. The answer holds everything the
    approval covers: the program's name and version, its hash, the run, the target version, the program that will be
-   stopped (or null), and whether requester and approver are the same person.
+   stopped (or null), whether requester and approver are the same person, and the token's expiry.
 3. **Approve.** The same person sends the token, types the program's name and version, and confirms that they are at the
    rig.
 
 Asking for a token and approving both need, at that moment:
 
-- the site instance, and a request that comes from the site's machine: otherwise `403 off_site`;
+- the site instance, and a request that comes from the site's machine: otherwise `403 off_site`. Every address the
+  request passed (the peer and each `X-Forwarded-For` entry) must be in `AIPLC_SITE_APPROVAL_ADDRESSES`, so a forged header
+  can only make a request look further away;
 - the role owner or administrator in the deployment's organisation: otherwise `403 forbidden`;
 - a TOTP or recovery code entered on this session within the last 10 minutes ([`auth.v1`](auth.md) §7.4): otherwise
   `403 mfa_required`, or `403 mfa_setup_required` when the account has no TOTP.
@@ -165,9 +178,15 @@ run, it is `unknown`.
   `stop_requested_at` set, and the status becomes `stopped` when the runtime confirms.
 - `stop_state` is null, `requested`, or `unconfirmed` when there was no confirmation for 10 seconds. The page then says:
   use the emergency stop. The site worker goes on trying.
+- **A stop is for the whole rig.** Stopping a deployment that is `deploying` or `running` stops the runtime, whichever
+  program it runs, and withdraws a replacement that was approved. Otherwise the replacement would start right after the
+  stop.
+- **Confirmed** means that the runtime reports a state in which nothing runs. A runtime whose program crashed reports an
+  error, also after a stop. The worker then loads and starts the empty program (below), and takes the runtime's report
+  that this one runs as the confirmation.
 - **Stopping never starts another program.** After the stop, the site worker loads an empty program with no I/O and does
   not start it. The runtime starts its last program by itself when it boots, so without this a stopped program would
-  be back after a power cut. `cleared` is false until this is done.
+  be back after a power cut. `cleared` is false while the runtime may still hold the program, and true once it does not.
 
 ## 7. The I/O board
 
@@ -232,7 +251,7 @@ Every endpoint needs a session and works in the active organisation. What belong
 | `GET /v1/targets` | member | none | `200` list of `Target` | none |
 | `POST /v1/targets` | owner, admin; on site | `profile` | `201 Target` | `403 off_site`, `403 forbidden`, `409 conflict` (the site has a target), 422 |
 | `GET /v1/targets/{target_id}` | member | none | `200 Target` | 404 |
-| `POST /v1/targets/{target_id}/versions` | owner, admin; on site | `profile` | `201 Target`, or `200` when nothing changed | as above, 404 |
+| `POST /v1/targets/{target_id}/versions` | owner, admin; on site | `profile` | `201 Target`, or `200` when nothing changed | as above, 404, `409 conflict` (a deployment is approved or deploying) |
 | `GET /v1/targets/{target_id}/status` | member | none | `200 TargetStatus` | 404 |
 | `POST /v1/deployments` | member | `run_id`, `target_id` | `201 Deployment` | 404, `422 not_deployable` with a `reason` for each problem |
 | `GET /v1/deployments` | member | `?project_id`, `?target_id`, `?limit`, `?cursor` | `200` list of `Deployment` | none |
@@ -240,7 +259,11 @@ Every endpoint needs a session and works in the active organisation. What belong
 | `POST /v1/deployments/{deployment_id}/approval-token` | owner, admin; on site; code | none | `201 ApprovalReview` | 403 (§4), 404, 409 |
 | `POST /v1/deployments/{deployment_id}/approve` | owner, admin; on site; code | `token`, `program_name`, `program_version`, `at_rig: true` | `202 Deployment` | 403 (§4), 404, `409 approval_changed`, 409, 422 |
 | `POST /v1/deployments/{deployment_id}/stop` | member | none | `202 Deployment` | 404, `409 conflict` (failed or expired) |
-| `GET /v1/audit?entity=deployment` | member | `?deployment_id`, `?limit`, `?cursor` | `200` list of `AuditEntry` | 422 |
+| `GET /v1/audit?entity=deployment` | member | `?entity=target`, `?deployment_id`, `?limit`, `?cursor` | `200` list of `AuditEntry` | 422 |
+
+`Target`: `id`, `site_id`, `version`, `profile_sha256`, `profile`, `blank_values`, `created_at` (of this version), and
+`changed_by`. `ApprovalReview`: `deployment`, `profile`, `replaces` (a `Deployment` or null), `same_person`, `token`,
+`expires_at`.
 
 `Deployment`: `id`, `project_id`, `target_id`, `target_name`, `target_version`, `board_type`, `program_id`, `program_name`,
 `program_version`, `program_sha256`, `run_id`, `status`, `failure`, `stop_reason`, `stop_state`, `cleared`, `replaces` (the

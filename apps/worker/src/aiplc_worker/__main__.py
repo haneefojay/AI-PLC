@@ -7,6 +7,8 @@
   ``AIPLC_RUN_WORKER_PROCESSES`` (default 1).
 - ``uv run python -m aiplc_worker long-runs``: the same for long runs on real process times, on
   ``aiplc:long-runs`` (ADR-0020). Processes: ``AIPLC_LONG_RUN_WORKER_PROCESSES`` (default 1).
+- ``uv run python -m aiplc_worker site`` (``make site-worker``): deploys to the controller at the
+  rig, on the machine at the rig only (ADR-0021). ``site-check`` says what is not ready there.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import sys
 
 from aiplc_core.kernel.config import get_settings
 from aiplc_core.kernel.jobs import run_worker
+from aiplc_worker import site
 
 BROKER = "aiplc_worker.app:broker"
 RUN_BROKERS = {"runs": "aiplc_worker.runs:broker", "long-runs": "aiplc_worker.long_runs:broker"}
@@ -22,6 +25,10 @@ RUN_BROKERS = {"runs": "aiplc_worker.runs:broker", "long-runs": "aiplc_worker.lo
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if args == ["site"]:
+        return site.serve()
+    if args == ["site-check"]:
+        return site.check()
     settings = get_settings()
     if len(args) == 1 and args[0] in RUN_BROKERS:
         long = args[0] == "long-runs"
@@ -33,7 +40,9 @@ def main(argv: list[str] | None = None) -> int:
             wait_tasks_timeout=settings.run_shutdown_grace_seconds,
         )
     if args:
-        print("usage: python -m aiplc_worker [runs | long-runs]", file=sys.stderr)
+        print(
+            "usage: python -m aiplc_worker [runs | long-runs | site | site-check]", file=sys.stderr
+        )
         return 2
     return run_worker(BROKER, workers=settings.worker_processes)
 

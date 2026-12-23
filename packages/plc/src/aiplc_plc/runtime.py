@@ -308,6 +308,16 @@ class OpenPlcV4Adapter:
         """A connection that reads ``watched`` from the running program (ADR-0019)."""
         return DebugReader(self._base_url, self._debug_token, watched, verify=self._verify)
 
+    async def program_md5(self) -> str:
+        """Which program runs now: the MD5 of its source. It fails while none does."""
+        async with self.debug_reader(()) as reader:
+            return await reader.program_md5()
+
+    async def read_once(self, watched: Sequence[WatchedVariable]) -> tuple[bool | int, ...]:
+        """The values of ``watched`` in the running program now."""
+        async with self.debug_reader(watched) as reader:
+            return (await reader.read()).values
+
     # --- internals ----------------------------------------------------------------------
 
     async def _debug_token(self) -> str:

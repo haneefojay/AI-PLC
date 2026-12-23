@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
@@ -148,6 +149,20 @@ class Settings(BaseSettings):
     sandbox_driver_memory_mb: int = Field(default=256, ge=128, le=4096)
     sandbox_cpus: float = Field(default=1.0, gt=0, le=8)
 
+    # --- The site (B9; docs/specs/deploy-protocol.md section 8, ADR-0021) -------------------
+    # Set only on the machine that is connected to the rig. It turns on registering a target and
+    # approving a deployment, and names the site for its worker.
+    site_id: str | None = Field(default=None, pattern=r"^[a-z0-9-]{3,48}$")
+    # Networks from which this instance takes a registration or an approval.
+    site_approval_addresses: list[str] = Field(default_factory=lambda: ["127.0.0.1/32", "::1/128"])
+    # The runtime at the rig. Never a value a user can type.
+    site_runtime_url: str | None = Field(default=None, pattern=r"^https://")
+    site_runtime_username: str = "aiplc"
+    site_runtime_password: SecretStr | None = None
+    site_runtime_ca_file: Path | None = None
+    # The I/O board as the runtime sees it: rtu:/dev/ttyRIG, or tcp:host:port.
+    site_board_link: str | None = None
+
     @property
     def run_idle_timeout_effective_seconds(self) -> int:
         """The run stream's reclaim timeout: the setting, or the run time cap plus 5 minutes."""
@@ -166,6 +181,11 @@ class Settings(BaseSettings):
         "smtp_username",
         "smtp_password",
         "run_idle_timeout_seconds",
+        "site_id",
+        "site_runtime_url",
+        "site_runtime_password",
+        "site_runtime_ca_file",
+        "site_board_link",
         mode="before",
     )
     @classmethod
@@ -173,6 +193,14 @@ class Settings(BaseSettings):
         # `.env.example` lists these keys with empty values; an empty value means "not set".
         if isinstance(value, str) and not value.strip():
             return None
+        return value
+
+    @field_validator("site_approval_addresses")
+    @classmethod
+    def _networks(cls, value: list[str]) -> list[str]:
+        for entry in value:
+            if ipaddress.ip_network(entry).num_addresses > 2**16:
+                raise ValueError(f"{entry} is too wide: list the addresses at the rig")
         return value
 
     @model_validator(mode="after")
