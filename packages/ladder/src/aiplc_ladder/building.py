@@ -35,7 +35,7 @@ def move(value: str | int, tag: str) -> Doc:
     return {"type": "move", "value": value, "tag": tag}
 
 
-def timer(kind: str, name: str, preset_ms: int) -> Doc:
+def timer(kind: str, name: str, preset_ms: int | str) -> Doc:
     return {"type": kind, "name": name, "preset_ms": preset_ms}
 
 

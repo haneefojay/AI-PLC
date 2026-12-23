@@ -24,7 +24,7 @@ and out-of-stage requests are rejected. Only worker checks determine success.
 The agent writes a ladder model, never ST ([ADR-0005](../adr/0005-ladder-model-as-generation-target.md)).
 In the generate and repair stages the model has one tool, `render_ladder`.
 
-- **The model writes only `variables`, `rungs` and `explanation`.** The server adds the version, the
+- **The model writes only `variables`, `times` (from B9), `rungs` and `explanation`.** The server adds the version, the
   program name and the I/O map of the confirmed specification, so a program cannot use a wrong
   address or rename a tag. An `io` field in the arguments is refused like any other extra field.
 - **The server compiles the ladder** to ST with the `ladder.v1` compiler. `compile_program` then
@@ -35,7 +35,7 @@ In the generate and repair stages the model has one tool, `render_ladder`.
   **3** such extra calls in total. Each one is reserved against the budget like any other call and
   written to the run log. When they are used up, the model has given no usable program
   ([`runs.v1`](runs.md) §10a).
-- **Repair evidence** carries the previous `variables` and `rungs`, not only the ST. A compiler
+- **Repair evidence** carries the previous `variables`, `times` and `rungs`, not only the ST. A compiler
   diagnostic names the rung it belongs to when the source map covers its line.
 - **Limits.** One call may produce `AIPLC_AI_MAX_OUTPUT_TOKENS` (16,000; the conversation 8,000) and
   take `AIPLC_AI_TIMEOUT_SECONDS` (300). Current models always think first and the thinking counts as
@@ -82,8 +82,8 @@ cost nothing do not store the global ceiling, so scripted work at price 0 never 
 ## Prompt versions and the answer log (added in B7, 2026-12-23)
 
 - **Prompts are versioned files** (`packages/agent/prompts/v<n>.txt`). A run pins the version it was created
-  with. `v3` is current: its polarity rule covers every input that may be normally closed, not only the
-  emergency stop. An old version is never edited.
+  with. `v4` is current (B9): it asks for every process time as a named time. `v3` covered every input that may be
+  normally closed with its polarity rule, not only the emergency stop. An old version is never edited.
 - **No prompt holds a line of a reference or benchmark program.** Prompts teach the format with an example that
   belongs to no plant. A test compares every statement in the prompts with every program in `plants/` and
   `benchmark/`, with the names of tags replaced, so a renamed copy is found too.

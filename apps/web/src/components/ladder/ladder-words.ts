@@ -1,6 +1,14 @@
 import type { LadderBlock, LadderLogic, LadderOutput, LadderRung } from "@aiplc/ts-contracts";
 
-import { comparedText, isTimer, secondPin, timeLiteral, type RungElement } from "./ladder-model";
+import {
+  comparedText,
+  isTimer,
+  NO_TIMES,
+  secondPin,
+  timeWords,
+  type NamedTimes,
+  type RungElement,
+} from "./ladder-model";
 import type { ElementPower, Power, ReadValue } from "./ladder-power";
 
 /** The ladder in words: names for elements and a sentence for every rung (design spec §15.8). */
@@ -43,18 +51,18 @@ export function valueText(ref: string, value: boolean | number | null): string {
   return ref.endsWith(".ET") ? elapsedText(value) : String(value);
 }
 
-function conditionWords(logic: LadderLogic, nested = false): string {
+function conditionWords(logic: LadderLogic, times: NamedTimes, nested = false): string {
   switch (logic.type) {
     case "no":
       return `${logic.tag} is on`;
     case "nc":
       return `${logic.tag} is off`;
     case "compare":
-      return `${logic.left} ${COMPARED[logic.op]} ${comparedText(logic.left, logic.right)}`;
+      return `${logic.left} ${COMPARED[logic.op]} ${comparedText(logic.left, logic.right, times)}`;
     default: {
-      if (logic.items.length === 1) return conditionWords(logic.items[0], nested);
+      if (logic.items.length === 1) return conditionWords(logic.items[0], times, nested);
       const words = logic.items
-        .map((item) => conditionWords(item, true))
+        .map((item) => conditionWords(item, times, true))
         .join(logic.type === "series" ? " and " : " or ");
       return nested ? `(${words})` : words;
     }
@@ -80,20 +88,20 @@ function list(parts: string[]): string {
 }
 
 /** What a rung does, in one or two sentences. */
-export function rungSentence(rung: LadderRung): string {
+export function rungSentence(rung: LadderRung, times: NamedTimes = NO_TIMES): string {
   if (rung.kind === "st") return `ST block, runs on every scan: ${rung.st}`;
   const outputs = list((rung.outputs ?? []).map(outputWords));
-  const conditions = rung.logic ? conditionWords(rung.logic) : null;
+  const conditions = rung.logic ? conditionWords(rung.logic, times) : null;
   if (!rung.block) {
     return conditions ? `When ${conditions}: ${outputs}.` : `On every scan: ${outputs}.`;
   }
   const { block } = rung;
   const second = secondPin(block);
   const runs = isTimer(block)
-    ? `When ${conditions}: ${BLOCK_NAMES[block.type]} ${block.name} runs, preset ${timeLiteral(block.preset_ms)}.`
+    ? `When ${conditions}: ${BLOCK_NAMES[block.type]} ${block.name} runs, preset ${timeWords(block.preset_ms, times)}.`
     : `When it becomes true that ${conditions}: ${BLOCK_NAMES[block.type]} ${block.name} counts once, preset ${block.preset}.`;
   const resets = second
-    ? ` When ${conditionWords(second.logic)}: ${block.name} is ${second.pin === "R" ? "reset to 0" : "loaded with its preset"}.`
+    ? ` When ${conditionWords(second.logic, times)}: ${block.name} is ${second.pin === "R" ? "reset to 0" : "loaded with its preset"}.`
     : "";
   return `${runs}${resets}${outputs ? ` When ${block.name}.Q is on: ${outputs}.` : ""}`;
 }
@@ -103,6 +111,7 @@ export function elementName(
   element: RungElement,
   locations: ReadonlyMap<string, string>,
   state?: { read: ReadValue; power: ElementPower | undefined },
+  times: NamedTimes = NO_TIMES,
 ): string {
   const parts: string[] = [];
   const at = (tag: string) => {
@@ -121,7 +130,7 @@ export function elementName(
       if (state) parts.push(valueText(item.tag, state.read(item.tag)));
       break;
     case "compare": {
-      parts.push(`${item.left} ${COMPARED[item.op]} ${comparedText(item.left, item.right)}`);
+      parts.push(`${item.left} ${COMPARED[item.op]} ${comparedText(item.left, item.right, times)}`);
       parts.push("comparison");
       at(item.left);
       if (state) parts.push(`${item.left} ${valueText(item.left, state.read(item.left))}`);
@@ -141,7 +150,7 @@ export function elementName(
       break;
     default: {
       parts.push(item.name, BLOCK_NAMES[item.type]);
-      parts.push(`preset ${isTimer(item) ? timeLiteral(item.preset_ms) : item.preset}`);
+      parts.push(`preset ${isTimer(item) ? timeWords(item.preset_ms, times) : item.preset}`);
       if (state) {
         const second = isTimer(item) ? "ET" : "CV";
         const value = state.read(`${item.name}.${second}`);

@@ -12,13 +12,22 @@ import {
   MAX_COMMENT,
   parseCount,
   parseTime,
+  rungsWithTime,
   setComment,
   setContact,
   setPreset,
+  setTime,
   timeText,
   type LadderFault,
 } from "./ladder-edit";
-import { findElement, isTimer, type LadderSelection, type RungElement } from "./ladder-model";
+import {
+  findElement,
+  isTimer,
+  namedTimes,
+  timeOf,
+  type LadderSelection,
+  type RungElement,
+} from "./ladder-model";
 
 export interface LadderEditPanelProps {
   model: LadderModel;
@@ -54,7 +63,7 @@ export function LadderEditPanel(props: LadderEditPanelProps) {
           <fieldset disabled={props.saving} className="contents">
             <Control
               // A new element, or a preset set back by Discard, starts its field again.
-              key={`${rung.id}|${selection.path}|${fieldValue(rung, element)}`}
+              key={`${rung.id}|${selection.path}|${fieldValue(model, rung, element)}`}
               rung={rung}
               element={element}
               path={selection.path}
@@ -119,8 +128,10 @@ export function LadderEditPanel(props: LadderEditPanelProps) {
   );
 }
 
-function fieldValue(rung: LadderRung, element: RungElement | null): string {
+function fieldValue(model: LadderModel, rung: LadderRung, element: RungElement | null): string {
   if (!element) return rung.comment;
+  const time = timeOf(element);
+  if (time) return `${time} ${namedTimes(model).get(time)}`;
   if (element.kind !== "block") return "";
   return String(isTimer(element.item) ? element.item.preset_ms : element.item.preset);
 }
@@ -151,6 +162,28 @@ function Control({
       />
     );
   }
+  const time = timeOf(element);
+  if (time) {
+    const ms = namedTimes(model).get(time);
+    const others = rungsWithTime(model, time).filter((id) => id !== rung.id);
+    return (
+      <>
+        <TextField
+          label="Time"
+          name={time}
+          initial={ms === undefined ? "" : timeText(ms)}
+          className="w-24 font-mono"
+          parse={parseTime}
+          onCommit={(value) => onEdit(setTime(model, time, value))}
+        />
+        {others.length ? (
+          <p className="text-body-sm text-fg-muted">
+            Also changes <span className="font-mono">{others.join(", ")}</span>.
+          </p>
+        ) : null}
+      </>
+    );
+  }
   if (element.kind === "block") {
     const { item } = element;
     const timer = isTimer(item);
@@ -158,7 +191,7 @@ function Control({
       <TextField
         label="Preset"
         name={item.name}
-        initial={timer ? timeText(item.preset_ms) : String(item.preset)}
+        initial={timer ? timeText(Number(item.preset_ms)) : String(item.preset)}
         className="w-24 font-mono"
         parse={timer ? parseTime : parseCount}
         onCommit={(value) => onEdit(setPreset(model, rung.id, value))}

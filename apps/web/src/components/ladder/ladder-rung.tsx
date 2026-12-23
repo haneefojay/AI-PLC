@@ -7,7 +7,7 @@ import { memo, useMemo } from "react";
 import { cn } from "@/lib/utils";
 
 import { LABEL_SIZE, layoutRung } from "./ladder-layout";
-import type { ElementPath } from "./ladder-model";
+import type { ElementPath, NamedTimes } from "./ladder-model";
 import { rungPower, type ReadValue } from "./ladder-power";
 import {
   ElementSymbol,
@@ -25,6 +25,8 @@ export interface RungViewProps {
   available: number;
   zoom: number;
   locations: ReadonlyMap<string, string>;
+  /** The program's named process times. */
+  times: NamedTimes;
   /** The recorded values, or null when there is no power flow to show. */
   read: ReadValue | null;
   /** The rung's recorded values as text: the rung is drawn again only when this changes. */
@@ -56,7 +58,8 @@ function Rung({
   available,
   zoom,
   locations,
-  read,
+  times,
+  read: recorded,
   selected,
   current,
   edited,
@@ -65,7 +68,9 @@ function Rung({
   print,
   onPick,
 }: RungViewProps) {
-  const layout = useMemo(() => layoutRung(rung, available), [rung, available]);
+  const layout = useMemo(() => layoutRung(rung, available, times), [rung, available, times]);
+  // A named time is a constant of the program, so no run records it.
+  const read: ReadValue | null = recorded && ((ref) => times.get(ref) ?? recorded(ref));
   const power = read ? rungPower(rung, read) : null;
   const editedPaths = useMemo(() => new Set(hasEdit ? edited.split("\n") : []), [edited, hasEdit]);
   const messages = splitList(problems);
@@ -108,7 +113,7 @@ function Rung({
           {header}
         </button>
       )}
-      <p className="sr-only">{rungSentence(rung)}</p>
+      <p className="sr-only">{rungSentence(rung, times)}</p>
       <svg
         width={layout.width * zoom}
         height={layout.height * zoom}
@@ -178,6 +183,7 @@ function Rung({
                 box.element,
                 locations,
                 read ? { read, power: elementPower } : undefined,
+                times,
               )}
               data-rung-id={rung.id}
               data-path={path}
@@ -197,7 +203,13 @@ function Rung({
                 )}
                 strokeWidth={isSelected ? 1.5 : 0}
               />
-              <ElementSymbol box={box} power={elementPower} read={read} edited={isEdited} />
+              <ElementSymbol
+                box={box}
+                power={elementPower}
+                read={read}
+                times={times}
+                edited={isEdited}
+              />
               {box.element.kind !== "block" && (isEdited || tag) ? (
                 <text
                   x={box.x + box.width / 2}

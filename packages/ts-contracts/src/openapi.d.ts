@@ -1408,7 +1408,7 @@ export interface components {
             left: string;
             /**
              * Right
-             * @description An INT name or number, or milliseconds when left is a timer's ET.
+             * @description An INT name or number, or for a timer's ET milliseconds or a named time.
              */
             right: string | number;
         };
@@ -2110,6 +2110,12 @@ export interface components {
             io: components["schemas"]["LadderIoPoint"][];
             /** Variables */
             variables: components["schemas"]["LadderVariable"][];
+            /**
+             * Times
+             * @description Named process times (B9).
+             * @default []
+             */
+            times: components["schemas"]["LadderTime"][];
             /** Rungs */
             rungs: components["schemas"]["Rung-Input"][];
         };
@@ -2126,6 +2132,12 @@ export interface components {
             io: components["schemas"]["LadderIoPoint"][];
             /** Variables */
             variables: components["schemas"]["LadderVariable"][];
+            /**
+             * Times
+             * @description Named process times (B9).
+             * @default []
+             */
+            times: components["schemas"]["LadderTime"][];
             /** Rungs */
             rungs: components["schemas"]["Rung-Output"][];
         };
@@ -2160,6 +2172,18 @@ export interface components {
             ladder: components["schemas"]["LadderModel-Input"];
             /** Label */
             label?: string | null;
+        };
+        /**
+         * LadderTime
+         * @description A named process time: one constant that timers and comparisons with an ``ET`` can use.
+         */
+        LadderTime: {
+            /** Name */
+            name: string;
+            /** Value Ms */
+            value_ms: number;
+            /** Description */
+            description?: string | null;
         };
         /** LadderValidateRequest */
         LadderValidateRequest: {
@@ -3854,8 +3878,11 @@ export interface components {
             type: "tof" | "ton" | "tp";
             /** Name */
             name: string;
-            /** Preset Ms */
-            preset_ms: number;
+            /**
+             * Preset Ms
+             * @description Milliseconds, or the name of a time.
+             */
+            preset_ms: number | string;
         };
         /** Timing */
         Timing: {

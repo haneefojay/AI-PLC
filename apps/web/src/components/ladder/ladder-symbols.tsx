@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 import { LABEL_SIZE, type ElementBox, type Turn, type Wire } from "./ladder-layout";
-import { comparedText } from "./ladder-model";
+import { comparedText, timeLiteral, type NamedTimes } from "./ladder-model";
 import type { ElementPower, Power, ReadValue, RungPower } from "./ladder-power";
 import { valueText } from "./ladder-words";
 
@@ -78,6 +78,7 @@ export function TurnMark({ turn, power }: { turn: Turn; power: RungPower | null 
 interface SymbolProps {
   box: ElementBox;
   power: ElementPower | undefined;
+  times: NamedTimes;
   read: ReadValue | null;
   edited: boolean;
 }
@@ -234,6 +235,7 @@ function CompareSymbol({
   box,
   power,
   read,
+  times,
   item,
 }: SymbolProps & { item: Extract<ElementBox["element"]["item"], { type: "compare" }> }) {
   const cx = box.x + box.width / 2;
@@ -242,8 +244,13 @@ function CompareSymbol({
     const recorded = read?.(ref) ?? null;
     return recorded === null ? "?" : valueText(ref, recorded);
   };
+  const named = typeof item.right === "string" ? times.get(item.right) : undefined;
   const right =
-    typeof item.right === "string" ? value(item.right) : comparedText(item.left, item.right);
+    named !== undefined
+      ? timeLiteral(named)
+      : typeof item.right === "string"
+        ? value(item.right)
+        : comparedText(item.left, item.right, times);
   const unknown = power?.pass === "unknown";
   return (
     <>
@@ -256,7 +263,7 @@ function CompareSymbol({
         {item.left}
       </text>
       <text x={cx} y={y + 29} {...LABEL} className="fill-fg font-mono">
-        {comparedText(item.left, item.right)}
+        {comparedText(item.left, item.right, times)}
       </text>
       <Value box={box} y={y + 46}>
         {read ? (unknown ? "not recorded" : `${value(item.left)} ${item.op} ${right}`) : null}

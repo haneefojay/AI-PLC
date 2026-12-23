@@ -34,6 +34,7 @@ BOOL_VAR = [f"STEP_{i}" for i in range(6)]
 INT_VAR = [f"VALUE_{i}" for i in range(4)]
 MATHS_VAR = ["SCALED_0", "SCALED_1", "LEVEL_HMI"]
 BLOCK_KINDS = ["ton", "tof", "tp", "ctu", "ctd"]
+NAMED_TIMES = {"SETTLE_TIME": 86_400_000, "PULSE_TIME": 1, "MIX_TIME": 60}
 Draw = Callable[[hs.SearchStrategy[Any]], Any]
 
 int16 = hs.integers(-32768, 32767)
@@ -51,7 +52,12 @@ def _logic(bools: list[str], ints: list[str], times: list[str]) -> hs.SearchStra
     ]
     if times:
         leaves.append(
-            hs.builds(_compare, hs.sampled_from(times), operators, hs.integers(0, 86_400_000))
+            hs.builds(
+                _compare,
+                hs.sampled_from(times),
+                operators,
+                hs.integers(0, 86_400_000) | hs.sampled_from([*NAMED_TIMES]),
+            )
         )
 
     def branch(children: hs.SearchStrategy[Doc]) -> hs.SearchStrategy[Doc]:
@@ -110,6 +116,7 @@ def models(
     normal = draw(hs.lists(hs.sampled_from([*BOOL_OUT, *BOOL_VAR]), unique=True))
     latched = [name for name in [*BOOL_OUT, *BOOL_VAR] if name not in normal]
     preset = hs.integers(1, 86_400_000) if presets is None else presets
+    preset = preset | hs.sampled_from([*NAMED_TIMES])
     rungs: list[Doc] = []
     for index, kind in enumerate(kinds):
         block: Doc | None = None
@@ -178,6 +185,7 @@ def models(
             "name": "random_program",
             "io": io,
             "variables": variables,
+            "times": [{"name": n, "value_ms": ms} for n, ms in NAMED_TIMES.items()],
             "rungs": draw(hs.permutations(rungs)),
         }
     )
@@ -283,7 +291,7 @@ def _scenario(model: LadderModel, scans: list[dict[str, Value]], step_ms: int = 
         lines.append("u();")
         interpreter.scan(inputs, index * step_ms)
         for name, value in interpreter.values.items():
-            if name in inputs:
+            if name in inputs or name in {time.name for time in model.times}:
                 continue
             if name.endswith(".ET"):
                 lines.append(f"ASSERT_TRUE(u.{name} = T#{value}ms);")

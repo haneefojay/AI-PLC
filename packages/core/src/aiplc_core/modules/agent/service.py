@@ -98,7 +98,8 @@ def _conveyor(*, stops: bool) -> dict[str, Any]:
 
 def _reference(path: str, about: str) -> dict[str, Any]:
     ladder: dict[str, Any] = json.loads((engine.ROOT / path).read_text())
-    return {"variables": ladder["variables"], "rungs": ladder["rungs"], "explanation": about}
+    written = {key: ladder.get(key, []) for key in ("variables", "times", "rungs")}
+    return {**written, "explanation": about}
 
 
 @dataclass(frozen=True)

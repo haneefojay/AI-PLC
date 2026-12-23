@@ -1,6 +1,7 @@
 # `ladder.v1`: ladder model, validation and compilation
 
-- **Version:** 1 · **Status:** Accepted (2026-12-22) · **Phase:** B6 · **Consumed by:** agent, web (F6), export (B8)
+- **Version:** 1 · **Status:** Accepted (2026-12-22; named times added in B9, 2026-12-23) · **Phase:** B6 · **Consumed by:** agent, web
+  (F6), export (B8), deployment (B9)
 - **Related:** [ADR-0005](../adr/0005-ladder-model-as-generation-target.md) · [`io-spec.v1`](io-spec.md) ·
   [`runs.v1`](runs.md) · [`agent.v1`](agent-tools.md) · [`toolchain.v1`](toolchain.md) ·
   [`safety-rules.md`](safety-rules.md)
@@ -20,15 +21,29 @@ ladder and the ST cannot disagree.
 | `name` | The program name in the ST: lowercase letters, digits and `_`, at most 32 characters |
 | `io` | The I/O map: `tag`, `type` (`BOOL`, `INT`), `direction`, `address`, `class` (outputs only: `actuator`, the default, or `indicator`), optional `description` |
 | `variables` | Internal values: `name`, `type`, optional `initial`, optional `description` |
+| `times` | Optional, at most 64 **named times**: `name`, `value_ms` (1 to 86,400,000), optional `description` (added in B9) |
 | `rungs` | 1 to 200 rungs, evaluated from top to bottom |
 
 Addresses map to IEC locations as in [`plants.v1`](plants.md): BOOL input 10 is `%IX1.2`, BOOL output
 0 is `%QX0.0`, INT input 0 is `%IW0`, INT output 0 is `%QW0`.
 
-**Names.** Tags, variables, timers and counters share one namespace. They follow the tag rule of
+**Names.** Tags, variables, named times, timers and counters share one namespace. They follow the tag rule of
 `io-spec.v1` (`^[A-Z][A-Z0-9_]{0,31}$`), are unique, and are not reserved words. Reserved words are the
 IEC keywords, types, and standard functions and blocks, and the names that break the native build of
 the pinned compiler (C macros such as `NAN` or `EIO`).
+
+### Named times (added in B9)
+
+A process time is a value of the process, not of one rung: how long the tank settles, or how long a pump may run
+before the alarm. Named times keep all of them in one place, so an engineer can read and change them together.
+
+- A timer's `preset_ms` is a number, or the name of a time: `{"type":"ton","name":"T1","preset_ms":"SETTLE_MIN"}`.
+- A comparison with a timer's `ET` takes a number of milliseconds or the name of a time.
+- Nothing else can use a named time, and nothing can write one.
+- A model without `times` is as valid as before, and compiles to the same bytes.
+
+Changing a time makes a new program version, which must be verified again. Two programs have the **same logic** when
+their compiled ST differs only in the values of its named times (§4).
 
 ### Rungs
 
@@ -53,7 +68,8 @@ what the rung is for) and a `kind`.
 
 A contact names a BOOL tag or variable, or a block's output (`T1.Q`). A comparison's `left` is an INT
 tag or variable, a counter value (`C1.CV`) or a timer's elapsed time (`T1.ET`). `right` is an INT
-name or a number. With `T1.ET`, `right` is a number of **milliseconds**.
+name or a number. With `T1.ET`, `right` is a number of **milliseconds** or a
+named time.
 
 | Block | Shape | `Q` |
 | --- | --- | --- |
@@ -121,8 +137,8 @@ and answers `422`. **Meaning** is checked next, and every problem is reported wi
 | `bad_class` | `class` on an input |
 | `bad_initial` | The initial value does not match the variable's type |
 | `unknown_name` | A rung uses a name that is not declared, or a member the block does not have |
-| `wrong_type` | A BOOL is needed and the name is an INT, or the reverse |
-| `bad_value` | A number does not fit the value it is compared with or moved to |
+| `wrong_type` | A BOOL is needed and the name is an INT, or the reverse, or a named time is used where a value is needed |
+| `bad_value` | A number does not fit the value it is compared with or moved to, or a timer's `ET` is compared with something other than a time |
 | `input_written` | An output element or ST block writes an input |
 | `double_coil` | Two normal coils drive the same tag |
 | `mixed_coils` | A tag is driven by a normal coil and also by set or reset, or set and reset by the same rung |
@@ -173,6 +189,19 @@ compiles a model that has problems.
   (* seal_in: Latch on START. STOP, the E-stop or a fault drop the motor. *)
   MOTOR := (START_PB OR MOTOR) AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;
 ```
+
+**Named times** become constants before the other declarations, and the rungs use their names:
+
+```text
+  VAR CONSTANT
+    SETTLE_MIN : TIME := T#2000ms;  (* settling never ends earlier *)
+  END_VAR
+```
+
+**Same logic.** `same_logic(a, b)` compares two ST programs token by token. Comments and white space are left out, and
+the value of every `TIME` constant declared in a `VAR CONSTANT` block counts as equal. Any other difference counts,
+also a time written directly in a statement, an INT setpoint or another name. A program that the reader cannot split
+into tokens has the same logic only as a program with the same text. [`runs.v1`](runs.md) §12 uses it.
 
 **Source map.** The compiler returns `source_map`: for every rung its `rung` id and the first and last
 line (`start_line`, `end_line`, from 1, inclusive, with the comment). The renderer uses it to

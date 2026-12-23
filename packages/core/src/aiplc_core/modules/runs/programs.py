@@ -81,7 +81,11 @@ class ProgramService:
         unchanged = (
             latest is not None
             and latest.sha256 == sha
-            and (document is None or latest.ladder_model == document)
+            # Ladders saved before B9 have no "times".
+            and (
+                document is None
+                or (latest.ladder_model and {"times": [], **latest.ladder_model}) == document
+            )
         )
         if origin is ProgramOrigin.MANUAL and latest is not None and unchanged:
             return latest, False

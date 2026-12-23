@@ -6590,7 +6590,7 @@
               }
             ],
             "title": "Right",
-            "description": "An INT name or number, or milliseconds when left is a timer's ET."
+            "description": "An INT name or number, or for a timer's ET milliseconds or a named time."
           }
         },
         "additionalProperties": false,
@@ -8653,6 +8653,16 @@
             "maxItems": 128,
             "title": "Variables"
           },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/LadderTime"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Times",
+            "description": "Named process times (B9).",
+            "default": []
+          },
           "rungs": {
             "items": {
               "$ref": "#/components/schemas/Rung-Input"
@@ -8702,6 +8712,16 @@
             "type": "array",
             "maxItems": 128,
             "title": "Variables"
+          },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/LadderTime"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Times",
+            "description": "Named process times (B9).",
+            "default": []
           },
           "rungs": {
             "items": {
@@ -8795,6 +8815,43 @@
           "ladder"
         ],
         "title": "LadderProgramCreate"
+      },
+      "LadderTime": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "value_ms": {
+            "type": "integer",
+            "maximum": 86400000.0,
+            "minimum": 1.0,
+            "title": "Value Ms"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "value_ms"
+        ],
+        "title": "LadderTime",
+        "description": "A named process time: one constant that timers and comparisons with an ``ET`` can use."
       },
       "LadderValidateRequest": {
         "properties": {
@@ -13174,10 +13231,19 @@
             "title": "Name"
           },
           "preset_ms": {
-            "type": "integer",
-            "maximum": 86400000.0,
-            "minimum": 1.0,
-            "title": "Preset Ms"
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+              }
+            ],
+            "title": "Preset Ms",
+            "description": "Milliseconds, or the name of a time."
           }
         },
         "additionalProperties": false,

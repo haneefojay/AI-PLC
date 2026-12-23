@@ -73,6 +73,10 @@ def _statements(source: str) -> Iterator[str]:
             yield text
 
 
+#: The keys of a rung that hold the name of a value.
+NAMES = ("tag", "name", "left", "right", "preset_ms", "source", "target")
+
+
 def _shape(rung: dict[str, Any]) -> str:
     """A rung without its text, with its names replaced in order of appearance."""
     names: dict[str, str] = {}
@@ -83,7 +87,7 @@ def _shape(rung: dict[str, Any]) -> str:
             return {k: walk(v, k) for k, v in items if v is not None and k not in ("id", "comment")}
         if isinstance(value, list):
             return [walk(v) for v in cast(list[Any], value)]
-        if isinstance(value, str) and key in ("tag", "name", "left", "right", "source", "target"):
+        if isinstance(value, str) and key in NAMES:
             return names.setdefault(value, f"n{len(names)}")
         return value
 

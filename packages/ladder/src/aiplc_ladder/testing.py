@@ -57,6 +57,7 @@ class LadderInterpreter:
         for variable in model.variables:
             default: Value = False if variable.type == "BOOL" else 0
             self.values[variable.name] = default if variable.initial is None else variable.initial
+        self.values.update({time.name: time.value_ms for time in model.times})
         self._states: dict[str, _State] = {}
         for _, _, block in blocks(model):
             self._states[block.name] = _State()
@@ -111,7 +112,7 @@ class LadderInterpreter:
         state = self._states[block.name]
         name = block.name
         if isinstance(block, Timer):
-            output, elapsed = _TIMERS[block.type](state, power, now, block.preset_ms)
+            output, elapsed = _TIMERS[block.type](state, power, now, self._int(block.preset_ms))
             if output is not None:
                 self.values[f"{name}.Q"] = output
             if elapsed is not None:

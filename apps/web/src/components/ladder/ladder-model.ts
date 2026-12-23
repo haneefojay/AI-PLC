@@ -69,20 +69,46 @@ export function timeLiteral(ms: number): string {
   return `T#${ms < 0 ? "-" : ""}${text}`;
 }
 
-/** The right side of a comparison as shown: a timer's elapsed time is compared with a duration. */
-export function comparedText(left: string, right: string | number): string {
-  if (typeof right === "string") return right;
-  return left.endsWith(".ET") ? timeLiteral(right) : String(right);
+/** The model's named process times in milliseconds (`ladder.v1` §1). */
+export type NamedTimes = ReadonlyMap<string, number>;
+
+export const NO_TIMES: NamedTimes = new Map();
+
+export function namedTimes(model: LadderModel): NamedTimes {
+  return new Map((model.times ?? []).map((time) => [time.name, time.value_ms]));
 }
 
-/** Every value a condition reads. */
+/** A duration as shown: `T#2s`, or a named time with its value, `SETTLE_MIN T#2s`. */
+export function timeWords(time: string | number, times: NamedTimes): string {
+  if (typeof time === "number") return timeLiteral(time);
+  const ms = times.get(time);
+  return ms === undefined ? time : `${time} ${timeLiteral(ms)}`;
+}
+
+/** The right side of a comparison as shown: a timer's elapsed time is compared with a duration. */
+export function comparedText(left: string, right: string | number, times: NamedTimes): string {
+  return left.endsWith(".ET") ? timeWords(right, times) : String(right);
+}
+
+/** The named time an element uses, or null. */
+export function timeOf(element: RungElement): string | null {
+  const { item } = element;
+  if (item.type === "compare") {
+    return item.left.endsWith(".ET") && typeof item.right === "string" ? item.right : null;
+  }
+  return "preset_ms" in item && typeof item.preset_ms === "string" ? item.preset_ms : null;
+}
+
+/** Every value a condition reads. A named time is part of the program, not a value it reads. */
 export function logicRefs(logic: LadderLogic): string[] {
   switch (logic.type) {
     case "series":
     case "parallel":
       return logic.items.flatMap(logicRefs);
     case "compare":
-      return typeof logic.right === "string" ? [logic.left, logic.right] : [logic.left];
+      return typeof logic.right === "string" && !logic.left.endsWith(".ET")
+        ? [logic.left, logic.right]
+        : [logic.left];
     default:
       return [logic.tag];
   }

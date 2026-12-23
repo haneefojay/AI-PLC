@@ -11,7 +11,7 @@
   ladder itself is not in this file. Each rung's id and comment stand above its statements.
 
   The program starts after the empty line below this comment and is exactly the saved text. Its
-  SHA-256 is 9f2854197f18fc32d0b9b764ff5258d3104c4c495b79e2a38311132169998a74.
+  SHA-256 is 005c539477b14adfb7dc7e91ec1736f9554825adae81aa5c6115b3ec78797d04.
 
   The I/O addresses are for the OpenPLC runtime. In CODESYS %QW0 and %QX0.0 are the same memory,
   and so are %IW0 and %IX0.0, so one variable would overwrite another. Change the addresses before
@@ -20,6 +20,14 @@
 
 (* Compiled from the ladder model wastewater_control (ladder.v1). *)
 PROGRAM wastewater_control
+  VAR CONSTANT
+    FEED_LIMIT : TIME := T#9000ms;  (* T2 must reach its high float within this time *)
+    AERATE_TIME : TIME := T#3000ms;  (* How long the tank is aerated *)
+    SETTLE_MIN : TIME := T#2000ms;  (* Settling never ends earlier *)
+    SETTLE_LIMIT : TIME := T#6000ms;  (* Settling never lasts longer *)
+    DECANT_LIMIT : TIME := T#8000ms;  (* T2 must reach its low float within this time *)
+    DESLUDGE_TIME : TIME := T#1500ms;  (* How long the sludge drains *)
+  END_VAR
   VAR
     START_PB AT %IX0.0 : BOOL;  (* Start pushbutton (normally open) *)
     STOP_PB AT %IX0.1 : BOOL;  (* Stop pushbutton (normally closed), false while pressed *)
@@ -46,12 +54,12 @@ PROGRAM wastewater_control
     ALARM : BOOL;  (* Stops the cycle until STOP *)
     SENSOR_FAULT : BOOL;  (* Lights the fault lamp until STOP; the cycle goes on *)
     IGNORE_SENSOR : BOOL;  (* This cycle settles by time only *)
-    FEED_LIMIT : TON;
-    AERATE_TIME : TON;
-    SETTLE_MIN : TON;
-    SETTLE_LIMIT : TON;
-    DECANT_LIMIT : TON;
-    DESLUDGE_TIME : TON;
+    FEED_TIMER : TON;
+    AERATE_TIMER : TON;
+    SETTLE_MIN_TIMER : TON;
+    SETTLE_LIMIT_TIMER : TON;
+    DECANT_TIMER : TON;
+    DESLUDGE_TIMER : TON;
   END_VAR
 
   (* start_cycle: START begins a cycle when the plant is idle and no alarm is on. *)
@@ -71,9 +79,9 @@ PROGRAM wastewater_control
     SENSOR_FAULT := FALSE;
   END_IF;
 
-  (* feed_late: T2 must reach its high float within 9 s. *)
-  FEED_LIMIT(IN := STEP_FEED AND NOT T2_HIGH, PT := T#9000ms);
-  IF FEED_LIMIT.Q THEN
+  (* feed_late: T2 must reach its high float within its limit. *)
+  FEED_TIMER(IN := STEP_FEED AND NOT T2_HIGH, PT := FEED_LIMIT);
+  IF FEED_TIMER.Q THEN
     ALARM := TRUE;
   END_IF;
 
@@ -83,36 +91,36 @@ PROGRAM wastewater_control
     STEP_AERATE := TRUE;
   END_IF;
 
-  (* aerated: Aerate for 3 s, then settle. The sensor gets a new chance in each cycle. *)
-  AERATE_TIME(IN := STEP_AERATE, PT := T#3000ms);
-  IF AERATE_TIME.Q THEN
+  (* aerated: Aerate for the set time, then settle. The sensor gets a new chance in each cycle. *)
+  AERATE_TIMER(IN := STEP_AERATE, PT := AERATE_TIME);
+  IF AERATE_TIMER.Q THEN
     STEP_AERATE := FALSE;
     STEP_SETTLE := TRUE;
     IGNORE_SENSOR := FALSE;
   END_IF;
 
   (* sensor_check: Clear water before it has settled means a failed sensor: ignore it in this cycle. *)
-  IF AERATE_TIME.Q AND TURBIDITY < 50 THEN
+  IF AERATE_TIMER.Q AND TURBIDITY < 50 THEN
     IGNORE_SENSOR := TRUE;
     SENSOR_FAULT := TRUE;
   END_IF;
 
-  (* settle_minimum: Settling never ends before 2 s. *)
-  SETTLE_MIN(IN := STEP_SETTLE, PT := T#2000ms);
+  (* settle_minimum: Settling never ends before the minimum. *)
+  SETTLE_MIN_TIMER(IN := STEP_SETTLE, PT := SETTLE_MIN);
 
-  (* settle_limit: Settling never lasts longer than 6 s. *)
-  SETTLE_LIMIT(IN := STEP_SETTLE, PT := T#6000ms);
+  (* settle_limit: Settling never lasts longer than its limit. *)
+  SETTLE_LIMIT_TIMER(IN := STEP_SETTLE, PT := SETTLE_LIMIT);
 
   (* settled: The limit, or clear water after the minimum time, ends settling. *)
   IF STEP_SETTLE
-    AND (SETTLE_LIMIT.Q OR (SETTLE_MIN.Q AND TURBIDITY < 50 AND NOT IGNORE_SENSOR)) THEN
+    AND (SETTLE_LIMIT_TIMER.Q OR (SETTLE_MIN_TIMER.Q AND TURBIDITY < 50 AND NOT IGNORE_SENSOR)) THEN
     STEP_SETTLE := FALSE;
     STEP_DECANT := TRUE;
   END_IF;
 
-  (* decant_late: T2 must reach its low float within 8 s. *)
-  DECANT_LIMIT(IN := STEP_DECANT AND NOT T2_LOW, PT := T#8000ms);
-  IF DECANT_LIMIT.Q THEN
+  (* decant_late: T2 must reach its low float within its limit. *)
+  DECANT_TIMER(IN := STEP_DECANT AND NOT T2_LOW, PT := DECANT_LIMIT);
+  IF DECANT_TIMER.Q THEN
     ALARM := TRUE;
   END_IF;
 
@@ -122,14 +130,14 @@ PROGRAM wastewater_control
     STEP_DESLUDGE := TRUE;
   END_IF;
 
-  (* desludged: Drain the sludge for 1.5 s; the cycle is then complete. *)
-  DESLUDGE_TIME(IN := STEP_DESLUDGE, PT := T#1500ms);
-  IF DESLUDGE_TIME.Q THEN
+  (* desludged: Drain the sludge for the set time; the cycle is then complete. *)
+  DESLUDGE_TIMER(IN := STEP_DESLUDGE, PT := DESLUDGE_TIME);
+  IF DESLUDGE_TIMER.Q THEN
     STEP_DESLUDGE := FALSE;
   END_IF;
 
   (* repeat_in_auto: Auto feeds again at once. Manual waits for START. *)
-  IF DESLUDGE_TIME.Q AND MODE_SEL THEN
+  IF DESLUDGE_TIMER.Q AND MODE_SEL THEN
     STEP_FEED := TRUE;
   END_IF;
 

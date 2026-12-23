@@ -56,6 +56,14 @@
       "description": "Level for the panel"
     }
   ],
+  "times": [
+    {
+      "name": "FILL_TIME",
+      "value_ms": 2000,
+      "description": "The pump runs this long before the valve opens"
+    },
+    { "name": "PULSE_AFTER", "value_ms": 250 }
+  ],
   "variables": [
     {
       "name": "AUTO_ON",
@@ -179,7 +187,7 @@
       "block": {
         "type": "ton",
         "name": "T_ON",
-        "preset_ms": 2000
+        "preset_ms": "FILL_TIME"
       },
       "outputs": [
         {
@@ -218,7 +226,7 @@
             "type": "compare",
             "op": ">=",
             "left": "T_OFF.ET",
-            "right": 250
+            "right": "PULSE_AFTER"
           }
         ]
       },

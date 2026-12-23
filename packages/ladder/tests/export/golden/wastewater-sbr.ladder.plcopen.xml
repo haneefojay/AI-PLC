@@ -20,6 +20,74 @@
     <pous>
       <pou name="wastewater_control" pouType="program">
         <interface>
+          <localVars constant="true">
+            <variable name="FEED_LIMIT">
+              <type>
+                <TIME />
+              </type>
+              <initialValue>
+                <simpleValue value="T#9000ms" />
+              </initialValue>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">T2 must reach its high float within this time</xhtml>
+              </documentation>
+            </variable>
+            <variable name="AERATE_TIME">
+              <type>
+                <TIME />
+              </type>
+              <initialValue>
+                <simpleValue value="T#3000ms" />
+              </initialValue>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">How long the tank is aerated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="SETTLE_MIN">
+              <type>
+                <TIME />
+              </type>
+              <initialValue>
+                <simpleValue value="T#2000ms" />
+              </initialValue>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Settling never ends earlier</xhtml>
+              </documentation>
+            </variable>
+            <variable name="SETTLE_LIMIT">
+              <type>
+                <TIME />
+              </type>
+              <initialValue>
+                <simpleValue value="T#6000ms" />
+              </initialValue>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Settling never lasts longer</xhtml>
+              </documentation>
+            </variable>
+            <variable name="DECANT_LIMIT">
+              <type>
+                <TIME />
+              </type>
+              <initialValue>
+                <simpleValue value="T#8000ms" />
+              </initialValue>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">T2 must reach its low float within this time</xhtml>
+              </documentation>
+            </variable>
+            <variable name="DESLUDGE_TIME">
+              <type>
+                <TIME />
+              </type>
+              <initialValue>
+                <simpleValue value="T#1500ms" />
+              </initialValue>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">How long the sludge drains</xhtml>
+              </documentation>
+            </variable>
+          </localVars>
           <localVars>
             <variable name="START_PB">
               <type>
@@ -221,32 +289,32 @@
                 <xhtml xmlns="http://www.w3.org/1999/xhtml">This cycle settles by time only</xhtml>
               </documentation>
             </variable>
-            <variable name="FEED_LIMIT">
+            <variable name="FEED_TIMER">
               <type>
                 <derived name="TON" />
               </type>
             </variable>
-            <variable name="AERATE_TIME">
+            <variable name="AERATE_TIMER">
               <type>
                 <derived name="TON" />
               </type>
             </variable>
-            <variable name="SETTLE_MIN">
+            <variable name="SETTLE_MIN_TIMER">
               <type>
                 <derived name="TON" />
               </type>
             </variable>
-            <variable name="SETTLE_LIMIT">
+            <variable name="SETTLE_LIMIT_TIMER">
               <type>
                 <derived name="TON" />
               </type>
             </variable>
-            <variable name="DECANT_LIMIT">
+            <variable name="DECANT_TIMER">
               <type>
                 <derived name="TON" />
               </type>
             </variable>
-            <variable name="DESLUDGE_TIME">
+            <variable name="DESLUDGE_TIMER">
               <type>
                 <derived name="TON" />
               </type>
@@ -318,9 +386,9 @@
     SENSOR_FAULT := FALSE;
   END_IF;
 
-  (* feed_late: T2 must reach its high float within 9 s. *)
-  FEED_LIMIT(IN := STEP_FEED AND NOT T2_HIGH, PT := T#9000ms);
-  IF FEED_LIMIT.Q THEN
+  (* feed_late: T2 must reach its high float within its limit. *)
+  FEED_TIMER(IN := STEP_FEED AND NOT T2_HIGH, PT := FEED_LIMIT);
+  IF FEED_TIMER.Q THEN
     ALARM := TRUE;
   END_IF;
 
@@ -330,36 +398,36 @@
     STEP_AERATE := TRUE;
   END_IF;
 
-  (* aerated: Aerate for 3 s, then settle. The sensor gets a new chance in each cycle. *)
-  AERATE_TIME(IN := STEP_AERATE, PT := T#3000ms);
-  IF AERATE_TIME.Q THEN
+  (* aerated: Aerate for the set time, then settle. The sensor gets a new chance in each cycle. *)
+  AERATE_TIMER(IN := STEP_AERATE, PT := AERATE_TIME);
+  IF AERATE_TIMER.Q THEN
     STEP_AERATE := FALSE;
     STEP_SETTLE := TRUE;
     IGNORE_SENSOR := FALSE;
   END_IF;
 
   (* sensor_check: Clear water before it has settled means a failed sensor: ignore it in this cycle. *)
-  IF AERATE_TIME.Q AND TURBIDITY &lt; 50 THEN
+  IF AERATE_TIMER.Q AND TURBIDITY &lt; 50 THEN
     IGNORE_SENSOR := TRUE;
     SENSOR_FAULT := TRUE;
   END_IF;
 
-  (* settle_minimum: Settling never ends before 2 s. *)
-  SETTLE_MIN(IN := STEP_SETTLE, PT := T#2000ms);
+  (* settle_minimum: Settling never ends before the minimum. *)
+  SETTLE_MIN_TIMER(IN := STEP_SETTLE, PT := SETTLE_MIN);
 
-  (* settle_limit: Settling never lasts longer than 6 s. *)
-  SETTLE_LIMIT(IN := STEP_SETTLE, PT := T#6000ms);
+  (* settle_limit: Settling never lasts longer than its limit. *)
+  SETTLE_LIMIT_TIMER(IN := STEP_SETTLE, PT := SETTLE_LIMIT);
 
   (* settled: The limit, or clear water after the minimum time, ends settling. *)
   IF STEP_SETTLE
-    AND (SETTLE_LIMIT.Q OR (SETTLE_MIN.Q AND TURBIDITY &lt; 50 AND NOT IGNORE_SENSOR)) THEN
+    AND (SETTLE_LIMIT_TIMER.Q OR (SETTLE_MIN_TIMER.Q AND TURBIDITY &lt; 50 AND NOT IGNORE_SENSOR)) THEN
     STEP_SETTLE := FALSE;
     STEP_DECANT := TRUE;
   END_IF;
 
-  (* decant_late: T2 must reach its low float within 8 s. *)
-  DECANT_LIMIT(IN := STEP_DECANT AND NOT T2_LOW, PT := T#8000ms);
-  IF DECANT_LIMIT.Q THEN
+  (* decant_late: T2 must reach its low float within its limit. *)
+  DECANT_TIMER(IN := STEP_DECANT AND NOT T2_LOW, PT := DECANT_LIMIT);
+  IF DECANT_TIMER.Q THEN
     ALARM := TRUE;
   END_IF;
 
@@ -369,14 +437,14 @@
     STEP_DESLUDGE := TRUE;
   END_IF;
 
-  (* desludged: Drain the sludge for 1.5 s; the cycle is then complete. *)
-  DESLUDGE_TIME(IN := STEP_DESLUDGE, PT := T#1500ms);
-  IF DESLUDGE_TIME.Q THEN
+  (* desludged: Drain the sludge for the set time; the cycle is then complete. *)
+  DESLUDGE_TIMER(IN := STEP_DESLUDGE, PT := DESLUDGE_TIME);
+  IF DESLUDGE_TIMER.Q THEN
     STEP_DESLUDGE := FALSE;
   END_IF;
 
   (* repeat_in_auto: Auto feeds again at once. Manual waits for START. *)
-  IF DESLUDGE_TIME.Q AND MODE_SEL THEN
+  IF DESLUDGE_TIMER.Q AND MODE_SEL THEN
     STEP_FEED := TRUE;
   END_IF;
 

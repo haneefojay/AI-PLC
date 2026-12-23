@@ -21,6 +21,12 @@
         "$ref": "#/$defs/ioPoint"
       }
     },
+    "times": {
+      "description": "Named process times (docs/specs/ladder-model.md section 1).",
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/time" }
+    },
     "variables": {
       "type": "array",
       "maxItems": 128,
@@ -119,6 +125,16 @@
         "description": {
           "$ref": "#/$defs/description"
         }
+      }
+    },
+    "time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value_ms"],
+      "properties": {
+        "name": { "$ref": "#/$defs/tag" },
+        "value_ms": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+        "description": { "$ref": "#/$defs/description" }
       }
     },
     "rungId": {
@@ -315,9 +331,10 @@
           "$ref": "#/$defs/tag"
         },
         "preset_ms": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 86400000
+          "oneOf": [
+            { "type": "integer", "minimum": 1, "maximum": 86400000 },
+            { "description": "The name of a time.", "$ref": "#/$defs/tag" }
+          ]
         }
       }
     },

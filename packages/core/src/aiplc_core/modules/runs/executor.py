@@ -509,6 +509,7 @@ class RunExecutor:
                 feedback = {
                     "ladder": {
                         "variables": _written(written.ladder.variables),
+                        "times": _written(written.ladder.times),
                         "rungs": _written(written.ladder.rungs),
                     },
                     "compile": self._by_rung(record, version.ladder_source_map or []),

@@ -7,7 +7,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { naturalWidth } from "./ladder-layout";
-import { ioLocations } from "./ladder-model";
+import { ioLocations, namedTimes } from "./ladder-model";
 import { RungView } from "./ladder-rung";
 
 /** The printable width of A4 landscape inside 12 mm margins, in CSS pixels, less the rails. */
@@ -41,8 +41,9 @@ const nothing = () => {};
 
 export function LadderSheet({ model, project, version, hash, status, scripted }: LadderPrintProps) {
   const locations = useMemo(() => ioLocations(model), [model]);
+  const times = useMemo(() => namedTimes(model), [model]);
   // Smaller only as far as it stays readable; longer rungs wrap.
-  const widest = Math.max(...model.rungs.map(naturalWidth));
+  const widest = Math.max(...model.rungs.map((rung) => naturalWidth(rung, times)));
   const zoom = Math.max(MIN_PRINT_ZOOM, Math.min(1, PAGE_WIDTH / widest));
   return (
     <div className="ladder-print light">
@@ -70,6 +71,7 @@ export function LadderSheet({ model, project, version, hash, status, scripted }:
             available={Math.floor(PAGE_WIDTH / zoom)}
             zoom={zoom}
             locations={locations}
+            times={times}
             read={null}
             valuesKey=""
             selected={null}

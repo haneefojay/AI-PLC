@@ -16,9 +16,14 @@ import {
   MIN_ZOOM,
   type LadderDiagramHandle,
 } from "@/components/ladder/ladder-diagram";
-import { changedLines } from "@/components/ladder/ladder-edit";
+import { changedLines, editedTimes, timeLine } from "@/components/ladder/ladder-edit";
 import { LadderEditPanel } from "@/components/ladder/ladder-edit-panel";
-import { rungRefs, type LadderSelection } from "@/components/ladder/ladder-model";
+import {
+  rungElements,
+  rungRefs,
+  timeOf,
+  type LadderSelection,
+} from "@/components/ladder/ladder-model";
 import type { ReadValue } from "@/components/ladder/ladder-power";
 import { LadderPrint } from "@/components/ladder/ladder-print";
 import { StStrip, type StripLine } from "@/components/ladder/st-strip";
@@ -413,10 +418,29 @@ function editedStripLines(
   const before = selectedLines(selection, stored.source_map);
   const after = selectedLines(selection, preview.source_map);
   if (!before || !after) return undefined;
-  return changedLines(
-    { source: stored.source, from: before[0], to: before[1] },
-    { source: preview.source, from: after[0], to: after[1] },
-  );
+  // A named time stands with the declarations, so its line is shown above the rung's own.
+  const rung = stored.ladder?.rungs.find((r) => r.id === selection.rung);
+  const changed =
+    stored.ladder && edits.model ? editedTimes(stored.ladder, edits.model) : new Set<string>();
+  const used = new Set((rung ? rungElements(rung) : []).map(timeOf));
+  const times = [...changed]
+    .filter((name) => used.has(name))
+    .flatMap((name) => {
+      const from = timeLine(stored.source, name);
+      const to = timeLine(preview.source, name);
+      if (!from || !to) return [];
+      return changedLines(
+        { source: stored.source, from, to: from },
+        { source: preview.source, from: to, to },
+      );
+    });
+  return [
+    ...times,
+    ...changedLines(
+      { source: stored.source, from: before[0], to: before[1] },
+      { source: preview.source, from: after[0], to: after[1] },
+    ),
+  ];
 }
 
 /** The line styles in words. The dashed one is listed when something was not recorded. */

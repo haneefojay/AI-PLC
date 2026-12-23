@@ -165,7 +165,7 @@ class BenchmarkService:
         task = self.tasks.get(plant_id)
 
         def answer(model: LadderModel, about: str) -> dict[str, Any]:
-            written = model.model_dump(mode="json", include={"variables", "rungs"})
+            written = model.model_dump(mode="json", include={"variables", "times", "rungs"})
             return {**written, "explanation": about}
 
         plain = task.passing if task.level == 1 else task.failing

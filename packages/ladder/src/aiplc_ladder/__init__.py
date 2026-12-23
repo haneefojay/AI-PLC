@@ -7,7 +7,15 @@ from aiplc_ladder.errors import (
     LadderTooLargeError,
     Problem,
 )
-from aiplc_ladder.models import LadderIoPoint, LadderModel, LadderVariable, Rung, value_names
+from aiplc_ladder.logic import same_logic
+from aiplc_ladder.models import (
+    LadderIoPoint,
+    LadderModel,
+    LadderTime,
+    LadderVariable,
+    Rung,
+    value_names,
+)
 from aiplc_ladder.reserved import RESERVED
 from aiplc_ladder.validator import check_document, parse_ladder, validate
 
@@ -20,6 +28,7 @@ __all__ = [
     "LadderInvalidError",
     "LadderIoPoint",
     "LadderModel",
+    "LadderTime",
     "LadderTooLargeError",
     "LadderVariable",
     "Problem",
@@ -28,6 +37,7 @@ __all__ = [
     "check_document",
     "compile_ladder",
     "parse_ladder",
+    "same_logic",
     "validate",
     "value_names",
 ]

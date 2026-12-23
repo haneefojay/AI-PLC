@@ -136,6 +136,7 @@
         "description": "Step 4: drain"
       }
     ],
+    "times": [],
     "rungs": [
       {
         "id": "start_batch",

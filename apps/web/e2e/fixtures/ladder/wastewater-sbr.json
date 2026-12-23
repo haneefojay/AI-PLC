@@ -192,6 +192,38 @@
         "description": "This cycle settles by time only"
       }
     ],
+    "times": [
+      {
+        "name": "FEED_LIMIT",
+        "value_ms": 9000,
+        "description": "T2 must reach its high float within this time"
+      },
+      {
+        "name": "AERATE_TIME",
+        "value_ms": 3000,
+        "description": "How long the tank is aerated"
+      },
+      {
+        "name": "SETTLE_MIN",
+        "value_ms": 2000,
+        "description": "Settling never ends earlier"
+      },
+      {
+        "name": "SETTLE_LIMIT",
+        "value_ms": 6000,
+        "description": "Settling never lasts longer"
+      },
+      {
+        "name": "DECANT_LIMIT",
+        "value_ms": 8000,
+        "description": "T2 must reach its low float within this time"
+      },
+      {
+        "name": "DESLUDGE_TIME",
+        "value_ms": 1500,
+        "description": "How long the sludge drains"
+      }
+    ],
     "rungs": [
       {
         "id": "start_cycle",
@@ -261,7 +293,7 @@
       {
         "id": "feed_late",
         "kind": "logic",
-        "comment": "T2 must reach its high float within 9 s.",
+        "comment": "T2 must reach its high float within its limit.",
         "logic": {
           "type": "series",
           "items": [
@@ -277,8 +309,8 @@
         },
         "block": {
           "type": "ton",
-          "name": "FEED_LIMIT",
-          "preset_ms": 9000
+          "name": "FEED_TIMER",
+          "preset_ms": "FEED_LIMIT"
         },
         "outputs": [
           {
@@ -319,15 +351,15 @@
       {
         "id": "aerated",
         "kind": "logic",
-        "comment": "Aerate for 3 s, then settle. The sensor gets a new chance in each cycle.",
+        "comment": "Aerate for the set time, then settle. The sensor gets a new chance in each cycle.",
         "logic": {
           "type": "no",
           "tag": "STEP_AERATE"
         },
         "block": {
           "type": "ton",
-          "name": "AERATE_TIME",
-          "preset_ms": 3000
+          "name": "AERATE_TIMER",
+          "preset_ms": "AERATE_TIME"
         },
         "outputs": [
           {
@@ -353,7 +385,7 @@
           "items": [
             {
               "type": "no",
-              "tag": "AERATE_TIME.Q"
+              "tag": "AERATE_TIMER.Q"
             },
             {
               "type": "compare",
@@ -378,30 +410,30 @@
       {
         "id": "settle_minimum",
         "kind": "logic",
-        "comment": "Settling never ends before 2 s.",
+        "comment": "Settling never ends before the minimum.",
         "logic": {
           "type": "no",
           "tag": "STEP_SETTLE"
         },
         "block": {
           "type": "ton",
-          "name": "SETTLE_MIN",
-          "preset_ms": 2000
+          "name": "SETTLE_MIN_TIMER",
+          "preset_ms": "SETTLE_MIN"
         },
         "outputs": []
       },
       {
         "id": "settle_limit",
         "kind": "logic",
-        "comment": "Settling never lasts longer than 6 s.",
+        "comment": "Settling never lasts longer than its limit.",
         "logic": {
           "type": "no",
           "tag": "STEP_SETTLE"
         },
         "block": {
           "type": "ton",
-          "name": "SETTLE_LIMIT",
-          "preset_ms": 6000
+          "name": "SETTLE_LIMIT_TIMER",
+          "preset_ms": "SETTLE_LIMIT"
         },
         "outputs": []
       },
@@ -421,14 +453,14 @@
               "items": [
                 {
                   "type": "no",
-                  "tag": "SETTLE_LIMIT.Q"
+                  "tag": "SETTLE_LIMIT_TIMER.Q"
                 },
                 {
                   "type": "series",
                   "items": [
                     {
                       "type": "no",
-                      "tag": "SETTLE_MIN.Q"
+                      "tag": "SETTLE_MIN_TIMER.Q"
                     },
                     {
                       "type": "compare",
@@ -461,7 +493,7 @@
       {
         "id": "decant_late",
         "kind": "logic",
-        "comment": "T2 must reach its low float within 8 s.",
+        "comment": "T2 must reach its low float within its limit.",
         "logic": {
           "type": "series",
           "items": [
@@ -477,8 +509,8 @@
         },
         "block": {
           "type": "ton",
-          "name": "DECANT_LIMIT",
-          "preset_ms": 8000
+          "name": "DECANT_TIMER",
+          "preset_ms": "DECANT_LIMIT"
         },
         "outputs": [
           {
@@ -519,15 +551,15 @@
       {
         "id": "desludged",
         "kind": "logic",
-        "comment": "Drain the sludge for 1.5 s; the cycle is then complete.",
+        "comment": "Drain the sludge for the set time; the cycle is then complete.",
         "logic": {
           "type": "no",
           "tag": "STEP_DESLUDGE"
         },
         "block": {
           "type": "ton",
-          "name": "DESLUDGE_TIME",
-          "preset_ms": 1500
+          "name": "DESLUDGE_TIMER",
+          "preset_ms": "DESLUDGE_TIME"
         },
         "outputs": [
           {
@@ -545,7 +577,7 @@
           "items": [
             {
               "type": "no",
-              "tag": "DESLUDGE_TIME.Q"
+              "tag": "DESLUDGE_TIMER.Q"
             },
             {
               "type": "no",
@@ -826,117 +858,117 @@
       }
     ]
   },
-  "source": "(* Compiled from the ladder model wastewater_control (ladder.v1). *)\nPROGRAM wastewater_control\n  VAR\n    START_PB AT %IX0.0 : BOOL;  (* Start pushbutton (normally open) *)\n    STOP_PB AT %IX0.1 : BOOL;  (* Stop pushbutton (normally closed), false while pressed *)\n    ESTOP AT %IX0.2 : BOOL;  (* Emergency stop (normally closed), false while pressed *)\n    MODE_SEL AT %IX0.3 : BOOL;  (* Mode selector, true in auto and false in manual *)\n    T1_LOW AT %IX0.4 : BOOL;  (* Feed tank low float, true when T1 is low *)\n    T2_LOW AT %IX0.5 : BOOL;  (* Reactor low float, true when T2 is low *)\n    T2_HIGH AT %IX0.6 : BOOL;  (* Reactor high float, true when T2 is high *)\n    T2_OVERFLOW AT %IX0.7 : BOOL;  (* Reactor overflow float, true when T2 is about to overflow *)\n    T3_HIGH AT %IX1.0 : BOOL;  (* Treated tank high float, true when T3 is high *)\n    TURBIDITY AT %IW0 : INT;  (* Turbidity of the water in T2 (provisional scale, raw value = NTU) *)\n    P1_FEED AT %QX0.0 : BOOL;  (* Feed pump, T1 to T2 *)\n    P2_DECANT AT %QX0.1 : BOOL;  (* Decant pump, T2 through the filter to T3 *)\n    AIR_PUMP AT %QX0.2 : BOOL;  (* Air pump, aerates T2 *)\n    SLUDGE_VALVE AT %QX0.3 : BOOL;  (* Sludge drain valve (normally closed) *)\n    LAMP_RUN AT %QX0.4 : BOOL;  (* Run lamp *)\n    LAMP_FAULT AT %QX0.5 : BOOL;  (* Fault lamp *)\n    BUZZER AT %QX0.6 : BOOL;  (* Alarm buzzer *)\n    STEP_FEED : BOOL;  (* T2 is being fed *)\n    STEP_AERATE : BOOL;  (* T2 is being aerated *)\n    STEP_SETTLE : BOOL;  (* T2 is settling *)\n    STEP_DECANT : BOOL;  (* T2 is being decanted *)\n    STEP_DESLUDGE : BOOL;  (* The sludge is being drained *)\n    ALARM : BOOL;  (* Stops the cycle until STOP *)\n    SENSOR_FAULT : BOOL;  (* Lights the fault lamp until STOP; the cycle goes on *)\n    IGNORE_SENSOR : BOOL;  (* This cycle settles by time only *)\n    FEED_LIMIT : TON;\n    AERATE_TIME : TON;\n    SETTLE_MIN : TON;\n    SETTLE_LIMIT : TON;\n    DECANT_LIMIT : TON;\n    DESLUDGE_TIME : TON;\n  END_VAR\n\n  (* start_cycle: START begins a cycle when the plant is idle and no alarm is on. *)\n  IF START_PB\n    AND NOT STEP_FEED\n    AND NOT STEP_AERATE\n    AND NOT STEP_SETTLE\n    AND NOT STEP_DECANT\n    AND NOT STEP_DESLUDGE\n    AND NOT ALARM THEN\n    STEP_FEED := TRUE;\n  END_IF;\n\n  (* acknowledge: STOP (normally closed) acknowledges the alarm and the sensor fault. *)\n  IF NOT STOP_PB THEN\n    ALARM := FALSE;\n    SENSOR_FAULT := FALSE;\n  END_IF;\n\n  (* feed_late: T2 must reach its high float within 9 s. *)\n  FEED_LIMIT(IN := STEP_FEED AND NOT T2_HIGH, PT := T#9000ms);\n  IF FEED_LIMIT.Q THEN\n    ALARM := TRUE;\n  END_IF;\n\n  (* fed: The high float ends the feed. *)\n  IF STEP_FEED AND T2_HIGH THEN\n    STEP_FEED := FALSE;\n    STEP_AERATE := TRUE;\n  END_IF;\n\n  (* aerated: Aerate for 3 s, then settle. The sensor gets a new chance in each cycle. *)\n  AERATE_TIME(IN := STEP_AERATE, PT := T#3000ms);\n  IF AERATE_TIME.Q THEN\n    STEP_AERATE := FALSE;\n    STEP_SETTLE := TRUE;\n    IGNORE_SENSOR := FALSE;\n  END_IF;\n\n  (* sensor_check: Clear water before it has settled means a failed sensor: ignore it in this cycle. *)\n  IF AERATE_TIME.Q AND TURBIDITY < 50 THEN\n    IGNORE_SENSOR := TRUE;\n    SENSOR_FAULT := TRUE;\n  END_IF;\n\n  (* settle_minimum: Settling never ends before 2 s. *)\n  SETTLE_MIN(IN := STEP_SETTLE, PT := T#2000ms);\n\n  (* settle_limit: Settling never lasts longer than 6 s. *)\n  SETTLE_LIMIT(IN := STEP_SETTLE, PT := T#6000ms);\n\n  (* settled: The limit, or clear water after the minimum time, ends settling. *)\n  IF STEP_SETTLE\n    AND (SETTLE_LIMIT.Q OR (SETTLE_MIN.Q AND TURBIDITY < 50 AND NOT IGNORE_SENSOR)) THEN\n    STEP_SETTLE := FALSE;\n    STEP_DECANT := TRUE;\n  END_IF;\n\n  (* decant_late: T2 must reach its low float within 8 s. *)\n  DECANT_LIMIT(IN := STEP_DECANT AND NOT T2_LOW, PT := T#8000ms);\n  IF DECANT_LIMIT.Q THEN\n    ALARM := TRUE;\n  END_IF;\n\n  (* decanted: The low float ends the decant. *)\n  IF STEP_DECANT AND T2_LOW THEN\n    STEP_DECANT := FALSE;\n    STEP_DESLUDGE := TRUE;\n  END_IF;\n\n  (* desludged: Drain the sludge for 1.5 s; the cycle is then complete. *)\n  DESLUDGE_TIME(IN := STEP_DESLUDGE, PT := T#1500ms);\n  IF DESLUDGE_TIME.Q THEN\n    STEP_DESLUDGE := FALSE;\n  END_IF;\n\n  (* repeat_in_auto: Auto feeds again at once. Manual waits for START. *)\n  IF DESLUDGE_TIME.Q AND MODE_SEL THEN\n    STEP_FEED := TRUE;\n  END_IF;\n\n  (* overflow_alarm: The overflow float raises the alarm. *)\n  IF T2_OVERFLOW THEN\n    ALARM := TRUE;\n  END_IF;\n\n  (* end_cycle: An alarm, STOP or the E-stop (both normally closed) ends the cycle. *)\n  IF ALARM OR NOT STOP_PB OR NOT ESTOP THEN\n    STEP_FEED := FALSE;\n    STEP_AERATE := FALSE;\n    STEP_SETTLE := FALSE;\n    STEP_DECANT := FALSE;\n    STEP_DESLUDGE := FALSE;\n  END_IF;\n\n  (* feed_pump: Feed while T1 is not low and T2 is not high. *)\n  P1_FEED := STEP_FEED AND ESTOP AND NOT T1_LOW AND NOT T2_HIGH AND NOT T2_OVERFLOW;\n\n  (* air_pump: Aerate. *)\n  AIR_PUMP := STEP_AERATE AND ESTOP;\n\n  (* decant_pump: Decant while T2 is not low and T3 is not high. *)\n  P2_DECANT := STEP_DECANT AND ESTOP AND NOT T2_LOW AND NOT T3_HIGH;\n\n  (* sludge_valve: Open the sludge valve only with T2 at its low float. *)\n  SLUDGE_VALVE := STEP_DESLUDGE AND ESTOP AND T2_LOW;\n\n  (* run_lamp: A cycle is running. *)\n  LAMP_RUN := STEP_FEED OR STEP_AERATE OR STEP_SETTLE OR STEP_DECANT OR STEP_DESLUDGE;\n\n  (* fault_lamp: Alarm or failed turbidity sensor. *)\n  LAMP_FAULT := ALARM OR SENSOR_FAULT;\n\n  (* buzzer: The buzzer sounds with the alarm. *)\n  BUZZER := ALARM;\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : wastewater_control;\n  END_RESOURCE\nEND_CONFIGURATION\n",
+  "source": "(* Compiled from the ladder model wastewater_control (ladder.v1). *)\nPROGRAM wastewater_control\n  VAR CONSTANT\n    FEED_LIMIT : TIME := T#9000ms;  (* T2 must reach its high float within this time *)\n    AERATE_TIME : TIME := T#3000ms;  (* How long the tank is aerated *)\n    SETTLE_MIN : TIME := T#2000ms;  (* Settling never ends earlier *)\n    SETTLE_LIMIT : TIME := T#6000ms;  (* Settling never lasts longer *)\n    DECANT_LIMIT : TIME := T#8000ms;  (* T2 must reach its low float within this time *)\n    DESLUDGE_TIME : TIME := T#1500ms;  (* How long the sludge drains *)\n  END_VAR\n  VAR\n    START_PB AT %IX0.0 : BOOL;  (* Start pushbutton (normally open) *)\n    STOP_PB AT %IX0.1 : BOOL;  (* Stop pushbutton (normally closed), false while pressed *)\n    ESTOP AT %IX0.2 : BOOL;  (* Emergency stop (normally closed), false while pressed *)\n    MODE_SEL AT %IX0.3 : BOOL;  (* Mode selector, true in auto and false in manual *)\n    T1_LOW AT %IX0.4 : BOOL;  (* Feed tank low float, true when T1 is low *)\n    T2_LOW AT %IX0.5 : BOOL;  (* Reactor low float, true when T2 is low *)\n    T2_HIGH AT %IX0.6 : BOOL;  (* Reactor high float, true when T2 is high *)\n    T2_OVERFLOW AT %IX0.7 : BOOL;  (* Reactor overflow float, true when T2 is about to overflow *)\n    T3_HIGH AT %IX1.0 : BOOL;  (* Treated tank high float, true when T3 is high *)\n    TURBIDITY AT %IW0 : INT;  (* Turbidity of the water in T2 (provisional scale, raw value = NTU) *)\n    P1_FEED AT %QX0.0 : BOOL;  (* Feed pump, T1 to T2 *)\n    P2_DECANT AT %QX0.1 : BOOL;  (* Decant pump, T2 through the filter to T3 *)\n    AIR_PUMP AT %QX0.2 : BOOL;  (* Air pump, aerates T2 *)\n    SLUDGE_VALVE AT %QX0.3 : BOOL;  (* Sludge drain valve (normally closed) *)\n    LAMP_RUN AT %QX0.4 : BOOL;  (* Run lamp *)\n    LAMP_FAULT AT %QX0.5 : BOOL;  (* Fault lamp *)\n    BUZZER AT %QX0.6 : BOOL;  (* Alarm buzzer *)\n    STEP_FEED : BOOL;  (* T2 is being fed *)\n    STEP_AERATE : BOOL;  (* T2 is being aerated *)\n    STEP_SETTLE : BOOL;  (* T2 is settling *)\n    STEP_DECANT : BOOL;  (* T2 is being decanted *)\n    STEP_DESLUDGE : BOOL;  (* The sludge is being drained *)\n    ALARM : BOOL;  (* Stops the cycle until STOP *)\n    SENSOR_FAULT : BOOL;  (* Lights the fault lamp until STOP; the cycle goes on *)\n    IGNORE_SENSOR : BOOL;  (* This cycle settles by time only *)\n    FEED_TIMER : TON;\n    AERATE_TIMER : TON;\n    SETTLE_MIN_TIMER : TON;\n    SETTLE_LIMIT_TIMER : TON;\n    DECANT_TIMER : TON;\n    DESLUDGE_TIMER : TON;\n  END_VAR\n\n  (* start_cycle: START begins a cycle when the plant is idle and no alarm is on. *)\n  IF START_PB\n    AND NOT STEP_FEED\n    AND NOT STEP_AERATE\n    AND NOT STEP_SETTLE\n    AND NOT STEP_DECANT\n    AND NOT STEP_DESLUDGE\n    AND NOT ALARM THEN\n    STEP_FEED := TRUE;\n  END_IF;\n\n  (* acknowledge: STOP (normally closed) acknowledges the alarm and the sensor fault. *)\n  IF NOT STOP_PB THEN\n    ALARM := FALSE;\n    SENSOR_FAULT := FALSE;\n  END_IF;\n\n  (* feed_late: T2 must reach its high float within its limit. *)\n  FEED_TIMER(IN := STEP_FEED AND NOT T2_HIGH, PT := FEED_LIMIT);\n  IF FEED_TIMER.Q THEN\n    ALARM := TRUE;\n  END_IF;\n\n  (* fed: The high float ends the feed. *)\n  IF STEP_FEED AND T2_HIGH THEN\n    STEP_FEED := FALSE;\n    STEP_AERATE := TRUE;\n  END_IF;\n\n  (* aerated: Aerate for the set time, then settle. The sensor gets a new chance in each cycle. *)\n  AERATE_TIMER(IN := STEP_AERATE, PT := AERATE_TIME);\n  IF AERATE_TIMER.Q THEN\n    STEP_AERATE := FALSE;\n    STEP_SETTLE := TRUE;\n    IGNORE_SENSOR := FALSE;\n  END_IF;\n\n  (* sensor_check: Clear water before it has settled means a failed sensor: ignore it in this cycle. *)\n  IF AERATE_TIMER.Q AND TURBIDITY < 50 THEN\n    IGNORE_SENSOR := TRUE;\n    SENSOR_FAULT := TRUE;\n  END_IF;\n\n  (* settle_minimum: Settling never ends before the minimum. *)\n  SETTLE_MIN_TIMER(IN := STEP_SETTLE, PT := SETTLE_MIN);\n\n  (* settle_limit: Settling never lasts longer than its limit. *)\n  SETTLE_LIMIT_TIMER(IN := STEP_SETTLE, PT := SETTLE_LIMIT);\n\n  (* settled: The limit, or clear water after the minimum time, ends settling. *)\n  IF STEP_SETTLE\n    AND (SETTLE_LIMIT_TIMER.Q OR (SETTLE_MIN_TIMER.Q AND TURBIDITY < 50 AND NOT IGNORE_SENSOR)) THEN\n    STEP_SETTLE := FALSE;\n    STEP_DECANT := TRUE;\n  END_IF;\n\n  (* decant_late: T2 must reach its low float within its limit. *)\n  DECANT_TIMER(IN := STEP_DECANT AND NOT T2_LOW, PT := DECANT_LIMIT);\n  IF DECANT_TIMER.Q THEN\n    ALARM := TRUE;\n  END_IF;\n\n  (* decanted: The low float ends the decant. *)\n  IF STEP_DECANT AND T2_LOW THEN\n    STEP_DECANT := FALSE;\n    STEP_DESLUDGE := TRUE;\n  END_IF;\n\n  (* desludged: Drain the sludge for the set time; the cycle is then complete. *)\n  DESLUDGE_TIMER(IN := STEP_DESLUDGE, PT := DESLUDGE_TIME);\n  IF DESLUDGE_TIMER.Q THEN\n    STEP_DESLUDGE := FALSE;\n  END_IF;\n\n  (* repeat_in_auto: Auto feeds again at once. Manual waits for START. *)\n  IF DESLUDGE_TIMER.Q AND MODE_SEL THEN\n    STEP_FEED := TRUE;\n  END_IF;\n\n  (* overflow_alarm: The overflow float raises the alarm. *)\n  IF T2_OVERFLOW THEN\n    ALARM := TRUE;\n  END_IF;\n\n  (* end_cycle: An alarm, STOP or the E-stop (both normally closed) ends the cycle. *)\n  IF ALARM OR NOT STOP_PB OR NOT ESTOP THEN\n    STEP_FEED := FALSE;\n    STEP_AERATE := FALSE;\n    STEP_SETTLE := FALSE;\n    STEP_DECANT := FALSE;\n    STEP_DESLUDGE := FALSE;\n  END_IF;\n\n  (* feed_pump: Feed while T1 is not low and T2 is not high. *)\n  P1_FEED := STEP_FEED AND ESTOP AND NOT T1_LOW AND NOT T2_HIGH AND NOT T2_OVERFLOW;\n\n  (* air_pump: Aerate. *)\n  AIR_PUMP := STEP_AERATE AND ESTOP;\n\n  (* decant_pump: Decant while T2 is not low and T3 is not high. *)\n  P2_DECANT := STEP_DECANT AND ESTOP AND NOT T2_LOW AND NOT T3_HIGH;\n\n  (* sludge_valve: Open the sludge valve only with T2 at its low float. *)\n  SLUDGE_VALVE := STEP_DESLUDGE AND ESTOP AND T2_LOW;\n\n  (* run_lamp: A cycle is running. *)\n  LAMP_RUN := STEP_FEED OR STEP_AERATE OR STEP_SETTLE OR STEP_DECANT OR STEP_DESLUDGE;\n\n  (* fault_lamp: Alarm or failed turbidity sensor. *)\n  LAMP_FAULT := ALARM OR SENSOR_FAULT;\n\n  (* buzzer: The buzzer sounds with the alarm. *)\n  BUZZER := ALARM;\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : wastewater_control;\n  END_RESOURCE\nEND_CONFIGURATION\n",
   "source_map": [
     {
       "rung": "start_cycle",
-      "start_line": 37,
-      "end_line": 46
+      "start_line": 45,
+      "end_line": 54
     },
     {
       "rung": "acknowledge",
-      "start_line": 48,
-      "end_line": 52
+      "start_line": 56,
+      "end_line": 60
     },
     {
       "rung": "feed_late",
-      "start_line": 54,
-      "end_line": 58
+      "start_line": 62,
+      "end_line": 66
     },
     {
       "rung": "fed",
-      "start_line": 60,
-      "end_line": 64
-    },
-    {
-      "rung": "aerated",
-      "start_line": 66,
+      "start_line": 68,
       "end_line": 72
     },
     {
-      "rung": "sensor_check",
+      "rung": "aerated",
       "start_line": 74,
-      "end_line": 78
+      "end_line": 80
+    },
+    {
+      "rung": "sensor_check",
+      "start_line": 82,
+      "end_line": 86
     },
     {
       "rung": "settle_minimum",
-      "start_line": 80,
-      "end_line": 81
+      "start_line": 88,
+      "end_line": 89
     },
     {
       "rung": "settle_limit",
-      "start_line": 83,
-      "end_line": 84
+      "start_line": 91,
+      "end_line": 92
     },
     {
       "rung": "settled",
-      "start_line": 86,
-      "end_line": 91
+      "start_line": 94,
+      "end_line": 99
     },
     {
       "rung": "decant_late",
-      "start_line": 93,
-      "end_line": 97
+      "start_line": 101,
+      "end_line": 105
     },
     {
       "rung": "decanted",
-      "start_line": 99,
-      "end_line": 103
+      "start_line": 107,
+      "end_line": 111
     },
     {
       "rung": "desludged",
-      "start_line": 105,
-      "end_line": 109
+      "start_line": 113,
+      "end_line": 117
     },
     {
       "rung": "repeat_in_auto",
-      "start_line": 111,
-      "end_line": 114
+      "start_line": 119,
+      "end_line": 122
     },
     {
       "rung": "overflow_alarm",
-      "start_line": 116,
-      "end_line": 119
+      "start_line": 124,
+      "end_line": 127
     },
     {
       "rung": "end_cycle",
-      "start_line": 121,
-      "end_line": 128
+      "start_line": 129,
+      "end_line": 136
     },
     {
       "rung": "feed_pump",
-      "start_line": 130,
-      "end_line": 131
+      "start_line": 138,
+      "end_line": 139
     },
     {
       "rung": "air_pump",
-      "start_line": 133,
-      "end_line": 134
+      "start_line": 141,
+      "end_line": 142
     },
     {
       "rung": "decant_pump",
-      "start_line": 136,
-      "end_line": 137
+      "start_line": 144,
+      "end_line": 145
     },
     {
       "rung": "sludge_valve",
-      "start_line": 139,
-      "end_line": 140
+      "start_line": 147,
+      "end_line": 148
     },
     {
       "rung": "run_lamp",
-      "start_line": 142,
-      "end_line": 143
+      "start_line": 150,
+      "end_line": 151
     },
     {
       "rung": "fault_lamp",
-      "start_line": 145,
-      "end_line": 146
+      "start_line": 153,
+      "end_line": 154
     },
     {
       "rung": "buzzer",
-      "start_line": 148,
-      "end_line": 149
+      "start_line": 156,
+      "end_line": 157
     }
   ]
 }

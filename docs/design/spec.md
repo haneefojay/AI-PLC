@@ -1367,6 +1367,7 @@ One row between the ladder and the strip, for the selected element:
 | Contact | **NO \| NC** |
 | Timer | Preset, a number with `ms`, `s`, `min` or `h` |
 | Counter | Preset, a whole number |
+| Timer or comparison that uses a named time | The named time, in the same form (B9). The row names the other rungs that use it, because they change too |
 | Rung header | Comment, 1 to 200 characters |
 | Anything else | "Ask the agent, or edit the ST, to change this." |
 

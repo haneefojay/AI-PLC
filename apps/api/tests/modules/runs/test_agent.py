@@ -208,7 +208,7 @@ def test_repair(runs_harness: Runs, sources: list[str], monkeypatch: pytest.Monk
     log = c.get(route + "/agent-log").json()
     called = [t["tool"] for t in log["tools"] if t["type"] == "tool_call"]
     assert called[:3] == ["get_scenario", "render_ladder", "compile_program"]
-    assert log["entries"][0]["prompt_version"] == 3
+    assert log["entries"][0]["prompt_version"] == 4
     assert [e["result"] for e in log["entries"]] == ["accepted", "accepted"]
     assert log["entries"][0]["suspicious"]
     assert len(log["usage"]) == 2
@@ -610,7 +610,7 @@ def test_a_run_keeps_the_settings_it_was_created_with(
         pins = conn.execute(
             text("SELECT agent_config FROM runs WHERE id = :run"), {"run": run}
         ).scalar_one()
-    assert (pins["round_cap"], pins["prompt_version"], pins["model"]) == (2, 3, "scripted")
+    assert (pins["round_cap"], pins["prompt_version"], pins["model"]) == (2, 4, "scripted")
     assert "agent_config" not in c.get(f"/v1/runs/{run}").json()
     other = new_run(r, r.harness.user("pinned2@example.com"))
     for column, value in (("agent_config", "'{}'"), ("benchmark_id", "gen_random_uuid()")):

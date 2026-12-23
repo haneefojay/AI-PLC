@@ -4,14 +4,17 @@ import {
   elementOfProblem,
   findElement,
   isTimer,
+  namedTimes,
+  rungElements,
+  timeOf,
   type ElementPath,
   type RungElement,
 } from "./ladder-model";
 import type { StripLine } from "./st-strip";
 
 /**
- * The light edits of a ladder (design spec §15.6): a contact's type, a timer or counter preset and
- * a rung's comment. Each returns a new model; the structure, the tags and the values never change.
+ * The light edits of a ladder (design spec §15.6): a contact's type, a timer or counter preset, a
+ * named time and a rung's comment. Each returns a new model; the structure, the tags and the values never change.
  */
 
 /** Longest preset of `ladder.v1`, 24 hours, and largest count (an INT). */
@@ -76,6 +79,26 @@ export function setPreset(model: LadderModel, rungId: string, preset: number): L
   });
 }
 
+/** Changes a named time everywhere it is used. */
+export function setTime(model: LadderModel, name: string, value_ms: number): LadderModel {
+  const times = (model.times ?? []).map((t) => (t.name === name ? { ...t, value_ms } : t));
+  return { ...model, times };
+}
+
+/** The named times whose value differs from the saved ladder. */
+export function editedTimes(saved: LadderModel, model: LadderModel): ReadonlySet<string> {
+  const now = namedTimes(model);
+  return new Set(
+    [...namedTimes(saved)].filter(([name, ms]) => now.get(name) !== ms).map(([n]) => n),
+  );
+}
+
+/** The rungs that use a named time. */
+export function rungsWithTime(model: LadderModel, name: string): string[] {
+  const uses = (rung: LadderRung) => rungElements(rung).some((e) => timeOf(e) === name);
+  return model.rungs.filter(uses).map((rung) => rung.id);
+}
+
 export function setComment(model: LadderModel, rungId: string, comment: string): LadderModel {
   return editRung(model, rungId, (rung) => ({ ...rung, comment }));
 }
@@ -96,10 +119,14 @@ export function editedElements(
 ): ReadonlyMap<string, readonly ElementPath[]> {
   const edits = new Map<string, readonly ElementPath[]>();
   if (saved === model) return edits;
+  const times = editedTimes(saved, model);
   for (const rung of saved.rungs) {
     const now = model.rungs.find((r) => r.id === rung.id);
-    if (!now || now === rung) continue;
+    if (!now || (now === rung && !times.size)) continue;
     const paths: ElementPath[] = rung.comment === now.comment ? [] : [""];
+    for (const element of times.size ? rungElements(rung) : []) {
+      if (times.has(timeOf(element) ?? "")) paths.push(element.path);
+    }
     if (rung.kind !== "st") {
       const from = rung.block ? findElement(rung, "block") : null;
       if (from && changed(from, findElement(now, "block"))) paths.push("block");
@@ -108,6 +135,20 @@ export function editedElements(
     if (paths.length) edits.set(rung.id, paths);
   }
   return edits;
+}
+
+/** How many edits there are. A named time is one edit, however many rungs use it. */
+export function countEdits(saved: LadderModel, model: LadderModel): number {
+  const times = editedTimes(saved, model);
+  let count = times.size;
+  for (const [id, paths] of editedElements(saved, model)) {
+    const rung = saved.rungs.find((r) => r.id === id)!;
+    count += paths.filter((path) => {
+      const element = path ? findElement(rung, path) : null;
+      return !element || !times.has(timeOf(element) ?? "");
+    }).length;
+  }
+  return count;
 }
 
 function changedContacts(from: LadderRung, to: LadderRung): ElementPath[] {
@@ -148,6 +189,11 @@ export function parseCount(text: string): number | string {
   const value = /^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN;
   if (Number.isNaN(value) || value < 1) return "Write a whole number, 1 or more.";
   return value > MAX_COUNT ? `At most ${MAX_COUNT}.` : value;
+}
+
+/** The line that declares a named time in the ST of the ladder compiler. */
+export function timeLine(source: string, name: string): number {
+  return source.split("\n").findIndex((line) => line.startsWith(`    ${name} : TIME := `)) + 1;
 }
 
 export interface LadderFault {

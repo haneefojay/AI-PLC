@@ -107,6 +107,31 @@ def test_timers(kind: str) -> None:
     assert "    _POWER : BOOL;" not in source
 
 
+def test_named_times_become_constants() -> None:
+    times = [
+        {"name": "RUN_TIME", "value_ms": 1500, "description": "How long it runs"},
+        {"name": "HALF_WAY", "value_ms": 750},
+    ]
+    rungs = [
+        rung(no("A"), coil("Y"), block=timer("ton", "T1", "RUN_TIME")),
+        rung(compare("T1.ET", ">=", "HALF_WAY"), coil("Z"), id="r2"),
+    ]
+    lines = compile_ladder(sample(*rungs, times=times)).source.splitlines()
+    assert lines[1:7] == [
+        "PROGRAM test_program",
+        "  VAR CONSTANT",
+        "    RUN_TIME : TIME := T#1500ms;  (* How long it runs *)",
+        "    HALF_WAY : TIME := T#750ms;",
+        "  END_VAR",
+        "  VAR",
+    ]
+    assert "  T1(IN := A, PT := RUN_TIME);" in lines
+    assert "  Z := T1.ET >= HALF_WAY;" in lines
+    # An empty list is the same as no list.
+    plain = rung(no("A"), coil("Y"))
+    assert compile_ladder(sample(plain, times=[])) == compile_ladder(sample(plain))
+
+
 def test_counters() -> None:
     up = {"type": "ctu", "name": "C1", "preset": 5, "reset": A_OR_B}
     down = {"type": "ctd", "name": "C2", "preset": 3, "load": nc("B")}
