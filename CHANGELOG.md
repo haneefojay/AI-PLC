@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A program that compiles but cannot run on the PLC (no `CONFIGURATION Config0`, or a named constant as a `CASE`
+  label) ended "Something went wrong" as if the product had failed. It now ends "Did not compile" and says why.
+- An AI provider that answers with an error status is no longer counted against the budget.
+- An unknown component in a plant definition is refused. It was skipped before, which would have frozen its signals.
 - Running or saving a program that was not changed keeps its own version. An older ladder program could
   have been saved again as Structured Text and lost its ladder.
 - An archived project that opens on its spec says it is read-only and how to edit it again, as it does
@@ -24,6 +28,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase B7 (partial): the wastewater plant and the benchmark.
+  - **Wastewater plant** (`plants/wastewater-sbr/`): feed, aerate, settle, decant and desludge, by hand or
+    automatically, with the rig's I/O map and every control rule of the design draft as a check. Ten scenarios with
+    seven faults, a golden program in Structured Text and ladder, 19 programs that must fail, and a draft
+    hardware profile with its pins still blank. The rig's I/O table is generated from the plant
+    ([`hardware/wastewater-rig`](hardware/wastewater-rig/README.md)).
+  - **Simulator.** Settling tanks, air pumps and turbidity probes, transfers between tanks, normally closed
+    operator inputs, and starting conditions per scenario. Needs the sandbox image `0.5.0` (`make sandbox-image`).
+  - **Benchmark** ([`benchmark.v1`](docs/specs/benchmark.md)): ten tasks on three plants, each with a scenario the
+    model never sees; `aiplc-benchmark` runs the agent and a plain Structured Text baseline under a spending limit,
+    can be resumed, and exports JSON and CSV. `GET /v1/benchmark/summaries` shows published results (migrations
+    `0008` and `0009`).
+  - **Agent.** Prompt v3 covers normally closed inputs. A run keeps the settings it was created with, logs every
+    answer, and reports its best attempt when a later answer cannot be used. `AIPLC_AI_BASELINE` is gone.
+  - **Web.** Symbols for the new components, normally closed inputs in the spec editor, and a scenario's starting
+    conditions in the plant view and the report.
+  - **Open:** the paid benchmark run. No result has been measured or published yet.
 - Phase F6: the ladder view ([interface design §15](docs/design/spec.md)).
   - **Diagram.** Ladder programs open as an IEC 61131-3 ladder, with the selected rung's Structured Text
     under it, arrow keys, zoom and an A4 landscape print.

@@ -57,7 +57,7 @@ notes** are added when the phase closes.
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
 | B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | IN PROGRESS |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
-| B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | IN PROGRESS |
+| B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011               | F9            | NOT STARTED |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
@@ -2105,7 +2105,7 @@ suggested**: the budget guard stops the test before a call that could pass it.
 
 # B7 — Wastewater Plant & Benchmark v0
 
-**Status:** IN PROGRESS · **Gating ADRs:** 0008, 0012 · **Frontend pair:** F7 · **Target window:** 22–26 Feb
+**Status:** PARTIAL (item 4 open) · **Gating ADRs:** 0008, 0012 · **Frontend pair:** F7 · **Target window:** 22–26 Feb
 
 ## Objective
 
@@ -2231,11 +2231,12 @@ AI budget available for benchmark runs; the wastewater design draft.
 
 ## Definition of Done
 
-1. [ ] Wastewater plant implemented; golden passes, known-bad fail, all faults covered.
-2. [ ] Hardware profile draft for the rig stored with the plant.
-3. [ ] Benchmark spec, 10 tasks and runner implemented.
+1. [x] Wastewater plant implemented; golden passes, known-bad fail, all faults covered.
+2. [x] Hardware profile draft for the rig stored with the plant.
+3. [x] Benchmark spec, 10 tasks and runner implemented.
 4. [ ] Benchmark v0 run (agent versus baseline) on at least one provider; summary published.
-5. [ ] `benchmark.v1` published.
+       **Deferred:** it needs the live check, a key and an approved spending limit (Implementation notes).
+5. [x] `benchmark.v1` published.
 
 ## Exit criteria
 
@@ -2244,6 +2245,83 @@ AI budget available for benchmark runs; the wastewater design draft.
 ## Deferred items
 
 - Full benchmark with both providers and repeats (B11).
+
+## Implementation notes
+
+### Built (23 Dec 2026, `feature/b7-wastewater-benchmark`)
+
+- **Wastewater plant** `plants/wastewater-sbr/`: 25 checks, one or more per control rule of the draft, 10 scenarios,
+  7 faults, golden ST and ladder, 19 known-bad ST programs and one known-bad ladder. The rules with their check ids and
+  the I/O table are in [`hardware/wastewater-rig/`](../../hardware/wastewater-rig/README.md); the table is generated
+  from `plant.yaml` and a test compares them. `profile.yaml` lists every tag with an empty Mega pin.
+- **Simulator** ([`plant-format.md`](../specs/plant-format.md)): `settling_tank`, `air_pump`, `turbidity_sensor`, pumps
+  and valves that move water between tanks, passive flows, float hysteresis, `active: low` on any operator input, a
+  scenario's `initial` state, and the assertion forms `holds(… for:)` and `once(…)`. An unknown component type is
+  refused; it used to be skipped.
+- **Agent and runs** ([`agent-tools.md`](../specs/agent-tools.md), [`runs.md`](../specs/runs.md) §3, §10a, §11): prompt
+  v3, a plain ST prompt, settings pinned on each run, every answer logged, `no_usable_program` apart from an outage, and
+  an internal way to run a task on its own plant. Migration `0008`. `AIPLC_AI_BASELINE` is removed.
+- **Benchmark** ([`benchmark.md`](../specs/benchmark.md)): `aiplc_core.modules.evaluation` with the `aiplc-benchmark`
+  command, ten tasks in `benchmark/tasks/v1/`, migration `0009` and `benchmark.v1`.
+
+### Decisions beyond the roadmap text
+
+- **The module is `evaluation`**, on top of `agent` and `runs` in the import contract; no module may import it. The
+  roadmap named `benchmark/runner`, `scoring` and `report`; `benchmark/` holds only tasks and results.
+- **The endpoints need a signed-in user.** "Public within the app" is read as that.
+- **"No level change"** can only be seen as an expected float that does not switch in time, because the rig has floats only.
+- **The filter column is left out**: it has no I/O.
+- **A run limit, a provider fault and a sandbox fault are never counted as the model's failure**; the rules are in
+  `benchmark.md` §5.
+
+### Found by the reviews
+
+- Several tasks accepted a wrong program or could fail a correct one. Independent programs written from the
+  description alone showed both; the checks, times and texts were changed until neither happened.
+- The compiler accepts programs that the PLC runtime cannot build. These ended as a product error for members too, and
+  would have left the benchmark's count. They now end `failed` / `compile_error` with the reason.
+- The agent's and the baseline's first requests held the same data in another key order. They are now the same bytes.
+- A benchmark whose worker had changed versions could never go on, and a compile error or a time limit hid other versions.
+
+### How it was tested
+
+- On the real compiler and OpenPLC Runtime v4: the golden wastewater program passes its 10 scenarios and each of the 19
+  known-bad programs fails its named check.
+- On the soft PLC: every task's passing ladder passes with 1 to 3 steps of delay, its failing ladder fails only the
+  named check, and several hundred slower but correct programs per task pass. About 240 wrong programs were tried on the
+  motor and fill tasks alone; every serious one fails.
+- The runner over the real executor, with ladders interpreted in place of the runtime: every stage and failure reason,
+  retries, dropped repeats, resume, limits, changed versions, publishing, and that nothing held out reaches a request.
+- The command as a process on a real database: start, interrupt, list, show, export and every refusal.
+- **Not run in this phase:** the ten tasks on the real runtime after their last changes (an earlier version of all ten
+  passed there), a scripted benchmark with a real run worker, and the live browser suites. They need Docker. The CI
+  job "Programs on the real runtime (benchmark tasks)" runs the first; the live browser jobs run in CI too.
+
+### Before the paid run (item 4)
+
+1. `make integration-tasks` passes on the final tasks. Then `uv run aiplc-benchmark tasks --freeze` and commit the lock.
+2. The live check (B6 notes, $5 suggested). Correct the table below with its real token counts.
+3. Raise `AIPLC_AI_MONTHLY_BUDGET_USD` (10 by default) and run `aiplc-benchmark run --max-usd <approved>`.
+
+One repeat of the ten tasks. The ladder baseline costs nothing extra, because it is the agent's first answer.
+
+| Model price (USD per 1M tokens, in / out) | Agent, likely (about 25 calls) | ST baseline (10 calls) | Every correction used |
+| --- | --- | --- | --- |
+| 4 / 20 | about $5 | about $2 | about $34 |
+| 2 / 10 | about $2.50 | about $1 | about $17 |
+
+A repeat starts only when its worst case still fits (about $5.30 at 4 / 20), so the limit should be the likely cost plus
+that: about $13 at 4 / 20. Requests are 9 to 32 kB; output is an estimate of 8,000 tokens a call.
+
+### Known gaps
+
+- **Item 4 is open.** No model has been measured, and no result is published.
+- Rare mistakes that no task catches, for example the emergency stop ignored only while the full cycle settles, or a
+  sensor flag kept from an earlier batch. A new task set may add them.
+- The process times are scaled down. How to verify the real 10 to 15 minute cycle is B9's open question.
+- Turbidity range and setpoint are provisional until the sensor is chosen; float mounting is an open item for the
+  circuit diagram, so that a broken wire reads as the safe state.
+- A program that hangs the PLC runtime ends as a sandbox fault, so its repeat is dropped and counted, not scored.
 
 ---
 

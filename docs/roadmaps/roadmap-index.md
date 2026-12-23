@@ -98,7 +98,7 @@ tools follow the same steps by hand.
 | `F6`              | **COMPLETE** 22 Dec on `feature/f6-ladder-view`: ladder view with power flow, linked ST, light editing and A4 print. Internal values are recorded for display only ([ADR-0019](../adr/0019-record-internal-values-for-display.md)); P6 passes from the browser against a real run |
 | Platform administration | **Planned**: [ADR-0018](../adr/0018-platform-administration.md) **accepted** 18 Dec; new pair B13/F13 before B12/F12; admin work moved out of B12/F12; B4 creates the `usage` module |
 | Interface design  | **Approved** 17 Dec: workspace (F4–F5) and F1 editor and playground, with mockups ([`docs/design/spec.md`](../design/spec.md)). Syntax and diff tokens added to MASTER.md |
-| `B7`              | **IN PROGRESS** on `feature/b7-wastewater-benchmark` (started 23 Dec). Item 4, the paid benchmark run, needs the deferred live check and an approved spending limit first. |
+| `B7`              | **PARTIAL** on `feature/b7-wastewater-benchmark` (23 Dec): wastewater plant, hardware profile draft, ten benchmark tasks with the runner, and `benchmark.v1`. **Item 4 is open**: the paid benchmark run needs the deferred live check and an approved spending limit |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; circuit diagram next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -408,9 +408,9 @@ reference plant, hardware deployment, and the §5 matrix.
    record the pair's start-up, reset and memory figures (§9 P4). Decide the taskiq-redis reclaim
    Candidate by B12 (backend roadmap, B4 notes).
    **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is complete** (22 Dec).
-   **Next is B7.** The paid live check is deferred (§7 has the terms), so B7 starts without it. When
+   **B7 is closed as PARTIAL** (23 Dec). **Next is F7.** The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
-   B6 notes), then B7's benchmark run.
+   B6 notes), then B7's benchmark run (backend roadmap, B7 notes, "Before the paid run").
 5. **ADR-0018 (platform administration) is accepted** (18 Dec). B4 creates the `usage` module
    beside `runs`, B5 puts the ledger, budget and AI switch there, and B13/F13 build the console
    after F11 and before B12.
