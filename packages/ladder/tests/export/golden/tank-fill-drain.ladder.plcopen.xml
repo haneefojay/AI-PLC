@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <fileHeader companyName="Zoralogic" productName="Zoralogic" productVersion="export.v1" creationDateTime="2026-12-23T09:30:00Z" contentDescription="Draft — requires engineer review. PASSED. 8 of 8 scenarios passed on the simulated plant Tank fill and drain." />
+  <contentHeader name="Tank fill and drain, version 3" modificationDateTime="2026-12-23T09:30:00Z" language="en">
+    <Comment>Draft — requires engineer review. PASSED. 8 of 8 scenarios passed on the simulated plant Tank fill and drain.</Comment>
+    <coordinateInfo>
+      <fbd>
+        <scaling x="1" y="1" />
+      </fbd>
+      <ld>
+        <scaling x="1" y="1" />
+      </ld>
+      <sfc>
+        <scaling x="1" y="1" />
+      </sfc>
+    </coordinateInfo>
+  </contentHeader>
+  <types>
+    <dataTypes />
+    <pous>
+      <pou name="tank_control" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="START_PB">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.0, not linked | Start pushbutton (normally open); contact normally open: TRUE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STOP_PB">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.1, not linked | Stop pushbutton, also resets the alarm; contact normally open: TRUE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="ESTOP">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.2, not linked | Emergency stop (normally closed), false while pressed; contact normally closed: FALSE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="LS_HIGH">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.3, not linked | High level switch (80 %)</xhtml>
+              </documentation>
+            </variable>
+            <variable name="LS_LOW">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.4, not linked | Low level switch (10 %)</xhtml>
+              </documentation>
+            </variable>
+            <variable name="LEVEL">
+              <type>
+                <INT />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IW0, not linked | Level transmitter; scaling 0..10000 = 0..100 %</xhtml>
+              </documentation>
+            </variable>
+            <variable name="INLET">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.0, not linked | Inlet valve solenoid</xhtml>
+              </documentation>
+            </variable>
+            <variable name="DRAIN">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.1, not linked | Drain pump contactor</xhtml>
+              </documentation>
+            </variable>
+            <variable name="ALARM">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.2, not linked | Alarm lamp</xhtml>
+              </documentation>
+            </variable>
+            <variable name="HMI_LEVEL">
+              <type>
+                <INT />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QW0, not linked | Level in whole percent for the panel display; scaling in %</xhtml>
+              </documentation>
+            </variable>
+            <variable name="RUNNING">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">The fill and drain cycle is running</xhtml>
+              </documentation>
+            </variable>
+            <variable name="FILLING">
+              <type>
+                <BOOL />
+              </type>
+              <initialValue>
+                <simpleValue value="TRUE" />
+              </initialValue>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">TRUE while filling, FALSE while draining</xhtml>
+              </documentation>
+            </variable>
+            <variable name="SENSOR_TMR">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml">(*
+  Tank fill and drain, version 3
+  Draft — requires engineer review
+
+  PASSED. 8 of 8 scenarios passed on the simulated plant Tank fill and drain.
+
+  Program:  Version 3
+  Compiler: strucpp 1.0.0
+
+  Written in ladder and exported as Structured Text, which is what was compiled and run. The
+  ladder itself is not in this file. Each rung's id and comment stand above its statements.
+
+  The result above is for the OpenPLC runtime. Another controller can behave differently, so test
+  the program again there.
+
+  This file differs from the saved program in two ways only:
+    1. The I/O addresses are removed. The table below has them.
+    2. The CONFIGURATION is removed. The saved program has the task main_task every T#20ms. Assign
+       this one to a task of your own.
+
+  LINK EVERY POINT BEFORE USE. No variable is linked to an input or output. A variable that is not
+  linked keeps its initial value, which is FALSE or 0 unless its declaration says otherwise.
+  Check every stop and safety input first: while it is not linked, it can read as if nobody
+  pressed it.
+    ESTOP is an emergency stop that reads FALSE while pressed. Not linked, it reads as pressed.
+
+  Variable   Direction  Type  Verified address  Meaning
+  START_PB   Input      BOOL  %IX0.0            Start pushbutton (normally open); contact normally open: TRUE while operated
+  STOP_PB    Input      BOOL  %IX0.1            Stop pushbutton, also resets the alarm; contact normally open: TRUE while operated
+  ESTOP      Input      BOOL  %IX0.2            Emergency stop (normally closed), false while pressed; contact normally closed: FALSE while operated
+  LS_HIGH    Input      BOOL  %IX0.3            High level switch (80 %)
+  LS_LOW     Input      BOOL  %IX0.4            Low level switch (10 %)
+  LEVEL      Input      INT   %IW0              Level transmitter; scaling 0..10000 = 0..100 %
+  INLET      Output     BOOL  %QX0.0            Inlet valve solenoid
+  DRAIN      Output     BOOL  %QX0.1            Drain pump contactor
+  ALARM      Output     BOOL  %QX0.2            Alarm lamp
+  HMI_LEVEL  Output     INT   %QW0              Level in whole percent for the panel display; scaling in %
+*)
+(* Compiled from the ladder model tank_control (ladder.v1). *)
+  (* start_cycle: START begins the cycle unless the alarm is on. *)
+  IF START_PB AND NOT ALARM THEN
+    RUNNING := TRUE;
+  END_IF;
+
+  (* stop_cycle: STOP or the E-stop (normally closed) ends the cycle. *)
+  IF STOP_PB OR NOT ESTOP THEN
+    RUNNING := FALSE;
+  END_IF;
+
+  (* start_filling: Fill again once the tank is at the low switch. *)
+  IF LS_LOW AND NOT LS_HIGH THEN
+    FILLING := TRUE;
+  END_IF;
+
+  (* stop_filling: The high switch ends the fill. *)
+  IF LS_HIGH THEN
+    FILLING := FALSE;
+  END_IF;
+
+  (* sensor_check: The transmitter reads empty while the low switch says the tank is not. *)
+  SENSOR_TMR(IN := RUNNING AND LEVEL &lt; 500 AND NOT LS_LOW, PT := T#1000ms);
+
+  (* raise_alarm: Alarm at 92 % or when the transmitter has failed. *)
+  IF LEVEL &gt;= 9200 OR SENSOR_TMR.Q THEN
+    ALARM := TRUE;
+  END_IF;
+
+  (* clear_alarm: STOP resets the alarm. *)
+  IF STOP_PB THEN
+    ALARM := FALSE;
+  END_IF;
+
+  (* alarm_stops: The alarm ends the cycle. *)
+  IF ALARM THEN
+    RUNNING := FALSE;
+  END_IF;
+
+  (* inlet_valve: Open the inlet while filling, below the high switch and 92 %. *)
+  INLET := RUNNING AND FILLING AND NOT LS_HIGH AND LEVEL &lt; 9200;
+
+  (* drain_pump: Pump out while draining, above the low switch. *)
+  DRAIN := RUNNING AND NOT FILLING AND NOT LS_LOW;
+
+  (* panel_level: Level in whole percent for the panel. *)
+  HMI_LEVEL := LEVEL / 100;</xhtml>
+          </ST>
+        </body>
+      </pou>
+    </pous>
+  </types>
+  <instances>
+    <configurations />
+  </instances>
+</project>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <fileHeader companyName="Zoralogic" productName="Zoralogic" productVersion="export.v1" creationDateTime="2026-12-23T09:30:00Z" contentDescription="Draft — requires engineer review. PASSED. 8 of 8 scenarios passed on the simulated plant Motor start-stop." />
+  <contentHeader name="Motor start-stop, version 3" modificationDateTime="2026-12-23T09:30:00Z" language="en">
+    <Comment>Draft — requires engineer review. PASSED. 8 of 8 scenarios passed on the simulated plant Motor start-stop.</Comment>
+    <coordinateInfo>
+      <fbd>
+        <scaling x="1" y="1" />
+      </fbd>
+      <ld>
+        <scaling x="1" y="1" />
+      </ld>
+      <sfc>
+        <scaling x="1" y="1" />
+      </sfc>
+    </coordinateInfo>
+  </contentHeader>
+  <types>
+    <dataTypes />
+    <pous>
+      <pou name="motor_control" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="START_PB">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.0, not linked | Start pushbutton (normally open); contact normally open: TRUE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="STOP_PB">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.1, not linked | Stop pushbutton (normally open); contact normally open: TRUE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="ESTOP">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.2, not linked | Emergency stop, true while pressed; contact normally open: TRUE while operated</xhtml>
+              </documentation>
+            </variable>
+            <variable name="RUN_FB">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Input, verified at %IX0.3, not linked | Contactor auxiliary contact (motor running)</xhtml>
+              </documentation>
+            </variable>
+            <variable name="MOTOR">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.0, not linked | Motor contactor</xhtml>
+              </documentation>
+            </variable>
+            <variable name="FAULT">
+              <type>
+                <BOOL />
+              </type>
+              <documentation>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">Output, verified at %QX0.1, not linked | Fault lamp</xhtml>
+              </documentation>
+            </variable>
+            <variable name="fb_timer">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml">(*
+  Motor start-stop, version 3
+  Draft — requires engineer review
+
+  PASSED. 8 of 8 scenarios passed on the simulated plant Motor start-stop.
+
+  Program:  Version 3
+  Compiler: strucpp 1.0.0
+
+  The result above is for the OpenPLC runtime. Another controller can behave differently, so test
+  the program again there.
+
+  This file differs from the saved program in two ways only:
+    1. The I/O addresses are removed. The table below has them.
+    2. The CONFIGURATION is removed. The saved program has the task main_task every T#20ms. Assign
+       this one to a task of your own.
+
+  LINK EVERY POINT BEFORE USE. No variable is linked to an input or output. A variable that is not
+  linked keeps its initial value, which is FALSE or 0 unless its declaration says otherwise.
+  Check every stop and safety input first: while it is not linked, it can read as if nobody
+  pressed it.
+    ESTOP is an emergency stop that reads TRUE while pressed. NOT LINKED, IT READS AS NOT PRESSED,
+    and nothing will show that it is missing.
+
+  Variable  Direction  Type  Verified address  Meaning
+  START_PB  Input      BOOL  %IX0.0            Start pushbutton (normally open); contact normally open: TRUE while operated
+  STOP_PB   Input      BOOL  %IX0.1            Stop pushbutton (normally open); contact normally open: TRUE while operated
+  ESTOP     Input      BOOL  %IX0.2            Emergency stop, true while pressed; contact normally open: TRUE while operated
+  RUN_FB    Input      BOOL  %IX0.3            Contactor auxiliary contact (motor running)
+  MOTOR     Output     BOOL  %QX0.0            Motor contactor
+  FAULT     Output     BOOL  %QX0.1            Fault lamp
+*)
+(* Golden program for plants/motor-start-stop: must pass every assertion and safety rule. *)
+  (* Latch on START; STOP, the E-stop or a fault drop the motor. *)
+  MOTOR := (START_PB OR MOTOR) AND NOT STOP_PB AND NOT ESTOP AND NOT FAULT;
+  (* A running motor must confirm within 2 s; the fault latches until the E-stop resets it. *)
+  fb_timer(IN := MOTOR AND NOT RUN_FB, PT := T#2s);
+  FAULT := (fb_timer.Q OR FAULT) AND NOT ESTOP;</xhtml>
+          </ST>
+        </body>
+      </pou>
+    </pous>
+  </types>
+  <instances>
+    <configurations />
+  </instances>
+</project>
