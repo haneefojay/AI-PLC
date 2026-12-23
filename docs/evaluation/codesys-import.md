@@ -6,8 +6,8 @@ per release that changes the export.
 
 **Status: not run yet.** The results log is at the end.
 
-The simulation tables are tested: `packages/ladder/tests/export/test_codesys_checklist.py` runs every step on the reference
-programs, so an unexpected value in CODESYS is a finding, not a mistake in the table.
+The simulation tables are tested: every step runs on the reference programs, and on the exported logic with the real STruC++
+compiler (`packages/ladder/tests`). An unexpected value in CODESYS is therefore a finding, not a mistake in the table.
 
 ## Before you start
 

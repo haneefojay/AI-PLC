@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -73,3 +74,22 @@ def golden_files() -> dict[str, bytes]:
             files[f"{plant_id}.{kind}.plcopen.xml"] = xml(plant_id, kind)
             files[f"{plant_id}.{kind}.st"] = st(plant_id, kind)
     return files
+
+
+type Values = dict[str, bool | int]
+
+
+def _values(cell: str) -> Values:
+    found = re.findall(r"`(\w+)=(\w+)`", cell)
+    assert found or cell == "nothing", cell
+    return {tag: value == "TRUE" if value.isalpha() else int(value) for tag, value in found}
+
+
+def checklist_steps(program: str) -> list[tuple[str, Values, int, Values]]:
+    """The rows of a program's simulation table in the CODESYS checklist: number, set, wait in
+    seconds, expect."""
+    text = (ROOT / "docs/evaluation/codesys-import.md").read_text(encoding="utf-8")
+    section = text.split(f"(`{program}`)\n")[1].split("\n#")[0]
+    rows = re.findall(r"^\| (\d+) \| (.+) \| (\d+) s \| (.+) \|$", section, flags=re.MULTILINE)
+    assert [int(row[0]) for row in rows] == list(range(len(rows)))
+    return [(n, _values(given), int(wait), _values(expected)) for n, given, wait, expected in rows]

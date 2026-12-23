@@ -10,10 +10,11 @@ import pytest
 
 from aiplc_core.kernel.config import Settings
 from aiplc_ladder.export import read_program, rebuild
+from aiplc_ladder.export.reader import ElementaryType
 from aiplc_plc.compiler import CompiledProgram, CompilerService
 from aiplc_plc.sandbox import DockerContainerRunner
 
-from ..export.samples import PLANTS, reference, st, xml
+from ..export.samples import PLANTS, checklist_steps, reference, st, xml
 
 pytestmark = pytest.mark.integration
 
@@ -64,3 +65,30 @@ def test_both_exports_compile_to_the_code_of_the_saved_program(
     assert exported_st == saved
     assert exported_xml == saved
     assert unlinked != saved
+
+
+@pytest.mark.parametrize("kind", ["st", "ladder"])
+@pytest.mark.parametrize("plant_id", PLANTS)
+def test_the_codesys_checklist_holds_for_the_exported_logic(
+    compiler: CompilerService, plant_id: str, kind: Literal["st", "ladder"]
+) -> None:
+    """The simulation tables of docs/evaluation/codesys-import.md, run on the XML's own logic."""
+    source = rebuild(xml(plant_id, kind))
+    [program] = read_program(reference(plant_id, kind)).pous
+    outputs = {
+        variable.name: isinstance(variable.type, ElementaryType) and variable.type.name == "BOOL"
+        for variable in program.variables()
+        if variable.address and variable.address.startswith("%Q")
+    }
+    assert outputs
+    lines = [f"TEST 'checklist'\nVAR p : {program.name}; END_VAR"]
+    for _, given, wait_s, expected in checklist_steps(program.name):
+        lines += [f"p.{tag} := {str(value).upper()};" for tag, value in given.items()]
+        lines += ["p(); ADVANCE_TIME(T#100ms);"] * (wait_s * 10)  # not allowed in a loop
+        for tag, is_bool in outputs.items():
+            value = str(expected.get(tag, False if is_bool else 0)).upper()
+            lines.append(
+                f"ASSERT_{value}(p.{tag});" if is_bool else f"ASSERT_EQ(p.{tag}, {value});"
+            )
+    report = compiler.run_tests(source, "\n".join([*lines, "END_TEST\n"]))
+    assert report.passed, report

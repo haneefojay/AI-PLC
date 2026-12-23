@@ -1,36 +1,22 @@
 """The simulation tables of docs/evaluation/codesys-import.md give what the programs really do.
 
 Someone follows them by hand in CODESYS, so a wrong expected value would look like a bad export. The
-motor file is the hand-written ST; its ladder has the same reference traces and stands in for it.
+motor file is the hand-written ST; its ladder stands in for it here, and the integration test runs
+the exported file itself on the real compiler.
 """
 
 from __future__ import annotations
 
 import json
-import re
 
 import pytest
 
 from aiplc_ladder import parse_ladder
 from aiplc_ladder.testing import LadderInterpreter
 
-from .samples import ROOT
+from .samples import ROOT, checklist_steps
 
-CHECKLIST = (ROOT / "docs/evaluation/codesys-import.md").read_text(encoding="utf-8")
 SCAN_MS = 20
-
-
-def _values(cell: str) -> dict[str, bool | int]:
-    found = re.findall(r"`(\w+)=(\w+)`", cell)
-    assert found or cell == "nothing", cell
-    return {tag: value == "TRUE" if value.isalpha() else int(value) for tag, value in found}
-
-
-def _steps(program: str) -> list[tuple[str, dict[str, bool | int], int, dict[str, bool | int]]]:
-    section = CHECKLIST.split(f"(`{program}`)\n")[1].split("\n#")[0]
-    rows = re.findall(r"^\| (\d+) \| (.+) \| (\d+) s \| (.+) \|$", section, flags=re.MULTILINE)
-    assert [int(row[0]) for row in rows] == list(range(len(rows)))
-    return [(n, _values(given), int(wait), _values(expected)) for n, given, wait, expected in rows]
 
 
 @pytest.mark.parametrize("slower_by_s", [0, 4])
@@ -47,7 +33,7 @@ def test_every_step_gives_the_expected_outputs(plant_id: str, steps: int, slower
     inputs: dict[str, bool | int] = {
         p.tag: False if p.type == "BOOL" else 0 for p in model.io if p.direction == "input"
     }
-    table = _steps(model.name)
+    table = checklist_steps(model.name)
     assert len(table) == steps
     assert table[0][1] == table[0][3] == {}
     now = 0
