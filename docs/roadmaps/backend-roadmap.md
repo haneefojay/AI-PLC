@@ -55,7 +55,7 @@ notes** are added when the phase closes.
 | B2  | Simulation Engine & Reference Plants      | 0004                           | F2            | COMPLETE    |
 | B3  | Accounts, Organisations & Projects        | 0010, 0013, 0014, 0015         | F3            | COMPLETE    |
 | B4  | Run Orchestration & Sandbox               | 0007, 0010, 0015, 0016, 0017, 0018 | F4        | COMPLETE    |
-| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | IN PROGRESS |
+| B5  | AI Agent: I/O Spec & Verify-and-Fix Loop   | 0006, 0008, 0012, 0018         | F5            | PARTIAL     |
 | B6  | Ladder Model & Compiler                   | 0005                           | F6            | PARTIAL     |
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
 | B8  | Export & Interoperability                 | —                              | F8            | NOT STARTED |
@@ -1660,7 +1660,7 @@ every failure is logged while the run goes on.
 
 # B5 — AI Agent: I/O Spec & Verify-and-Fix Loop
 
-**Status:** IN PROGRESS · **Gating ADRs:** 0006, 0008 (accepted for level 1), 0012, 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
+**Status:** PARTIAL (the live-provider tank test is open) · **Gating ADRs:** 0006, 0008 (accepted for level 1), 0012, 0018 (accepted 18 Dec: the `usage` module) · **Frontend pair:** F5 · **Target window:** 5–14 Feb
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.agent`, wrapping the `aiplc_agent` engine.
 With ADR-0018 it also extends `aiplc_core.modules.usage` with the ledger, the global budget and

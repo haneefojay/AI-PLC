@@ -76,7 +76,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F4  | Run Workspace (manual verification)           | B4           | Layout only                        | COMPLETE    |
 | F5  | Describe, Confirm Spec & Agent Runs           | B5           | No                                 | COMPLETE    |
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | COMPLETE    |
-| F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | NOT STARTED |
+| F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | IN PROGRESS |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | NOT STARTED |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
 | F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
@@ -1292,7 +1292,7 @@ debug reader, `run_internal_values`, one endpoint and one live event.
 
 # F7 — Reports, Benchmark View & Demo Readiness
 
-**Status:** NOT STARTED · **Backend pair:** B7 · **Can start before backend:** no · **Target window:** 25–28 Feb
+**Status:** IN PROGRESS (`feature/f7-reports-benchmark-demo`) · **Backend pair:** B7 · **Can start before backend:** no · **Target window:** 25–28 Feb
 
 ## Objective
 
@@ -1301,8 +1301,8 @@ shareable reports and the first benchmark results.
 
 ## Scope
 
-- `/reports/[run]`: read-only report page (owner or shared link) with plant, trace, ladder, ST and
-  assertions.
+- `/reports/[run]`: read-only report page for organisation members, with plant, trace, ladder, ST and
+  assertions. It prints cleanly from the browser.
 - `/benchmark`: benchmark v0 summary (agent versus baseline), per-task table, methodology notes.
 - Wastewater plant symbols (settling tank, filter column, air pump, turbidity probe).
 - Demo readiness: seeded demo project, demo script in `docs/guides/demo.md`, offline-safe assets
