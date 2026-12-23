@@ -321,6 +321,7 @@ diagram:
   items:
     - { ref: T1, symbol: tank, x: 200, y: 60 }
     - { ref: START_PB, symbol: pushbutton, x: 20, y: 220, label: Start }
+    - { passive: true, id: FILTER, symbol: filter_column, x: 340, y: 60, label: "Sand filter, not simulated" }
   links:
     - { from: V1, to: T1, kind: pipe }
 ```
@@ -329,10 +330,22 @@ diagram:
 | --- | --- |
 | `width`, `height` | Canvas size in abstract units, 100–2000. |
 | `items[].ref` | A component id or an I/O tag; each at most once. |
-| `items[].symbol` | `tank`, `pump`, `valve`, `motor`, `level_switch`, `level_sensor`, `settling_tank`, `air_pump`, `turbidity_sensor`, `pushbutton`, `selector`, `estop`, `lamp`. |
+| `items[].symbol` | `tank`, `pump`, `valve`, `motor`, `level_switch`, `level_sensor`, `settling_tank`, `air_pump`, `turbidity_sensor`, `pushbutton`, `selector`, `estop`, `lamp`. A passive item: `filter_column`. |
 | `items[].x`, `y` | Top-left position inside the canvas. |
-| `items[].label` | Optional short label (≤ 24 characters); defaults to the ref. |
-| `links[]` | `from` and `to` refer to items; `kind` is `pipe` (process flow) or `signal`. |
+| `items[].label` | Optional short label (≤ 24 characters); defaults to the ref. Required on a passive item (≤ 48 characters). |
+| `links[]` | `from` and `to` refer to items, a passive one by its `id`; `kind` is `pipe` (process flow) or `signal`. |
+
+**Passive items (added in F7).** Some equipment of a real plant has no I/O and no part in the simulation, such as
+the rig's filter column. A passive item draws it and does nothing else:
+
+- It has `passive: true`, its own `id`, a passive symbol, a position and a label.
+- It has no `ref`, tag, state or component. The schema refuses any other field, and the loader refuses an `id`
+  that is also a tag or a component id.
+- A passive symbol is refused on an ordinary item, and an ordinary symbol on a passive one.
+- Only a `pipe` may join it: a `signal` would give it a meaning.
+- Views draw it in one neutral look, never energised, running or faulty, and say in text that it is not simulated.
+
+It changes the plant's version like any other content (§11), and nothing else: not a trace value, not a verdict.
 
 ## 9. Reference programs (`reference`)
 
@@ -375,7 +388,8 @@ Beyond the schema, a plant is rejected when any of these fail. The loader names 
    values of their type, and `initial.levels_l` names tanks with litres they can hold.
 8. Assertion ids are unique. Expressions parse, and every signal they name exists. Scenario
    ids they list exist.
-9. Diagram refs exist. Links join items.
+9. Diagram refs exist. A passive item's `id` is unique and is neither a tag nor a component. Links join
+   items, and only a `pipe` joins a passive one.
 10. Reference files exist inside the plant directory. Each known-bad entry's `scenario`
     exists, and its `fails` names an assertion or a safety-rule id that applies to that scenario.
 

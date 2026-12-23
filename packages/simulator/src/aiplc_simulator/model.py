@@ -389,6 +389,17 @@ class DiagramItem(_Model):
     label: str | None = None
 
 
+class PassiveItem(_Model):
+    """Equipment drawn for orientation only: no tag, component or state, and not simulated."""
+
+    passive: Literal[True]
+    id: str
+    symbol: Literal["filter_column"]
+    x: float
+    y: float
+    label: str
+
+
 class DiagramLink(_Model):
     from_: str = Field(alias="from")
     to: str
@@ -398,7 +409,7 @@ class DiagramLink(_Model):
 class Diagram(_Model):
     width: int
     height: int
-    items: tuple[DiagramItem, ...]
+    items: tuple[DiagramItem | PassiveItem, ...]
     links: tuple[DiagramLink, ...] = ()
 
 

@@ -19,11 +19,13 @@ from jsonschema import Draft202012Validator, ValidationError
 from aiplc_simulator.assertions import AssertionSyntaxError, Temporal, parse_assertion, signals_in
 from aiplc_simulator.model import (
     AirPumpSpec,
+    DiagramItem,
     EstopFault,
     JammedActuatorFault,
     LevelSensorSpec,
     LevelSwitchSpec,
     MotorSpec,
+    PassiveItem,
     PlantSpec,
     PressAction,
     PumpSpec,
@@ -341,15 +343,26 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
 
     # 9. Diagram.
     if spec.diagram is not None:
-        refs = [item.ref for item in spec.diagram.items]
+        refs = [item.ref for item in spec.diagram.items if isinstance(item, DiagramItem)]
+        passive = [item.id for item in spec.diagram.items if isinstance(item, PassiveItem)]
         if len(set(refs)) != len(refs):
             problems.append("diagram/items: each ref appears once")
         for ref in refs:
             if ref not in tags and ref not in components:
                 problems.append(f"diagram/items: unknown ref {ref!r}")
+        if len(set(passive)) != len(passive):
+            problems.append("diagram/items: each passive id appears once")
+        for name in passive:
+            if name in tags or name in components:
+                problems.append(f"diagram/items: passive {name!r} is a tag or a component")
         for link in spec.diagram.links:
-            if link.from_ not in refs or link.to not in refs:
+            ends = {link.from_, link.to}
+            if not ends <= {*refs, *passive}:
                 problems.append(f"diagram/links: {link.from_} → {link.to} joins unknown items")
+            elif link.kind != "pipe" and ends & set(passive):
+                problems.append(
+                    f"diagram/links: {link.from_} → {link.to}: only a pipe joins a passive item"
+                )
 
     # 10. Reference programs (scenarios and named failures; files are checked separately).
     if spec.reference is not None:

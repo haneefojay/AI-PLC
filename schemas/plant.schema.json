@@ -1054,6 +1054,82 @@
         }
       }
     },
+    "diagramItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "symbol", "x", "y"],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+        },
+        "symbol": {
+          "enum": [
+            "tank",
+            "pump",
+            "valve",
+            "motor",
+            "level_switch",
+            "level_sensor",
+            "settling_tank",
+            "air_pump",
+            "turbidity_sensor",
+            "pushbutton",
+            "selector",
+            "estop",
+            "lamp"
+          ]
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        }
+      }
+    },
+    "passiveItem": {
+      "description": "Equipment drawn for orientation only. It has no tag, component or state.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passive", "id", "symbol", "x", "y", "label"],
+      "properties": {
+        "passive": {
+          "const": true
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+        },
+        "symbol": {
+          "enum": ["filter_column"]
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        }
+      }
+    },
     "diagram": {
       "type": "object",
       "additionalProperties": false,
@@ -1073,46 +1149,15 @@
           "type": "array",
           "maxItems": 256,
           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["ref", "symbol", "x", "y"],
-            "properties": {
-              "ref": {
-                "type": "string",
-                "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
-              },
-              "symbol": {
-                "enum": [
-                  "tank",
-                  "pump",
-                  "valve",
-                  "motor",
-                  "level_switch",
-                  "level_sensor",
-                  "settling_tank",
-                  "air_pump",
-                  "turbidity_sensor",
-                  "pushbutton",
-                  "selector",
-                  "estop",
-                  "lamp"
-                ]
-              },
-              "x": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 2000
-              },
-              "y": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 2000
-              },
-              "label": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 24
-              }
+            "if": {
+              "type": "object",
+              "required": ["passive"]
+            },
+            "then": {
+              "$ref": "#/$defs/passiveItem"
+            },
+            "else": {
+              "$ref": "#/$defs/diagramItem"
             }
           }
         },
