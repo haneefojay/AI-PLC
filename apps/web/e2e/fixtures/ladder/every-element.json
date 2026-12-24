@@ -82,6 +82,18 @@
         "description": "Five pulses counted"
       }
     ],
+    "times": [
+      {
+        "name": "FILL_TIME",
+        "value_ms": 2000,
+        "description": "The pump runs this long before the valve opens"
+      },
+      {
+        "name": "PULSE_AFTER",
+        "value_ms": 250,
+        "description": null
+      }
+    ],
     "rungs": [
       {
         "id": "run_pump",
@@ -189,7 +201,7 @@
         "block": {
           "type": "ton",
           "name": "T_ON",
-          "preset_ms": 2000
+          "preset_ms": "FILL_TIME"
         },
         "outputs": [
           {
@@ -229,7 +241,7 @@
               "type": "compare",
               "op": ">=",
               "left": "T_OFF.ET",
-              "right": 250
+              "right": "PULSE_AFTER"
             }
           ]
         },
@@ -325,57 +337,57 @@
       }
     ]
   },
-  "source": "(* Compiled from the ladder model every_element (ladder.v1). *)\nPROGRAM every_element\n  VAR\n    START_PB AT %IX0.0 : BOOL;  (* Start *)\n    STOP_PB AT %IX1.2 : BOOL;  (* Stop *)\n    LEVEL AT %IW0 : INT;  (* Level *)\n    PUMP AT %QX0.0 : BOOL;  (* Pump *)\n    LAMP AT %QX1.1 : BOOL;  (* Lamp *)\n    VALVE_POS AT %QW0 : INT;  (* Valve position, 0 to 10000 *)\n    LEVEL_HMI AT %QW1 : INT;  (* Level for the panel *)\n    AUTO_ON : BOOL := TRUE;  (* Automatic mode *)\n    TARGET : INT := 5000;  (* Level target *)\n    BATCH_DONE : BOOL;  (* Five pulses counted *)\n    T_ON : TON;\n    T_OFF : TOF;\n    T_PULSE : TP;\n    C_UP : CTU;\n    C_DOWN : CTD;\n    _POWER : BOOL;\n  END_VAR\n\n  (* run_pump: Series, parallel, contacts and two outputs. *)\n  _POWER := (START_PB OR (PUMP AND AUTO_ON)) AND NOT STOP_PB;\n  PUMP := _POWER;\n  LAMP := _POWER;\n\n  (* auto_on: Set coil. *)\n  IF START_PB AND LEVEL <> TARGET THEN\n    AUTO_ON := TRUE;\n  END_IF;\n\n  (* auto_off: Reset coil and a move on one rung. *)\n  IF STOP_PB THEN\n    AUTO_ON := FALSE;\n    VALVE_POS := 0;\n  END_IF;\n\n  (* on_delay: On-delay timer. *)\n  T_ON(IN := PUMP, PT := T#2000ms);\n  IF T_ON.Q THEN\n    VALVE_POS := TARGET;\n  END_IF;\n\n  (* off_delay: Off-delay timer. *)\n  T_OFF(IN := PUMP, PT := T#500ms);\n\n  (* pulse: Pulse timer. *)\n  T_PULSE(IN := T_ON.Q OR T_OFF.ET >= T#250ms, PT := T#100ms);\n\n  (* count_up: Up counter with a reset. *)\n  C_UP(CU := T_PULSE.Q, R := STOP_PB OR C_DOWN.Q, PV := 5);\n  BATCH_DONE := C_UP.Q;\n\n  (* count_down: Down counter with a load. *)\n  C_DOWN(CD := T_PULSE.Q, LD := START_PB AND C_UP.CV <= 2, PV := 3);\n\n  (* set_target: A move without conditions runs on every scan. *)\n  TARGET := 6000;\n\n  (* scale_level: An ST block for scaling. *)\n  LEVEL_HMI := LIMIT(0, LEVEL * 100 / 27648, 100);\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : every_element;\n  END_RESOURCE\nEND_CONFIGURATION\n",
+  "source": "(* Compiled from the ladder model every_element (ladder.v1). *)\nPROGRAM every_element\n  VAR CONSTANT\n    FILL_TIME : TIME := T#2000ms;  (* The pump runs this long before the valve opens *)\n    PULSE_AFTER : TIME := T#250ms;\n  END_VAR\n  VAR\n    START_PB AT %IX0.0 : BOOL;  (* Start *)\n    STOP_PB AT %IX1.2 : BOOL;  (* Stop *)\n    LEVEL AT %IW0 : INT;  (* Level *)\n    PUMP AT %QX0.0 : BOOL;  (* Pump *)\n    LAMP AT %QX1.1 : BOOL;  (* Lamp *)\n    VALVE_POS AT %QW0 : INT;  (* Valve position, 0 to 10000 *)\n    LEVEL_HMI AT %QW1 : INT;  (* Level for the panel *)\n    AUTO_ON : BOOL := TRUE;  (* Automatic mode *)\n    TARGET : INT := 5000;  (* Level target *)\n    BATCH_DONE : BOOL;  (* Five pulses counted *)\n    T_ON : TON;\n    T_OFF : TOF;\n    T_PULSE : TP;\n    C_UP : CTU;\n    C_DOWN : CTD;\n    _POWER : BOOL;\n  END_VAR\n\n  (* run_pump: Series, parallel, contacts and two outputs. *)\n  _POWER := (START_PB OR (PUMP AND AUTO_ON)) AND NOT STOP_PB;\n  PUMP := _POWER;\n  LAMP := _POWER;\n\n  (* auto_on: Set coil. *)\n  IF START_PB AND LEVEL <> TARGET THEN\n    AUTO_ON := TRUE;\n  END_IF;\n\n  (* auto_off: Reset coil and a move on one rung. *)\n  IF STOP_PB THEN\n    AUTO_ON := FALSE;\n    VALVE_POS := 0;\n  END_IF;\n\n  (* on_delay: On-delay timer. *)\n  T_ON(IN := PUMP, PT := FILL_TIME);\n  IF T_ON.Q THEN\n    VALVE_POS := TARGET;\n  END_IF;\n\n  (* off_delay: Off-delay timer. *)\n  T_OFF(IN := PUMP, PT := T#500ms);\n\n  (* pulse: Pulse timer. *)\n  T_PULSE(IN := T_ON.Q OR T_OFF.ET >= PULSE_AFTER, PT := T#100ms);\n\n  (* count_up: Up counter with a reset. *)\n  C_UP(CU := T_PULSE.Q, R := STOP_PB OR C_DOWN.Q, PV := 5);\n  BATCH_DONE := C_UP.Q;\n\n  (* count_down: Down counter with a load. *)\n  C_DOWN(CD := T_PULSE.Q, LD := START_PB AND C_UP.CV <= 2, PV := 3);\n\n  (* set_target: A move without conditions runs on every scan. *)\n  TARGET := 6000;\n\n  (* scale_level: An ST block for scaling. *)\n  LEVEL_HMI := LIMIT(0, LEVEL * 100 / 27648, 100);\nEND_PROGRAM\n\nCONFIGURATION Config0\n  RESOURCE Res0 ON PLC\n    TASK main_task(INTERVAL := T#20ms, PRIORITY := 0);\n    PROGRAM main_inst WITH main_task : every_element;\n  END_RESOURCE\nEND_CONFIGURATION\n",
   "source_map": [
     {
       "rung": "run_pump",
-      "start_line": 22,
-      "end_line": 25
+      "start_line": 26,
+      "end_line": 29
     },
     {
       "rung": "auto_on",
-      "start_line": 27,
-      "end_line": 30
+      "start_line": 31,
+      "end_line": 34
     },
     {
       "rung": "auto_off",
-      "start_line": 32,
-      "end_line": 36
+      "start_line": 36,
+      "end_line": 40
     },
     {
       "rung": "on_delay",
-      "start_line": 38,
-      "end_line": 42
+      "start_line": 42,
+      "end_line": 46
     },
     {
       "rung": "off_delay",
-      "start_line": 44,
-      "end_line": 45
+      "start_line": 48,
+      "end_line": 49
     },
     {
       "rung": "pulse",
-      "start_line": 47,
-      "end_line": 48
-    },
-    {
-      "rung": "count_up",
-      "start_line": 50,
+      "start_line": 51,
       "end_line": 52
     },
     {
-      "rung": "count_down",
+      "rung": "count_up",
       "start_line": 54,
-      "end_line": 55
+      "end_line": 56
+    },
+    {
+      "rung": "count_down",
+      "start_line": 58,
+      "end_line": 59
     },
     {
       "rung": "set_target",
-      "start_line": 57,
-      "end_line": 58
+      "start_line": 61,
+      "end_line": 62
     },
     {
       "rung": "scale_level",
-      "start_line": 60,
-      "end_line": 61
+      "start_line": 64,
+      "end_line": 65
     }
   ]
 }

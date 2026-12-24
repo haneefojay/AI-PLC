@@ -660,7 +660,7 @@
           "auth"
         ],
         "summary": "Reauthenticate",
-        "description": "Confirm the password (or a TOTP code) to unlock step-up actions for 10 minutes.",
+        "description": "Confirm the password, or a TOTP or recovery code, to unlock step-up actions for 10 minutes.\n\nOnly a code unlocks the actions that need the second factor (``mfa_required``).",
         "operationId": "reauthenticate_v1_auth_reauthenticate_post",
         "requestBody": {
           "content": {
@@ -6022,6 +6022,1161 @@
           }
         }
       }
+    },
+    "/v1/site": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Get Site",
+        "description": "Whether this instance stands at a rig, and whether you are at its computer.",
+        "operationId": "get_site_v1_site_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/targets": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "List Targets",
+        "operationId": "list_targets_v1_targets_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Register Target",
+        "description": "Register the controller of this site. A site has one target.",
+        "operationId": "register_target_v1_targets_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/targets/{target_id}": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Get Target",
+        "operationId": "get_target_v1_targets__target_id__get",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/targets/{target_id}/versions": {
+      "post": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Change Target",
+        "description": "Save a new version of the profile. Requests for the old version can no longer be approved.",
+        "operationId": "change_target_v1_targets__target_id__versions_post",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/targets/{target_id}/status": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Get Target Status",
+        "description": "What the site worker last read from the runtime.",
+        "operationId": "get_target_status_v1_targets__target_id__status_get",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetStatusOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments": {
+      "post": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Request Deployment",
+        "description": "Ask for a passed run's program to be deployed. An owner or administrator approves it at the\nrig within 24 hours. `422 not_deployable` has a `reason` for each problem.",
+        "operationId": "request_deployment_v1_deployments_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeploymentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "List Deployments",
+        "operationId": "list_deployments_v1_deployments_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments/{deployment_id}": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Get Deployment",
+        "operationId": "get_deployment_v1_deployments__deployment_id__get",
+        "parameters": [
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deployment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments/{deployment_id}/approval-token": {
+      "post": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Review Deployment",
+        "description": "Everything the approval covers, with a token that approves exactly that for 5 minutes.",
+        "operationId": "review_deployment_v1_deployments__deployment_id__approval_token_post",
+        "parameters": [
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deployment Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalReview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments/{deployment_id}/approve": {
+      "post": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Approve Deployment",
+        "description": "Approve what the token covers. The site worker then replaces the program on the rig.",
+        "operationId": "approve_deployment_v1_deployments__deployment_id__approve_post",
+        "parameters": [
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deployment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments/{deployment_id}/stop": {
+      "post": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Stop Deployment",
+        "description": "Withdraw a request, or stop the program on the rig. Works from anywhere, asks for nothing.",
+        "operationId": "stop_deployment_v1_deployments__deployment_id__stop_post",
+        "parameters": [
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deployment Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit": {
+      "get": {
+        "tags": [
+          "deployments",
+          "audit"
+        ],
+        "summary": "List Audit Events",
+        "description": "Who did what to this organisation's deployments or targets, newest first.",
+        "operationId": "list_audit_events_v1_audit_get",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuditedEntity"
+            }
+          },
+          {
+            "name": "deployment_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Deployment Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6271,6 +7426,87 @@
         ],
         "title": "AppliedSafetyRule"
       },
+      "ApprovalReview": {
+        "properties": {
+          "deployment": {
+            "$ref": "#/components/schemas/DeploymentOut"
+          },
+          "profile": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Profile"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The program that will be stopped."
+          },
+          "same_person": {
+            "type": "boolean",
+            "title": "Same Person"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deployment",
+          "profile",
+          "replaces",
+          "same_person",
+          "token",
+          "expires_at"
+        ],
+        "title": "ApprovalReview",
+        "description": "Everything the approval covers."
+      },
+      "ApproveIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token"
+          },
+          "program_name": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Program Name"
+          },
+          "program_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Program Version"
+          },
+          "at_rig": {
+            "type": "boolean",
+            "const": true,
+            "title": "At Rig"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "program_name",
+          "program_version",
+          "at_rig"
+        ],
+        "title": "ApproveIn"
+      },
       "AssertionResult": {
         "properties": {
           "id": {
@@ -6403,6 +7639,85 @@
           "selected"
         ],
         "title": "Attempt"
+      },
+      "AuditEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for what the system did."
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "occurred_at",
+          "type",
+          "actor",
+          "details"
+        ],
+        "title": "AuditEntry"
+      },
+      "AuditPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AuditPage"
+      },
+      "AuditedEntity": {
+        "type": "string",
+        "enum": [
+          "deployment",
+          "target"
+        ],
+        "title": "AuditedEntity"
       },
       "BaselineEffort": {
         "properties": {
@@ -6590,7 +7905,7 @@
               }
             ],
             "title": "Right",
-            "description": "An INT name or number, or milliseconds when left is a timer's ET."
+            "description": "An INT name or number, or for a timer's ET milliseconds or a named time."
           }
         },
         "additionalProperties": false,
@@ -6793,6 +8108,557 @@
         ],
         "title": "Contact",
         "description": "Normally open (``no``) or normally closed (``nc``)."
+      },
+      "DeploymentCreate": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "target_id"
+        ],
+        "title": "DeploymentCreate"
+      },
+      "DeploymentDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id"
+          },
+          "target_name": {
+            "type": "string",
+            "title": "Target Name"
+          },
+          "target_version": {
+            "type": "integer",
+            "title": "Target Version"
+          },
+          "board_type": {
+            "type": "string",
+            "title": "Board Type"
+          },
+          "program_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Program Id"
+          },
+          "program_name": {
+            "type": "string",
+            "title": "Program Name"
+          },
+          "program_version": {
+            "type": "integer",
+            "title": "Program Version"
+          },
+          "program_sha256": {
+            "type": "string",
+            "title": "Program Sha256"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeploymentStatus"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stop_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "unconfirmed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop State"
+          },
+          "cleared": {
+            "type": "boolean",
+            "title": "Cleared",
+            "description": "False while the runtime may still hold the program."
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          },
+          "requested_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "same_person": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Person",
+            "description": "Whether requester and approver were one person. Null before the approval."
+          },
+          "stopped_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stop_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Requested At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "target_id",
+          "target_name",
+          "target_version",
+          "board_type",
+          "program_id",
+          "program_name",
+          "program_version",
+          "program_sha256",
+          "run_id",
+          "status",
+          "failure",
+          "stop_reason",
+          "stop_state",
+          "cleared",
+          "replaces",
+          "requested_by",
+          "requested_at",
+          "expires_at",
+          "approved_by",
+          "approved_at",
+          "same_person",
+          "stopped_by",
+          "stop_requested_at",
+          "started_at",
+          "ended_at",
+          "history"
+        ],
+        "title": "DeploymentDetail"
+      },
+      "DeploymentFailure": {
+        "type": "string",
+        "enum": [
+          "approval_outdated",
+          "runtime_unreachable",
+          "stop_failed",
+          "compile_failed",
+          "program_changed",
+          "toolchain_changed",
+          "build_failed",
+          "start_failed",
+          "worker_lost",
+          "internal"
+        ],
+        "title": "DeploymentFailure"
+      },
+      "DeploymentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id"
+          },
+          "target_name": {
+            "type": "string",
+            "title": "Target Name"
+          },
+          "target_version": {
+            "type": "integer",
+            "title": "Target Version"
+          },
+          "board_type": {
+            "type": "string",
+            "title": "Board Type"
+          },
+          "program_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Program Id"
+          },
+          "program_name": {
+            "type": "string",
+            "title": "Program Name"
+          },
+          "program_version": {
+            "type": "integer",
+            "title": "Program Version"
+          },
+          "program_sha256": {
+            "type": "string",
+            "title": "Program Sha256"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeploymentStatus"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stop_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "unconfirmed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop State"
+          },
+          "cleared": {
+            "type": "boolean",
+            "title": "Cleared",
+            "description": "False while the runtime may still hold the program."
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          },
+          "requested_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "same_person": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Person",
+            "description": "Whether requester and approver were one person. Null before the approval."
+          },
+          "stopped_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stop_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Requested At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "target_id",
+          "target_name",
+          "target_version",
+          "board_type",
+          "program_id",
+          "program_name",
+          "program_version",
+          "program_sha256",
+          "run_id",
+          "status",
+          "failure",
+          "stop_reason",
+          "stop_state",
+          "cleared",
+          "replaces",
+          "requested_by",
+          "requested_at",
+          "expires_at",
+          "approved_by",
+          "approved_at",
+          "same_person",
+          "stopped_by",
+          "stop_requested_at",
+          "started_at",
+          "ended_at"
+        ],
+        "title": "DeploymentOut"
+      },
+      "DeploymentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DeploymentPage"
+      },
+      "DeploymentStatus": {
+        "type": "string",
+        "enum": [
+          "requested",
+          "approved",
+          "deploying",
+          "running",
+          "failed",
+          "stopped",
+          "expired"
+        ],
+        "title": "DeploymentStatus"
       },
       "Diagnostic": {
         "properties": {
@@ -7303,11 +9169,16 @@
           "forbidden",
           "email_not_verified",
           "reauthentication_required",
+          "mfa_required",
+          "mfa_setup_required",
+          "off_site",
           "not_found",
           "method_not_allowed",
           "conflict",
+          "approval_changed",
           "payload_too_large",
           "validation_error",
+          "not_deployable",
           "rate_limited",
           "internal_error",
           "service_unavailable",
@@ -8653,6 +10524,16 @@
             "maxItems": 128,
             "title": "Variables"
           },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/LadderTime"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Times",
+            "description": "Named process times (B9).",
+            "default": []
+          },
           "rungs": {
             "items": {
               "$ref": "#/components/schemas/Rung-Input"
@@ -8702,6 +10583,16 @@
             "type": "array",
             "maxItems": 128,
             "title": "Variables"
+          },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/LadderTime"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Times",
+            "description": "Named process times (B9).",
+            "default": []
           },
           "rungs": {
             "items": {
@@ -8795,6 +10686,43 @@
           "ladder"
         ],
         "title": "LadderProgramCreate"
+      },
+      "LadderTime": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+            "title": "Name"
+          },
+          "value_ms": {
+            "type": "integer",
+            "maximum": 86400000.0,
+            "minimum": 1.0,
+            "title": "Value Ms"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "value_ms"
+        ],
+        "title": "LadderTime",
+        "description": "A named process time: one constant that timers and comparisons with an ``ET`` can use."
       },
       "LadderValidateRequest": {
         "properties": {
@@ -9235,6 +11163,18 @@
               }
             ],
             "title": "Recent Auth Expires At"
+          },
+          "recent_mfa_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Mfa Expires At"
           }
         },
         "type": "object",
@@ -9242,7 +11182,8 @@
           "user",
           "active_organization_id",
           "memberships",
-          "recent_auth_expires_at"
+          "recent_auth_expires_at",
+          "recent_mfa_expires_at"
         ],
         "title": "Me"
       },
@@ -9854,6 +11795,40 @@
         ],
         "title": "PasswordResetRequest"
       },
+      "Person": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "display_name"
+        ],
+        "title": "Person",
+        "description": "Both values are null after the account was deleted."
+      },
       "PlantDetail": {
         "properties": {
           "version": {
@@ -9927,6 +11902,17 @@
           "description": {
             "type": "string",
             "title": "Description"
+          },
+          "rig_time_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rig Time Of"
           },
           "timing": {
             "$ref": "#/components/schemas/Timing",
@@ -10103,6 +12089,18 @@
             "title": "Version",
             "description": "The definition's content hash, `sha256:` + 64 hex digits."
           },
+          "rig_time_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rig Time Of",
+            "description": "The plant this one repeats with real process times; null for any other."
+          },
           "io_count": {
             "type": "integer",
             "minimum": 0.0,
@@ -10123,6 +12121,7 @@
           "name",
           "description",
           "version",
+          "rig_time_of",
           "io_count",
           "scenarios"
         ],
@@ -11454,6 +13453,15 @@
         ],
         "title": "RunCreate"
       },
+      "RunLane": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "long"
+        ],
+        "title": "RunLane",
+        "description": "Which workers take the run (docs/specs/runs.md section 12)."
+      },
       "RunMode": {
         "type": "string",
         "enum": [
@@ -11530,6 +13538,10 @@
           "mode": {
             "$ref": "#/components/schemas/RunMode"
           },
+          "lane": {
+            "$ref": "#/components/schemas/RunLane",
+            "description": "`long`: a plant with real process times (section 12)."
+          },
           "scripted": {
             "anyOf": [
               {
@@ -11592,6 +13604,18 @@
               }
             ],
             "title": "Current Scenario"
+          },
+          "estimated_seconds_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Seconds Left",
+            "description": "About how long a running manual run still needs. Null in every other case."
           },
           "cancel_requested_at": {
             "anyOf": [
@@ -11661,6 +13685,7 @@
           "plant_id",
           "plant_version",
           "mode",
+          "lane",
           "scripted",
           "status",
           "failure_category",
@@ -11670,6 +13695,7 @@
           "scenarios_total",
           "scenarios_done",
           "current_scenario",
+          "estimated_seconds_left",
           "cancel_requested_at",
           "last_event_seq",
           "created_by_user_id",
@@ -11946,6 +13972,14 @@
             "type": "integer",
             "title": "Concurrent Limit"
           },
+          "long_active": {
+            "type": "integer",
+            "title": "Long Active"
+          },
+          "long_concurrent_limit": {
+            "type": "integer",
+            "title": "Long Concurrent Limit"
+          },
           "resets_at": {
             "type": "string",
             "format": "date-time",
@@ -11960,6 +13994,8 @@
           "remaining_today",
           "active",
           "concurrent_limit",
+          "long_active",
+          "long_concurrent_limit",
           "resets_at"
         ],
         "title": "RunsUsage"
@@ -12530,6 +14566,46 @@
         ],
         "title": "SignInResponse"
       },
+      "SiteOut": {
+        "properties": {
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id",
+            "description": "Null when this instance is not at a rig."
+          },
+          "on_site": {
+            "type": "boolean",
+            "title": "On Site",
+            "description": "Whether this request comes from the site's machine."
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "site_id",
+          "on_site",
+          "target_id"
+        ],
+        "title": "SiteOut"
+      },
       "SourceKind": {
         "type": "string",
         "enum": [
@@ -12738,6 +14814,15 @@
           "versions"
         ],
         "title": "State"
+      },
+      "StopReason": {
+        "type": "string",
+        "enum": [
+          "member",
+          "withdrawn",
+          "replaced"
+        ],
+        "title": "StopReason"
       },
       "StuckSensorFault": {
         "properties": {
@@ -13095,6 +15180,187 @@
         ],
         "title": "TankSpec"
       },
+      "TargetIn": {
+        "properties": {
+          "profile": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Profile",
+            "description": "A target profile (`schemas/target-profile.schema.json`)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile"
+        ],
+        "title": "TargetIn"
+      },
+      "TargetOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "profile": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Profile"
+          },
+          "profile_sha256": {
+            "type": "string",
+            "title": "Profile Sha256"
+          },
+          "blank_values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blank Values",
+            "description": "Values the circuit has not fixed yet."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "changed_by": {
+            "$ref": "#/components/schemas/Person"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "site_id",
+          "version",
+          "profile",
+          "profile_sha256",
+          "blank_values",
+          "created_at",
+          "changed_by"
+        ],
+        "title": "TargetOut"
+      },
+      "TargetPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TargetOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "TargetPage"
+      },
+      "TargetStatusOut": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "True after 20 seconds without news from the site worker."
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "stopped",
+                  "fault",
+                  "unreachable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime"
+          },
+          "program": {
+            "type": "string",
+            "enum": [
+              "deployed",
+              "cleared",
+              "other",
+              "unknown"
+            ],
+            "title": "Program"
+          },
+          "board": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_signal",
+              "unknown"
+            ],
+            "title": "Board"
+          },
+          "runtime_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime Version"
+          },
+          "board_type": {
+            "type": "string",
+            "title": "Board Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_at",
+          "stale",
+          "runtime",
+          "program",
+          "board",
+          "runtime_version",
+          "board_type"
+        ],
+        "title": "TargetStatusOut"
+      },
       "TaskResult": {
         "properties": {
           "id": {
@@ -13174,10 +15440,19 @@
             "title": "Name"
           },
           "preset_ms": {
-            "type": "integer",
-            "maximum": 86400000.0,
-            "minimum": 1.0,
-            "title": "Preset Ms"
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,31}$"
+              }
+            ],
+            "title": "Preset Ms",
+            "description": "Milliseconds, or the name of a time."
           }
         },
         "additionalProperties": false,

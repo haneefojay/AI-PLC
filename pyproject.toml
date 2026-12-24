@@ -14,6 +14,7 @@ dev = [
   "pytest-cov>=7.0",
   "httpx2>=2.18",
   "pymodbus>=3.16,<4",
+  "pyserial>=3.5,<4",
   "types-pyyaml>=6.0.12.20261217",
   "types-jsonschema>=4.26.0.20261006",
   "import-linter==2.18",
@@ -100,10 +101,11 @@ forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
 
 [[tool.importlinter.contracts]]
 id = "module-layers"
-name = "2. Modules depend only downwards: evaluation, exports, agent, runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
+name = "2. Modules depend only downwards: evaluation, deployments, exports, agent, runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
 type = "layers"
 layers = [
   "aiplc_core.modules.evaluation",
+  "aiplc_core.modules.deployments",
   "aiplc_core.modules.exports",
   "aiplc_core.modules.agent",
   "aiplc_core.modules.runs",
@@ -254,3 +256,10 @@ name = "Only exports imports its internals"
 type = "protected"
 protected_modules = ["aiplc_core.modules.exports.*"]
 allowed_importers = ["aiplc_core.modules.exports"]
+
+[[tool.importlinter.contracts]]
+id = "private-deployments"
+name = "Only deployments imports its internals"
+type = "protected"
+protected_modules = ["aiplc_core.modules.deployments.*"]
+allowed_importers = ["aiplc_core.modules.deployments"]

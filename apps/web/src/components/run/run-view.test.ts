@@ -9,11 +9,13 @@ import { EMPTY_LIVE_RUN, type LiveRun, mergeEvents } from "./live-run";
 import {
   defaultScenario,
   failureAnnouncement,
+  hasRealTimes,
   mergeLive,
   manualPlantId,
   politeAnnouncement,
   runDisabledReason,
   statusWords,
+  timeLeftWords,
 } from "./run-view";
 import { timelineSteps } from "./stage-timeline";
 
@@ -36,6 +38,8 @@ const usage = (patch: Partial<Usage["runs"]> = {}): Usage =>
       remaining_today: 47,
       active: 0,
       concurrent_limit: 1,
+      long_active: 0,
+      long_concurrent_limit: 1,
       resets_at: "2026-12-22T00:00:00Z",
       ...patch,
     },
@@ -68,6 +72,36 @@ describe("manualPlantId", () => {
     expect(manualPlantId("tank-fill-drain", bench, plants)).toBe("tank-fill-drain");
     expect(manualPlantId("missing", bench, plants)).toBeNull();
     expect(manualPlantId(null, RUN, undefined)).toBeNull();
+  });
+});
+
+describe("plants with real process times", () => {
+  it("are found by the plant they stand for", () => {
+    const plants = [
+      { id: "wastewater-rig", rig_time_of: "wastewater-sbr" },
+      { id: "wastewater-sbr", rig_time_of: null },
+    ];
+    expect(hasRealTimes("wastewater-rig", plants)).toBe(true);
+    expect(hasRealTimes("wastewater-sbr", plants)).toBe(false);
+    expect(hasRealTimes(null, plants)).toBe(false);
+  });
+  it("have a limit of their own", () => {
+    const plantId = "wastewater-rig";
+    const other = usage({ active: 1 });
+    expect(runDisabledReason({ ...READY, plantId, long: true, usage: other })).toBeNull();
+    const long = usage({ long_active: 1 });
+    expect(runDisabledReason({ ...READY, plantId, long: true, usage: long })).toBe(
+      "A long run is already active",
+    );
+    expect(runDisabledReason({ ...READY, usage: long })).toBeNull();
+  });
+  it.each([
+    [4230, 0, "about 71 min left"],
+    [4230, 600, "about 61 min left"],
+    [59, 0, "about 1 min left"],
+    [10, 400, "about 1 min left"],
+  ])("say the time left: %i s after %i s", (estimate, since, words) => {
+    expect(timeLeftWords(estimate, since)).toBe(words);
   });
 });
 

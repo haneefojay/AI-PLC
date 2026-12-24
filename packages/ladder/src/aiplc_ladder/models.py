@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 MAX_RUNGS = 200
+MAX_TIMES = 64
 MAX_PRESET_MS = 86_400_000
 INT_MIN = -32_768
 INT_MAX = 32_767
@@ -24,6 +25,7 @@ ComparedRef = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]{0,31}(\
 # Any text but NUL, which the database cannot store.
 Description = Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r"^[^\x00]*$")]
 IntValue = Annotated[int, Field(ge=INT_MIN, le=INT_MAX)]
+TimeValue = Annotated[int, Field(ge=1, le=MAX_PRESET_MS)]
 CounterPreset = Annotated[int, Field(ge=1, le=INT_MAX)]
 IoType = Literal["BOOL", "INT"]
 
@@ -65,6 +67,14 @@ class LadderVariable(LadderElement):
     description: Description | None = None
 
 
+class LadderTime(LadderElement):
+    """A named process time: one constant that timers and comparisons with an ``ET`` can use."""
+
+    name: Name
+    value_ms: TimeValue
+    description: Description | None = None
+
+
 class Contact(LadderElement):
     """Normally open (``no``) or normally closed (``nc``)."""
 
@@ -77,7 +87,7 @@ class Compare(LadderElement):
     op: Literal["=", "<>", "<", "<=", ">", ">="]
     left: ComparedRef
     right: IntRef | Annotated[int, Field(ge=INT_MIN, le=MAX_PRESET_MS)] = Field(
-        description="An INT name or number, or milliseconds when left is a timer's ET."
+        description="An INT name or number, or for a timer's ET milliseconds or a named time."
     )
 
 
@@ -97,7 +107,7 @@ type Logic = Annotated[Contact | Compare | Series | Parallel, Field(discriminato
 class Timer(LadderElement):
     type: Literal["ton", "tof", "tp"]
     name: Name
-    preset_ms: int = Field(ge=1, le=MAX_PRESET_MS)
+    preset_ms: TimeValue | Name = Field(description="Milliseconds, or the name of a time.")
 
 
 class UpCounter(LadderElement):
@@ -161,6 +171,9 @@ class LadderModel(LadderElement):
     name: LowerName
     io: list[LadderIoPoint] = Field(min_length=1, max_length=192)
     variables: list[LadderVariable] = Field(max_length=128)
+    times: list[LadderTime] = Field(
+        default=[], max_length=MAX_TIMES, description="Named process times (B9)."
+    )
     rungs: list[Rung] = Field(min_length=1, max_length=MAX_RUNGS)
 
 

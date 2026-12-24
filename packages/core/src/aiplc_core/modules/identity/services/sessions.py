@@ -17,7 +17,7 @@ from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.crypto import hash_token, new_token
 from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.http.request import RequestMeta
-from aiplc_core.modules.identity.models import User, UserSession
+from aiplc_core.modules.identity.models import MfaMethod, User, UserSession
 
 RECENT_AUTH_WINDOW = timedelta(minutes=10)
 TOUCH_INTERVAL = timedelta(minutes=5)
@@ -42,6 +42,7 @@ class SessionService:
         meta: RequestMeta,
         *,
         organization_id: uuid.UUID | None,
+        mfa_method: MfaMethod | None = None,
     ) -> IssuedSession:
         """A new session after a full sign-in, which counts as a recent authentication."""
         now = utcnow()
@@ -56,6 +57,8 @@ class SessionService:
             idle_expires_at=min(now + self._idle, absolute),
             absolute_expires_at=absolute,
             recent_auth_at=now,
+            mfa_verified_at=None if mfa_method is None else now,
+            mfa_method=mfa_method,
             ip_address=meta.ip_address,
             user_agent=meta.short_user_agent,
         )
@@ -94,6 +97,27 @@ class SessionService:
 
     def mark_recent_auth(self, session: UserSession) -> None:
         session.recent_auth_at = utcnow()
+
+    def mark_mfa_verified(self, session: UserSession, method: MfaMethod) -> None:
+        """The second factor was entered on this session just now (also a recent authentication)."""
+        session.recent_auth_at = session.mfa_verified_at = utcnow()
+        session.mfa_method = method.value
+
+    async def forget_mfa(self, db: AsyncSession, user_id: uuid.UUID) -> None:
+        """The second factor was removed: no session of the user has proved one any more."""
+        await db.execute(
+            update(UserSession)
+            .where(UserSession.user_id == user_id)
+            .where(UserSession.mfa_verified_at.is_not(None))
+            .values(mfa_verified_at=None, mfa_method=None)
+        )
+
+    @staticmethod
+    def recent_mfa_expires_at(session: UserSession) -> datetime | None:
+        if session.mfa_verified_at is None:
+            return None
+        expires = session.mfa_verified_at + RECENT_AUTH_WINDOW
+        return expires if expires > utcnow() else None
 
     @staticmethod
     def recent_auth_expires_at(session: UserSession) -> datetime | None:

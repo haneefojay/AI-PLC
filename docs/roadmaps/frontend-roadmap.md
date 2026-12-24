@@ -661,7 +661,7 @@ B3 API, worker and Mailpit running; B3 seed data.
 - Google sign-in and passkeys (B3 Candidate / Deferred).
 - Candidates from F3 (not built; see the implementation notes): a nonce-based CSP (B12), a public
   marketing landing beyond the simple page, project delete, short "shared computer" sessions, and
-  mandatory MFA for approvers (decide before B9).
+  mandatory MFA for approvers (done in B9 for deployment approval).
 
 ## Handover from B3 (2026-12-17)
 
@@ -758,7 +758,7 @@ B3 API, worker and Mailpit running; B3 seed data.
   `landing-*`, `auth-*`, `projects-*`, `settings-*`).
 - **Candidates / Deferred.** Nonce-based CSP (B12); a public marketing landing beyond the simple
   page; project delete; short "shared computer" sessions (session policy); mandatory MFA for
-  approvers, to decide before B9 (B3 Candidate, ASVS V6.3.3).
+  approvers (done in B9 for deployment approval, ASVS V6.3.3).
 
 ---
 
@@ -1639,6 +1639,29 @@ B9 and the rig (H2–H4).
 ## Deferred items
 
 - Remote deployment for users' own controllers (ADR-0009).
+
+## Handover from B9 (2026-12-23)
+
+**Read first:** [`deploy-protocol.md`](../specs/deploy-protocol.md), sections 3 to 6 and 9.
+
+- **Development setup.** `uv run aiplc-sim board --plant wastewater-rig` is a rig without hardware. Set the site values in `.env`,
+  start `compose.rig.yaml` and `make site-worker`, and run the web app with `pnpm --filter @aiplc/web dev:site`. **With plain
+  `next dev` every approval answers `403 off_site`.** `GET /v1/site` says whether this browser is at the rig.
+- **Approval needs a code.** `403 mfa_required`: ask for a TOTP or recovery code, then go on. `403 mfa_setup_required`: explain
+  why, link to the setup page, and return to the approval. An expired proof answers the first again.
+- **Say it plainly when requester and approver are the same person** (`same_person`), on the approval, on the deployment and
+  in its history. Name the program that will be stopped (`replaces`).
+- **Stop never asks** for a code, a password or a typed text, and works from anywhere. When it is not confirmed within 10 s, say
+  so and tell the reader to use the emergency stop.
+- **Status:** `stale` means that the site worker is silent, not that the rig stopped. `board: no_signal` means that the board
+  has switched everything off.
+- **Stopping a rig also withdraws** an approved replacement that has not started.
+- **A program that passed only `wastewater-sbr` cannot be requested.** Say that it needs a run with the rig's times.
+- **Question for the developer:** the design has an "Approve program" step that removes the draft label. No spec has it. B9
+  approves a *deployment*, and the label stays.
+
+Built already in B9, on the web side: named times in the ladder view and its edit panel, the rig plant in the plant list
+(not offered to the agent), the estimated time left in the run bar, and the code dialog for security settings.
 
 ---
 

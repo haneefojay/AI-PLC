@@ -248,7 +248,7 @@ async def run_job(
 ) -> None:
     """Run every scenario of ``job``; raise :class:`_Abort` on a failure the worker must see."""
     try:
-        plant = load_plant_document(job.plant, source="job")
+        plant = load_plant_document(job.plant, source="job", allow_rig_times=True)
     except PlantDefinitionError as error:
         raise _Abort("plant_mismatch", "The plant definition is not valid.") from error
     if plant.version != job.plant_version:

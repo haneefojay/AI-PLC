@@ -1,0 +1,32 @@
+# The rig plant's golden program on the real runtime, at the machine's own process times (ADR-0020).
+# It takes about 75 minutes, so it runs only when started by hand: after a change to
+# plants/wastewater-rig, the compiler or the runtime.
+name: Rig times
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rig-times:
+    name: Golden program at real process times
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Prepare the runtime
+        run: |
+          uv sync --all-packages --locked
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^AIPLC_PLC_RUNTIME_PASSWORD=.*/AIPLC_PLC_RUNTIME_PASSWORD=$(openssl rand -hex 16)/" .env
+          make compiler-image plc-up
+      - run: make rig-times
+      - name: Runtime logs
+        if: failure()
+        run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300

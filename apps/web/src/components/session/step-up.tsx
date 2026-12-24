@@ -46,7 +46,7 @@ const StepUpContext = createContext<RunWithStepUp | null>(null);
 /**
  * Runs an action; if the API answers `403 reauthentication_required` (auth.md §7.4), asks for the
  * password or a TOTP code, calls `reauthenticate` and runs the action once more (design spec
- * §12.10). A second failure goes to the caller like any other error.
+ * §12.10). `403 mfa_required` asks for a code only: no password proves the second factor. A second failure goes to the caller like any other error.
  */
 export function useStepUp(): RunWithStepUp {
   const run = useContext(StepUpContext);
@@ -55,6 +55,8 @@ export function useStepUp(): RunWithStepUp {
 }
 
 interface Pending {
+  /** The action needs the second factor itself. */
+  codeOnly: boolean;
   resolve: () => void;
   reject: (error: unknown) => void;
 }
@@ -67,9 +69,10 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     try {
       return await action();
     } catch (error) {
-      if (!(isApiError(error) && error.code === "reauthentication_required")) throw error;
+      const code = isApiError(error) ? error.code : null;
+      if (code !== "reauthentication_required" && code !== "mfa_required") throw error;
       await new Promise<void>((resolve, reject) => {
-        const next = { resolve, reject };
+        const next = { codeOnly: code === "mfa_required", resolve, reject };
         pendingRef.current = next;
         setPending(next);
       });
@@ -91,6 +94,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       {children}
       <StepUpDialog
         open={pending !== null}
+        codeOnly={pending?.codeOnly ?? false}
         onConfirmed={() => settle(true)}
         onCancel={() => settle(false)}
       />
@@ -100,31 +104,51 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
 function StepUpDialog({
   open,
+  codeOnly,
   onConfirmed,
   onCancel,
 }: {
   open: boolean;
+  codeOnly: boolean;
   onConfirmed: () => void;
   onCancel: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onCancel())}>
       <DialogContent showCloseButton={false} className="sm:max-w-md">
-        {open ? <StepUpForm onConfirmed={onConfirmed} onCancel={onCancel} /> : null}
+        {open ? (
+          <StepUpForm codeOnly={codeOnly} onConfirmed={onConfirmed} onCancel={onCancel} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function StepUpForm({ onConfirmed, onCancel }: { onConfirmed: () => void; onCancel: () => void }) {
+type Method = "code" | "password" | "recovery";
+
+const EXPLAIN: Record<Method, string> = {
+  code: "For your security, enter a code from your authenticator app to continue. This lasts 10 minutes.",
+  password: "For your security, enter your password to continue. This lasts 10 minutes.",
+  recovery: "Enter one of your recovery codes. Each works once.",
+};
+
+function StepUpForm({
+  codeOnly,
+  onConfirmed,
+  onCancel,
+}: {
+  codeOnly: boolean;
+  onConfirmed: () => void;
+  onCancel: () => void;
+}) {
   const me = useMe().data;
   const mfa = me?.user.mfa_enabled ?? false;
-  const [method, setMethod] = useState<"code" | "password">(mfa ? "code" : "password");
+  const [method, setMethod] = useState<Method>(mfa || codeOnly ? "code" : "password");
   const [value, setValue] = useState("");
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () =>
-      reauthenticate(method === "code" ? { code: value.trim() } : { password: value }),
+      reauthenticate(method === "password" ? { password: value } : { code: value.trim() }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: meKey });
       onConfirmed();
@@ -143,9 +167,9 @@ function StepUpForm({ onConfirmed, onCancel }: { onConfirmed: () => void; onCanc
       <DialogHeader>
         <DialogTitle>Confirm it&apos;s you</DialogTitle>
         <DialogDescription>
-          {method === "code"
-            ? "For your security, enter a code from your authenticator app to continue. This lasts 10 minutes."
-            : "For your security, enter your password to continue. This lasts 10 minutes."}
+          {codeOnly && method === "code"
+            ? "This needs a code from your authenticator app, not your password. It lasts 10 minutes."
+            : EXPLAIN[method]}
         </DialogDescription>
       </DialogHeader>
       {method === "code" ? (
@@ -156,6 +180,17 @@ function StepUpForm({ onConfirmed, onCancel }: { onConfirmed: () => void; onCanc
           autoComplete="one-time-code"
           inputMode="numeric"
           maxLength={6}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      ) : method === "recovery" ? (
+        <Field
+          key="recovery"
+          label="Recovery code"
+          name="recovery"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={20}
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
@@ -170,18 +205,22 @@ function StepUpForm({ onConfirmed, onCancel }: { onConfirmed: () => void; onCanc
           onChange={(e) => setValue(e.target.value)}
         />
       )}
-      {mfa ? (
+      {mfa || codeOnly ? (
         <Button
           variant="link"
           size="xs"
           className="justify-self-start px-0"
           onClick={() => {
-            setMethod((m) => (m === "code" ? "password" : "code"));
+            setMethod((m) => (m !== "code" ? "code" : codeOnly ? "recovery" : "password"));
             setValue("");
             mutation.reset();
           }}
         >
-          {method === "code" ? "Use your password instead" : "Use an authentication code instead"}
+          {method !== "code"
+            ? "Use an authentication code instead"
+            : codeOnly
+              ? "Use a recovery code instead"
+              : "Use your password instead"}
         </Button>
       ) : null}
       <SubmitError error={mutation.error} secondsLeft={wait} />

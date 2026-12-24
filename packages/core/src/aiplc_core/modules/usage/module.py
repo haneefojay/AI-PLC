@@ -20,6 +20,7 @@ def build(kernel: Kernel) -> UsageModule:
             {
                 UsageKey.RUNS_CONCURRENT: settings.runs_concurrent_limit,
                 UsageKey.RUNS_DAILY: settings.runs_daily_limit,
+                UsageKey.LONG_RUNS_CONCURRENT: settings.long_runs_concurrent_limit,
             }
         )
     )

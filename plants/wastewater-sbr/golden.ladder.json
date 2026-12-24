@@ -129,6 +129,22 @@
       "description": "Alarm buzzer"
     }
   ],
+  "times": [
+    {
+      "name": "FEED_LIMIT",
+      "value_ms": 9000,
+      "description": "T2 must reach its high float within this time"
+    },
+    { "name": "AERATE_TIME", "value_ms": 3000, "description": "How long the tank is aerated" },
+    { "name": "SETTLE_MIN", "value_ms": 2000, "description": "Settling never ends earlier" },
+    { "name": "SETTLE_LIMIT", "value_ms": 6000, "description": "Settling never lasts longer" },
+    {
+      "name": "DECANT_LIMIT",
+      "value_ms": 8000,
+      "description": "T2 must reach its low float within this time"
+    },
+    { "name": "DESLUDGE_TIME", "value_ms": 1500, "description": "How long the sludge drains" }
+  ],
   "variables": [
     {
       "name": "STEP_FEED",
@@ -238,7 +254,7 @@
     {
       "id": "feed_late",
       "kind": "logic",
-      "comment": "T2 must reach its high float within 9 s.",
+      "comment": "T2 must reach its high float within its limit.",
       "logic": {
         "type": "series",
         "items": [
@@ -254,8 +270,8 @@
       },
       "block": {
         "type": "ton",
-        "name": "FEED_LIMIT",
-        "preset_ms": 9000
+        "name": "FEED_TIMER",
+        "preset_ms": "FEED_LIMIT"
       },
       "outputs": [
         {
@@ -295,15 +311,15 @@
     {
       "id": "aerated",
       "kind": "logic",
-      "comment": "Aerate for 3 s, then settle. The sensor gets a new chance in each cycle.",
+      "comment": "Aerate for the set time, then settle. The sensor gets a new chance in each cycle.",
       "logic": {
         "type": "no",
         "tag": "STEP_AERATE"
       },
       "block": {
         "type": "ton",
-        "name": "AERATE_TIME",
-        "preset_ms": 3000
+        "name": "AERATE_TIMER",
+        "preset_ms": "AERATE_TIME"
       },
       "outputs": [
         {
@@ -329,7 +345,7 @@
         "items": [
           {
             "type": "no",
-            "tag": "AERATE_TIME.Q"
+            "tag": "AERATE_TIMER.Q"
           },
           {
             "type": "compare",
@@ -353,29 +369,29 @@
     {
       "id": "settle_minimum",
       "kind": "logic",
-      "comment": "Settling never ends before 2 s.",
+      "comment": "Settling never ends before the minimum.",
       "logic": {
         "type": "no",
         "tag": "STEP_SETTLE"
       },
       "block": {
         "type": "ton",
-        "name": "SETTLE_MIN",
-        "preset_ms": 2000
+        "name": "SETTLE_MIN_TIMER",
+        "preset_ms": "SETTLE_MIN"
       }
     },
     {
       "id": "settle_limit",
       "kind": "logic",
-      "comment": "Settling never lasts longer than 6 s.",
+      "comment": "Settling never lasts longer than its limit.",
       "logic": {
         "type": "no",
         "tag": "STEP_SETTLE"
       },
       "block": {
         "type": "ton",
-        "name": "SETTLE_LIMIT",
-        "preset_ms": 6000
+        "name": "SETTLE_LIMIT_TIMER",
+        "preset_ms": "SETTLE_LIMIT"
       }
     },
     {
@@ -394,14 +410,14 @@
             "items": [
               {
                 "type": "no",
-                "tag": "SETTLE_LIMIT.Q"
+                "tag": "SETTLE_LIMIT_TIMER.Q"
               },
               {
                 "type": "series",
                 "items": [
                   {
                     "type": "no",
-                    "tag": "SETTLE_MIN.Q"
+                    "tag": "SETTLE_MIN_TIMER.Q"
                   },
                   {
                     "type": "compare",
@@ -433,7 +449,7 @@
     {
       "id": "decant_late",
       "kind": "logic",
-      "comment": "T2 must reach its low float within 8 s.",
+      "comment": "T2 must reach its low float within its limit.",
       "logic": {
         "type": "series",
         "items": [
@@ -449,8 +465,8 @@
       },
       "block": {
         "type": "ton",
-        "name": "DECANT_LIMIT",
-        "preset_ms": 8000
+        "name": "DECANT_TIMER",
+        "preset_ms": "DECANT_LIMIT"
       },
       "outputs": [
         {
@@ -490,15 +506,15 @@
     {
       "id": "desludged",
       "kind": "logic",
-      "comment": "Drain the sludge for 1.5 s; the cycle is then complete.",
+      "comment": "Drain the sludge for the set time; the cycle is then complete.",
       "logic": {
         "type": "no",
         "tag": "STEP_DESLUDGE"
       },
       "block": {
         "type": "ton",
-        "name": "DESLUDGE_TIME",
-        "preset_ms": 1500
+        "name": "DESLUDGE_TIMER",
+        "preset_ms": "DESLUDGE_TIME"
       },
       "outputs": [
         {
@@ -516,7 +532,7 @@
         "items": [
           {
             "type": "no",
-            "tag": "DESLUDGE_TIME.Q"
+            "tag": "DESLUDGE_TIMER.Q"
           },
           {
             "type": "no",

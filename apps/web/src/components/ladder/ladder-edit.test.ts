@@ -3,13 +3,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   changedLines,
+  countEdits,
   editedElements,
   faultsOf,
   parseCount,
   parseTime,
+  rungsWithTime,
   setComment,
   setContact,
   setPreset,
+  setTime,
+  timeLine,
   timeText,
 } from "./ladder-edit";
 
@@ -18,6 +22,7 @@ const model: LadderModel = {
   name: "mixer",
   io: [{ tag: "START", type: "BOOL", direction: "input", address: 0 }],
   variables: [],
+  times: [],
   rungs: [
     {
       id: "start",
@@ -132,4 +137,60 @@ it("shows a rung's lines as in Changes", () => {
     { number: 5, text: "d" },
   ]);
   expect(changedLines(before, before).some((line) => line.change)).toBe(false);
+});
+
+describe("named times", () => {
+  const timed = {
+    ...model,
+    times: [
+      { name: "WAIT_TIME", value_ms: 9000 },
+      { name: "HALF_WAY", value_ms: 4000 },
+    ],
+    rungs: [
+      {
+        id: "wait",
+        kind: "logic",
+        comment: "Wait",
+        logic: { type: "no", tag: "START" },
+        block: { type: "ton", name: "T1", preset_ms: "WAIT_TIME" },
+        outputs: [],
+      },
+      {
+        id: "half",
+        kind: "logic",
+        comment: "Half",
+        logic: { type: "compare", op: ">=", left: "T1.ET", right: "HALF_WAY" },
+        block: { type: "tof", name: "T2", preset_ms: "WAIT_TIME" },
+        outputs: [],
+      },
+    ],
+  } as unknown as LadderModel;
+
+  it("marks every element that uses the time, and counts one edit", () => {
+    const next = setTime(timed, "WAIT_TIME", 180_000);
+    expect(next.rungs).toEqual(timed.rungs);
+    expect(editedElements(timed, next)).toEqual(
+      new Map([
+        ["wait", ["block"]],
+        ["half", ["block"]],
+      ]),
+    );
+    expect(countEdits(timed, next)).toBe(1);
+    expect(countEdits(timed, setComment(next, "wait", "Wait longer"))).toBe(2);
+    expect(countEdits(timed, setTime(next, "WAIT_TIME", 9000))).toBe(0);
+  });
+
+  it("finds a time in a comparison", () => {
+    expect(rungsWithTime(timed, "HALF_WAY")).toEqual(["half"]);
+    expect(editedElements(timed, setTime(timed, "HALF_WAY", 1))).toEqual(
+      new Map([["half", ["logic"]]]),
+    );
+  });
+
+  it("finds the line that declares it", () => {
+    expect(timeLine("PROGRAM p\n  VAR CONSTANT\n    WAIT_TIME : TIME := T#1ms;", "WAIT_TIME")).toBe(
+      3,
+    );
+    expect(timeLine("PROGRAM p", "WAIT_TIME")).toBe(0);
+  });
 });

@@ -2,7 +2,8 @@
 
 ``CurrentUserDep`` and friends answer ``401 unauthorized`` without a live session.
 ``VerifiedUserDep`` adds ``403 email_not_verified``; ``RecentAuthDep`` adds
-``403 reauthentication_required`` (docs/specs/auth.md §7.4).
+``403 reauthentication_required``, and ``RecentMfaDep`` needs the second factor itself
+(docs/specs/auth.md §7.4).
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from fastapi import Depends, Request
 
 from aiplc_core.kernel.errors import (
     EmailNotVerifiedError,
+    MfaRequiredError,
+    MfaSetupRequiredError,
     ReauthenticationRequiredError,
     UnauthorizedError,
 )
@@ -96,3 +99,28 @@ def require_recent_auth(auth: AuthDep) -> AuthContext:
 
 
 RecentAuthDep = Annotated[AuthContext, Depends(require_recent_auth)]
+
+
+async def require_recent_mfa(auth: AuthDep, identity: IdentityDep, db: DbDep) -> AuthContext:
+    """A TOTP or recovery code entered on this session in the last 10 minutes, never a password."""
+    if not await identity.mfa.is_enabled(db, auth.user.id):
+        raise MfaSetupRequiredError()
+    if SessionService.recent_mfa_expires_at(auth.session) is None:
+        raise MfaRequiredError()
+    return auth
+
+
+RecentMfaDep = Annotated[AuthContext, Depends(require_recent_mfa)]
+
+
+async def require_recent_auth_or_mfa(
+    auth: AuthDep, identity: IdentityDep, db: DbDep
+) -> AuthContext:
+    """For changing the second factor: the factor itself while there is one, so that a password
+    alone can neither replace it nor get new recovery codes. Else a recent authentication."""
+    if await identity.mfa.is_enabled(db, auth.user.id):
+        return await require_recent_mfa(auth, identity, db)
+    return require_recent_auth(auth)
+
+
+FactorChangeDep = Annotated[AuthContext, Depends(require_recent_auth_or_mfa)]

@@ -110,7 +110,10 @@ def load_task(directory: Path, plants: PlantRegistry) -> Task:
     if task["id"] != directory.name:
         raise TaskError(f"{path}: the id must equal the folder's name")
 
-    base = cast(dict[str, Any], plants.get(task["plant"]).document)
+    plant = plants.get(task["plant"])
+    if plant.rig_times:
+        raise TaskError(f"{path}: a benchmark task never uses a plant with real process times")
+    base = cast(dict[str, Any], plant.document)
     visible, hidden = task["visible"], task["held_out"]
     shown = [s["id"] for s in visible["scenarios"]]
     secret = hidden["scenario"]["id"]

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "Motor bench",
+  "plant": "motor-start-stop",
+  "board": {
+    "type": "arduino-mega-2560",
+    "baud": 115200,
+    "slave_id": 1,
+    "watchdog_ms": 5000
+  },
+  "points": [
+    {
+      "tag": "START_PB",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 0,
+      "pin": 22,
+      "true_level": "low",
+      "pull_up": true
+    },
+    {
+      "tag": "ESTOP",
+      "type": "BOOL",
+      "direction": "input",
+      "address": 2,
+      "pin": 24,
+      "true_level": "low",
+      "pull_up": true
+    },
+    {
+      "tag": "TURBIDITY",
+      "type": "INT",
+      "direction": "input",
+      "address": 0,
+      "pin": "A0",
+      "scale": {
+        "adc_min": 100,
+        "adc_max": 900,
+        "value_min": 0,
+        "value_max": 1000
+      }
+    },
+    {
+      "tag": "MOTOR",
+      "type": "BOOL",
+      "direction": "output",
+      "address": 0,
+      "class": "actuator",
+      "pin": 30,
+      "on_level": "low"
+    }
+  ]
+}

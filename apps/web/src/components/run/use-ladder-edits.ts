@@ -4,7 +4,12 @@ import type { LadderCompilation, LadderModel, ProgramLadder } from "@aiplc/ts-co
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { editedElements, faultsOf, type LadderFault } from "@/components/ladder/ladder-edit";
+import {
+  countEdits,
+  editedElements,
+  faultsOf,
+  type LadderFault,
+} from "@/components/ladder/ladder-edit";
 import type { ElementPath } from "@/components/ladder/ladder-model";
 import { isApiError } from "@/lib/api/errors";
 import { compileLadder, programLadderQuery } from "@/lib/api/ladder";
@@ -84,7 +89,7 @@ export function useLadderEdits(
     () => (ladder && mine ? editedElements(ladder, mine) : NO_ELEMENTS),
     [ladder, mine],
   );
-  const count = [...elements.values()].reduce((sum, paths) => sum + paths.length, 0);
+  const count = useMemo(() => (ladder && mine ? countEdits(ladder, mine) : 0), [ladder, mine]);
   const model = count ? mine : null;
 
   const check = useQuery(previewQuery(model));

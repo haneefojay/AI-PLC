@@ -25,7 +25,7 @@ from aiplc_core.kernel.logging import get_logger
 from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.models import ACTIVE, FailureCategory, RunStatus
 from aiplc_core.modules.runs.sandbox import SandboxManager
-from aiplc_core.modules.runs.service import EXECUTE_JOB, RunService
+from aiplc_core.modules.runs.service import RunService, execute_job
 
 log = get_logger("aiplc.runs.maintenance")
 
@@ -43,8 +43,8 @@ async def sweep_queued(
     async with sessions() as db:
         stale = await runs.stale_queued(db, older_than=REENQUEUE_AFTER)
         await db.commit()
-    for run_id in stale:
-        await enqueue(EXECUTE_JOB, {"run_id": str(run_id)})
+    for run_id, lane in stale:
+        await enqueue(execute_job(lane), {"run_id": str(run_id)})
     if stale:
         log.warning("runs.requeued", count=len(stale))
     return len(stale)

@@ -28,6 +28,8 @@
 | Invite with role `owner` | yes | no | no |
 | Change a member's role between `member` and `admin` · remove a `member` or `admin` | yes | yes | no |
 | Grant or remove `owner`, remove an owner | yes | no | no |
+| Request and stop deployments ([`deploy.v1`](deploy-protocol.md)) | yes | yes | yes |
+| Register targets, approve deployments (also at the rig and with a recent code) | yes | yes | no |
 | Leave | yes, unless the last owner | yes | yes |
 
 Rules:

@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.crypto import SecretBox
 from aiplc_core.kernel.db.base import utcnow
-from aiplc_core.modules.identity.models import MfaTotp, RecoveryCode, User
+from aiplc_core.modules.identity.models import MfaMethod, MfaTotp, RecoveryCode, User
 from aiplc_core.modules.identity.services.passwords import PasswordHasher
 
 ISSUER = "Zoralogic"
@@ -40,7 +40,12 @@ class TotpSetup:
 @dataclass(frozen=True)
 class CodeCheck:
     ok: bool
-    used_recovery_code: bool = False
+    #: Which factor the code was; None when it was refused.
+    method: MfaMethod | None = None
+
+    @property
+    def used_recovery_code(self) -> bool:
+        return self.method is MfaMethod.RECOVERY_CODE
 
 
 def _normalize_recovery(code: str) -> str:
@@ -161,7 +166,7 @@ class MfaService:
     async def verify_code(self, db: AsyncSession, user_id: uuid.UUID, code: str) -> CodeCheck:
         """A TOTP code or, failing that, an unused recovery code (consumed on success)."""
         if await self.verify_totp(db, user_id, code):
-            return CodeCheck(ok=True)
+            return CodeCheck(ok=True, method=MfaMethod.TOTP)
         normalized = _normalize_recovery(code)
         if len(normalized) != 12:
             return CodeCheck(ok=False)
@@ -176,5 +181,5 @@ class MfaService:
             if ok:
                 recovery.used_at = utcnow()
                 await db.flush()
-                return CodeCheck(ok=True, used_recovery_code=True)
+                return CodeCheck(ok=True, method=MfaMethod.RECOVERY_CODE)
         return CodeCheck(ok=False)

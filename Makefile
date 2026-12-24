@@ -1,13 +1,13 @@
 # Developer shortcuts. Every target maps to a plain command documented in
 # docs/guides/development.md, so the Makefile is optional.
 
-.PHONY: help setup services services-down migrate seed api worker run-worker web lint lint-imports format typecheck test e2e openapi contracts check \
-	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-tasks integration-runs tc6-schema
+.PHONY: help setup services services-down migrate seed api worker run-worker long-run-worker site-worker site-web site-check site-link-test web lint lint-imports format typecheck test e2e openapi contracts check \
+	compiler-image sandbox-image sandbox-requirements plc-certs plc-up plc-down integration integration-tasks rig-times integration-runs tc6-schema
 
 # Pinned in packages/plc/src/aiplc_plc/pins.py; change both together.
 COMPILER_IMAGE ?= aiplc/strucpp:1.0.0
 # The run sandbox driver (ADR-0016); AIPLC_SANDBOX_IMAGE must name the same tag.
-SANDBOX_IMAGE ?= aiplc/sandbox:0.6.0
+SANDBOX_IMAGE ?= aiplc/sandbox:0.7.0
 # Behind a TLS-intercepting proxy: make compiler-image EXTRA_CA=/path/to/ca.pem
 EXTRA_CA ?=
 comma := ,
@@ -36,11 +36,26 @@ services-down:   ## Stop local services
 api:             ## Run the API with reload
 	cd apps/api && uv run fastapi dev
 
-worker:          ## Run the job worker and the run worker (Ctrl-C stops both)
-	trap 'kill 0' INT TERM; uv run python -m aiplc_worker & uv run python -m aiplc_worker runs & wait
+worker:          ## Run the job worker and both run workers (Ctrl-C stops them)
+	trap 'kill 0' INT TERM; uv run python -m aiplc_worker & uv run python -m aiplc_worker runs & uv run python -m aiplc_worker long-runs & wait
 
 run-worker:      ## Run only the run worker (needs Docker and make sandbox-image)
 	uv run python -m aiplc_worker runs
+
+long-run-worker: ## Run only the worker for long runs on real process times
+	uv run python -m aiplc_worker long-runs
+
+site-worker:     ## At the rig: deploy approved programs and stop them (docs/specs/deploy-protocol.md)
+	uv run python -m aiplc_worker site
+
+site-web:        ## At the rig: run the built web app (after pnpm --filter @aiplc/web build) so that approvals are accepted
+	pnpm --filter @aiplc/web start:site
+
+site-link-test:  ## At the rig: try the link to the I/O board, nothing wired (docs/guides/rig-serial-test.md)
+	uv run python -m aiplc_worker site-link-test $(if $(SECONDS_LONG),--seconds $(SECONDS_LONG))
+
+site-check:      ## At the rig: say what is not ready
+	uv run python -m aiplc_worker site-check
 
 web:             ## Run the web app
 	pnpm dev:web
@@ -101,6 +116,9 @@ integration:     ## Run the PLC toolchain integration tests; K="wastewater" pick
 
 integration-tasks: ## Run the benchmark tasks' programs on the real runtime (needs compiler-image and plc-up)
 	uv run pytest -m integration packages/core/tests/modules/evaluation
+
+rig-times:       ## Check the rig plant's golden program at real process times, about 75 min (needs plc-up)
+	uv run aiplc-sim check-reference --plant wastewater-rig
 
 integration-runs: ## Run the run sandbox integration tests (needs services, compiler-image, sandbox-image)
 	uv run pytest -m integration apps/api/tests/modules/runs/integration

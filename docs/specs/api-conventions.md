@@ -62,11 +62,16 @@ exceptions), has this body:
 | 403  | `forbidden`           | false       | Untrusted origin, or a role that may not do this (see §5) |
 | 403  | `email_not_verified`  | false       | The action needs a verified email address (B3)         |
 | 403  | `reauthentication_required` | false | The action needs a recent password or TOTP entry (B3)  |
+| 403  | `mfa_required`        | false       | The action needs a recent TOTP or recovery code (B9)   |
+| 403  | `mfa_setup_required`  | false       | The same, and the account has no TOTP yet (B9)         |
+| 403  | `off_site`            | false       | Only possible on the computer at the rig (B9)          |
 | 404  | `not_found`           | false       | Resource or route does not exist, or is another tenant's |
 | 405  | `method_not_allowed`  | false       | Route exists, method does not                          |
 | 409  | `conflict`            | false       | State conflict (for example, cancelling a finished run) |
+| 409  | `approval_changed`    | false       | What was reviewed is no longer what would be deployed (B9) |
 | 413  | `payload_too_large`   | false       | Body exceeds the limit (1 MB default)                  |
 | 422  | `validation_error`    | false       | Body, query or path failed validation                  |
+| 422  | `not_deployable`      | false       | The run does not qualify for the target; `details` has the reasons (B9) |
 | 429  | `rate_limited`        | true        | Rate limit or quota exceeded; `Retry-After` header set |
 | 500  | `internal_error`      | true        | Unhandled error; details only in logs                  |
 | 503  | `service_unavailable` | true        | A dependency (database, queue, runtime) is unavailable |

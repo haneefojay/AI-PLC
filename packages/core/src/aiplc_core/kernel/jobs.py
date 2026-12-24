@@ -48,6 +48,10 @@ IDLE_TIMEOUT_MS = 15 * 60 * 1000
 RUN_STREAM = "aiplc:runs"
 RUN_CONSUMER_GROUP = "aiplc-run-workers"
 RUN_DEAD_LETTER_STREAM = "aiplc:runs:dead"
+# Long runs have their own, so they never hold up the others (ADR-0020).
+LONG_RUN_STREAM = "aiplc:long-runs"
+LONG_RUN_CONSUMER_GROUP = "aiplc-long-run-workers"
+LONG_RUN_DEAD_LETTER_STREAM = "aiplc:long-runs:dead"
 
 Payload = dict[str, Any]
 
@@ -276,6 +280,17 @@ def create_run_queue(settings: Settings) -> TaskiqJobQueue:
         consumer_group=RUN_CONSUMER_GROUP,
         dead_letter_stream=RUN_DEAD_LETTER_STREAM,
         idle_timeout_ms=settings.run_idle_timeout_effective_seconds * 1000,
+        read_count=1,
+    )
+
+
+def create_long_run_queue(settings: Settings) -> TaskiqJobQueue:
+    return create_redis_queue(
+        settings,
+        stream=LONG_RUN_STREAM,
+        consumer_group=LONG_RUN_CONSUMER_GROUP,
+        dead_letter_stream=LONG_RUN_DEAD_LETTER_STREAM,
+        idle_timeout_ms=settings.long_run_idle_timeout_seconds * 1000,
         read_count=1,
     )
 

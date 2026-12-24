@@ -24,3 +24,5 @@ for a new record and add it to the table.
 | [0017](0017-modular-monolith-backend.md) | Organise the backend as a modular monolith | Accepted |
 | [0018](0018-platform-administration.md) | Give the Zoralogic team a platform administration console, built as its own module and phase | Accepted |
 | [0019](0019-record-internal-values-for-display.md) | Record a ladder's internal values for display only | Accepted |
+| [0020](0020-verify-rig-times-in-real-time.md) | Verify the rig's real process times in real time, as a long run on a plant of its own | Accepted |
+| [0021](0021-deploy-on-site-with-a-fail-safe-board.md) | Deploy from a site instance, approve with a one-time code, and let the I/O board fail safe by itself | Accepted |

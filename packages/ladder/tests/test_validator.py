@@ -83,6 +83,18 @@ def test_a_valid_model_has_no_problems() -> None:
             [rung(no("A"), block=T1), rung(compare("T1.ET", ">", -1), coil("Y"), id="r2")],
             [("bad_value", "rungs[1].logic.right", "r2")],
         ),
+        (
+            [rung(no("A"), block=T1), rung(compare("T1.ET", ">", "WAIT_X"), coil("Y"), id="r2")],
+            [("unknown_name", "rungs[1].logic.right", "r2")],
+        ),
+        (
+            [rung(no("A"), coil("Y"), block=timer("ton", "T1", "WAIT_X"))],
+            [("unknown_name", "rungs[0].block.preset_ms", "r1")],
+        ),
+        (
+            [rung(no("A"), coil("Y"), block=timer("ton", "T1", "N"))],
+            [("wrong_type", "rungs[0].block.preset_ms", "r1")],
+        ),
         ([rung(no("A"), coil("B"))], [("input_written", "rungs[0].outputs[0].tag", "r1")]),
         ([rung(no("A"), move(1, "LEVEL"))], [("input_written", "rungs[0].outputs[0].tag", "r1")]),
         ([st("LEVEL := 1;")], [("input_written", "rungs[0].st", "maths")]),

@@ -4,9 +4,11 @@ import {
   comparedText,
   findElement,
   isTimer,
+  NO_TIMES,
+  type NamedTimes,
   outerItems,
   secondPin,
-  timeLiteral,
+  timeWords,
   type ElementPath,
   type RungElement,
 } from "./ladder-model";
@@ -87,10 +89,10 @@ interface Size {
 
 const textWidth = (...texts: string[]) => Math.max(...texts.map((t) => t.length)) * CHAR;
 
-function measure(logic: LadderLogic): Size {
+function measure(logic: LadderLogic, times: NamedTimes): Size {
   switch (logic.type) {
     case "series": {
-      const sizes = logic.items.map(measure);
+      const sizes = logic.items.map((item) => measure(item, times));
       return {
         width: sizes.reduce((sum, s) => sum + s.width, 0),
         up: Math.max(...sizes.map((s) => s.up)),
@@ -98,7 +100,7 @@ function measure(logic: LadderLogic): Size {
       };
     }
     case "parallel": {
-      const sizes = logic.items.map(measure);
+      const sizes = logic.items.map((item) => measure(item, times));
       const height = sizes.reduce((sum, s) => sum + s.up + s.down, 0);
       return {
         width: Math.max(...sizes.map((s) => s.width)) + 2 * JOIN,
@@ -107,7 +109,11 @@ function measure(logic: LadderLogic): Size {
       };
     }
     case "compare": {
-      const inner = textWidth(logic.left, comparedText(logic.left, logic.right), "00000 >= 00000");
+      const inner = textWidth(
+        logic.left,
+        comparedText(logic.left, logic.right, times),
+        "00000 >= 00000",
+      );
       return { width: inner + 16 + TEXT_GAP, up: 14, down: 62 };
     }
     default:
@@ -126,14 +132,14 @@ function measureOutput(output: LadderOutput): Size {
   return { width: Math.max(MIN_W, textWidth(output.tag) + TEXT_GAP), up: UP, down: DOWN };
 }
 
-export function blockPreset(block: LadderBlock): string {
-  return isTimer(block) ? timeLiteral(block.preset_ms) : String(block.preset);
+export function blockPreset(block: LadderBlock, times: NamedTimes): string {
+  return isTimer(block) ? timeWords(block.preset_ms, times) : String(block.preset);
 }
 
-function blockWidth(block: LadderBlock): number {
+function blockWidth(block: LadderBlock, times: NamedTimes): number {
   // Room for the longest elapsed time or count that can be shown, so the box never changes size.
   const second = isTimer(block) ? "ET 86400.00 s" : "CV 32767";
-  const preset = `${isTimer(block) ? "PT" : "PV"} ${blockPreset(block)}`;
+  const preset = `${isTimer(block) ? "PT" : "PV"} ${blockPreset(block, times)}`;
   return textWidth(block.name, second, preset) + 16;
 }
 
@@ -142,7 +148,10 @@ class Canvas {
   readonly elements: ElementBox[] = [];
   readonly turns: Turn[] = [];
 
-  constructor(private readonly rung: LadderRung) {}
+  constructor(
+    private readonly rung: LadderRung,
+    private readonly times: NamedTimes,
+  ) {}
 
   wire(d: string, side: WireSource["side"], paths: ElementPath[] = []) {
     this.wires.push({ d, source: { side, paths } });
@@ -157,7 +166,7 @@ class Canvas {
     if (logic.type === "series") {
       let at = x;
       logic.items.forEach((item, i) => {
-        const w = measure(item).width;
+        const w = measure(item, this.times).width;
         this.logic(item, `${path}.items[${i}]`, at, wire, w);
         at += w;
       });
@@ -173,10 +182,10 @@ class Canvas {
       this.wire(`M${right} ${wire}H${x + width}`, "out", [path]);
       let y = wire;
       logic.items.forEach((item, i) => {
-        const size = measure(item);
+        const size = measure(item, this.times);
         if (i > 0) {
           const above = y;
-          y += measure(logic.items[i - 1]).down + size.up;
+          y += measure(logic.items[i - 1], this.times).down + size.up;
           this.wire(`M${left} ${above}V${y}`, "in", [path]);
           // Power from the lower branches flows up to the first one.
           this.wire(`M${right} ${y}V${above}`, "out", paths.slice(i));
@@ -187,7 +196,7 @@ class Canvas {
       });
       return;
     }
-    const size = measure(logic);
+    const size = measure(logic, this.times);
     this.element(path, {
       x,
       y: wire - size.up,
@@ -211,7 +220,7 @@ class Canvas {
     end: number,
     lastUp = 0,
   ): { wire: number; bottom: number } {
-    const lines = wrap(logic, path, full, end);
+    const lines = wrap(logic, path, full, end, this.times);
     let y = top;
     let wire = 0;
     lines.forEach((line, n) => {
@@ -256,8 +265,17 @@ interface WrappedItem {
   size: Size;
 }
 
-function wrap(logic: LadderLogic, path: ElementPath, full: number, end: number): WrappedItem[][] {
-  const items = outerItems(logic, path).map((item) => ({ ...item, size: measure(item.logic) }));
+function wrap(
+  logic: LadderLogic,
+  path: ElementPath,
+  full: number,
+  end: number,
+  times: NamedTimes,
+): WrappedItem[][] {
+  const items = outerItems(logic, path).map((item) => ({
+    ...item,
+    size: measure(item.logic, times),
+  }));
   const total = (line: WrappedItem[]) => line.reduce((sum, item) => sum + item.size.width, 0);
   const lines: WrappedItem[][] = [[]];
   for (const item of items) {
@@ -275,30 +293,30 @@ function wrap(logic: LadderLogic, path: ElementPath, full: number, end: number):
 }
 
 /** The narrowest drawing in which no single element is cut. */
-function minimumWidth(rung: LadderRung): number {
+function minimumWidth(rung: LadderRung, times: NamedTimes): number {
   if (rung.kind === "st") return 240;
-  const tail = tailWidth(rung);
+  const tail = tailWidth(rung, times);
   const conditions = [rung.logic, rung.block ? secondPin(rung.block)?.logic : null]
     .filter((logic): logic is LadderLogic => Boolean(logic))
-    .flatMap((logic) => outerItems(logic, "").map((item) => measure(item.logic).width));
+    .flatMap((logic) => outerItems(logic, "").map((item) => measure(item.logic, times).width));
   return PAD + TURN + Math.max(0, ...conditions) + tail;
 }
 
 /** The block and the outputs, with the wires around them, up to the right rail. */
-function tailWidth(rung: Extract<LadderRung, { kind: "logic" }>): number {
+function tailWidth(rung: Extract<LadderRung, { kind: "logic" }>, times: NamedTimes): number {
   const outputs = rung.outputs ?? [];
-  const block = rung.block ? blockWidth(rung.block) + PAD : 0;
+  const block = rung.block ? blockWidth(rung.block, times) + PAD : 0;
   const widest = outputs.length ? Math.max(...outputs.map((o) => measureOutput(o).width)) : 0;
   return block + (outputs.length ? widest + PAD + (outputs.length > 1 ? JOIN : 0) : 0);
 }
 
 /** The width at which no rung wraps: what "Fit width" zooms to. */
-export function naturalWidth(rung: LadderRung): number {
-  if (rung.kind === "st") return minimumWidth(rung);
+export function naturalWidth(rung: LadderRung, times: NamedTimes = NO_TIMES): number {
+  if (rung.kind === "st") return minimumWidth(rung, times);
   const logic = [rung.logic, rung.block ? secondPin(rung.block)?.logic : null]
     .filter((l): l is LadderLogic => Boolean(l))
-    .map((l) => measure(l).width);
-  return Math.ceil(PAD + Math.max(0, ...logic) + TURN + tailWidth(rung));
+    .map((l) => measure(l, times).width);
+  return Math.ceil(PAD + Math.max(0, ...logic) + TURN + tailWidth(rung, times));
 }
 
 function breakText(text: string, columns: number): string[] {
@@ -316,9 +334,13 @@ function breakText(text: string, columns: number): string[] {
   return lines;
 }
 
-export function layoutRung(rung: LadderRung, available: number): RungLayout {
-  const width = Math.ceil(Math.max(available, minimumWidth(rung)));
-  const canvas = new Canvas(rung);
+export function layoutRung(
+  rung: LadderRung,
+  available: number,
+  times: NamedTimes = NO_TIMES,
+): RungLayout {
+  const width = Math.ceil(Math.max(available, minimumWidth(rung, times)));
+  const canvas = new Canvas(rung, times);
 
   if (rung.kind === "st") {
     const box = { x: PAD, y: 6, width: width - 2 * PAD };
@@ -339,7 +361,7 @@ export function layoutRung(rung: LadderRung, available: number): RungLayout {
 
   const outputs = rung.outputs ?? [];
   const outputSizes = outputs.map(measureOutput);
-  const tail = width - tailWidth(rung);
+  const tail = width - tailWidth(rung, times);
 
   const lastUp = Math.max(outputSizes[0]?.up ?? 0, rung.block ? BLOCK_UP : 0);
 
@@ -355,11 +377,11 @@ export function layoutRung(rung: LadderRung, available: number): RungLayout {
   let x = tail;
   if (rung.block) {
     const { block } = rung;
-    const w = blockWidth(block);
+    const w = blockWidth(block, times);
     const timer = isTimer(block);
     const pins: NonNullable<ElementBox["pins"]> = [
       { left: timer ? "IN" : block.type === "ctu" ? "CU" : "CD", right: "Q", y: wire },
-      { left: `${timer ? "PT" : "PV"} ${blockPreset(block)}`, y: wire + ROW },
+      { left: `${timer ? "PT" : "PV"} ${blockPreset(block, times)}`, y: wire + ROW },
       { value: timer ? "ET" : "CV", y: wire + 2 * ROW },
     ];
     const second = secondPin(block);

@@ -18,11 +18,16 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "forbidden"
     EMAIL_NOT_VERIFIED = "email_not_verified"
     REAUTHENTICATION_REQUIRED = "reauthentication_required"
+    MFA_REQUIRED = "mfa_required"
+    MFA_SETUP_REQUIRED = "mfa_setup_required"
+    OFF_SITE = "off_site"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     CONFLICT = "conflict"
+    APPROVAL_CHANGED = "approval_changed"
     PAYLOAD_TOO_LARGE = "payload_too_large"
     VALIDATION_ERROR = "validation_error"
+    NOT_DEPLOYABLE = "not_deployable"
     RATE_LIMITED = "rate_limited"
     INTERNAL_ERROR = "internal_error"
     SERVICE_UNAVAILABLE = "service_unavailable"
@@ -38,11 +43,20 @@ ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
     ErrorCode.FORBIDDEN: (403, "You are not allowed to do this.", False),
     ErrorCode.EMAIL_NOT_VERIFIED: (403, "Verify your email address to continue.", False),
     ErrorCode.REAUTHENTICATION_REQUIRED: (403, "Confirm your password to continue.", False),
+    ErrorCode.MFA_REQUIRED: (403, "Enter a code from your authenticator app to continue.", False),
+    ErrorCode.MFA_SETUP_REQUIRED: (403, "Turn on two-step verification to continue.", False),
+    ErrorCode.OFF_SITE: (403, "This is only possible at the rig, on the site's computer.", False),
     ErrorCode.NOT_FOUND: (404, "Not found.", False),
     ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed.", False),
     ErrorCode.CONFLICT: (409, "The request conflicts with the current state.", False),
+    ErrorCode.APPROVAL_CHANGED: (
+        409,
+        "Something changed since the review, or it is too old. Review the deployment again.",
+        False,
+    ),
     ErrorCode.PAYLOAD_TOO_LARGE: (413, "The request body is too large.", False),
     ErrorCode.VALIDATION_ERROR: (422, "The request is invalid.", False),
+    ErrorCode.NOT_DEPLOYABLE: (422, "This run cannot be deployed to this target.", False),
     ErrorCode.RATE_LIMITED: (429, "Too many requests. Try again later.", True),
     ErrorCode.INTERNAL_ERROR: (500, "Something went wrong on our side.", True),
     ErrorCode.SERVICE_UNAVAILABLE: (503, "A required service is unavailable.", True),
@@ -103,8 +117,26 @@ class ReauthenticationRequiredError(AppError):
     code = ErrorCode.REAUTHENTICATION_REQUIRED
 
 
+class MfaRequiredError(AppError):
+    """The session has no recent proof of the second factor."""
+
+    code = ErrorCode.MFA_REQUIRED
+
+
+class MfaSetupRequiredError(AppError):
+    """The account has no second factor to prove."""
+
+    code = ErrorCode.MFA_SETUP_REQUIRED
+
+
 class ForbiddenError(AppError):
     code = ErrorCode.FORBIDDEN
+
+
+class OffSiteError(AppError):
+    """Only the instance at the rig does this, for a request from its own machine."""
+
+    code = ErrorCode.OFF_SITE
 
 
 class NotFoundError(AppError):
@@ -113,6 +145,18 @@ class NotFoundError(AppError):
 
 class ConflictError(AppError):
     code = ErrorCode.CONFLICT
+
+
+class ApprovalChangedError(AppError):
+    """The approval token is not valid for what would be deployed now."""
+
+    code = ErrorCode.APPROVAL_CHANGED
+
+
+class NotDeployableError(AppError):
+    """The run does not qualify for the target; ``details`` has a ``reason`` for each problem."""
+
+    code = ErrorCode.NOT_DEPLOYABLE
 
 
 class ValidationFailedError(AppError):

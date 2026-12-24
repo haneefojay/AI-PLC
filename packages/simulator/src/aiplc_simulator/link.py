@@ -7,9 +7,10 @@ so that address ``n`` lands on the IEC location the plant format derives for it.
 
 from __future__ import annotations
 
-from aiplc_plc.packaging import ModbusIoPoint, ModbusTcpDevice
+from aiplc_plc.packaging import ModbusDevice, ModbusIoPoint, ModbusRtuDevice, ModbusTcpDevice
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.model import TABLE_FUNCTION_CODE, Table
+from aiplc_simulator.target import TargetProfile, parse_board_link
 
 _BLOCK_START: dict[Table, str] = {
     Table.DISCRETE_INPUTS: "%IX0.0",
@@ -49,4 +50,30 @@ def plant_device(plant: Plant, *, host: str, port: int, timeout_ms: int = 500) -
         port=port,
         timeout_ms=timeout_ms,
         io_points=io_points(plant),
+    )
+
+
+def board_device(
+    plant: Plant, profile: TargetProfile, link: str, *, timeout_ms: int = 500
+) -> ModbusDevice:
+    """The device the runtime polls when the plant's I/O is on a board (``deploy-protocol.md``)."""
+    where = parse_board_link(link)
+    points = io_points(plant)
+    if isinstance(where, str):
+        return ModbusRtuDevice(
+            name="io-board",
+            serial_port=where,
+            baud=profile.board.baud,
+            slave_id=profile.board.slave_id,
+            timeout_ms=timeout_ms,
+            io_points=points,
+        )
+    host, port = where
+    return ModbusTcpDevice(
+        name="io-board",
+        host=host,
+        port=port,
+        slave_id=profile.board.slave_id,
+        timeout_ms=timeout_ms,
+        io_points=points,
     )

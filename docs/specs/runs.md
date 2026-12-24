@@ -1,6 +1,6 @@
 # `runs.v1`: program versions, verification runs and reports
 
-- **Version:** 1 · **Status:** Accepted (2026-12-18; §1a program drafts added in F4; ladder programs added in B6; §10a and §11 added in B7) · **Phase:** B4 · **Consumed by:** web (F4),
+- **Version:** 1 · **Status:** Accepted (2026-12-18; §1a program drafts added in F4; ladder programs added in B6; §10a and §11 added in B7; §12 added in B9) · **Phase:** B4 · **Consumed by:** web (F4),
   agent (B5, through `RunService`)
 - **Related:** [`run-events.v1`](run-events.md) (live progress) · [`trace.v1`](trace-format.md) ·
   [`plants.v1`](plants.md) · [`safety-rules.md`](safety-rules.md) · [`projects.v1`](projects.md) ·
@@ -112,8 +112,10 @@ the run verifies that version.
 | `status` | §3. |
 | `failure_category` | Null unless the run ended other than `passed` (§3). |
 | `seed`, `time_limit_seconds` | The seed of the plant's random generator; the run's wall-clock limit. |
-| `queue_position` | While `queued`: how many queued runs are ahead of it plus one; otherwise null. |
+| `lane` | `standard`, or `long` for a plant with real process times (§12, added in B9). |
+| `queue_position` | While `queued`: how many queued runs of the same lane are ahead of it plus one; otherwise null. |
 | `scenarios_total`, `scenarios_done`, `current_scenario` | Progress: every required scenario and fault case of the plant, how many have finished, and the one running (or null). |
+| `estimated_seconds_left` | About how long a running manual run still needs, from the planned scenario times (added in B9). Null while it waits, for an agent run, whose number of rounds is not known, and once it has finished. |
 | `cancel_requested_at` | Set when a cancel was asked for a running run; null otherwise. |
 | `last_event_seq` | The highest `seq` stored for the run's events (0 before the first). |
 | `created_by_user_id`, `created_at`, `started_at`, `finished_at` | `started_at` is when a worker claimed the run. |
@@ -145,7 +147,7 @@ queued ─► compiling ─► simulating ─► evaluating ─► passed | fail
 `cancelled` (a member), `timed_out` or `error` (maintenance) without ever being claimed. A
 terminal status never changes. A run ending `passed`, or `failed` / `assertions_failed`, must
 have every planned scenario and its trace stored; `passed` needs every scenario passed and
-`failed` at least one failed. The service enforces this and a database trigger rejects any
+`failed` at least one failed. A `long` run ends at its first failed scenario instead (§12). The service enforces this and a database trigger rejects any
 other transition, and any update of a finished run except archival fields.
 
 **No false pass.** Only the evaluator's stored results can produce `passed`. Cancel, timeout, a
@@ -194,10 +196,11 @@ overridden per organisation, then per user (platform staff change overrides from
 | Limit | Default | Setting |
 | --- | --- | --- |
 | Runs at the same time per user (queued or running) | 1 | `AIPLC_RUNS_CONCURRENT_LIMIT` |
-| Runs started per user per UTC day | 50 | `AIPLC_RUNS_DAILY_LIMIT` |
+| Long runs (§12) at the same time per user, counted apart | 1 | `AIPLC_LONG_RUNS_CONCURRENT_LIMIT` |
+| Runs started per user per UTC day, both lanes | 50 | `AIPLC_RUNS_DAILY_LIMIT` |
 
 Exceeding one answers `429 rate_limited` with `Retry-After` (seconds; for the concurrent limit, a
-short polling hint) and one `details` entry: `{"quota": "concurrent_runs" | "daily_runs",
+short polling hint) and one `details` entry: `{"quota": "concurrent_runs" | "concurrent_long_runs" | "daily_runs",
 "limit": n, "used": n, "resets_at": "…Z" | null}`. A run that is refused is not counted.
 Global concurrency is the number of run workers (ADR-0016).
 
@@ -212,6 +215,8 @@ Global concurrency is the number of run workers (ADR-0016).
     "remaining_today": 47,
     "active": 1,
     "concurrent_limit": 1,
+    "long_active": 0,
+    "long_concurrent_limit": 1,
     "resets_at": "2026-12-19T00:00:00Z"
   },
   "ai": { "used_usd": 0.42, "limit_usd": 10, "remaining_usd": 9.58 }
@@ -281,7 +286,7 @@ largest possible cost would pass the caller's or the global limit, so that can h
 | `draft_label` | Always present, always this text. A program is a draft until an engineer approves it (B9). |
 | `scripted` | Whether the scripted model stood in for a real one in this run; `program.scripted` says the same of the program (§10b). A manual run of a program that the scripted model wrote is `false` and its program `true`. |
 | `compile` | `ok` and the compiler diagnostics (the shape of `toolchain.v1`). A program that does not compile ends `failed` / `compile_error` with no scenarios run. |
-| `scenarios[]` | Every required scenario and fault case of the plant, in plant order. `initial` is where the scenario starts when that is not the plant's rest state (`inputs` by tag, `levels_l` by tank; both empty for runs created before B7). `outcome` is `passed`, `failed` or `not_run` (when the run ended before it). `assertions` lists the plant assertions that apply to the scenario, then the fixed safety rules, exactly as in `trace.v1`; safety rules are never filtered out. |
+| `scenarios[]` | Every required scenario and fault case of the plant, in plant order (in a `long` run: shortest first). `initial` is where the scenario starts when that is not the plant's rest state (`inputs` by tag, `levels_l` by tank; both empty for runs created before B7). `outcome` is `passed`, `failed` or `not_run` (when the run ended before it). `assertions` lists the plant assertions that apply to the scenario, then the fixed safety rules, exactly as in `trace.v1`; safety rules are never filtered out. |
 | `provenance` | Written at creation (program, plant, seed) and completed by the worker (compiler, runtime, simulator, sandbox image, worker, timing). No endpoint edits it. `trace_sha256` per scenario is the SHA-256 of the stored trace's canonical JSON. |
 | `error` | For `error`, `timed_out` and `cancelled`: `{"message": "…"}`, safe to show (no internals). Null otherwise. |
 
@@ -377,3 +382,40 @@ other run. Its tasks are not in the plant catalogue, so the runs module has one 
   the same program. The count is in `provenance.simulation_retries`. A member's run still ends `error` at once,
   as §3 says.
 - No route creates one, and `POST /v1/runs` has no field that reaches this path.
+
+## 12. Long runs on real process times (added in B9, 2026-12-23)
+
+A plant with `rig_time_of` ([`plant.v1`](plant-format.md) §13) has the real process times of a machine, so its
+scenarios take minutes ([ADR-0020](../adr/0020-verify-rig-times-in-real-time.md)). A run on it is a **long run**
+(`lane: "long"`). It proves the same as any other run, at the times the machine works with. Only the following differs.
+
+**The same logic must have passed first.** `POST /v1/runs` on such a plant needs a program version in the same project
+that
+
+1. has a `passed` run on the **current** version of the base plant, and
+2. has the **same logic** ([`ladder.v1`](ladder-model.md) §4): only the values of its named times may differ.
+
+Otherwise it answers `409 conflict` with `details` `[{"reason": "same_logic_not_passed", "plant_id": "<base plant>"}]`,
+and no run is stored or counted. The version and run that were found are kept in
+`provenance.same_logic_as` (`program_id`, `version`, `run_id`).
+
+**Its own lane.** Long runs have their own stream, their own worker process
+(`python -m aiplc_worker long-runs`), their own limit per user (§5) and their own cap on the time limit,
+`AIPLC_LONG_RUN_TIME_LIMIT_MAX_SECONDS` (two hours). A long run never takes a run worker from another run. Without
+that worker it stays `queued`.
+
+**Order and end.** The shortest scenario runs first. Each trace is judged when it arrives, and the first failed
+scenario ends the run:
+
+| Status | Stored |
+| --- | --- |
+| `passed` | Every scenario and its trace, all passed |
+| `failed` / `assertions_failed` | The scenarios that ran, with their traces. Exactly one failed, the last. The report shows the others as `not_run` |
+
+The database trigger enforces both rows, for runs of this lane only.
+
+**Live view.** A long run sends one sample a second instead of ten, in one event about every 2 s, so an hour stays small
+enough to replay. A short press may be missing from the live view. The stored trace always has every step.
+
+**Who can use it.** Manual runs only. The agent, the specification stage and the benchmark refuse a plant with real
+process times: they work on its base plant.

@@ -55,6 +55,7 @@
       }
     ],
     "variables": [],
+    "times": [],
     "rungs": [
       {
         "id": "run_motor",

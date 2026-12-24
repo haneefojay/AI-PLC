@@ -843,8 +843,10 @@ Works on the active organisation. Title "<organisation>" with its kind ("Persona
   security, enter your password to continue. This lasts 10 minutes." Password field
   (`current-password`), or, with MFA on, a choice between "Authentication code" and "Password".
   Buttons: Cancel (initial focus), Confirm. On success the original action runs once more; if it
-  fails again the error shows on the screen that started it. Triggered only by `403
-  reauthentication_required`.
+  fails again the error shows on the screen that started it. Triggered by `403
+  reauthentication_required`, and from B9 by `403 mfa_required`, which offers no password: the
+  choice is "Authentication code" or "Recovery code", with the text "This needs a code, not your
+  password. It lasts 10 minutes."
 - **What sign-out clears.** The TanStack Query cache and the playground's scratch drafts; any
   pending invitation token in `sessionStorage`. Kept: the theme and UI layout flags (no user
   content). The same clearing happens when the sign-out call fails, when any call answers `401`,
@@ -917,6 +919,8 @@ Left to right: **Plant** select · `StageTimeline` · elapsed · the main action
 - **Plant select** lists the reference plants (`GET /v1/plants`). Default: the plant of the
   project's latest run, else none ("Choose a plant", and Run disabled with that reason). The choice
   is remembered per project in this browser (a UI preference). Disabled while a run is active.
+  Plants with real process times are a group of their own (B9, `runs.v1` §12). They are for manual
+  runs: the spec view does not offer them, and choosing one leaves the spec's plant as it is.
 - **`StageTimeline`**: `Queued › Compiling › Simulating › Evaluating › Result`, an ordered list
   (`<ol aria-label="Run stages">`), one step per `runs.v1` status before the outcome:
 
@@ -931,7 +935,8 @@ Left to right: **Plant** select · `StageTimeline` · elapsed · the main action
   With no run to show, the timeline reads "No run yet" in `fg-muted`. On the run route it shows the
   pinned run; in the workspace, the active run, else the latest.
 - **Elapsed**: `01:12 / 03:40` (mono, tabular): time since `started_at` against
-  `time_limit_seconds`; while queued, time since `created_at`.
+  `time_limit_seconds`; while queued, time since `created_at`. A long run adds "about 42 min left"
+  (from `estimated_seconds_left`).
 - **Main action**, always at the right end:
 
   | Situation | Button |
@@ -1367,6 +1372,7 @@ One row between the ladder and the strip, for the selected element:
 | Contact | **NO \| NC** |
 | Timer | Preset, a number with `ms`, `s`, `min` or `h` |
 | Counter | Preset, a whole number |
+| Timer or comparison that uses a named time | The named time, in the same form (B9). The row names the other rungs that use it, because they change too |
 | Rung header | Comment, 1 to 200 characters |
 | Anything else | "Ask the agent, or edit the ST, to change this." |
 

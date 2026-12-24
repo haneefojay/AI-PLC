@@ -39,6 +39,7 @@ def build(
             plants=plants.registry,
             usage=usage.usage,
             time_limit_cap_seconds=kernel.settings.run_time_limit_max_seconds,
+            long_time_limit_cap_seconds=kernel.settings.long_run_time_limit_max_seconds,
         ),
         reports=ReportService(programs),
         traces=TraceStore(),

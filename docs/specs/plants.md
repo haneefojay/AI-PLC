@@ -17,7 +17,7 @@ from the catalogue.
 
 | Endpoint                                              | Purpose                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------ |
-| `GET /v1/plants`                                      | Catalogue: id, name, description, version, I/O count, scenarios (`initial`: where one starts when that is not the plant's rest state, added in F7) |
+| `GET /v1/plants`                                      | Catalogue: id, name, description, version, I/O count, scenarios (`initial`: where one starts when that is not the plant's rest state, added in F7), `rig_time_of` (added in B9) |
 | `GET /v1/plants/{plant_id}`                           | Full definition with the fixed safety rules applied           |
 | `GET /v1/plants/{plant_id}/reference-trace?scenario=` | The golden program's committed trace for one scenario (`trace.v1`) |
 
@@ -33,6 +33,7 @@ All three are unauthenticated while the API runs locally and require authenticat
       "name": "Tank fill and drain",
       "description": "…",
       "version": "sha256:3f…",
+      "rig_time_of": null,
       "io_count": 10,
       "scenarios": [{ "id": "normal", "description": "Start, fill, drain, fill again, stop.", "duration_s": 33, "initial": null }]
     }
@@ -43,6 +44,10 @@ All three are unauthenticated while the API runs locally and require authenticat
 
 The response uses the pagination shape of `api-conventions.md` from the start; `next_cursor` is
 always `null` because the catalogue fits in one page. Items are ordered by plant id.
+
+`rig_time_of` is null, or the id of the plant that this one repeats with real process times
+([`plant-format.md`](plant-format.md) §13). Clients offer such a plant for manual runs only, never for a
+specification or an agent run.
 
 ## 3. `GET /v1/plants/{plant_id}`
 
@@ -80,12 +85,13 @@ gets `304 Not Modified` with no body. Clients may cache definitions by version i
 
 ## 4. `GET /v1/plants/{plant_id}/reference-trace?scenario=<id>`
 
-Returns the committed `plants/<id>/reference/<scenario>.trace.json` as a `trace.v1` document
+Returns the committed `plants/<id>/reference/<scenario>.trace.json` (`.trace.json.gz` for a plant with
+real process times) as a `trace.v1` document
 ([`trace-format.md`](trace-format.md)). These traces are produced by
 `aiplc-sim regen-reference` on the real compiler and runtime, and CI checks that a fresh golden
 run is still equivalent to them (`trace-format.md` §5). `scenario` is required.
 
-A trace is a few hundred kilobytes at most (`trace-format.md` §6); clients should cache it by
+A trace is a few hundred kilobytes at most, or a few megabytes with real process times (`trace-format.md` §6); clients should cache it by
 plant version and scenario.
 
 ## 5. Errors

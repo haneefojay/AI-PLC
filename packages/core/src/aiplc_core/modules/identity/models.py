@@ -17,6 +17,7 @@ from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     ForeignKey,
     Index,
     Integer,
@@ -66,10 +67,22 @@ class ExternalIdentity(IdMixin, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
 
 
+class MfaMethod(StrEnum):
+    TOTP = "totp"
+    RECOVERY_CODE = "recovery_code"
+
+
 class UserSession(IdMixin, Base):
     """A signed-in browser session. Only the SHA-256 hash of its token is stored."""
 
     __tablename__ = "sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "(mfa_verified_at IS NULL) = (mfa_method IS NULL)"
+            " AND (mfa_method IS NULL OR mfa_method IN ('totp', 'recovery_code'))",
+            name="mfa_method",
+        ),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
@@ -83,6 +96,9 @@ class UserSession(IdMixin, Base):
     idle_expires_at: Mapped[datetime]
     absolute_expires_at: Mapped[datetime]
     recent_auth_at: Mapped[datetime | None]
+    # When this session last proved the second factor, and how. Never set by a password.
+    mfa_verified_at: Mapped[datetime | None]
+    mfa_method: Mapped[str | None] = mapped_column(String(16))
     revoked_at: Mapped[datetime | None]
     ip_address: Mapped[str | None] = mapped_column(String(45))
     user_agent: Mapped[str | None] = mapped_column(String(256))

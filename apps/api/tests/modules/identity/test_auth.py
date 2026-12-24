@@ -384,7 +384,10 @@ def test_a_user_cannot_revoke_someone_elses_session(harness: Harness) -> None:
 
 
 def make_stale(harness: Harness) -> None:
-    harness.sql("UPDATE sessions SET recent_auth_at = now() - interval '11 minutes'")
+    harness.sql(
+        "UPDATE sessions SET recent_auth_at = now() - interval '11 minutes',"
+        " mfa_verified_at = mfa_verified_at - interval '11 minutes'"
+    )
 
 
 def test_sensitive_actions_need_recent_authentication(harness: Harness) -> None:
@@ -410,6 +413,10 @@ def enable_totp(harness: Harness, client: TestClient) -> tuple[TOTP, list[str]]:
     assert body["otpauth_uri"].startswith("otpauth://totp/Zoralogic:")
     totp = TOTP(body["secret"])
     # The previous time step is still accepted, which leaves the current one for sign-in.
+    # Near the end of a step it would be too old on arrival, so wait for the next one.
+    left = 30 - time.time() % 30
+    if left < 2:
+        time.sleep(left + 0.05)
     confirm = client.post("/v1/auth/mfa/totp/confirm", json={"code": totp.at(time.time() - 30)})
     assert confirm.status_code == 200, confirm.text
     codes: list[str] = confirm.json()["recovery_codes"]
@@ -491,16 +498,21 @@ def test_mfa_challenge_expires_and_dies_after_five_wrong_codes(harness: Harness)
 
 def test_disable_totp_and_regenerate_recovery_codes(harness: Harness) -> None:
     client = harness.user("ada@example.com")
-    _, codes = enable_totp(harness, client)
+    totp, codes = enable_totp(harness, client)
 
     regenerated = client.post("/v1/auth/mfa/recovery-codes")
     assert regenerated.status_code == 200
     assert set(regenerated.json()["recovery_codes"]).isdisjoint(codes)
 
     make_stale(harness)
-    assert client.delete("/v1/auth/mfa/totp").status_code == 403
+    # A password alone neither removes the second factor nor gives new recovery codes.
     assert client.post("/v1/auth/reauthenticate", json={"password": PASSWORD}).status_code == 204
+    for refused in (client.delete("/v1/auth/mfa/totp"), client.post("/v1/auth/mfa/recovery-codes")):
+        assert refused.status_code == 403
+        assert refused.json()["error"]["code"] == "mfa_required"
+    assert client.post("/v1/auth/reauthenticate", json={"code": totp.now()}).status_code == 204
     assert client.delete("/v1/auth/mfa/totp").status_code == 204
+    assert harness.sql("SELECT mfa_verified_at, mfa_method FROM sessions") == [(None, None)]
     assert client.get("/v1/auth/mfa").json() == {
         "totp_enabled": False,
         "recovery_codes_remaining": 0,

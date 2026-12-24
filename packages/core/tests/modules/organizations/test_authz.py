@@ -11,8 +11,17 @@ EXPECTED = {
         Action.WORK_ON_PROJECTS,
         Action.RENAME_ORGANIZATION,
         Action.MANAGE_MEMBERS,
+        Action.MANAGE_TARGETS,
+        Action.REQUEST_DEPLOYMENTS,
+        Action.APPROVE_DEPLOYMENTS,
+        Action.STOP_DEPLOYMENTS,
     },
-    Role.MEMBER: {Action.READ, Action.WORK_ON_PROJECTS},
+    Role.MEMBER: {
+        Action.READ,
+        Action.WORK_ON_PROJECTS,
+        Action.REQUEST_DEPLOYMENTS,
+        Action.STOP_DEPLOYMENTS,
+    },
 }
 
 

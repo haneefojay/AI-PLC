@@ -44,7 +44,7 @@ from aiplc_core.modules.identity.hooks import (
     no_active_organization,
     no_registration_hook,
 )
-from aiplc_core.modules.identity.models import TokenPurpose, User, UserSession
+from aiplc_core.modules.identity.models import MfaMethod, TokenPurpose, User, UserSession
 from aiplc_core.modules.identity.services import tokens
 from aiplc_core.modules.identity.services.mfa import MfaService
 from aiplc_core.modules.identity.services.passwords import PasswordHasher, check_password
@@ -288,11 +288,19 @@ class AccountService:
         return SignInResult(status="signed_in", session=issued)
 
     async def _start_session(
-        self, uow: UnitOfWork, user: User, meta: RequestMeta, *, method: str
+        self,
+        uow: UnitOfWork,
+        user: User,
+        meta: RequestMeta,
+        *,
+        method: str,
+        mfa_method: MfaMethod | None = None,
     ) -> IssuedSession:
         db = uow.session
         org_id = await self._active_organization(db, user)
-        issued = await self._sessions.create(db, user, meta, organization_id=org_id)
+        issued = await self._sessions.create(
+            db, user, meta, organization_id=org_id, mfa_method=mfa_method
+        )
         record(
             db,
             AuditType.SIGN_IN_SUCCEEDED,
@@ -338,7 +346,9 @@ class AccountService:
             raise InvalidCredentialsError()
         if check.used_recovery_code:
             record(db, AuditType.MFA_RECOVERY_CODE_USED, meta, actor_user_id=user.id)
-        return await self._start_session(uow, user, meta, method="password+totp")
+        return await self._start_session(
+            uow, user, meta, method="password+totp", mfa_method=check.method
+        )
 
     async def sign_out(self, uow: UnitOfWork, *, token: str | None, meta: RequestMeta) -> None:
         if not token:
@@ -465,19 +475,25 @@ class AccountService:
         db = uow.session
         if password is not None:
             ok, _ = await self._verify_password(password, user.password_hash)
-            method = "password"
+            mfa_method = None
         else:
-            ok = code is not None and await self._mfa.verify_totp(db, user.id, code)
-            method = "totp"
+            check = await self._mfa.verify_code(db, user.id, code or "")
+            ok, mfa_method = check.ok, check.method
         if not ok:
             await self._limiter.record_failure("reauth_user", key, FAILURE_BACKOFF)
             await uow.commit()
             raise InvalidCredentialsError(
-                "The password is incorrect." if method == "password" else "The code is incorrect."
+                "The code is incorrect." if password is None else "The password is incorrect."
             )
         await self._limiter.clear_failures("reauth_user", key)
         token = await self._sessions.rotate(db, session)
-        self._sessions.mark_recent_auth(session)
+        if mfa_method is None:
+            self._sessions.mark_recent_auth(session)
+        else:
+            self._sessions.mark_mfa_verified(session, mfa_method)
+        if mfa_method is MfaMethod.RECOVERY_CODE:
+            record(db, AuditType.MFA_RECOVERY_CODE_USED, meta, actor_user_id=user.id)
+        method = "password" if mfa_method is None else mfa_method.value
         record(
             db, AuditType.REAUTHENTICATED, meta, actor_user_id=user.id, details={"method": method}
         )

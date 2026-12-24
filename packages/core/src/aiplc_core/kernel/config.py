@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
@@ -124,16 +125,21 @@ class Settings(BaseSettings):
 
     # --- Runs (B4; docs/specs/runs.md, ADR-0016) -----------------------------------------
     # The sandbox driver image (`make sandbox-image`); the runtime image is plc_runtime_image.
-    sandbox_image: str = "aiplc/sandbox:0.6.0"
+    sandbox_image: str = "aiplc/sandbox:0.7.0"
     # Default quotas (docs/specs/runs.md section 5); overrides live in the usage module.
     runs_concurrent_limit: int = Field(default=1, ge=1, le=100)
     runs_daily_limit: int = Field(default=50, ge=1, le=100_000)
+    # Long runs on real process times (section 12) are counted apart from the others.
+    long_runs_concurrent_limit: int = Field(default=1, ge=1, le=100)
     # Cap on any run's wall-clock limit; the run stream's reclaim timeout must exceed it.
     run_time_limit_max_seconds: int = Field(default=3600, ge=60, le=3 * 3600)
+    long_run_time_limit_max_seconds: int = Field(default=2 * 3600, ge=60, le=3 * 3600)
     # Reclaim (idle) timeout of the run stream. Unset: the cap plus a 5-minute margin.
     run_idle_timeout_seconds: int | None = Field(default=None, ge=120)
     # Run worker processes per server (`make run-worker`); each runs one run at a time.
     run_worker_processes: int = Field(default=1, ge=1, le=32)
+    # The same for long runs (`python -m aiplc_worker long-runs`).
+    long_run_worker_processes: int = Field(default=1, ge=1, le=32)
     # Seconds a run worker may go without a heartbeat before its run is declared lost.
     run_heartbeat_timeout_seconds: int = Field(default=90, ge=30, le=3600)
     # How long the run worker waits for the current run on shutdown before ending it `error`.
@@ -143,12 +149,32 @@ class Settings(BaseSettings):
     sandbox_driver_memory_mb: int = Field(default=256, ge=128, le=4096)
     sandbox_cpus: float = Field(default=1.0, gt=0, le=8)
 
+    # --- The site (B9; docs/specs/deploy-protocol.md section 8, ADR-0021) -------------------
+    # Set only on the machine that is connected to the rig. It turns on registering a target and
+    # approving a deployment, and names the site for its worker.
+    site_id: str | None = Field(default=None, pattern=r"^[a-z0-9-]{3,48}$")
+    # Networks from which this instance takes a registration or an approval.
+    site_approval_addresses: list[str] = Field(default_factory=lambda: ["127.0.0.1/32", "::1/128"])
+    # Shared with the web server at the rig, which vouches for the address of each request.
+    site_web_secret: SecretStr | None = Field(default=None, min_length=32)
+    # The runtime at the rig. Never a value a user can type.
+    site_runtime_url: str | None = Field(default=None, pattern=r"^https://")
+    site_runtime_username: str = "aiplc"
+    site_runtime_password: SecretStr | None = None
+    site_runtime_ca_file: Path | None = None
+    # The I/O board as the runtime sees it: rtu:/dev/ttyRIG, or tcp:host:port.
+    site_board_link: str | None = None
+
     @property
     def run_idle_timeout_effective_seconds(self) -> int:
         """The run stream's reclaim timeout: the setting, or the run time cap plus 5 minutes."""
         if self.run_idle_timeout_seconds is not None:
             return self.run_idle_timeout_seconds
         return self.run_time_limit_max_seconds + 300
+
+    @property
+    def long_run_idle_timeout_seconds(self) -> int:
+        return self.long_run_time_limit_max_seconds + 300
 
     @field_validator(
         "plc_runtime_password",
@@ -157,6 +183,12 @@ class Settings(BaseSettings):
         "smtp_username",
         "smtp_password",
         "run_idle_timeout_seconds",
+        "site_id",
+        "site_web_secret",
+        "site_runtime_url",
+        "site_runtime_password",
+        "site_runtime_ca_file",
+        "site_board_link",
         mode="before",
     )
     @classmethod
@@ -164,6 +196,14 @@ class Settings(BaseSettings):
         # `.env.example` lists these keys with empty values; an empty value means "not set".
         if isinstance(value, str) and not value.strip():
             return None
+        return value
+
+    @field_validator("site_approval_addresses")
+    @classmethod
+    def _networks(cls, value: list[str]) -> list[str]:
+        for entry in value:
+            if ipaddress.ip_network(entry).num_addresses > 2**16:
+                raise ValueError(f"{entry} is too wide: list the addresses at the rig")
         return value
 
     @model_validator(mode="after")

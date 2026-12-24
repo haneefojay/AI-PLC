@@ -15,16 +15,17 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from aiplc_core.kernel.config import Settings
 from aiplc_core.modules import runs
 from aiplc_simulator.registry import PlantRegistry
 from aiplc_simulator.safety import rules_for
 
+from ....conftest import make_settings
 from ..conftest import REPO
 from .conftest import RealRuns, docker, labelled_containers, sandbox_config
 
@@ -39,7 +40,7 @@ def _cases() -> list[Any]:
     cases: list[Any] = []
     for plant in REGISTRY.plants():
         reference = plant.spec.reference
-        if reference is None:
+        if reference is None or plant.rig_times:
             continue
         long = plant.id == "wastewater-sbr"
         if not long:
@@ -202,9 +203,10 @@ def _assert_isolated(probe: dict[str, Any]) -> None:
     assert all(outcome != "connected" for outcome in probe["connect"].values()), probe
 
 
-async def test_the_runtime_is_isolated() -> None:
-    settings = Settings()
-    manager = runs.SandboxManager(sandbox_config(settings))
+async def test_the_runtime_is_isolated(database_url: str, redis_url: str) -> None:
+    config = sandbox_config(make_settings(database_url, redis_url))
+    manager = runs.SandboxManager(config)
+    neighbour = runs.SandboxManager(replace(config, installation="neighbour"))
     first = await manager.start(uuid.uuid4(), attempt=1, worker_id="isolation-test")
     try:
         second = await manager.start(uuid.uuid4(), attempt=1, worker_id="isolation-test")
@@ -213,6 +215,9 @@ async def test_the_runtime_is_isolated() -> None:
             for pair in (first, second):
                 _assert_isolated(_probe(pair.runtime_name, RUNTIME_PYTHON))
                 _assert_isolated(_probe(pair.driver_name, "python3"))
+            # Another installation on this machine never sees them, so it cannot remove them.
+            assert len(await manager.labelled()) == 4
+            assert await neighbour.labelled() == []
         finally:
             await manager.teardown(second)
     finally:

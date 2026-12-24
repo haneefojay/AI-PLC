@@ -59,6 +59,9 @@ jobs:
           key: tc6-schema-${{ hashFiles('scripts/fetch-tc6-schema.sh') }}
       - name: PLCopen TC6 schema
         run: make tc6-schema
+      # The I/O board's firmware is compiled for the Mega, with pins that only the test has.
+      - name: AVR compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-avr avr-libc arduino-core-avr
       - run: uv run pytest --cov --cov-report=term-missing
       - name: Migrations match the models
         working-directory: packages/core
@@ -92,6 +95,9 @@ jobs:
         run: make compiler-image
       - name: Start OpenPLC Runtime v4
         run: make plc-up
+      # The deployment test runs the API, the site worker and the simulated board on that runtime.
+      - name: Start Postgres, Redis and Mailpit
+        run: docker compose up -d --wait postgres redis mailpit
       # The wastewater plant has its own job below: its programs take as long as all the others.
       - run: make integration K="not wastewater"
       # Roadmap P1: the editor shows the real compiler's diagnostics. Drive the playground in a
@@ -104,8 +110,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm --filter @aiplc/web exec playwright install --with-deps chromium
-      - name: Start Postgres, Redis and Mailpit
-        run: docker compose up -d --wait postgres redis mailpit
       - name: Migrate, seed, and start the worker and the API
         working-directory: apps/api
         # The browser reaches the API through the web app's /api rewrite, so the test origin must

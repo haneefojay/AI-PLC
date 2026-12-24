@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { layoutRung, naturalWidth } from "./ladder-layout";
 import {
   ioLocations,
+  namedTimes,
   rungElements,
   rungRefs,
   type ElementPath,
@@ -77,6 +78,7 @@ export function LadderDiagram({
     [measureRef],
   );
   const locations = useMemo(() => ioLocations(model), [model]);
+  const times = useMemo(() => namedTimes(model), [model]);
   const refs = useMemo(() => model.rungs.map(rungRefs), [model]);
   const available = Math.max(240, Math.floor(((width || 900) - GUTTER) / zoom));
 
@@ -89,11 +91,11 @@ export function LadderDiagram({
     ref,
     () => ({
       fitZoom: () => {
-        const widest = Math.max(...model.rungs.map(naturalWidth));
+        const widest = Math.max(...model.rungs.map((rung) => naturalWidth(rung, times)));
         return clampZoom(Math.min(1, Math.floor((((width || 900) - GUTTER) / widest) * 20) / 20));
       },
     }),
-    [model, width],
+    [model, times, width],
   );
 
   const pick = useCallback(
@@ -185,6 +187,7 @@ export function LadderDiagram({
             available={available}
             zoom={zoom}
             locations={locations}
+            times={times}
             read={read}
             valuesKey={read ? refs[i].map((name) => String(read(name))).join() : ""}
             selected={selection?.rung === rung.id ? selection.path : null}
@@ -211,10 +214,11 @@ function nearest(
 ): ElementPath {
   if (path === "") return "";
   const centre = (box: { x: number; width: number }) => box.x + box.width / 2;
-  const here = layoutRung(model.rungs[from], available).elements.find(
+  const times = namedTimes(model);
+  const here = layoutRung(model.rungs[from], available, times).elements.find(
     (box) => box.element.path === path,
   );
-  const boxes = layoutRung(model.rungs[to], available).elements;
+  const boxes = layoutRung(model.rungs[to], available, times).elements;
   if (!here || !boxes.length) return "";
   const x = centre(here);
   return boxes.reduce((best, box) =>

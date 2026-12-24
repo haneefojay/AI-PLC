@@ -20,7 +20,7 @@ def test_there_are_reference_traces() -> None:
 
 @pytest.mark.parametrize("path", REFERENCES, ids=lambda p: f"{p.parents[1].name}/{p.stem}")
 def test_the_header_matches_the_stored_trace(path: Path) -> None:
-    plant = load_plant(path.parents[1] / "plant.yaml")
+    plant = load_plant(path.parents[1] / "plant.yaml", allow_rig_times=True)
     trace = Trace.model_validate_json(path.read_text(encoding="utf-8"))
     stored = [s.model_dump(mode="json", exclude={"values"}) for s in trace.signals]
     assert signal_header(plant, trace.scenario) == stored

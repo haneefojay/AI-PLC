@@ -34,6 +34,12 @@
       "minLength": 1,
       "maxLength": 600
     },
+    "rig_time_of": {
+      "$ref": "#/$defs/kebabId",
+      "minLength": 3,
+      "maxLength": 48,
+      "description": "The reference plant this one stands for with real process times. Only repository plants may use it (plant-format.md §13)."
+    },
     "timing": {
       "type": "object",
       "additionalProperties": false,
@@ -131,6 +137,42 @@
     },
     "reference": {
       "$ref": "#/$defs/reference"
+    }
+  },
+  "if": {
+    "not": {
+      "required": ["rig_time_of"]
+    }
+  },
+  "then": {
+    "properties": {
+      "faults": {
+        "items": {
+          "properties": {
+            "at_s": {
+              "maximum": 120
+            }
+          }
+        }
+      },
+      "scenarios": {
+        "items": {
+          "properties": {
+            "duration_s": {
+              "maximum": 120
+            },
+            "actions": {
+              "items": {
+                "properties": {
+                  "at_s": {
+                    "maximum": 120
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -827,7 +869,7 @@
             "at_s": {
               "type": "number",
               "minimum": 0,
-              "maximum": 120
+              "maximum": 1200
             },
             "target": {
               "$ref": "#/$defs/tag"
@@ -856,7 +898,7 @@
             "at_s": {
               "type": "number",
               "minimum": 0,
-              "maximum": 120
+              "maximum": 1200
             },
             "target": {
               "$ref": "#/$defs/tag"
@@ -883,7 +925,7 @@
             "at_s": {
               "type": "number",
               "minimum": 0,
-              "maximum": 120
+              "maximum": 1200
             },
             "target": {
               "$ref": "#/$defs/componentId"
@@ -907,7 +949,7 @@
             "at_s": {
               "type": "number",
               "minimum": 0.5,
-              "maximum": 120
+              "maximum": 1200
             },
             "duration_s": {
               "type": "number",
@@ -934,7 +976,7 @@
         "duration_s": {
           "type": "number",
           "minimum": 5,
-          "maximum": 120
+          "maximum": 1200
         },
         "faults": {
           "type": "array",
@@ -990,7 +1032,7 @@
                   "at_s": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 120
+                    "maximum": 1200
                   },
                   "press": {
                     "$ref": "#/$defs/tag"
@@ -1010,7 +1052,7 @@
                   "at_s": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 120
+                    "maximum": 1200
                   },
                   "set": {
                     "$ref": "#/$defs/tag"

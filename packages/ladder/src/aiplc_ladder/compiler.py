@@ -66,8 +66,13 @@ def comment(text: str) -> str:
 # --- Conditions ---------------------------------------------------------------------------------
 
 
+def _time(value: int | str) -> str:
+    """A literal, or the name of a time."""
+    return value if isinstance(value, str) else f"T#{value}ms"
+
+
 def _compare(compare: Compare) -> str:
-    right = f"T#{compare.right}ms" if compare.left.endswith(".ET") else str(compare.right)
+    right = _time(compare.right) if compare.left.endswith(".ET") else str(compare.right)
     return f"{compare.left} {compare.op} {right}"
 
 
@@ -119,7 +124,7 @@ def _statement(before: str, logic: Logic, after: str, indent: str = "  ") -> lis
 
 def _block(block: Block, logic: Logic) -> list[str]:
     if isinstance(block, Timer):
-        return _statement(f"{block.name}(IN := ", logic, f", PT := T#{block.preset_ms}ms);")
+        return _statement(f"{block.name}(IN := ", logic, f", PT := {_time(block.preset_ms)});")
     if isinstance(block, UpCounter):
         count, second, conditions = "CU", "R", block.reset
     else:
@@ -201,6 +206,16 @@ def _rung(rung: LogicRung | StRung) -> Iterator[str]:
 # --- Program ------------------------------------------------------------------------------------
 
 
+def _times(model: LadderModel) -> Iterator[str]:
+    if not model.times:
+        return
+    yield "  VAR CONSTANT"
+    for time in model.times:
+        line = f"    {time.name} : TIME := {_time(time.value_ms)};"
+        yield f"{line}  {comment(time.description)}" if time.description else line
+    yield "  END_VAR"
+
+
 def _declarations(model: LadderModel) -> Iterator[str]:
     for point in model.io:
         line = f"    {point.tag} AT {point.location} : {point.type};"
@@ -223,6 +238,7 @@ def compile_ladder(model: LadderModel) -> CompiledLadder:
     lines = [
         comment(f"Compiled from the ladder model {model.name} (ladder.v1)."),
         f"PROGRAM {model.name}",
+        *_times(model),
         "  VAR",
         *_declarations(model),
         "  END_VAR",

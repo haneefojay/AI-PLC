@@ -20,7 +20,7 @@ from sqlalchemy.engine import Engine
 
 from aiplc_core.kernel.config import Settings
 from aiplc_core.modules import runs
-from aiplc_core.modules.runs.sandbox import LABEL_RUN
+from aiplc_core.modules.runs.sandbox import LABEL_INSTALLATION, LABEL_RUN
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import DockerContainerRunner
 
@@ -33,6 +33,7 @@ DOCKER = Settings().docker_binary
 
 def sandbox_config(settings: Settings) -> runs.SandboxConfig:
     return runs.SandboxConfig(
+        installation=runs.installation_id(settings.database_url),
         docker_binary=settings.docker_binary,
         driver_image=settings.sandbox_image,
         runtime_image=settings.plc_runtime_image,
@@ -73,8 +74,14 @@ def docker(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
     )
 
 
+_own = {"installation": ""}
+
+
 def labelled_containers() -> list[str]:
-    return docker("ps", "-aq", "--filter", f"label={LABEL_RUN}", check=True).stdout.split()
+    """The test installation's sandboxes; a real run on this machine is not ours to judge."""
+    own = f"label={LABEL_INSTALLATION}={_own['installation']}"
+    ids = docker("ps", "-aq", "--filter", f"label={LABEL_RUN}", "--filter", own, check=True)
+    return ids.stdout.split()
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -94,8 +101,9 @@ def _images() -> None:
 
 
 @pytest.fixture(autouse=True)
-def no_leaked_containers() -> Iterator[None]:
+def no_leaked_containers(database_url: str) -> Iterator[None]:
     """Each test starts clean and must leave no sandbox container behind."""
+    _own["installation"] = runs.installation_id(database_url)
     stale = labelled_containers()
     if stale:
         docker("rm", "-f", *stale)

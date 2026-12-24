@@ -65,6 +65,29 @@ describe("LadderEditPanel", () => {
     expect(edited(props)?.rungs[0]).toMatchObject({ block: { preset_ms: 3000 } });
   });
 
+  it("changes a named time, and says which other rungs it changes", async () => {
+    const [rung] = model.rungs;
+    const timed = (id: string) => ({
+      ...rung,
+      id,
+      block: { type: "ton", name: `T_${id}`, preset_ms: "WAIT_TIME" },
+    });
+    const props = show({
+      model: {
+        ...model,
+        times: [{ name: "WAIT_TIME", value_ms: 9000 }],
+        rungs: [timed("delay"), timed("other")],
+      } as unknown as LadderModel,
+    });
+    const field = screen.getByRole("textbox", { name: "Time WAIT_TIME" });
+    expect(field).toHaveValue("9 s");
+    expect(screen.getByText(/Also changes/)).toHaveTextContent("Also changes other.");
+    await userEvent.clear(field);
+    await userEvent.type(field, "3 min{Enter}");
+    expect(edited(props)?.times).toEqual([{ name: "WAIT_TIME", value_ms: 180_000 }]);
+    expect(edited(props)?.rungs[0]).toMatchObject({ block: { preset_ms: "WAIT_TIME" } });
+  });
+
   it("edits a rung's comment, never to nothing", async () => {
     const props = show({ selection: { rung: "delay", path: "" } });
     const field = screen.getByRole("textbox", { name: "Comment delay" });

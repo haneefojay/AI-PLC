@@ -33,17 +33,17 @@ from pydantic import BaseModel, ValidationError
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.logging import get_logger
 from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.events import EventType, Outbox
 from aiplc_core.modules.runs.hooks import AgentStopError
 from aiplc_core.modules.runs.internals import InternalsCollector, InternalValuesStore, watch_list
 from aiplc_core.modules.runs.limits import (
-    LIVE_CHUNK_MS,
     MAX_TRACE_BYTES,
-    MAX_TRACE_SAMPLES,
     MAX_TRACE_SIGNALS,
     SANDBOX_MODBUS_PORT,
+    live_chunk_ms,
     sample_every_steps,
 )
 from aiplc_core.modules.runs.models import (
@@ -52,6 +52,7 @@ from aiplc_core.modules.runs.models import (
     FailureCategory,
     ProgramOrigin,
     Run,
+    RunLane,
     RunScenario,
     RunStatus,
     VerificationLevel,
@@ -93,6 +94,8 @@ log = get_logger("aiplc.runs.executor")
 COMPILE_TIMEOUT_MESSAGE = (
     "The compiler did not finish in time. Nothing is concluded about the program; try again."
 )
+
+STOPPED_AT_FAILURE = "A scenario failed, so the run stops here. The others were not run."
 
 #: What each failure tells the member (never internals; docs/specs/runs.md section 6).
 MESSAGES: dict[FailureCategory, str] = {
@@ -509,6 +512,7 @@ class RunExecutor:
                 feedback = {
                     "ladder": {
                         "variables": _written(written.ladder.variables),
+                        "times": _written(written.ladder.times),
                         "rungs": _written(written.ladder.rungs),
                     },
                     "compile": self._by_rung(record, version.ladder_source_map or []),
@@ -811,8 +815,8 @@ class RunExecutor:
                 },
                 "modbus_port": self._config.modbus_port,
                 "live": {
-                    "sample_every_steps": sample_every_steps(plant.spec.timing.step_ms),
-                    "chunk_ms": LIVE_CHUNK_MS,
+                    "sample_every_steps": sample_every_steps(plant),
+                    "chunk_ms": live_chunk_ms(plant),
                 },
                 "watch": watch,
             }
@@ -875,7 +879,7 @@ class RunExecutor:
         watch: list[WatchItem],
     ) -> None:
         step_ms = plant.spec.timing.step_ms
-        live_every_ms = sample_every_steps(step_ms) * step_ms
+        live_every_ms = sample_every_steps(plant) * step_ms
         internals: InternalsCollector | None = None
         expected = [s["id"] for s in run.plan["scenarios"]]
         worker = self._config.worker_id
@@ -917,7 +921,11 @@ class RunExecutor:
                     signals: list[dict[str, object]] = header,
                 ) -> None:
                     await self._runs.update_progress(
-                        db, run.id, worker_id=worker, current_scenario=m.scenario
+                        db,
+                        run.id,
+                        worker_id=worker,
+                        current_scenario=m.scenario,
+                        scenario_started_at=utcnow(),
                     )
                     data = m.model_dump(mode="json", exclude={"v", "type"})
                     data["signals"] = signals
@@ -969,6 +977,13 @@ class RunExecutor:
                 progress.judged.append(judged)
                 current, chunks = None, []
                 await self._publish_results(run, judged)
+                if run.lane == RunLane.LONG and judged.trace.outcome != "passed":
+                    # A long run ends at its first failure (section 12).
+                    with contextlib.suppress(Exception):
+                        await pair.send(dump_line(Stop(), limit=MAX_INBOUND_LINE))
+                    if len(progress.judged) < len(expected):
+                        await self._log(run.id, STOPPED_AT_FAILURE)
+                    return
             elif isinstance(message, DriverError) and message.code == "build_refused":
                 await self._build_refused(run, compiled, message.message, progress)
             elif isinstance(message, DriverError):
@@ -1003,7 +1018,7 @@ class RunExecutor:
             or trace.step_ms != plant.spec.timing.step_ms
         ):
             raise _error(FailureCategory.TRACE_INVALID, "trace does not match the run")
-        if len(trace.t_ms) > MAX_TRACE_SAMPLES or len(trace.signals) > MAX_TRACE_SIGNALS:
+        if len(trace.t_ms) > plant.max_samples or len(trace.signals) > MAX_TRACE_SIGNALS:
             raise _error(FailureCategory.TRACE_INVALID, "trace larger than the bound")
         if any(len(signal.values) != len(trace.t_ms) for signal in trace.signals):
             raise _error(FailureCategory.TRACE_INVALID, "trace columns differ in length")
@@ -1042,6 +1057,7 @@ class RunExecutor:
                 worker_id=worker,
                 scenarios_done=judged.position + 1,
                 current_scenario=None,
+                scenario_started_at=None,
             )
             await events.append(db, outbox, run.id, items)
 
@@ -1143,7 +1159,9 @@ class RunExecutor:
         ):
             await self._raise_if_cancelled(run.id)
             raise _error(FailureCategory.INTERNAL, "the run left simulating unexpectedly")
-        passed = all(j.trace.outcome == "passed" for j in progress.judged)
+        passed = len(progress.judged) == run.scenarios_total and all(
+            j.trace.outcome == "passed" for j in progress.judged
+        )
         status = RunStatus.PASSED if passed else RunStatus.FAILED
         category = None if passed else FailureCategory.ASSERTIONS_FAILED
 

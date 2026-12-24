@@ -74,7 +74,7 @@ never stored.
 
 `io_sample` carries the same signals and value types as the scenario's `trace.v1` signals,
 decimated to at most 10 samples per second (every second sample at the reference plants'
-50 ms step). It is for drawing, not judging: assertions are evaluated on the full stored trace.
+50 ms step). A long run ([`runs.v1`](runs.md) §12) sends one sample per second, about every 2 s. It is for drawing, not judging: assertions are evaluated on the full stored trace.
 New optional fields and new event types may be added; clients ignore what they do not know.
 
 **Signal header (added in F4, 2026-12-18).** `scenario_started.signals[]` carries the same header

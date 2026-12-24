@@ -98,7 +98,8 @@ def _conveyor(*, stops: bool) -> dict[str, Any]:
 
 def _reference(path: str, about: str) -> dict[str, Any]:
     ladder: dict[str, Any] = json.loads((engine.ROOT / path).read_text())
-    return {"variables": ladder["variables"], "rungs": ladder["rungs"], "explanation": about}
+    written = {key: ladder.get(key, []) for key in ("variables", "times", "rungs")}
+    return {**written, "explanation": about}
 
 
 @dataclass(frozen=True)
@@ -198,20 +199,30 @@ class AgentService:
         test = bench(snap.spec)
         if plant_id is None:
             return snap.project_id, test
-        with simulator_errors():
-            plant = self.plants.get(plant_id)
+        plant = self._plant(plant_id)
         if plant.spec.io != test.spec.io or plant.spec.interlocks != test.spec.interlocks:
             raise ValidationFailedError(
                 "The plant I/O or interlocks differ from the specification."
             )
         return snap.project_id, plant
 
+    def _plant(self, plant_id: str) -> Plant:
+        """A plant the agent may work on. One with real process times is refused: the agent uses its
+        base plant, and the result is verified on the other by a normal run (runs.v1 section 12)."""
+        with simulator_errors():
+            plant = self.plants.get(plant_id)
+        if plant.spec.rig_time_of is not None:
+            raise ValidationFailedError(
+                f"“{plant.spec.name}” has real process times, so the agent does not use it. Choose"
+                f" {plant.spec.rig_time_of!r}, then run the program on this plant yourself."
+            )
+        return plant
+
     def pinned(self, plant_id: str | None) -> dict[str, Any] | None:
         """The I/O map and interlocks of the chosen reference plant (io-spec.v1)."""
         if plant_id is None:
             return None
-        with simulator_errors():
-            document = self.plants.get(plant_id).document
+        document = self._plant(plant_id).document
         if document is None:
             raise NotFoundError()
         return {

@@ -25,6 +25,7 @@ from aiplc_core.modules.usage.models import UsageCounter, UsageLimit
 class UsageKey(StrEnum):
     RUNS_CONCURRENT = "runs.concurrent"
     RUNS_DAILY = "runs.daily"
+    LONG_RUNS_CONCURRENT = "runs.long_concurrent"
 
 
 class LimitScope(StrEnum):

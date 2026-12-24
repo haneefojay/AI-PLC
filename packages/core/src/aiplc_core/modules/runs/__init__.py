@@ -14,7 +14,11 @@ from aiplc_core.modules.runs.drafts import delete_member_drafts
 from aiplc_core.modules.runs.events import Outbox
 from aiplc_core.modules.runs.executor import Compile, ExecutorConfig, RunExecutor, SandboxStarter
 from aiplc_core.modules.runs.hooks import AgentProgram, AgentStopError
-from aiplc_core.modules.runs.jobs import RunJobContext, register_run_jobs
+from aiplc_core.modules.runs.jobs import (
+    RunJobContext,
+    register_long_run_jobs,
+    register_run_jobs,
+)
 from aiplc_core.modules.runs.models import (
     OWN_PLANT,
     SCRIPTED_PROVIDER,
@@ -26,7 +30,7 @@ from aiplc_core.modules.runs.models import (
 )
 from aiplc_core.modules.runs.module import RunsModule, build
 from aiplc_core.modules.runs.report import DRAFT_LABEL
-from aiplc_core.modules.runs.sandbox import RunTls, SandboxConfig, SandboxManager
+from aiplc_core.modules.runs.sandbox import RunTls, SandboxConfig, SandboxManager, installation_id
 from aiplc_core.modules.runs.schemas import ReportCompile, ReportFailure
 from aiplc_core.modules.runs.service import EXECUTE_JOB, plan_for
 from aiplc_core.modules.runs.ws import events_router
@@ -58,9 +62,11 @@ __all__ = [
     "build",
     "delete_member_drafts",
     "events_router",
+    "installation_id",
     "maintenance",
     "plan_for",
     "programs_router",
+    "register_long_run_jobs",
     "register_run_jobs",
     "router",
     "usage_router",

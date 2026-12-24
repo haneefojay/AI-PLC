@@ -74,7 +74,7 @@ _UNION_TAGS = {
     *("ton", "tof", "tp", "ctu", "ctd"),
 }
 _TREE_FIELDS = {"logic", "block", "reset", "load"}
-_SCALAR_FIELDS = {"right", "value", "initial"}
+_SCALAR_FIELDS = {"right", "value", "initial", "preset_ms"}
 
 
 def _location(parts: Sequence[str | int]) -> str:
@@ -163,6 +163,8 @@ class _Checker:
                     f"The initial value of {variable.name} is not {_a(variable.type)}.",
                     f"{path}.initial",
                 )
+        for index, time in enumerate(model.times):
+            names.append((time.name, "TIME", f"times[{index}].name", None))
         for index, rung, block in blocks(model):
             names.append((block.name, "BLOCK", f"rungs[{index}].block.name", rung.id))
             for member, kind in block_members(block).items():
@@ -222,10 +224,12 @@ class _Checker:
         right = compare.right
         if compare.left.endswith(".ET"):
             self.expect(compare.left, "TIME", f"{path}.left", rung)
-            if isinstance(right, str) or right < 0:
+            if isinstance(right, str) and right not in self.types:
+                self.expect(right, "TIME", f"{path}.right", rung)
+            elif self.types[right] != "TIME" if isinstance(right, str) else right < 0:
                 self.report(
                     "bad_value",
-                    f"Compare {compare.left} with a number of milliseconds.",
+                    f"Compare {compare.left} with a number of milliseconds or a named time.",
                     f"{path}.right",
                     rung,
                 )
@@ -284,6 +288,8 @@ class _Checker:
 
     def block(self, block: Block, path: str, rung: str) -> None:
         if isinstance(block, Timer):
+            if isinstance(block.preset_ms, str):
+                self.expect(block.preset_ms, "TIME", f"{path}.preset_ms", rung)
             return
         if isinstance(block, UpCounter):
             self.logic(block.reset, f"{path}.reset", rung)

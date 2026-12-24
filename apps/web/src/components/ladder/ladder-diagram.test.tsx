@@ -11,7 +11,7 @@ import tank from "../../../e2e/fixtures/ladder/tank-fill-drain.json";
 
 import { LadderDiagram, type LadderDiagramProps } from "./ladder-diagram";
 import { layoutRung, naturalWidth } from "./ladder-layout";
-import { rungElements, type LadderSelection } from "./ladder-model";
+import { namedTimes, rungElements, type LadderSelection } from "./ladder-model";
 import type { ReadValue } from "./ladder-power";
 import { LadderSheet } from "./ladder-print";
 import { rungSentence } from "./ladder-words";
@@ -74,7 +74,9 @@ describe("LadderDiagram", () => {
     expect(
       screen.getByRole("button", { name: "STOP_PB, normally closed contact, %IX1.2" }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "T_ON, on-delay timer, preset T#2s" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "T_ON, on-delay timer, preset FILL_TIME T#2s" }),
+    ).toBeVisible();
     expect(screen.getByRole("button", { name: "C_UP, up counter, preset 5" })).toBeVisible();
     // The ST block is shown as text inside the rung.
     expect(rung("scale_level")).toHaveTextContent("ST block");
@@ -246,14 +248,33 @@ describe("layout", () => {
   });
 });
 
+describe("named times", () => {
+  it("shows the name with its value, and compares with the value", () => {
+    const values: Record<string, boolean | number> = { "T_OFF.ET": 300, "T_ON.Q": false };
+    render(<Diagram model={EVERY} read={(ref) => values[ref] ?? null} />);
+    expect(at("on_delay", "block")).toHaveTextContent("PT FILL_TIME T#2s");
+    const compare = at("pulse", "logic.items[1]");
+    expect(compare).toHaveTextContent("PULSE_AFTER T#250ms");
+    expect(compare).toHaveTextContent("300 ms >= T#250ms");
+    expect(compare.dataset.power).toBe("on");
+    expect(compare.getAttribute("aria-label")).toContain(
+      "T_OFF.ET is at least PULSE_AFTER T#250ms",
+    );
+  });
+});
+
 describe("words", () => {
   it("says what each rung does", () => {
-    const sentence = (id: string) => rungSentence(EVERY.rungs.find((r) => r.id === id)!);
+    const sentence = (id: string) =>
+      rungSentence(
+        EVERY.rungs.find((r) => r.id === id)!,
+        namedTimes(EVERY),
+      );
     expect(sentence("run_pump")).toBe(
       "When (START_PB is on or (PUMP is on and AUTO_ON is on)) and STOP_PB is off: PUMP is on and LAMP is on.",
     );
     expect(sentence("on_delay")).toBe(
-      "When PUMP is on: on-delay timer T_ON runs, preset T#2s. When T_ON.Q is on: VALVE_POS takes TARGET.",
+      "When PUMP is on: on-delay timer T_ON runs, preset FILL_TIME T#2s. When T_ON.Q is on: VALVE_POS takes TARGET.",
     );
     expect(sentence("count_down")).toBe(
       "When it becomes true that T_PULSE.Q is on: down counter C_DOWN counts once, preset 3. When START_PB is on and C_UP.CV is at most 2: C_DOWN is loaded with its preset.",

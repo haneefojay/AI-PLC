@@ -1,6 +1,6 @@
 # Plant definition format (`plant.v1`)
 
-- **Version:** 1 · **Status:** Accepted (2026-12-17; extended in B7, 2026-12-23) · **Phase:** B2 · **Consumed
+- **Version:** 1 · **Status:** Accepted (2026-12-17; extended in B7 and B9, 2026-12-23) · **Phase:** B2 · **Consumed
   by:** simulator, API (`plants.v1`), web (F2), agent (B5), benchmark (B7)
 - **Source of truth for shapes:** [`schemas/plant.schema.json`](../../schemas/plant.schema.json)
   (JSON Schema draft 2020-12). This document explains the meaning; the schema decides validity.
@@ -34,6 +34,7 @@ reference: {...}    # §9, reference plants only
 | --- | --- |
 | `version` | Always `1`. A breaking change bumps it and needs an ADR. |
 | `id` | Lower-case kebab-case, 3–48 characters; equals the plant's directory name. |
+| `rig_time_of` | Only for a repository plant with real process times: the plant it stands for (§13). |
 | `name`, `description` | Plain text shown to users (≤ 80 and ≤ 600 characters). |
 | `timing.step_ms` | Simulation step, 10–1000 ms, default 50. The engine steps and records one sample per step. |
 | `timing.scan_ms` | The PLC task interval the plant's programs are expected to declare, 1–1000 ms, default 20. Used for the E-stop budget ([`safety-rules.md`](safety-rules.md)). |
@@ -217,7 +218,7 @@ scenarios:
 | --- | --- |
 | `id` | Kebab-case, unique. |
 | `description` | Plain text. |
-| `duration_s` | 5–120 s. |
+| `duration_s` | 5–120 s, or up to 1,200 s with `rig_time_of` (§13). |
 | `faults` | Fault ids active in this scenario (default none). A scenario with faults is a **fault case**. |
 | `actions` | Operator actions in time order. `press` holds a BOOL operator input at its pressed value for `hold_s` (default 0.5 s) and then lets it go back to its rest value: pressed is true, or false with `active: low`. `set` holds a value (BOOL or integer) until changed. Every `at_s` is ≥ `timing.startup_s` and < `duration_s`. |
 | `initial` | Optional starting conditions. `inputs` gives operator inputs their value at power-up instead of their rest value. `levels_l` gives tanks their starting litres instead of `initial_l`. |
@@ -406,4 +407,40 @@ Definitions are trusted files in the repository in B2. Untrusted, composed defin
 B10. The bounds still hold for every definition: at most 64 bits and 32 registers per
 direction, 32 components, 16 interlocks, 32 faults, 16 scenarios, 64 actions per scenario,
 64 assertions with expressions of ≤ 400 characters, and 120 s per scenario. A scenario
-therefore never records more than 12,000 samples (120 s at 10 ms).
+therefore never records more than 12,000 samples (120 s at 10 ms). Plants with real process times have
+higher bounds (§13).
+
+## 13. Plants with real process times (added in B9, 2026-12-23)
+
+A reference plant runs a scaled-down process: a wastewater cycle takes 20 s instead of 10 minutes. Before a
+program may control the real machine, it is verified again with the real times
+([ADR-0020](../adr/0020-verify-rig-times-in-real-time.md)). That needs a second plant:
+
+```yaml
+id: wastewater-rig
+rig_time_of: wastewater-sbr
+```
+
+**What the field allows.** Scenarios, actions and faults up to 1,200 s, and at most 24,000 steps in a scenario.
+Everything else keeps its bound, the 50 ms step of the reference plants included.
+
+**Who may use it.** Only a plant in the repository's `plants/` directory. The loader refuses the field unless the caller
+says that the definition came from there. So a user's plant, a composed plant and a benchmark task can never have it.
+
+**It must be the same machine.** When the catalogue loads, the plant is compared with its base, and a difference stops
+the start-up:
+
+| Part | Rule |
+| --- | --- |
+| `io`, `interlocks`, `timing` | Equal. The E-stop budget therefore stays the same |
+| `faults` | The same faults on the same targets. Only their times differ |
+| `scenarios` | The same ids with the same faults |
+| `assertions` | The same checks for the same scenarios. Only durations differ |
+| `after(…, within: D)` | `D` states how fast the program must react. It may never be longer than in the base plant |
+
+**Reference traces** of such a plant are stored compressed (`<scenario>.trace.json.gz`). Two of its traces are equivalent
+([`trace-format.md`](trace-format.md) §5) when changes are at most 100 steps (5 s) apart, instead of two: on a slow
+settling curve, sensor noise decides within a few seconds when the limit is crossed.
+
+**Where it runs.** In the lane for long runs ([`runs.v1`](runs.md) §12). The agent, the specification stage and the
+benchmark refuse it.

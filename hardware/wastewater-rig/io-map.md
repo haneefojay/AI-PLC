@@ -1,10 +1,10 @@
 # Rig I/O map
 
-Generated from [`plants/wastewater-sbr/plant.yaml`](../../plants/wastewater-sbr/plant.yaml).
+Generated from [`plants/wastewater-rig/plant.yaml`](../../plants/wastewater-rig/plant.yaml).
 Do not edit it. After a change to the plant, run
 `uv run python packages/simulator/tests/regen_rig_docs.py`.
 
-Mega pin numbers are blank in [`profile.yaml`](../../plants/wastewater-sbr/profile.yaml) until
+Mega pin numbers are blank in [`profile.yaml`](../../plants/wastewater-rig/profile.yaml) until
 the circuit diagram fixes them.
 
 ## Inputs (10)

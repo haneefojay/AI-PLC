@@ -7,6 +7,7 @@ regenerates.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -16,10 +17,14 @@ from pathlib import Path
 from aiplc_plc.compiler import CompilerService
 from aiplc_plc.runtime import OpenPlcV4Adapter, tls_verification
 from aiplc_plc.sandbox import DockerContainerRunner
-from aiplc_simulator.compare import compare_traces
+from aiplc_simulator.compare import (
+    RIG_TIME_TOLERANCE_STEPS,
+    TOLERANCE_STEPS,
+    compare_traces,
+)
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.model import Reference
-from aiplc_simulator.registry import reference_trace_path
+from aiplc_simulator.registry import read_reference_trace, reference_trace_path
 from aiplc_simulator.runner import RunnerConfig, ScenarioRunner
 from aiplc_simulator.trace import Trace
 
@@ -81,7 +86,8 @@ def write_trace(trace: Trace, path: Path) -> None:
     """Write a trace as compact JSON (reference traces are compared, not read as text)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     document = trace.model_dump(mode="json")
-    path.write_text(json.dumps(document, separators=(",", ":")) + "\n", encoding="utf-8")
+    data = (json.dumps(document, separators=(",", ":")) + "\n").encode("utf-8")
+    path.write_bytes(gzip.compress(data, 9, mtime=0) if path.suffix == ".gz" else data)
 
 
 @dataclass(frozen=True)
@@ -121,8 +127,9 @@ async def run_golden(
         path = reference_trace_path(plant, scenario.id)
         if compare:
             if path.is_file():
-                committed = Trace.model_validate_json(path.read_text(encoding="utf-8"))
-                problems += compare_traces(committed, trace)
+                committed = read_reference_trace(path)
+                tolerance = RIG_TIME_TOLERANCE_STEPS if plant.rig_times else TOLERANCE_STEPS
+                problems += compare_traces(committed, trace, tolerance_steps=tolerance)
             else:
                 problems.append(f"no committed reference trace at {path}")
         if write and not problems:

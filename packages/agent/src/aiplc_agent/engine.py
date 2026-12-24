@@ -15,6 +15,7 @@ from aiplc_ladder import (
     LadderInvalidError,
     LadderIoPoint,
     LadderModel,
+    LadderTime,
     LadderVariable,
     Problem,
     Rung,
@@ -24,7 +25,7 @@ from aiplc_ladder import (
 
 ROOT = Path(__file__).resolve().parents[4]
 PROMPTS = ROOT / "packages/agent/prompts"
-PROMPT_VERSION = 3
+PROMPT_VERSION = 4
 #: The benchmark's plain Structured Text baseline (agent.v1). Not a mode of the product.
 ST_PROMPT_VERSION = 1
 EXAMPLE = json.loads((ROOT / "schemas/examples/io-spec/valid-start.json").read_text())
@@ -69,6 +70,7 @@ class RenderInput(Inputs):
     """What the model writes. The server adds the version, the name and the confirmed I/O map."""
 
     variables: list[LadderVariable] = Field(max_length=128, description="Internal values only.")
+    times: list[LadderTime] = Field(default=[], max_length=64, description="Named process times.")
     rungs: list[Rung] = Field(min_length=1, max_length=200)
     explanation: str = Field(min_length=1, max_length=4000)
 
@@ -169,8 +171,8 @@ def render_ladder(answer: str, io: list[LadderIoPoint]) -> Candidate:
     if not isinstance(explanation, str) or not _storable(explanation):
         message = "Write an explanation of 1 to 4000 printable characters."
         problems.append(Problem(code="shape", message=message, path="explanation"))
-    for extra in sorted(set(given) - {"variables", "rungs"})[:5]:
-        message = "The tool takes only variables, rungs and explanation."
+    for extra in sorted(set(given) - {"variables", "times", "rungs"})[:5]:
+        message = "The tool takes only variables, times, rungs and explanation."
         problems.append(Problem(code="shape", message=message, path=extra[:64]))
     if problems:
         raise LadderInvalidError(problems)
@@ -180,6 +182,7 @@ def render_ladder(answer: str, io: list[LadderIoPoint]) -> Candidate:
             "name": program_name(io),
             "io": [p.model_dump(mode="json") for p in io],
             "variables": given.get("variables", []),
+            "times": given.get("times", []),
             "rungs": given.get("rungs"),
         }
     )

@@ -73,6 +73,28 @@ describe("useStepUp", () => {
     expect(await request.json()).toEqual({ password: "my password" });
   });
 
+  it("asks for a code, never a password, when the action needs the second factor", async () => {
+    const error = new ApiError({
+      code: "mfa_required",
+      message: "Enter a code from your authenticator app to continue.",
+      status: 403,
+      retryable: false,
+      requestId: "r",
+    });
+    const action = vi.fn().mockRejectedValueOnce(error).mockResolvedValue("done");
+    const outcome = setup(action, true);
+    const user = userEvent.setup();
+    expect(await screen.findByLabelText("Authentication code")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /password/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Use a recovery code instead" }));
+    await user.type(screen.getByLabelText("Recovery code"), "abcd-efgh-jkmn");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(outcome.value).toBe("done"));
+    expect(await (fetchMock.mock.calls[0]![0] as Request).json()).toEqual({
+      code: "abcd-efgh-jkmn",
+    });
+  });
+
   it("asks for a code first when two-step verification is on", async () => {
     setup(vi.fn().mockRejectedValueOnce(reauthRequired()).mockResolvedValue("done"), true);
     expect(await screen.findByLabelText("Authentication code")).toBeInTheDocument();

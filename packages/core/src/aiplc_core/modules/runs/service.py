@@ -29,7 +29,11 @@ from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.audit import AuditType
 from aiplc_core.modules.runs.events import EventType, Outbox
 from aiplc_core.modules.runs.hooks import AgentHooks
-from aiplc_core.modules.runs.limits import time_limit_seconds
+from aiplc_core.modules.runs.limits import (
+    TYPICAL_START_SECONDS,
+    seconds_left,
+    time_limit_seconds,
+)
 from aiplc_core.modules.runs.models import (
     ACTIVE,
     CATEGORIES,
@@ -37,20 +41,24 @@ from aiplc_core.modules.runs.models import (
     TERMINAL,
     TRANSITIONS,
     FailureCategory,
+    ProgramVersion,
     Run,
     RunEvent,
+    RunLane,
     RunMode,
     RunStatus,
     VerificationLevel,
 )
 from aiplc_core.modules.runs.programs import ARCHIVED, ProgramService
 from aiplc_core.modules.usage import UsageKey, UsageService, next_reset, utc_day
+from aiplc_ladder import same_logic
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.model import ScenarioStart
 from aiplc_simulator.registry import PlantRegistry
 
 NOT_FOUND = "Run not found."
 EXECUTE_JOB = "runs.execute"
+EXECUTE_LONG_JOB = "runs.execute_long"
 #: ``Retry-After`` hint for the concurrent-run limit: poll again shortly.
 CONCURRENT_RETRY_SECONDS = 10
 
@@ -62,11 +70,36 @@ class RunUsage:
     daily_limit: int
     active: int
     concurrent_limit: int
+    long_active: int
+    long_concurrent_limit: int
     resets_at: datetime
 
 
+def execute_job(lane: str) -> str:
+    """The job that runs a run of this lane."""
+    return EXECUTE_LONG_JOB if lane == RunLane.LONG else EXECUTE_JOB
+
+
+def estimated_seconds_left(run: Run) -> int | None:
+    """About how long a running manual run still needs (docs/specs/runs.md section 2)."""
+    if run.mode != RunMode.MANUAL or not RunStatus(run.status).running:
+        return None
+    if run.status == RunStatus.EVALUATING:
+        return 0
+    started = run.scenario_started_at
+    elapsed = None if started is None else max(0.0, (utcnow() - started).total_seconds())
+    left = seconds_left(run.plan["scenarios"], run.scenarios_done, in_scenario_for=elapsed)
+    return left + (TYPICAL_START_SECONDS if run.scenarios_done == 0 and started is None else 0)
+
+
 def plan_for(plant: Plant) -> dict[str, Any]:
-    """What the run will verify: every scenario and fault case of the plant, in plant order."""
+    """What the run will verify: every scenario and fault case of the plant, in run order.
+
+    That is plant order; a long run starts with the shortest, because it ends at the first failure.
+    """
+    scenarios = list(plant.spec.scenarios)
+    if plant.rig_times:
+        scenarios.sort(key=lambda scenario: scenario.duration_s)
     return {
         "plant_name": plant.spec.name,
         "scenarios": [
@@ -77,7 +110,7 @@ def plan_for(plant: Plant) -> dict[str, Any]:
                 "faults": list(scenario.faults),
                 "duration_ms": round(scenario.duration_s * 1000),
             }
-            for scenario in plant.spec.scenarios
+            for scenario in scenarios
         ],
     }
 
@@ -95,6 +128,7 @@ class RunService:
         plants: PlantRegistry,
         usage: UsageService,
         time_limit_cap_seconds: int,
+        long_time_limit_cap_seconds: int,
     ) -> None:
         self._programs = programs
         self._projects = projects
@@ -102,6 +136,7 @@ class RunService:
         self._usage = usage
         self.agent: AgentHooks | None = None
         self._cap = time_limit_cap_seconds
+        self._long_cap = long_time_limit_cap_seconds
 
     # --- reads ----------------------------------------------------------------------------
 
@@ -161,7 +196,7 @@ class RunService:
         return Page(items, encode_cursor(items[-1].id) if has_more and items else None)
 
     async def queue_positions(self, db: AsyncSession, runs: Iterable[Run]) -> dict[uuid.UUID, int]:
-        """1 + the number of queued runs ahead of each queued run (all organisations)."""
+        """1 + the queued runs of its lane ahead of each queued run (all organisations)."""
         positions: dict[uuid.UUID, int] = {}
         for run in runs:
             if run.status != RunStatus.QUEUED:
@@ -170,16 +205,20 @@ class RunService:
                 select(func.count())
                 .select_from(Run)
                 .where(Run.status == RunStatus.QUEUED.value)
+                .where(Run.lane == run.lane)
                 .where(Run.id < run.id)
             )
             positions[run.id] = int(ahead or 0) + 1
         return positions
 
-    async def active_count(self, db: AsyncSession, user_id: uuid.UUID) -> int:
+    async def active_count(
+        self, db: AsyncSession, user_id: uuid.UUID, lane: RunLane = RunLane.STANDARD
+    ) -> int:
         count = await db.scalar(
             select(func.count())
             .select_from(Run)
             .where(Run.created_by_user_id == user_id)
+            .where(Run.lane == lane.value)
             .where(Run.status.in_(_values(ACTIVE)))
         )
         return int(count or 0)
@@ -197,6 +236,10 @@ class RunService:
             active=await self.active_count(db, user_id),
             concurrent_limit=await self._usage.limit_for(
                 db, UsageKey.RUNS_CONCURRENT, user_id=user_id, organization_id=organization_id
+            ),
+            long_active=await self.active_count(db, user_id, RunLane.LONG),
+            long_concurrent_limit=await self._usage.limit_for(
+                db, UsageKey.LONG_RUNS_CONCURRENT, user_id=user_id, organization_id=organization_id
             ),
             resets_at=next_reset(day),
         )
@@ -218,6 +261,7 @@ class RunService:
         mode: RunMode = RunMode.MANUAL,
     ) -> Run:
         db = uow.session
+        same_logic_as: dict[str, Any] | None = None
         if mode == RunMode.AGENT and self.agent and spec_version_id:
             project_id, plant = await self.agent.prepare(
                 db, organization_id, spec_version_id, plant_id
@@ -230,6 +274,8 @@ class RunService:
             digest = program.sha256
             with simulator_errors():
                 plant = self._plants.get(plant_id)
+            if plant.rig_times:
+                same_logic_as = await self._same_logic_passed(db, program, plant)
         else:
             raise ConflictError("Invalid run inputs.")
         project = await self._projects.get(db, organization_id, project_id)
@@ -248,7 +294,8 @@ class RunService:
         await db.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended(f"runs:{user_id}", 0)))
         )
-        await self._check_quotas(db, user_id=user_id, organization_id=organization_id)
+        lane = RunLane.LONG if plant.rig_times else RunLane.STANDARD
+        await self._check_quotas(db, user_id=user_id, organization_id=organization_id, lane=lane)
 
         run = self._new_run(
             plant,
@@ -262,6 +309,8 @@ class RunService:
             seed=seed,
             agent_config=self.agent.pins() if self.agent and mode == RunMode.AGENT else None,
         )
+        if same_logic_as is not None:
+            run.provenance = {**run.provenance, "same_logic_as": same_logic_as}
         db.add(run)
         await db.flush()
         audit.record(
@@ -272,8 +321,40 @@ class RunService:
             organization_id=organization_id,
             details={"run_id": str(run.id), "program_sha256": digest, "plant": plant.id},
         )
-        uow.enqueue_after_commit(EXECUTE_JOB, {"run_id": str(run.id)})
+        uow.enqueue_after_commit(execute_job(run.lane), {"run_id": str(run.id)})
         return run
+
+    async def _same_logic_passed(
+        self, db: AsyncSession, program: ProgramVersion, plant: Plant
+    ) -> dict[str, Any]:
+        """The version of the same logic that passed on the base plant (section 12), or refuse."""
+        assert plant.spec.rig_time_of is not None  # noqa: S101 - the caller checked it
+        with simulator_errors():
+            base = self._plants.get(plant.spec.rig_time_of)
+        rows = await db.execute(
+            select(ProgramVersion, Run.id)
+            .join(Run, Run.program_id == ProgramVersion.id)
+            .where(Run.organization_id == program.organization_id)
+            .where(Run.project_id == program.project_id)
+            .where(Run.plant_id == base.id, Run.plant_version == base.version)
+            .where(Run.status == RunStatus.PASSED.value)
+            .order_by(ProgramVersion.version.desc(), Run.id.desc())
+        )
+        passed: dict[uuid.UUID, tuple[ProgramVersion, uuid.UUID]] = {}
+        for version, run_id in rows:
+            passed.setdefault(version.id, (version, run_id))  # the latest run of each version
+        for version, run_id in passed.values():
+            if same_logic(version.source, program.source):
+                return {
+                    "program_id": str(version.id),
+                    "version": version.version,
+                    "run_id": str(run_id),
+                }
+        raise ConflictError(
+            f"First pass this logic on “{base.spec.name}”. The program for “{plant.spec.name}” may"
+            " differ from it only in the values of its named times.",
+            details=[{"reason": "same_logic_not_passed", "plant_id": base.id}],
+        )
 
     def _new_run(
         self,
@@ -303,11 +384,14 @@ class RunService:
             plant_id=plant.id,
             plant_version=plant.version,
             mode=(RunMode.AGENT if spec_version_id else RunMode.MANUAL).value,
+            lane=(RunLane.LONG if plant.rig_times else RunLane.STANDARD).value,
             status=RunStatus.QUEUED.value,
             seed=seed,
             time_limit_seconds=self._cap
             if spec_version_id
-            else time_limit_seconds(plant, cap_seconds=self._cap),
+            else time_limit_seconds(
+                plant, cap_seconds=self._long_cap if plant.rig_times else self._cap
+            ),
             scenarios_total=len(plant.spec.scenarios),
             scenarios_done=0,
             last_event_seq=0,
@@ -371,29 +455,36 @@ class RunService:
         return run
 
     async def members_waiting(self, db: AsyncSession) -> int:
-        """Members' runs that are queued or running: the benchmark lets them go first."""
+        """Members' runs that need a run worker now: the benchmark lets them go first."""
         count = await db.scalar(
             select(func.count())
             .select_from(Run)
             .where(Run.benchmark_id.is_(None))
+            .where(Run.lane == RunLane.STANDARD.value)
             .where(Run.status.in_(_values(ACTIVE)))
         )
         return int(count or 0)
 
     async def _check_quotas(
-        self, db: AsyncSession, *, user_id: uuid.UUID, organization_id: uuid.UUID
+        self, db: AsyncSession, *, user_id: uuid.UUID, organization_id: uuid.UUID, lane: RunLane
     ) -> None:
+        long = lane is RunLane.LONG
         concurrent = await self._usage.limit_for(
-            db, UsageKey.RUNS_CONCURRENT, user_id=user_id, organization_id=organization_id
+            db,
+            UsageKey.LONG_RUNS_CONCURRENT if long else UsageKey.RUNS_CONCURRENT,
+            user_id=user_id,
+            organization_id=organization_id,
         )
-        active = await self.active_count(db, user_id)
+        active = await self.active_count(db, user_id, lane)
         if active >= concurrent:
             raise RateLimitedError(
-                "You already have the maximum number of runs in progress. Wait for one to finish.",
+                "You already have the maximum number of "
+                + ("long runs" if long else "runs")
+                + " in progress. Wait for one to finish.",
                 retry_after_seconds=CONCURRENT_RETRY_SECONDS,
                 details=[
                     {
-                        "quota": "concurrent_runs",
+                        "quota": "concurrent_long_runs" if long else "concurrent_runs",
                         "limit": concurrent,
                         "used": active,
                         "resets_at": None,
@@ -595,6 +686,7 @@ class RunService:
                 error_message=message,
                 finished_at=utcnow(),
                 current_scenario=None,
+                scenario_started_at=None,
                 last_event_seq=Run.last_event_seq + 2,
                 **(values or {}),
             )
@@ -625,17 +717,19 @@ class RunService:
 
     # --- maintenance --------------------------------------------------------------------------
 
-    async def stale_queued(self, db: AsyncSession, *, older_than: timedelta) -> list[uuid.UUID]:
-        """Queued runs whose message was enqueued long ago; marks them re-enqueued now."""
+    async def stale_queued(
+        self, db: AsyncSession, *, older_than: timedelta
+    ) -> list[tuple[uuid.UUID, str]]:
+        """Queued runs (and lanes) enqueued long ago; marks them re-enqueued now."""
         cutoff = utcnow() - older_than
-        rows = await db.scalars(
+        rows = await db.execute(
             update(Run)
             .where(Run.status == RunStatus.QUEUED.value)
             .where(Run.enqueued_at < cutoff)
             .values(enqueued_at=utcnow())
-            .returning(Run.id)
+            .returning(Run.id, Run.lane)
         )
-        return list(rows)
+        return [(run_id, lane) for run_id, lane in rows]
 
     async def lost_runs(self, db: AsyncSession, *, heartbeat_timeout: timedelta) -> list[uuid.UUID]:
         """Running runs whose worker stopped beating, or that are well past their limit."""

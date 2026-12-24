@@ -25,6 +25,7 @@ export function refusalReason(error: ApiError): string | null {
   if (error.status === 429) {
     const detail = error.details?.[0] as { quota?: string; resets_at?: string | null } | undefined;
     if (detail?.quota === "concurrent_runs") return "A run is already active";
+    if (detail?.quota === "concurrent_long_runs") return "A long run is already active";
     if (detail?.quota === "daily_runs") {
       return detail.resets_at
         ? `Daily limit reached · next run at ${formatTime(detail.resets_at)}`

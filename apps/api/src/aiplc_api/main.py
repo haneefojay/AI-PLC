@@ -25,6 +25,7 @@ from aiplc_core.kernel.logging import configure_logging
 from aiplc_core.modules import (
     agent,
     build_modules,
+    deployments,
     evaluation,
     exports,
     identity,
@@ -59,6 +60,7 @@ def build_api_router() -> APIRouter:
     router.include_router(agent.router)
     router.include_router(evaluation.router)
     router.include_router(runs.usage_router)
+    router.include_router(deployments.router)
     router.include_router(runs.events_router)
     return router
 
@@ -97,7 +99,7 @@ def create_app(
     # Connections open lazily, so building the kernel needs neither Postgres nor Redis.
     kernel = build_kernel(settings, queue=queue, run_queue=run_queue)
     if queue is None:
-        register_jobs(kernel.queue, kernel.run_queue, settings=settings)
+        register_jobs(kernel.queue, kernel.run_queue, kernel.long_run_queue, settings=settings)
     app.state.kernel = kernel
     app.state.modules = build_modules(kernel)
     app.add_middleware(

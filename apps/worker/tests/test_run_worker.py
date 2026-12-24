@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from aiplc_plc.errors import CompilerUnavailableError
-from aiplc_worker import runs as worker
+from aiplc_worker.run_worker import RunWorker
 
 
 async def _start(monkeypatch: pytest.MonkeyPatch, warm_up: Any) -> list[str]:
@@ -25,8 +25,8 @@ async def _start(monkeypatch: pytest.MonkeyPatch, warm_up: Any) -> list[str]:
     def ready(_context: object) -> None:
         events.append("ready")
 
-    monkeypatch.setattr(worker, "_maintenance", no_maintenance)
-    monkeypatch.setattr(worker, "_state", {})
+    worker = RunWorker("runs")
+    monkeypatch.setattr(worker, "_maintain", no_maintenance)
     monkeypatch.setattr(worker.modules.toolchain.compiler, "warm_up", compiler)
     monkeypatch.setattr(worker.queue, "set_context", ready)
     await worker._startup()  # pyright: ignore[reportPrivateUsage]
@@ -45,3 +45,11 @@ async def test_a_failed_warm_up_does_not_stop_the_worker(monkeypatch: pytest.Mon
         raise CompilerUnavailableError("The compiler is unavailable.")
 
     assert await _start(monkeypatch, fail) == ["warm_up", "ready"]
+
+
+def test_each_lane_has_its_own_stream_and_job() -> None:
+    normal, long = RunWorker("runs"), RunWorker("long-runs")
+    assert normal.queue.broker.find_task("runs.execute") is not None
+    assert normal.queue.broker.find_task("runs.execute_long") is None
+    assert long.queue.broker.find_task("runs.execute_long") is not None
+    assert long.queue.broker.find_task("runs.execute") is None

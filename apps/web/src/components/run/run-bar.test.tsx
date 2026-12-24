@@ -1,5 +1,5 @@
 import type { PlantSummary, Run } from "@aiplc/ts-contracts";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -49,6 +49,44 @@ describe("RunBar", () => {
       expect(onRun).not.toHaveBeenCalled();
     },
   );
+
+  it("groups the plants with real process times apart", async () => {
+    const [motor] = plants.items;
+    render(
+      <TooltipProvider>
+        <RunBar
+          plants={
+            [
+              motor,
+              { ...motor, id: "motor-rig", name: "Motor rig", rig_time_of: "motor-start-stop" },
+            ] as unknown as PlantSummary[]
+          }
+          plantId="motor-start-stop"
+          onPlantChange={() => {}}
+          plantLocked={false}
+          run={null}
+          action={run(null)}
+        />
+      </TooltipProvider>,
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Plant" }));
+    const group = screen.getByRole("group", { name: /real process times/ });
+    expect(
+      within(group)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Motor rig"]);
+  });
+
+  it("says how long a long run still takes, and only while it runs", () => {
+    const long = { ...RUN, lane: "long" as const, estimated_seconds_left: 2500 };
+    const stop: RunAction = { kind: "stop", onStop: vi.fn() };
+    const { unmount } = show(stop, { ...long, status: "simulating", finished_at: null });
+    expect(screen.getByText("about 42 min left")).toBeVisible();
+    unmount();
+    show(stop, long);
+    expect(screen.queryByText(/min left/)).toBeNull();
+  });
 
   it("replaces Run with Stop run while active, and shows the queue position", async () => {
     const onStop = vi.fn();

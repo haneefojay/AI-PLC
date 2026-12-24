@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
 import os
 from functools import cached_property
 from pathlib import Path
 
 from aiplc_simulator.errors import PlantNotFoundError
-from aiplc_simulator.loader import Plant, load_plant
+from aiplc_simulator.loader import Plant, PlantDefinitionError, load_plant
+from aiplc_simulator.rig_time import same_machine_problems
 from aiplc_simulator.trace import Trace
 
 DEFAULT_PLANTS_DIR = Path(__file__).parents[4] / "plants"
@@ -22,7 +24,14 @@ def default_plants_dir() -> Path:
 def reference_trace_path(plant: Plant, scenario_id: str) -> Path:
     if plant.directory is None:
         raise PlantNotFoundError(f"Plant {plant.id!r} has no directory.")
-    return plant.directory / "reference" / f"{scenario_id}.trace.json"
+    # The traces of a rig-time plant are several MB each, so they are stored compressed.
+    suffix = ".trace.json.gz" if plant.rig_times else ".trace.json"
+    return plant.directory / "reference" / f"{scenario_id}{suffix}"
+
+
+def read_reference_trace(path: Path) -> Trace:
+    data = path.read_bytes()
+    return Trace.model_validate_json(gzip.decompress(data) if path.suffix == ".gz" else data)
 
 
 class PlantRegistry:
@@ -39,8 +48,19 @@ class PlantRegistry:
     def _plants(self) -> dict[str, Plant]:
         plants: dict[str, Plant] = {}
         for path in sorted(self.directory.glob("*/plant.yaml")):
-            plant = load_plant(path)
+            plant = load_plant(path, allow_rig_times=True)
             plants[plant.id] = plant
+        for plant in plants.values():
+            if plant.spec.rig_time_of is None:
+                continue
+            base = plants.get(plant.spec.rig_time_of)
+            problems = (
+                same_machine_problems(plant, base)
+                if base
+                else [f"rig_time_of: there is no plant {plant.spec.rig_time_of!r}"]
+            )
+            if problems:
+                raise PlantDefinitionError(plant.id, problems)
         return plants
 
     def plants(self) -> list[Plant]:
@@ -61,4 +81,4 @@ class PlantRegistry:
             raise PlantNotFoundError(
                 f"Plant {plant_id!r} has no reference trace for scenario {scenario_id!r}."
             )
-        return Trace.model_validate_json(path.read_text(encoding="utf-8"))
+        return read_reference_trace(path)

@@ -140,6 +140,7 @@ import { RunLog } from "./run-log";
 import {
   defaultScenario,
   failureAnnouncement,
+  hasRealTimes,
   mergeLive,
   manualPlantId,
   politeAnnouncement,
@@ -323,6 +324,7 @@ function Workspace({
   const shownId = runId ?? latestRun?.id ?? null;
   const runQ = useQuery({ ...runQuery(shownId ?? ""), enabled: !!shownId });
   const storedRun: Run | null = runQ.data ?? (runId ? null : latestRun);
+  const shownRunReadAt = runQ.dataUpdatedAt;
   const terminal = storedRun ? isTerminal(storedRun.status) : true;
   const events = useRunEvents(storedRun, { enabled: !!storedRun && (!terminal || runId !== null) });
   const run = storedRun ? mergeLive(storedRun, events.live) : null;
@@ -334,6 +336,13 @@ function Workspace({
   const specSnap = spec.snapshot;
   const specVersions = specSnap.server?.versions ?? [];
 
+  const viewingId = runId ? null : searchParams.get("version");
+  // A project without a program opens on its spec. Decided once: a program that arrives later, from
+  // the agent, does not take the spec off the screen.
+  const [centreChoice, setCentreChoice] = useState<CentreView | null>(() =>
+    viewingId ? "program" : searchParams.get("view") === "spec" ? "spec" : null,
+  );
+
   // Plant: the run's on the run route; else the spec draft's; else this browser's choice, else the
   // latest run's. Null is "No plant" (level 1), undefined is "not chosen".
   const plants = useQuery(plantsQuery);
@@ -344,12 +353,17 @@ function Workspace({
     runId ? storedRun : latestRun,
     plants.data?.items,
   );
+  // A plant with real process times is for manual runs only: it never becomes the spec's plant, and
+  // the spec view keeps showing the spec's own.
+  const realTimes = !runId && hasRealTimes(known, plants.data?.items);
   const plantChoice: string | null | undefined =
-    !runId && specSnap.draft
-      ? specSnap.plantId
-      : (runId ? benchRun : chosenPlant === NO_PLANT_CHOICE)
-        ? null
-        : (known ?? undefined);
+    realTimes && centreChoice !== "spec"
+      ? known
+      : !runId && (specSnap.draft || realTimes)
+        ? specSnap.plantId
+        : (runId ? benchRun : chosenPlant === NO_PLANT_CHOICE)
+          ? null
+          : (known ?? undefined);
   const plantId = plantChoice ?? null;
   // Level 1 has no plant, but the bench of the spec version has I/O, checks and scenarios.
   const lastVersion = specVersions.at(-1);
@@ -396,6 +410,12 @@ function Workspace({
     projectId,
     onVersionSaved: (version, kind) => draftSaved(version, kind),
     onStarted: (started) => {
+      // An agent run is on the spec's plant, so that is the one to show again.
+      if (realTimes && started.mode === "agent") {
+        const stored = specSnap.plantId ?? NO_PLANT_CHOICE;
+        setChosenPlant(stored);
+        writePlant(projectId, stored);
+      }
       if (runId) router.push(`/projects/${projectId}/runs/${started.id}`);
     },
   });
@@ -414,14 +434,8 @@ function Workspace({
 
   // --- centre: the spec, the editor or a read-only version --------------------------------------
 
-  const viewingId = runId ? null : searchParams.get("version");
   const againstId = viewingId ? searchParams.get("against") : null;
   const againstQ = useQuery({ ...programQuery(againstId ?? ""), enabled: !!againstId });
-  // A project without a program opens on its spec. Decided once: a program that arrives later, from
-  // the agent, does not take the spec off the screen.
-  const [centreChoice, setCentreChoice] = useState<CentreView | null>(() =>
-    viewingId ? "program" : searchParams.get("view") === "spec" ? "spec" : null,
-  );
   if (centreChoice === null && !runId) {
     if (versions.length || programs.isError || snap.source !== "") setCentreChoice("program");
     else if (!programs.isPending && snap.status !== "loading" && specSnap.status !== "loading")
@@ -583,7 +597,7 @@ function Workspace({
     const stored = id ?? NO_PLANT_CHOICE;
     setChosenPlant(stored);
     writePlant(projectId, stored);
-    spec.sync.choosePlant(id);
+    if (!hasRealTimes(id, plants.data?.items)) spec.sync.choosePlant(id);
     control.clearRefused();
   };
 
@@ -629,6 +643,7 @@ function Workspace({
     draftReady: snap.status === "ready",
     refused: control.refused,
     ladderFaults: ladderEdits.faults.length > 0,
+    long: realTimes,
   });
   // What an agent run needs: the same limits, without a program or a plant.
   const agentReason =
@@ -1491,7 +1506,8 @@ function Workspace({
       }
       onBeforeSend={() => {
         // Before a draft exists the choice is only on this screen: the message carries it.
-        if (!specSnap.draft && plantChoice !== undefined) spec.sync.choosePlant(plantChoice);
+        if (!specSnap.draft && !realTimes && plantChoice !== undefined)
+          spec.sync.choosePlant(plantChoice);
       }}
       readOnly={archived}
       emailVerified={emailVerified}
@@ -1625,7 +1641,9 @@ function Workspace({
       }
       end={
         <>
-          <StatusBarItem className="border-r-0 border-l">Structured Text</StatusBarItem>
+          <StatusBarItem className="border-r-0 border-l @max-[1200px]/status:hidden">
+            Structured Text
+          </StatusBarItem>
           <StatusBarItem
             className="border-r-0 border-l"
             tone={bytes > MAX_SOURCE_BYTES ? "danger" : bytes > 56 * 1024 ? "warning" : "neutral"}
@@ -1641,8 +1659,9 @@ function Workspace({
             </StatusBarItem>
           ) : null}
           {plant ? (
-            <StatusBarItem className="border-r-0 border-l">
-              {plantId ? `${plant.definition.name} · level 3` : `${NO_PLANT} · level 1`}
+            <StatusBarItem className="min-w-0 border-r-0 border-l">
+              <span className="truncate">{plantId ? plant.definition.name : NO_PLANT}</span>
+              <span className="shrink-0">· level {plantId ? 3 : 1}</span>
             </StatusBarItem>
           ) : null}
         </>
@@ -1674,17 +1693,27 @@ function Workspace({
         verifying={active || runId !== null}
         top={
           <RunBar
-            plants={plants.data?.items ?? null}
+            plants={
+              plants.data?.items.filter(
+                (p) => runId || centreChoice !== "spec" || !p.rig_time_of,
+              ) ?? null
+            }
             plantId={noPlantView && runId ? undefined : plantChoice}
             onPlantChange={
               runId
                 ? undefined
                 : (id) =>
                     // A plant's I/O replaces the draft's: that is asked first.
-                    specSnap.draft && id ? setAskPlant(id) : choosePlant(id)
+                    specSnap.draft &&
+                    id &&
+                    id !== specSnap.plantId &&
+                    !hasRealTimes(id, plants.data?.items)
+                      ? setAskPlant(id)
+                      : choosePlant(id)
             }
             plantLocked={active || !!runId || archived || (!!specSnap.draft && !spec.sync.editable)}
             run={runMatchesPlant || runId || active ? run : null}
+            runReadAt={shownRunReadAt}
             action={action}
             start={
               <>

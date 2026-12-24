@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.http.request import RequestMeta
+from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
 from aiplc_core.modules.audit.models import AuditEvent
 
 # ``<area>.<event>``: lower-case words joined by dots (``auth.sign_in.failed``).
@@ -43,3 +46,28 @@ def record(
             details=details or {},
         )
     )
+
+
+async def organization_events(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    event_types: Iterable[StrEnum],
+    *,
+    where: dict[str, str] | None = None,
+    limit: int,
+    cursor: str | None = None,
+) -> Page[AuditEvent]:
+    """One organisation's events of the given types, newest first. ``where`` matches details."""
+    query = (
+        select(AuditEvent)
+        .where(AuditEvent.organization_id == organization_id)
+        .where(AuditEvent.event_type.in_([event.value for event in event_types]))
+    )
+    if where:
+        query = query.where(AuditEvent.details.contains(where))
+    after = decode_cursor(cursor)
+    if after is not None:
+        query = query.where(AuditEvent.id < after)
+    rows = list(await db.scalars(query.order_by(AuditEvent.id.desc()).limit(limit + 1)))
+    items = rows[:limit]
+    return Page(items, encode_cursor(items[-1].id) if len(rows) > limit else None)

@@ -12,6 +12,7 @@ from aiplc_core.modules.ladder import LadderBody, RungLinesOut
 from aiplc_core.modules.runs.models import (
     FailureCategory,
     ProgramOrigin,
+    RunLane,
     RunMode,
     RunStatus,
     SourceKind,
@@ -148,6 +149,7 @@ class RunOut(BaseModel):
     plant_id: str
     plant_version: str
     mode: RunMode
+    lane: RunLane = Field(description="`long`: a plant with real process times (section 12).")
     scripted: bool | None = Field(description=SCRIPTED)
     status: RunStatus
     failure_category: FailureCategory | None
@@ -157,6 +159,9 @@ class RunOut(BaseModel):
     scenarios_total: int
     scenarios_done: int
     current_scenario: str | None
+    estimated_seconds_left: int | None = Field(
+        description="About how long a running manual run still needs. Null in every other case."
+    )
     cancel_requested_at: datetime | None
     last_event_seq: int
     created_by_user_id: uuid.UUID | None
@@ -263,6 +268,8 @@ class RunsUsage(BaseModel):
     remaining_today: int
     active: int
     concurrent_limit: int
+    long_active: int
+    long_concurrent_limit: int
     resets_at: datetime
 
 

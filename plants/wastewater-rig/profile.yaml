@@ -1,0 +1,33 @@
+# Hardware profile of the rig (docs/specs/deploy-protocol.md section 1): which pin of the Arduino Mega 2560
+# carries each tag, and at which level.
+#
+# Every null waits for the circuit diagram (hardware track, docs/roadmaps). DO NOT GUESS ONE. Until all are
+# filled in, the firmware does not build and nothing can be deployed to the rig.
+#
+# - pin: 2 to 69, or A0 to A15. Pins 0 and 1 carry the serial link.
+# - true_level: the level at the pin when the tag is TRUE. pull_up: whether the pin's pull-up is on.
+# - on_level: the level that switches the output on. Relay modules are often low: check the module.
+# - scale: the reading of the converter (0 to 1023) at two known values of the tag.
+version: 1
+name: Wastewater rig
+plant: wastewater-rig
+board: { type: arduino-mega-2560, baud: 115200, slave_id: 1, watchdog_ms: 500 }
+# prettier-ignore
+points:
+  - { tag: START_PB, type: BOOL, direction: input, address: 0, pin: null, true_level: null, pull_up: null }
+  - { tag: STOP_PB, type: BOOL, direction: input, address: 1, pin: null, true_level: null, pull_up: null }
+  - { tag: ESTOP, type: BOOL, direction: input, address: 2, pin: null, true_level: null, pull_up: null }
+  - { tag: MODE_SEL, type: BOOL, direction: input, address: 3, pin: null, true_level: null, pull_up: null }
+  - { tag: T1_LOW, type: BOOL, direction: input, address: 4, pin: null, true_level: null, pull_up: null }
+  - { tag: T2_LOW, type: BOOL, direction: input, address: 5, pin: null, true_level: null, pull_up: null }
+  - { tag: T2_HIGH, type: BOOL, direction: input, address: 6, pin: null, true_level: null, pull_up: null }
+  - { tag: T2_OVERFLOW, type: BOOL, direction: input, address: 7, pin: null, true_level: null, pull_up: null }
+  - { tag: T3_HIGH, type: BOOL, direction: input, address: 8, pin: null, true_level: null, pull_up: null }
+  - { tag: TURBIDITY, type: INT, direction: input, address: 0, pin: null, scale: null }
+  - { tag: P1_FEED, type: BOOL, direction: output, address: 0, class: actuator, pin: null, on_level: null }
+  - { tag: P2_DECANT, type: BOOL, direction: output, address: 1, class: actuator, pin: null, on_level: null }
+  - { tag: AIR_PUMP, type: BOOL, direction: output, address: 2, class: actuator, pin: null, on_level: null }
+  - { tag: SLUDGE_VALVE, type: BOOL, direction: output, address: 3, class: actuator, pin: null, on_level: null }
+  - { tag: LAMP_RUN, type: BOOL, direction: output, address: 4, class: indicator, pin: null, on_level: null }
+  - { tag: LAMP_FAULT, type: BOOL, direction: output, address: 5, class: indicator, pin: null, on_level: null }
+  - { tag: BUZZER, type: BOOL, direction: output, address: 6, class: indicator, pin: null, on_level: null }

@@ -66,6 +66,7 @@ function initial(model: LadderModel): Values {
   const values: Values = {};
   for (const p of model.io) values[p.tag] = p.type === "BOOL" ? false : 0;
   for (const v of model.variables) values[v.name] = v.initial ?? (v.type === "BOOL" ? false : 0);
+  for (const time of model.times ?? []) values[time.name] = time.value_ms;
   for (const rung of model.rungs) {
     if (rung.kind === "logic" && rung.block) {
       values[`${rung.block.name}.Q`] = false;
