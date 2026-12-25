@@ -135,7 +135,11 @@ function ExportContent({
   );
 }
 
-const LEVELS: Record<string, VerificationLevel> = { reference_plant: 3, specification: 1 };
+const LEVELS: Record<string, VerificationLevel> = {
+  reference_plant: 3,
+  composed_plant: 2,
+  specification: 1,
+};
 
 function Status({
   exports,

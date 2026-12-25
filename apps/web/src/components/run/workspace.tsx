@@ -348,7 +348,8 @@ function Workspace({
   // latest run's. Null is "No plant" (level 1), undefined is "not chosen".
   const plants = useQuery(plantsQuery);
   const [chosenPlant, setChosenPlant] = useState<string | null>(() => readPlant(projectId));
-  const benchRun = storedRun?.verification_level === "specification";
+  const composed = storedRun?.verification_level === "composed_plant";
+  const benchRun = composed || storedRun?.verification_level === "specification";
   const known = manualPlantId(
     runId ? null : chosenPlant,
     runId ? storedRun : latestRun,
@@ -386,7 +387,7 @@ function Workspace({
           : null;
   const plantQ = useQuery({ ...plantQuery(plantId ?? ""), enabled: !!plantId });
   const benchQ = useQuery({
-    ...benchQuery(projectId, benchVersion ?? ""),
+    ...benchQuery(projectId, benchVersion ?? "", composed ? storedRun.plant_id : undefined),
     enabled: !!benchVersion,
   });
   const plant = plantId ? plantQ.data : benchVersion ? benchQ.data : null;

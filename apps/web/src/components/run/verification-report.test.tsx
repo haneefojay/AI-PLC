@@ -47,6 +47,15 @@ const show = (report: RunReport, props = {}) =>
 const successMarks = (el: HTMLElement) => el.querySelectorAll('[class*="success"]').length;
 
 describe("VerificationReport", () => {
+  it("identifies the confirmed model and discloses the level 2 limitation", () => {
+    const limit = "A shared misunderstanding can pass these checks.";
+    show({ ...PASSED, verification_level: "composed_plant", verification_limit: limit });
+    expect(screen.getByText(limit)).toBeVisible();
+    expect(screen.getByText(/Every assertion and safety rule passed/)).toHaveTextContent(
+      "confirmed composed plant, level 2",
+    );
+  });
+
   it("explains budget exhaustion before generation without a version or hash", () => {
     show(unfinished({ status: "error", failure_category: "budget_exhausted", program: null }));
     expect(screen.getByText(/^No program was generated/, { selector: "header p" })).toBeVisible();
