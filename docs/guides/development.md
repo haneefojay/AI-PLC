@@ -14,6 +14,44 @@
 8 GB of RAM is enough: run the web app and API on the host and only the data services in
 Docker.
 
+## Windows quick start
+
+With Docker Desktop running Linux containers, run this from the repository root in PowerShell.
+
+```powershell
+.\dev.bat
+```
+
+Leave the terminal open and visit [Zoralogic](http://localhost:3000). The first launch can take
+several minutes. It syncs the Python workspace, installs web dependencies if Next.js is absent,
+creates a local `.env` from the example if absent, starts Postgres, Redis and Mailpit, prepares
+the pinned compiler, simulator and OpenPLC images, applies migrations, and starts the API,
+both workers and Next.js. The readiness message requires [the web proxy](http://localhost:3000/api/ready)
+to report a working database and Redis. Account emails arrive in [Mailpit](http://localhost:8025).
+PLC verification starts isolated containers on demand. No standalone PLC is required.
+
+- Stop any previous servers on ports 3000 and 8000 first. Press Ctrl+C or run `.\dev.bat stop`
+  from another terminal to stop the app and workers after your simulations finish.
+  Docker services remain available. Use `docker compose down` to stop Compose services.
+- The launcher leaves existing `.env` files intact. Set `POSTGRES_PASSWORD` before starting if
+  you already copied a blank template. By default it uses the Compose database. To reuse a
+  separate local Postgres container, set `WINDOWS_POSTGRES_CONTAINER` in `.env` to its name.
+  It must have an `aiplc` user and database, a matching `POSTGRES_PASSWORD` in its container
+  environment and a loopback port mapping. This container is independent of Compose.
+- The launcher uses IPv4 loopback for the local services and the current project image pins.
+  It allows 45 seconds for a cold Docker compilation and 30 seconds for worker Redis reads.
+  If a stream read times out or loses its connection, the worker logs `queue.read_retry`
+  and retries after 1, 2, 4, 8, 16 and then 30 seconds between attempts. A delivery resets
+  the delay. Repeated warnings warrant checking `docker compose ps` and
+  `docker compose exec redis redis-cli ping`. The API readiness check does not test workers.
+  Winloop lets psycopg watch sockets while the run worker streams Docker subprocess output.
+  Use the pinned Python 3.13 environment. After web dependency changes run
+  `pnpm install --frozen-lockfile`. Restart after Python code changes.
+- To check the complete path, open a project, select Motor start/stop, paste
+  [the reference program](../../plants/motor-start-stop/golden.st) in Program and choose Run.
+  All three scenarios should pass. The [no-latch variant](../../plants/motor-start-stop/known-bad/no-latch.st)
+  should fail assertion A2.
+
 ## First-time setup
 
 ```sh

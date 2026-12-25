@@ -20,6 +20,7 @@ dev = [
   "import-linter==2.18",
   "hypothesis>=6.120",
   "xmlschema>=4.1",
+  "winloop==0.8.4 ; sys_platform == 'win32'",
 ]
 
 [tool.uv]
