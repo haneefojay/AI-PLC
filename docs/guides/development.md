@@ -139,6 +139,7 @@ make integration-runs                     # runs on real containers (about 25 mi
 | Live end-to-end tests against the real API (Playwright) | Build the compiler image; `make services migrate`; `AIPLC_SEED_PASSWORD=<any> make seed`; start the API with `AIPLC_TRUSTED_ORIGINS='["http://localhost:3100"]'` and `make worker`; then `AIPLC_API_URL=http://localhost:8000 AIPLC_SEED_PASSWORD=<same> pnpm --filter @aiplc/web exec playwright test live` (skipped when `AIPLC_API_URL` is unset; CI runs them in the Docker integration job). Sign-up and email checks read Mailpit at `AIPLC_MAILPIT_URL` (default http://localhost:8025) |
 | Live run workspace tests (about 6 minutes of real runs) | As above, plus `make compiler-image sandbox-image`, the runtime image and both workers (`make worker`); add `AIPLC_RUN_WORKER=1` and run `playwright test runs.live` (skipped without it; CI runs them in the `runs-browser` job) |
 | Live wastewater demonstration (about 8 minutes) | As the live run workspace tests, with the API and the run worker started with `AIPLC_AI_FAKE=true`; set `AIPLC_AI_FAKE=true` for the test too and run `playwright test demo.live` (CI: the same job, on its own machine) |
+| Live deployment to a simulated motor | Follow the [isolated site guide](simulated-deployment.md). Requires a fresh test site and the site web server. |
 | Playwright with an already-installed Chromium | Set `PLAYWRIGHT_CHROMIUM_PATH` to its executable |
 | Export the OpenAPI document and regenerate TypeScript contracts after API changes | `make openapi` (CI fails if either is stale) |
 

@@ -78,7 +78,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | COMPLETE    |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | PARTIAL     |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | COMPLETE    |
-| F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
+| F9  | Deploy & On-site Approval                     | B9           | No                                 | PARTIAL     |
 | F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
@@ -1102,7 +1102,7 @@ through F4's run bar, live view, dock and report; the AI budget; read-only phone
 **Decisions** (developer, 22 Dec):
 
 - The plant is chosen first and the server pins its I/O and interlocks into the spec.
-- The bar has three working stages. F9 adds Review & approve and Deploy.
+- F5 delivered three stages. F9 added Review & approve and Deploy.
 - Program is never locked. A project without a program opens on Spec, with one on Program.
 
 **Deviations:**
@@ -1565,7 +1565,7 @@ and exported, the files say PASSED and the `.st` file's program is the saved tex
 
 # F9 — Deploy & On-site Approval
 
-**Status:** NOT STARTED · **Backend pair:** B9 · **Can start before backend:** no · **Target window:** March–April
+**Status:** PARTIAL (25 Dec 2026, item 3 awaits the physical rig) · **Backend pair:** B9 · **Can start before backend:** no · **Target window:** March–April
 
 ## Objective
 
@@ -1602,7 +1602,8 @@ Target status polled at a modest interval; deployment status via queries.
 
 ## API calls
 
-`GET/POST /v1/targets` · `GET /v1/targets/{id}/status` · `POST /v1/deployments` ·
+`GET /v1/site` · `GET/POST /v1/targets` · `POST /v1/targets/{id}/versions` ·
+`GET /v1/targets/{id}/status` · `GET/POST /v1/deployments` · `POST /v1/deployments/{id}/approval-token` ·
 `POST /v1/deployments/{id}/approve` · `POST /v1/deployments/{id}/stop` ·
 `GET /v1/deployments/{id}` · `GET /v1/audit`
 
@@ -1627,10 +1628,10 @@ B9 and the rig (H2–H4).
 
 ## Definition of Done
 
-1. [ ] Targets, deployments and audit screens complete.
-2. [ ] Approval dialog follows §5.6 and works only on site.
+1. [x] Targets, deployments and audit screens complete.
+2. [x] Approval dialog follows §5.6 and works only on site.
 3. [ ] Verified wastewater program deployed to the rig from the UI.
-4. [ ] `ai-plc-ui` checklist passes.
+4. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -1639,6 +1640,33 @@ B9 and the rig (H2–H4).
 ## Deferred items
 
 - Remote deployment for users' own controllers (ADR-0009).
+- The shared header still has the label mismatch recorded under F7. The automated check
+  flagged the organisation switcher and avatar. The approval dialog had no findings.
+
+## Implementation notes (2026-12-25)
+
+- F9 uses the existing [deploy.v1](../specs/deploy-protocol.md) endpoints. On-site owners and
+  administrators can register or version a target profile. Runtime, program, board and last
+  reading are shown separately. Incomplete physical wiring blocks a request.
+- Review & approve starts from a saved, eligible run. The site checks compatibility before
+  creating a request. Approval needs recent MFA, an on-site review, presence confirmation
+  and the exact name and version. Cancel takes focus. Changed or expired reviews need a new token.
+- The deployment log and audit show self-approval and replacements. Members can stop from
+  any screen size, even off site. An unconfirmed stop shows emergency instructions after ten seconds.
+- Browser checks covered light and dark themes, keyboard focus, 1440, 1024 and 390 px,
+  ineligible runs, compatibility errors, MFA, off-site refusal, expiry, loss of signal and stop.
+  The [simulated site test](../guides/simulated-deployment.md) used the short motor fixture,
+  real verification, site approval, OpenPLC, a simulated board, stop and audit.
+- The production build, lint, types, contracts, 945 web unit tests and 172 browser tests
+  passed. The live simulated site test passed separately. In the full
+  `make check`, 1,762 Python tests passed and one simulator timing assertion failed.
+  The `open` case of `test_reading_internal_values_never_changes_the_run` recorded one late
+  step during a successful scenario. It passed alone. The same timing assertion was
+  intermittent on the base branch. F9 leaves the simulator and its threshold unchanged.
+- **Open item 3 and P9.** The physical rig and pin assignments are pending (B9 items 4 and 5).
+  Complete the [serial test](../guides/rig-serial-test.md) and
+  [bench checklist](../evaluation/rig-bench-checklist.md), including deployment of a verified
+  wastewater program through the UI, stop, hardwired emergency stop and audit evidence.
 
 ## Handover from B9 (2026-12-23)
 
@@ -1653,12 +1681,11 @@ B9 and the rig (H2–H4).
   in its history. Name the program that will be stopped (`replaces`).
 - **Stop never asks** for a code, a password or a typed text, and works from anywhere. When it is not confirmed within 10 s, say
   so and tell the reader to use the emergency stop.
-- **Status:** `stale` means that the site worker is silent, not that the rig stopped. `board: no_signal` means that the board
-  has switched everything off.
+- A silent site worker leaves the rig state uncertain. A board with no signal can indicate a lost link,
+  a latched board or open normally closed inputs ([deploy.v1 §5](../specs/deploy-protocol.md#5-target-status)).
 - **Stopping a rig also withdraws** an approved replacement that has not started.
 - **A program that passed only `wastewater-sbr` cannot be requested.** Say that it needs a run with the rig's times.
-- **Question for the developer:** the design has an "Approve program" step that removes the draft label. No spec has it. B9
-  approves a *deployment*, and the label stays.
+- **Resolved in F9.** Approval applies to one deployment. The draft label stays.
 
 Built already in B9, on the web side: named times in the ladder view and its edit panel, the rig plant in the plant list
 (not offered to the agent), the estimated time left in the run bar, and the code dialog for security settings.

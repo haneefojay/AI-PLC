@@ -54,8 +54,6 @@ describe("Landing", () => {
       return within(element);
     };
     for (const title of [
-      "Approve and deploy",
-      "A person approves every deploy",
       // Until the import log of docs/evaluation/codesys-import.md says it passed.
       "CODESYS import",
     ]) {
@@ -63,6 +61,8 @@ describe("Landing", () => {
     }
     for (const title of [
       "Describe",
+      "Approve and deploy",
+      "A person approves every deploy",
       "Confirm the spec",
       "Generate",
       "Verify",
@@ -76,8 +76,7 @@ describe("Landing", () => {
     ]) {
       expect(item(title).queryByText("Coming soon")).not.toBeInTheDocument();
     }
-    // Three labels, and one answer that says it in its sentence.
-    expect(screen.getAllByText(/coming soon/i)).toHaveLength(4);
+    expect(screen.getAllByText(/coming soon/i)).toHaveLength(1);
     // Only Structured Text is exported (export.v1 §7).
     expect(screen.queryByText(/export[^.]*ladder/i)).not.toBeInTheDocument();
   });

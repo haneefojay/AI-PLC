@@ -261,9 +261,8 @@ const STEPS: {
   { title: "Verify", text: "Run against the plant, faults included.", loop: true },
   {
     title: "Approve and deploy",
-    text: "Approve that exact version, then export it or deploy it to OpenPLC.",
+    text: "Request deployment of a verified version. An owner or administrator approves it at the rig.",
     needsYou: true,
-    soon: true,
   },
 ];
 
@@ -336,8 +335,7 @@ const BENEFITS: { title: string; text: string; soon?: boolean }[] = [
   },
   {
     title: "A person approves every deploy",
-    text: "Nothing reaches a controller until an engineer signs off on site.",
-    soon: true,
+    text: "See who requested and approved each deployment and what ran on the controller.",
   },
 ];
 
@@ -455,7 +453,7 @@ function WorksWith() {
 const QUESTIONS = [
   {
     q: "Does the code go straight onto my PLC?",
-    a: "No. Generated logic is a draft until an engineer reviews the evidence and approves that exact version. Deployment needs that approval on site, and every deployment is logged.",
+    a: "No. Generated logic remains a draft for engineer review. Every deployment needs its own on-site approval and is logged.",
   },
   {
     q: "What does “verified” mean?",
@@ -471,7 +469,7 @@ const QUESTIONS = [
   },
   {
     q: "Which controllers does it work with?",
-    a: "Today, programs run on an OpenPLC runtime in simulation, and you can export them as Structured Text, in a .st file or PLCopen XML, for your own tools. Coming soon: deploying to an OpenPLC controller. Direct download to vendor PLCs comes later.",
+    a: "Today, programs run on an OpenPLC runtime in simulation, and you can export them as Structured Text, in a .st file or PLCopen XML, for your own tools. On a configured site, a verified program can be deployed to OpenPLC after approval at the rig. Direct download to vendor PLCs comes later.",
   },
   {
     q: "Do I need hardware to try it?",

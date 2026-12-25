@@ -20,7 +20,7 @@ const STATE_WORDS: Record<StageState, string> = {
   locked: "locked",
 };
 
-/** Describe › Spec › Generate & verify (design spec §14.1): where the work is, and the way there. */
+/** Project stages (design spec §14.1): where the work is, and the way there. */
 export function StageBar({
   stages,
   onSelect,
@@ -34,14 +34,17 @@ export function StageBar({
         {stages.map((stage, i) => {
           const Icon = MARKS[stage.state];
           const locked = stage.state === "locked";
-          const button = (
-            <button
-              type="button"
+          const href = locked ? undefined : stage.href;
+          const Control = href ? "a" : "button";
+          const control = (
+            <Control
+              href={href}
+              type={href ? undefined : "button"}
               aria-disabled={locked || undefined}
               aria-current={stage.state === "current" ? "step" : undefined}
               data-stage={stage.id}
               data-state={stage.state}
-              onClick={() => (locked ? undefined : onSelect(stage.id))}
+              onClick={href || locked ? undefined : () => onSelect(stage.id)}
               aria-label={[stage.name, STATE_WORDS[stage.state], stage.detail]
                 .filter(Boolean)
                 .join(", ")}
@@ -52,13 +55,16 @@ export function StageBar({
               )}
             >
               <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-              {stage.name}
-              {stage.detail ? (
-                <span className="text-body-sm text-fg-muted @max-[1240px]/runbar:sr-only">
+              <span className="@max-[1260px]/runbar:sr-only">{stage.name}</span>
+              <span aria-hidden="true" className="@min-[1260px]/runbar:sr-only">
+                {i + 1}
+              </span>
+              {stage.detail && !locked ? (
+                <span className="text-body-sm text-fg-muted @max-[1500px]/runbar:sr-only">
                   · {stage.detail}
                 </span>
               ) : null}
-            </button>
+            </Control>
           );
           return (
             <li key={stage.id} className="flex items-center">
@@ -67,14 +73,13 @@ export function StageBar({
                   ›
                 </span>
               ) : null}
-              {locked ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>{button}</TooltipTrigger>
-                  <TooltipContent>Confirm a spec first</TooltipContent>
-                </Tooltip>
-              ) : (
-                button
-              )}
+              <Tooltip>
+                <TooltipTrigger asChild>{control}</TooltipTrigger>
+                <TooltipContent>
+                  {stage.name}
+                  {locked ? " · " + (stage.detail ?? "Confirm a spec first") : ""}
+                </TooltipContent>
+              </Tooltip>
             </li>
           );
         })}

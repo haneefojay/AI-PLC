@@ -2,6 +2,8 @@
 
 import {
   ChartColumnIcon,
+  CpuIcon,
+  ClipboardListIcon,
   CodeXmlIcon,
   FactoryIcon,
   FlaskConicalIcon,
@@ -39,6 +41,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/playground", label: "Playground", icon: CodeXmlIcon },
   { href: "/plants", label: "Plants", icon: FactoryIcon },
   { href: "/benchmark", label: "Benchmark", icon: ChartColumnIcon },
+  { href: "/targets", label: "Targets", icon: CpuIcon },
+  { href: "/deployments", label: "Deployments", icon: ClipboardListIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   ...(process.env.NODE_ENV !== "production"
     ? [{ href: "/workbench", label: "Component workbench", icon: FlaskConicalIcon }]

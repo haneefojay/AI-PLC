@@ -143,3 +143,12 @@ export type BenchmarkSummaryItem = Schemas["SummaryItem"];
 export type BenchmarkStage = Schemas["StageSummary"]["stage"];
 export type BenchmarkRate = Schemas["Rate"];
 export type BenchmarkPart = Schemas["Part"];
+
+/** deploy.v1 */
+export type Site = Schemas["SiteOut"];
+export type Target = Schemas["TargetOut"];
+export type TargetStatus = Schemas["TargetStatusOut"];
+export type Deployment = Schemas["DeploymentOut"];
+export type DeploymentDetail = Schemas["DeploymentDetail"];
+export type ApprovalReview = Schemas["ApprovalReview"];
+export type AuditEntry = Schemas["AuditEntry"];

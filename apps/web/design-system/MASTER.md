@@ -160,8 +160,8 @@ integer line height.
 
 Plain, specific, calm. Say what happened and what to do next. Sentence case
 ("Approve and deploy", not "Approve & Deploy to PLC"). Errors show the code and the request id so
-a user can quote them. Generated logic always carries "Draft — requires engineer review" until an
-engineer approves it.
+a user can quote them. Generated logic always carries "Draft — requires engineer review" even after
+a deployment is approved (deploy.v1).
 
 ## 8. Components
 
