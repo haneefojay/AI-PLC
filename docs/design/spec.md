@@ -85,8 +85,8 @@ main action sits at its right end, so the next step is always in the same place:
 | 1 Describe | Send (composer) | Always open |
 | 2 Spec | **Confirm spec vN** (action blue) | The agent has proposed a spec and its assumptions are checked |
 | 3 Generate & verify | Stop run (outline); runs start on confirmation | Spec confirmed |
-| 4 Review & approve | **Approve program vN** (action blue); Request changes | Verification passed at the chosen level |
-| 5 Deploy | **Deploy to rig…** opens the deploy dialog | An engineer approved this exact version |
+| 4 Review & approve | **Review & approve** opens a request for the exact passed run | Verification passed at the chosen level |
+| 5 Deploy | **Deploy** opens deployment history and status | The project has a passed run |
 
 Editing a confirmed spec creates a new version and sends stages 3–5 back to locked. A locked stage
 shows a dashed number and a lock; its tooltip and accessible description say why it is locked.
@@ -267,14 +267,20 @@ is running, messages are queued and the field says so. Budget remaining is in th
 
 ### 5.7 Approval and deploy (F9)
 
-- **Approve program vN** (stage 4) records who approved which hash and when, removes the draft
-  label from that version only, and unlocks stage 5. An open point must be resolved first.
-- **Deploy dialog** (`alertdialog`): program name, version and hash; verification result and
-  level; who approved it and when; target (device, runtime, I/O link, reachability); what is
-  running now; a warning that the rig's hardwired E-stop is the safety device and the software
-  cannot replace it; a check box "I am at the rig and can see the tanks, pumps and valve"; and a
-  typed confirmation of the program name and version. **Cancel has the initial focus**; the
-  deploy button stays disabled until both confirmations are complete. Esc cancels.
+- [deploy.v1](../specs/deploy-protocol.md) governs the two stages. A member selects a target
+  for a passed run and requests deployment. The API returns compatibility problems or a request.
+  Approval covers only this deployment. The program and report keep their draft labels.
+- On the site's web server an owner or administrator reviews the exact program name, version,
+  hash, verification level and result, target version, current runtime and board, requester,
+  self-approval and any program being replaced. Use the session code dialog for MFA.
+- The approval alert dialog focuses Cancel. Escape cancels. Show the hardwired E-stop warning.
+  Require “I am at the rig and can see the tanks, pumps and valve” and exact typed name and
+  version before **Approve and deploy**. An expired or changed review needs fresh confirmation.
+- Show approver and time, status and history on /deployments. All members can stop immediately,
+  including off site and on small screens. This is the only hardware action on a phone.
+  If there is no confirmation after 10 s, direct the operator to the emergency stop.
+- /targets shows runtime and board health separately from deployment history. On-site owners
+  and administrators import a profile to register or version the site's target.
 - There is no keyboard shortcut for approve, deploy or stop on hardware. They are deliberate
   clicks.
 
@@ -1183,7 +1189,7 @@ existing tokens and components, like §12 and §13. It traces to the F5 roadmap 
 | Question | Decision (22 Dec) |
 | --- | --- |
 | Plant | Chosen first, in the run bar. The server pins its I/O and interlocks into the spec |
-| Stages | Three: Describe, Spec, Generate & verify. F9 adds Review & approve and Deploy when they work |
+| Stages | Describe, Spec, Generate & verify, Review & approve, Deploy |
 | Program before a spec | Never locked. F4's manual path (write, Run) stays complete, so the centre switches between **Spec** and **Program** |
 | Confirm | Confirming locks the version, then starts the agent run (§3) |
 
