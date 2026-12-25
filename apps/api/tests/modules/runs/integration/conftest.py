@@ -21,7 +21,7 @@ from sqlalchemy.engine import Engine
 from aiplc_core.kernel.config import Settings
 from aiplc_core.modules import runs
 from aiplc_core.modules.runs.sandbox import LABEL_INSTALLATION, LABEL_RUN
-from aiplc_plc.compiler import WARM_UP_SOURCE, CompiledProgram, CompilerService
+from aiplc_plc.compiler import CompilerService
 from aiplc_plc.sandbox import DockerContainerRunner
 
 from ....conftest import make_settings
@@ -95,18 +95,16 @@ def _images() -> None:
                 pytrace=False,
             )
     # As the run worker does at startup: the first compile on a fresh machine can pass the limit.
-    runner = DockerContainerRunner(settings.docker_binary)
-    if "AIPLC_TEST_SANDBOX_START_SECONDS" in os.environ:
-        # VFS copies the image even for the initial bundle. Apply the same bounded
-        # test timeout as open_real_runs, keeping the same source and sandbox.
-        compiler = CompilerService(
-            runner,
-            image=settings.compiler_image,
-            timeout_seconds=settings.compile_test_timeout_seconds,
-        )
-        assert isinstance(compiler.compile_for_runtime(WARM_UP_SOURCE), CompiledProgram)
-    else:
-        CompilerService(runner, image=settings.compiler_image).warm_up()
+    timeout = (
+        settings.compile_test_timeout_seconds
+        if "AIPLC_TEST_SANDBOX_START_SECONDS" in os.environ
+        else settings.compile_timeout_seconds
+    )
+    CompilerService(
+        DockerContainerRunner(settings.docker_binary),
+        image=settings.compiler_image,
+        timeout_seconds=timeout,
+    ).warm_up()
 
 
 @pytest.fixture(autouse=True)

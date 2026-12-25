@@ -53,3 +53,11 @@ def test_each_lane_has_its_own_stream_and_job() -> None:
     assert normal.queue.broker.find_task("runs.execute_long") is None
     assert long.queue.broker.find_task("runs.execute_long") is not None
     assert long.queue.broker.find_task("runs.execute") is None
+
+
+def test_container_timeout_only_extends_development_deadlines() -> None:
+    from aiplc_core.kernel.config import Environment, Settings
+
+    local = Settings(dev_container_timeout_seconds=600)
+    assert local.model_copy(update={"env": Environment.DEVELOPMENT}).container_timeout(30) == 600
+    assert local.model_copy(update={"env": Environment.PRODUCTION}).container_timeout(30) == 30
