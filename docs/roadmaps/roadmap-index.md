@@ -103,7 +103,7 @@ tools follow the same steps by hand.
 | `B8`              | **PARTIAL** on `feature/b8-export-interoperability` (23 Dec): `export.v1` published, `.st` and PLCopen XML (Structured Text) with provenance headers, schema check in CI. **Item 3 is open**: the CODESYS import on the developer's laptop ([checklist](../evaluation/codesys-import.md)); it does not hold up F8 |
 | `F8`              | **COMPLETE** on `feature/f8-export-print` (23 Dec): Export with the verification status first, on versions, runs, reports and the editor; printouts checked page by page. Pair P8 stays open until the CODESYS import (B8 item 3) |
 | `B9`              | **PARTIAL** on `feature/b9-hardware-deployment` (23 Dec): `deploy.v1`, approval at the rig with a sign-in code, site worker, fail-safe Mega firmware with a simulated twin, named process times, and the plant `wastewater-rig` verified in real time. **Items 4 and 5 are open**: the rig is not built, and the circuit diagram has no pin numbers |
-| `F9`              | **IN PROGRESS** on `feature/f9-deploy-approval` (25 Dec). Simulated site first while the rig awaits construction. |
+| `F9`              | **PARTIAL** on `feature/f9-deploy-approval` (25 Dec). The [simulated site](../guides/simulated-deployment.md) passed. Item 3 and P9 await the physical wastewater rig and [bench checklist](../evaluation/rig-bench-checklist.md). |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -416,7 +416,8 @@ reference plant, hardware deployment, and the §5 matrix.
    **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is complete** (22 Dec).
    **B7 is closed as PARTIAL** (23 Dec). **F7 is closed as PARTIAL** (23 Dec).
    **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
-   **F8 is complete** (23 Dec). **B9 is closed as PARTIAL** (23 Dec): the rig is not built. **F9 is next.** Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
+   **F8 is complete** (23 Dec). **B9 is closed as PARTIAL** (23 Dec): the rig is not built. **F9 is PARTIAL** (25 Dec).
+   **B10 is next.** Resolve the level 2 decision in ADR-0008 first. Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
    the benchmark run. The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
    B6 notes), then B7's benchmark run (backend roadmap, B7 notes, "Before the paid run").

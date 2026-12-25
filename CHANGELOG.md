@@ -33,8 +33,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Phase B9 (partial): verified programs can be deployed to a rig ([`deploy.v1`](docs/specs/deploy-protocol.md)). There is no screen for it
-  yet (F9), and the rig itself is not built.
+- Phase F9 (partial) adds Targets and Deployments. Members can request deployment from a verified
+  run, inspect the audit trail and stop the rig from any device. On-site approval requires an
+  owner or administrator to confirm the exact version with recent MFA. The browser flow passed
+  on a simulated site. Physical acceptance awaits the wastewater rig.
+- Phase B9 (partial): verified programs can be deployed to a rig ([`deploy.v1`](docs/specs/deploy-protocol.md)).
+  The rig itself is not built.
   - **Deployment.** A member requests, and an owner or administrator approves on the rig's own computer with a sign-in code.
     Only a program that passed on the rig's plant, unchanged, can be deployed. Anyone in the organisation can stop, without
     a code. Every step is audited.
