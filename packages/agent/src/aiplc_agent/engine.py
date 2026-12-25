@@ -100,11 +100,16 @@ class Reply(Inputs):
     draft: dict[str, Any] | None
 
 
+class Proposal(Inputs):
+    components: list[dict[str, Any]] = Field(min_length=1, max_length=32)
+
+
 class FaultInput(Inputs):
     fault_id: str = Field(min_length=1, max_length=64)
 
 
 type Tool = Literal[
+    "propose_plant",
     "get_scenario",
     "render_ladder",
     "compile_program",
@@ -113,6 +118,7 @@ type Tool = Literal[
     "check_assertions",
 ]
 TOOLS: dict[str, type[Inputs]] = {
+    "propose_plant": Proposal,
     "get_scenario": Inputs,
     "render_ladder": RenderInput,
     "compile_program": CompileInput,
