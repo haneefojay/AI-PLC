@@ -475,3 +475,30 @@ test("the shortcuts sheet lists the workspace's shortcuts", async ({ page }) => 
   }
   await expect(sheet.getByRole("row", { name: /the evidence dock/ })).toContainText("CtrlShift2");
 });
+
+test("only a passed program offers a deployment request from the run workspace", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  const url = "/projects/" + PROJECT + "/runs/" + failedRun.id;
+  await page.goto(url);
+  const review = page.getByRole("button", { name: /Review & approve/ });
+  const deploy = page.getByRole("button", { name: /^Deploy,/ });
+  await expect(review).toBeDisabled();
+  await expect(deploy).toBeDisabled();
+  await page.route("**/api/v1/runs/" + failedRun.id, (r) =>
+    r.fulfill({
+      json: {
+        ...failedRun,
+        status: "passed",
+        scripted: false,
+        verification_level: "reference_plant",
+      },
+    }),
+  );
+  await page.reload();
+  await expect(review).toBeEnabled();
+  await expect(deploy).toBeEnabled();
+  await review.click();
+  await expect(page).toHaveURL("/deployments?run=" + failedRun.id);
+});

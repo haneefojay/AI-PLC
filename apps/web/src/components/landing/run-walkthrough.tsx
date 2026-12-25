@@ -38,7 +38,7 @@ const SCENES = [
   },
   {
     title: "All checks pass",
-    text: "Six of six assertions pass in every scenario. The program waits for an engineer to approve it.",
+    text: "Six of six assertions pass in every scenario. An engineer can now request deployment.",
   },
 ] as const;
 
@@ -71,7 +71,7 @@ const STAGE_ACTIONS = [
   "Stop run",
   "Stop run",
   "Stop run",
-  "Approve program v2",
+  "Request deployment",
 ];
 const RUN_STATES = [
   "Idle",

@@ -86,7 +86,7 @@ main action sits at its right end, so the next step is always in the same place:
 | 2 Spec | **Confirm spec vN** (action blue) | The agent has proposed a spec and its assumptions are checked |
 | 3 Generate & verify | Stop run (outline); runs start on confirmation | Spec confirmed |
 | 4 Review & approve | **Review & approve** opens a request for the exact passed run | Verification passed at the chosen level |
-| 5 Deploy | **Deploy** opens deployment history and status | The project has a passed run |
+| 5 Deploy | **Deploy** opens deployment history and status | The open run qualifies for a deployment request |
 
 Editing a confirmed spec creates a new version and sends stages 3–5 back to locked. A locked stage
 shows a dashed number and a lock; its tooltip and accessible description say why it is locked.

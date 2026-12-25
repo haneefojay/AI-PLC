@@ -55,6 +55,7 @@ import {
   type ConnectionStatus,
 } from "@/components/domain/connection-indicator";
 import { DRAFT_LABEL_TEXT, DraftLabel } from "@/components/domain/draft-label";
+import { unavailable } from "@/components/deploy/policy";
 import { ScriptedLabel } from "@/components/domain/scripted-label";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
@@ -1560,17 +1561,35 @@ function Workspace({
     );
 
   const stageRun = agentRun?.run ?? null;
+  // Only the immutable run page names a version. The editor may have unsaved changes.
+  const reason =
+    runId && storedRun?.project_id === projectId
+      ? unavailable(storedRun)
+      : "Open a passed run in this project first";
   const stageBar = (
     <StageBar
-      stages={stages({
-        draft: specSnap.draft,
-        plantId: specSnap.plantId,
-        versions: specVersions,
-        run: stageRun,
-        round: events.live.round,
-      })}
+      stages={[
+        ...stages({
+          draft: specSnap.draft,
+          plantId: specSnap.plantId,
+          versions: specVersions,
+          run: stageRun,
+          round: events.live.round,
+        }),
+        {
+          id: "review",
+          name: "Review & approve",
+          state: reason ? "locked" : "todo",
+          detail: reason,
+        },
+        { id: "deploy", name: "Deploy", state: reason ? "locked" : "todo", detail: reason },
+      ]}
       onSelect={(id: Stage["id"]) => {
-        if (id === "describe") describe();
+        if (id === "review" && runId && !reason)
+          window.location.assign("/deployments?run=" + encodeURIComponent(runId));
+        else if (id === "deploy" && !reason)
+          router.push("/deployments?project=" + encodeURIComponent(projectId));
+        else if (id === "describe") describe();
         else if (id === "spec") showSpec();
         else if (runId) setCentreTab("report");
         else showProgram();

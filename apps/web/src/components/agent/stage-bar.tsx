@@ -20,7 +20,7 @@ const STATE_WORDS: Record<StageState, string> = {
   locked: "locked",
 };
 
-/** Describe › Spec › Generate & verify (design spec §14.1): where the work is, and the way there. */
+/** Project stages (design spec §14.1): where the work is, and the way there. */
 export function StageBar({
   stages,
   onSelect,
@@ -52,9 +52,12 @@ export function StageBar({
               )}
             >
               <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-              {stage.name}
-              {stage.detail ? (
-                <span className="text-body-sm text-fg-muted @max-[1240px]/runbar:sr-only">
+              <span className="@max-[1260px]/runbar:sr-only">{stage.name}</span>
+              <span aria-hidden="true" className="@min-[1260px]/runbar:sr-only">
+                {i + 1}
+              </span>
+              {stage.detail && !locked ? (
+                <span className="text-body-sm text-fg-muted @max-[1500px]/runbar:sr-only">
                   · {stage.detail}
                 </span>
               ) : null}
@@ -67,14 +70,13 @@ export function StageBar({
                   ›
                 </span>
               ) : null}
-              {locked ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>{button}</TooltipTrigger>
-                  <TooltipContent>Confirm a spec first</TooltipContent>
-                </Tooltip>
-              ) : (
-                button
-              )}
+              <Tooltip>
+                <TooltipTrigger asChild>{button}</TooltipTrigger>
+                <TooltipContent>
+                  {stage.name}
+                  {locked ? " · " + (stage.detail ?? "Confirm a spec first") : ""}
+                </TooltipContent>
+              </Tooltip>
             </li>
           );
         })}

@@ -92,7 +92,7 @@ export function confirmBlockedReason(snapshot: SpecSnapshot): string | null {
 
 export type StageState = "done" | "current" | "todo" | "locked";
 export interface Stage {
-  id: "describe" | "spec" | "generate";
+  id: "describe" | "spec" | "generate" | "review" | "deploy";
   name: string;
   state: StageState;
   /** The result beside the name: "v2 confirmed", "round 2", "passed". */
