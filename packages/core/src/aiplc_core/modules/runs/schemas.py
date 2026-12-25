@@ -240,7 +240,10 @@ class RunReport(BaseModel):
     run_id: uuid.UUID
     status: RunStatus
     failure_category: FailureCategory | None
-    verification_level: Literal["reference_plant", "specification", "benchmark_task"]
+    verification_level: Literal[
+        "reference_plant", "specification", "benchmark_task", "composed_plant"
+    ]
+    verification_limit: str | None = None
     draft_label: Literal["Draft — requires engineer review"]
     scripted: bool | None = Field(description=SCRIPTED)
     program: ReportProgram | None

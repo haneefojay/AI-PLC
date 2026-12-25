@@ -174,7 +174,7 @@ class SensorDrive(Motor):
         return {self.sensor: int(self.value)}
 
     def states(self) -> dict[str, StateValue]:
-        return {self.variable: self.value}
+        return {"running": self.running, self.variable: self.value}
 
 
 @dataclass

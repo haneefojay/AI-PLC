@@ -303,9 +303,18 @@ _LEVEL_STATES: tuple[tuple[str, Literal["BOOL", "REAL"], str | None], ...] = (
 
 # State signals each component type exposes, in recording order, with their trace type.
 COMPONENT_STATES: dict[str, tuple[tuple[str, Literal["BOOL", "REAL"], str | None], ...]] = {
-    "conveyor": (("position", "REAL", None),),
-    "heater": (("temperature", "REAL", None),),
-    "counter_sensor": (("count", "REAL", None),),
+    "conveyor": (
+        ("running", "BOOL", None),
+        ("position", "REAL", None),
+    ),
+    "heater": (
+        ("running", "BOOL", None),
+        ("temperature", "REAL", None),
+    ),
+    "counter_sensor": (
+        ("running", "BOOL", None),
+        ("count", "REAL", None),
+    ),
     "motor": (("running", "BOOL", None),),
     "pump": (("running", "BOOL", None), ("flow_lps", "REAL", "L/s")),
     "valve": (("position", "REAL", None), ("flow_lps", "REAL", "L/s")),
@@ -515,6 +524,8 @@ class PlantSpec(_Model):
         driven: dict[str, str] = {}
         for component in self.components:
             match component:
+                case ConveyorSpec() | HeaterSpec() | CounterSpec():
+                    driven[component.bind.feedback] = component.id
                 case MotorSpec() | PumpSpec() | AirPumpSpec():
                     if component.bind.feedback is not None:
                         driven[component.bind.feedback] = component.id

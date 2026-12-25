@@ -6,7 +6,7 @@ All project paths below start with /v1/projects/{project_id}/plant.
 
 - GET /v1/plant-components returns the component JSON Schema with parameter bounds.
 - GET returns revision (initially zero), status (empty, proposing, failed, draft or confirmed),
-  spec_version_id, and detail (plants.v1 PlantDetail with a v2 definition) when available.
+  spec_version_id, and components (the editable arguments), plus detail (plants.v1 PlantDetail with a v2 definition) when available.
 - POST /propose accepts revision and spec_version_id for a confirmed spec without a reference
   plant. Returns 202. Poll GET for completion. A new proposal supersedes the current draft.
   A failed or superseded job cannot overwrite another version.

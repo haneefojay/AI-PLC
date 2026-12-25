@@ -325,7 +325,7 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
                     | HeaterSpec
                     | CounterSpec,
                 ):
-                    problems.append(f"{where}: target must be a motor, pump, valve or air pump")
+                    problems.append(f"{where}: target must be a drive")
             case EstopFault():
                 if fault.at_s < spec.timing.startup_s:
                     problems.append(f"{where}: at_s is inside the start-up window")

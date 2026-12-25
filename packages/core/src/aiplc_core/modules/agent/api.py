@@ -22,16 +22,19 @@ from aiplc_core.kernel.errors import (
     RateLimitedError,
     ValidationFailedError,
 )
-from aiplc_core.kernel.http.deps import DbDep
+from aiplc_core.kernel.http.deps import DbDep, MetaDep, UowDep
 from aiplc_core.kernel.http.errors import ERROR_RESPONSES, responses_for
 from aiplc_core.kernel.ids import uuid7_timestamp_ms
 from aiplc_core.kernel.ratelimit import Window
+from aiplc_core.modules import audit
 from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
-from aiplc_core.modules.plants import PlantDetail, plant_detail
+from aiplc_core.modules.plants import PlantDetail, PlantEvent, ProjectPlant, plant_detail
 from aiplc_core.modules.runs import AgentStopError, ReportCompile, ReportFailure, Run
+from aiplc_simulator.composer import CompositionValidator, PlantComposer, catalogue
 
 from .bench import IOSpec, bench, validate
 from .models import Conversation, LogEntry, Message, Round, Snapshot
+from .proposal import JOB
 from .service import AgentService
 
 AGENT_ERRORS = responses_for(401, 403, 404, 409, 422, 429)
@@ -203,9 +206,14 @@ async def confirm_spec(
 
 @router.get(SPEC + "/versions/{version_id}/bench")
 async def read_bench(
-    project_id: uuid.UUID, version_id: uuid.UUID, agent: AgentDep, org: CurrentOrgDep, db: DbDep
+    project_id: uuid.UUID,
+    version_id: uuid.UUID,
+    agent: AgentDep,
+    org: CurrentOrgDep,
+    db: DbDep,
+    plant_id: str | None = None,
 ) -> PlantDetail:
-    """The level 1 test bench of a confirmed version, with the fixed safety rules as applied."""
+    """A confirmed version's scripted bench or its pinned level 2 plant with fixed checks."""
     snap = await db.scalar(
         select(Snapshot).where(
             Snapshot.id == version_id,
@@ -215,6 +223,8 @@ async def read_bench(
     )
     if not snap:
         raise NotFoundError()
+    if plant_id is not None:
+        return plant_detail(await ProjectPlant.confirmed(db, project_id, version_id, plant_id))
     return plant_detail(bench(snap.spec))
 
 
@@ -379,3 +389,153 @@ async def agent_log(
         "entries": list(logs),
         "usage": await agent.budget.entries(db, run.id),
     }
+
+
+PLANT = "/projects/{project_id}/plant"
+
+
+class Propose(Revision):
+    spec_version_id: uuid.UUID
+
+
+class ChangePlant(Revision):
+    components: list[dict[str, Any]] = Field(min_length=1, max_length=32)
+
+
+class PlantState(Revision):
+    status: Literal["empty", "proposing", "failed", "draft", "confirmed"]
+    spec_version_id: uuid.UUID | None = None
+    detail: PlantDetail | None = None
+    components: list[dict[str, Any]] | None = None
+
+
+def plant_state(row: ProjectPlant | None) -> PlantState:
+    if not row:
+        return PlantState(revision=0, status="empty")
+    return PlantState.model_validate(
+        dict(
+            revision=row.revision,
+            status="proposing" if row.status == "generating" else row.status,
+            spec_version_id=row.spec_version_id,
+            components=row.document["components"] if row.document else None,
+            detail=plant_detail(CompositionValidator.validate(row.document))
+            if row.document
+            else None,
+        )
+    )
+
+
+@router.get("/plant-components")
+async def plant_components(_org: CurrentOrgDep) -> dict[str, Any]:
+    return catalogue()
+
+
+@router.get(PLANT)
+async def read_plant(
+    project_id: uuid.UUID, agent: AgentDep, org: CurrentOrgDep, db: DbDep
+) -> PlantState:
+    await agent.projects.get(db, org.organization.id, project_id)
+    return plant_state(await ProjectPlant.latest(db, project_id))
+
+
+async def save_plant(
+    row: ProjectPlant, event: PlantEvent, uow: UowDep, meta: MetaDep, org: CurrentOrgDep
+) -> PlantState:
+    audit.record(
+        uow.session,
+        event,
+        meta,
+        actor_user_id=org.user.id,
+        organization_id=org.organization.id,
+        details={
+            "project_id": str(row.project_id),
+            "plant": row.plant_id,
+            "revision": row.revision,
+        },
+    )
+    result = plant_state(row)
+    await uow.commit()
+    return result
+
+
+@router.post(PLANT + "/propose", dependencies=[Depends(editable)], status_code=202)
+async def request_proposal(
+    project_id: uuid.UUID,
+    body: Propose,
+    org: CurrentOrgDep,
+    agent: AgentDep,
+    uow: UowDep,
+    meta: MetaDep,
+) -> PlantState:
+    if org.user.email_verified_at is None:
+        raise EmailNotVerifiedError()
+    retry = await agent.kernel.limiter.hit("plant", str(org.user.id), Window(10, 60))
+    if retry is not None:
+        raise RateLimitedError(retry_after_seconds=retry)
+    db = uow.session
+    await ProjectPlant.latest(db, project_id, body.revision)
+    snap = await db.get(Snapshot, body.spec_version_id)
+    if not snap or snap.project_id != project_id or snap.organization_id != org.organization.id:
+        raise NotFoundError()
+    if snap.plant_id or len(bench(snap.spec).spec.scenarios) >= 16:
+        raise ValidationFailedError("Choose an unmodelled spec with space for a fault scenario.")
+    row = ProjectPlant(
+        project_id=project_id,
+        spec_version_id=snap.id,
+        revision=body.revision + 1,
+        status="proposing",
+    )
+    db.add(row)
+    await db.flush()
+    uow.enqueue_after_commit(
+        JOB, dict(id=row.id.hex, project=str(project_id), user=str(org.user.id))
+    )
+    return await save_plant(row, PlantEvent.PROPOSE, uow, meta, org)
+
+
+async def draft_plant(db: AsyncSession, project: uuid.UUID, revision: int) -> ProjectPlant:
+    row = await ProjectPlant.latest(db, project, revision)
+    if not row or row.status != "draft" or not row.document:
+        raise ConflictError("No editable plant draft.")
+    return row
+
+
+@router.patch(PLANT, dependencies=[Depends(editable)], max_body_size=262144)
+async def edit_plant(
+    project_id: uuid.UUID, body: ChangePlant, uow: UowDep, meta: MetaDep, org: CurrentOrgDep
+) -> PlantState:
+    row = await draft_plant(uow.session, project_id, body.revision)
+    snap = await uow.session.get(Snapshot, row.spec_version_id)
+    if not snap or not row.document:
+        raise NotFoundError()
+    try:
+        updated = PlantComposer.compose(bench(snap.spec), row.plant_id, body.components)
+    except (ValueError, OverflowError) as exc:
+        raise ValidationFailedError("Invalid component parameters.") from exc
+
+    def topology(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
+            {
+                **part,
+                "params": {
+                    k: v for k, v in part.get("params", {}).items() if k in ("tank", "into")
+                },
+            }
+            for part in parts
+        ]
+
+    if topology(body.components) != topology(row.document["components"]):
+        raise ValidationFailedError("Only parameters can be edited.")
+    row.document = updated.document
+    row.revision += 1
+    return await save_plant(row, PlantEvent.EDIT, uow, meta, org)
+
+
+@router.post(PLANT + "/confirm", dependencies=[Depends(editable)])
+async def confirm_plant(
+    project_id: uuid.UUID, body: Revision, uow: UowDep, meta: MetaDep, org: CurrentOrgDep
+) -> PlantState:
+    row = await draft_plant(uow.session, project_id, body.revision)
+    row.status = "confirmed"
+    row.revision += 1
+    return await save_plant(row, PlantEvent.CONFIRM, uow, meta, org)

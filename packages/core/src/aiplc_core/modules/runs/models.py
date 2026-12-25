@@ -63,6 +63,7 @@ class VerificationLevel(StrEnum):
 
     REFERENCE_PLANT = "reference_plant"
     SPECIFICATION = "specification"
+    COMPOSED_PLANT = "composed_plant"
     BENCHMARK_TASK = "benchmark_task"
 
 
@@ -74,7 +75,13 @@ class RunLane(StrEnum):
 
 
 #: These runs carry their own plant definition in ``plan["bench"]``.
-OWN_PLANT = frozenset({VerificationLevel.SPECIFICATION, VerificationLevel.BENCHMARK_TASK})
+OWN_PLANT = frozenset(
+    {
+        VerificationLevel.SPECIFICATION,
+        VerificationLevel.BENCHMARK_TASK,
+        VerificationLevel.COMPOSED_PLANT,
+    }
+)
 
 
 class RunStatus(StrEnum):
