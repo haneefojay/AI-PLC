@@ -419,3 +419,5 @@ enough to replay. A short press may be missing from the live view. The stored tr
 
 **Who can use it.** Manual runs only. The agent, the specification stage and the benchmark refuse a plant with real
 process times: they work on its base plant.
+
+See [plant-composer.v1](plant-composer.md) for agent runs pinned to level 2.

@@ -444,3 +444,18 @@ settling curve, sensor noise decides within a few seconds when the limit is cros
 
 **Where it runs.** In the lane for long runs ([`runs.v1`](runs.md) §12). The agent, the specification stage and the
 benchmark refuse it.
+
+## 14. Composed definitions (plant.v2)
+
+Version 2 keeps v1's component graph. Each bind connects a port to a confirmed I/O tag,
+and tank and into parameters link components. Every actuator needs a command binding.
+A feedback path to the PLC is required. E-stops and scripted inputs cannot be sensor-driven.
+The server copies the confirmed scenarios and assertions, keeps emergency exercises and
+injects a stuck feedback fault in a separate safety scenario. Section 12 limits apply.
+No reference programs, real-time privileges or user-supplied code are accepted.
+
+Additional drives use a BOOL command and mandatory feedback. A conveyor advances one
+item per period_s of running time, with its BOOL photo-eye occupied for the second half
+of each period. A heater approaches the top of the temperature scale at rate_per_s when
+on and cools to its lower limit at the same rate when off (scaled INT). A counter_sensor
+counts rising command edges up to 32767 (INT). Timings use simulation time.
