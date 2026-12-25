@@ -1714,7 +1714,11 @@ verification rests on a plant they agreed to.
 
 ## Backend dependencies
 
-**Consumes `plant-composer.v1`** from B10.
+**Consumes [`plant-composer.v1`](../specs/plant-composer.md)** from B10.
+
+**B10 integration notes (2026-12-25).** The existing workspace and reports fetch the locked
+plant by specification version and plant ID. Reports include the shared misunderstanding
+limit and exports identify level 2. F10 still owns the proposal, editing and confirmation UI.
 
 ## Screens, routes and components
 

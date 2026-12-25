@@ -2756,9 +2756,9 @@ None beyond B7.
 
 ## Definition of Done
 
-1. [ ] ADR-0008 accepted for level 2.
-2. [ ] Component library v2 and composition validator implemented.
-3. [ ] Reference-plant equivalence passes.
+1. [x] ADR-0008 accepted for level 2.
+2. [x] Component library v2 and composition validator implemented.
+3. [x] Reference-plant equivalence passes.
 4. [ ] Agent proposal and user confirmation work; level-2 runs reported correctly.
 
 ## Exit criteria
@@ -2768,6 +2768,20 @@ None beyond B7.
 ## Deferred items
 
 - Free-form plant physics authored by users.
+
+## Implementation notes (2026-12-25)
+
+- Published [plant-composer.v1](../specs/plant-composer.md). The plants module owns
+  project versions. The agent coordinates authorised project access, spec snapshots,
+  budgeted Taskiq proposals and audited confirmation through module interfaces.
+- The v2 graph reuses component references and port bindings. The simulator replays
+  recorded PLC outputs and compares motor, tank and wastewater traces under the existing
+  tolerances. Only the expected version difference is normalised for comparison.
+- The scripted conveyor exercises nominal operation, emergency stop and stuck feedback.
+  The simulator rejects a controller that ignores the photo-eye. The API tests cover
+  access, stale revisions, invalid edits, failed proposals, confirmation and run pinning.
+- Updated the run workspace, reports and export labels for composed plants. The dedicated
+  proposal review screen remains in F10.
 
 ---
 
