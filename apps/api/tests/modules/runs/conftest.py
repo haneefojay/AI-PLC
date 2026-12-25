@@ -386,7 +386,7 @@ def open_runs(db: Engine, settings: Settings) -> Generator[Runs]:
         worker_id="test-worker",
         worker_version="0.1.0",
         runtime_image="ghcr.io/autonomy-logic/openplc-runtime:v4.4.1@sha256:" + "0" * 64,
-        sandbox_image="aiplc/sandbox:0.7.0",
+        sandbox_image="aiplc/sandbox:0.8.0",
         heartbeat_seconds=0.5,
         cancel_poll_seconds=0.2,
         modbus_port=free_port(),

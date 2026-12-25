@@ -125,7 +125,7 @@ class Settings(BaseSettings):
 
     # --- Runs (B4; docs/specs/runs.md, ADR-0016) -----------------------------------------
     # The sandbox driver image (`make sandbox-image`); the runtime image is plc_runtime_image.
-    sandbox_image: str = "aiplc/sandbox:0.7.0"
+    sandbox_image: str = "aiplc/sandbox:0.8.0"
     # Default quotas (docs/specs/runs.md section 5); overrides live in the usage module.
     runs_concurrent_limit: int = Field(default=1, ge=1, le=100)
     runs_daily_limit: int = Field(default=50, ge=1, le=100_000)

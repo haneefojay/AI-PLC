@@ -17,6 +17,9 @@ from dataclasses import dataclass, field
 from aiplc_simulator.model import (
     AirPumpSpec,
     ComponentSpec,
+    ConveyorSpec,
+    CounterSpec,
+    HeaterSpec,
     IoPoint,
     LevelSensorSpec,
     LevelSwitchSpec,
@@ -138,6 +141,40 @@ class Motor:
 
     def step(self, dt: float, outputs: Mapping[str, bool | int]) -> None:
         self.step_drive(dt, outputs)
+
+
+@dataclass
+class SensorDrive(Motor):
+    """A drive with a single measured process variable."""
+
+    sensor: str = ""
+    variable: str = ""
+    value: float = 0.0
+    period_s: float = 2.0
+    rate_per_s: float = 1.0
+    scale: Scale | None = None
+
+    def step(self, dt: float, outputs: Mapping[str, bool | int]) -> None:
+        was_on = self.running
+        self.step_drive(dt, outputs)
+        if self.scale is not None:
+            delta = self.rate_per_s * dt * (1 if self.running else -1)
+            self.value = max(self.scale.eng_min, min(self.value + delta, self.scale.eng_max))
+        elif self.variable == "position":
+            if self.running:
+                self.value = round(self.value + dt / self.period_s, 12) % 1
+        elif self.running and not was_on:
+            self.value = min(32767, self.value + 1)
+
+    def drives(self) -> dict[str, bool | int]:
+        if self.scale is not None:
+            return {self.sensor: self.scale.to_raw(self.value)}
+        if self.variable == "position":
+            return {self.sensor: self.value >= 0.5}
+        return {self.sensor: int(self.value)}
+
+    def states(self) -> dict[str, StateValue]:
+        return {self.variable: self.value}
 
 
 @dataclass
@@ -348,6 +385,21 @@ class ComponentSet:
                         spec.params.feedback_delay_s,
                         tank=settling[spec.params.tank],
                     )
+                case ConveyorSpec() | HeaterSpec() | CounterSpec():
+                    drive = SensorDrive(
+                        spec.id, spec.bind.command, None, 0, sensor=spec.bind.feedback
+                    )
+                    if isinstance(spec, ConveyorSpec):
+                        drive.variable = "position"
+                        drive.period_s = spec.params.period_s
+                    elif isinstance(spec, HeaterSpec):
+                        drive.variable = "temperature"
+                        drive.scale = scale_of(spec.bind.feedback)
+                        drive.value = drive.scale.eng_min
+                        drive.rate_per_s = spec.params.rate_per_s
+                    else:
+                        drive.variable = "count"
+                    by_id[spec.id] = drive
                 case MotorSpec():
                     by_id[spec.id] = Motor(
                         spec.id, spec.bind.command, spec.bind.feedback, spec.params.feedback_delay_s
