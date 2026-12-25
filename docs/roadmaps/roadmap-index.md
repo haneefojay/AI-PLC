@@ -104,6 +104,7 @@ tools follow the same steps by hand.
 | `F8`              | **COMPLETE** on `feature/f8-export-print` (23 Dec): Export with the verification status first, on versions, runs, reports and the editor; printouts checked page by page. Pair P8 stays open until the CODESYS import (B8 item 3) |
 | `B9`              | **PARTIAL** on `feature/b9-hardware-deployment` (23 Dec): `deploy.v1`, approval at the rig with a sign-in code, site worker, fail-safe Mega firmware with a simulated twin, named process times, and the plant `wastewater-rig` verified in real time. **Items 4 and 5 are open**: the rig is not built, and the circuit diagram has no pin numbers |
 | `F9`              | **PARTIAL** on `feature/f9-deploy-approval` (25 Dec). The [simulated site](../guides/simulated-deployment.md) passed. Item 3 and P9 await the physical wastewater rig and [bench checklist](../evaluation/rig-bench-checklist.md). |
+| `B10`             | **IN PROGRESS** on `feature/b10-composed-plants` (25 Dec). |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -234,7 +235,7 @@ carry the most risk. B1 is first on purpose: everything else assumes it works.
 | ---- | --- | -------- | ------ | ------ |
 | Toolchain | [ADR-0003](../adr/0003-strucpp-and-openplc-runtime.md) | STruC++ + OpenPLC Runtime v4 behind adapters | Accepted, validated in B1 | B1 onward |
 | Toolchain | [ADR-0004](../adr/0004-plants-as-modbus-slaves.md) | Plants as Modbus slaves polled by the PLC | Accepted (B1) | B2 |
-| Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Accepted for level 1, proposed for level 2** | B5 (level 1), B10 (level 2) |
+| Verification | [ADR-0008](../adr/0008-verification-levels-for-general-processes.md) | Three verification levels | **Accepted for level 1, accepted for level 2** | B5 (level 1), B10 (level 2) |
 | Accounts | [ADR-0013](../adr/0013-own-authentication-service.md) | Own authentication service in the API (no managed provider) | Accepted (B3) | B3 |
 | Accounts | [ADR-0014](../adr/0014-sqlalchemy-and-alembic.md) | SQLAlchemy 2 + Alembic | Accepted (B3) | B3 |
 | Runs | [ADR-0007](../adr/0007-redis-job-queue-and-separate-worker.md) | Redis queue and separate worker | Accepted | B4 |
@@ -417,7 +418,7 @@ reference plant, hardware deployment, and the §5 matrix.
    **B7 is closed as PARTIAL** (23 Dec). **F7 is closed as PARTIAL** (23 Dec).
    **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
    **F8 is complete** (23 Dec). **B9 is closed as PARTIAL** (23 Dec): the rig is not built. **F9 is PARTIAL** (25 Dec).
-   **B10 is next.** Resolve the level 2 decision in ADR-0008 first. Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
+   **B10 is in progress.** ADR-0008 is accepted for level 2. Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
    the benchmark run. The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
    B6 notes), then B7's benchmark run (backend roadmap, B7 notes, "Before the paid run").

@@ -60,7 +60,7 @@ notes** are added when the phase closes.
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
 | B8  | Export & Interoperability                 | —                              | F8            | PARTIAL     |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011, 0020, 0021   | F9            | PARTIAL     |
-| B10 | Composed Plants (verification level 2)    | 0008                           | F10           | NOT STARTED |
+| B10 | Composed Plants (verification level 2)    | 0008                           | F10           | IN PROGRESS |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
 | B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | NOT STARTED |
@@ -2679,7 +2679,7 @@ the PLC runtime runs in Docker, so the serial link from the container to the Meg
 
 # B10 — Composed Plants (Verification Level 2)
 
-**Status:** NOT STARTED · **Gating ADRs:** 0008 (level 2 must be accepted) · **Frontend pair:** F10 · **Target window:** April
+**Status:** IN PROGRESS · **Gating ADRs:** 0008 (level 2 must be accepted) · **Frontend pair:** F10 · **Target window:** April
 
 **Backend module (ADR-0017):** changes `aiplc_core.modules.plants` (composed plants).
 
