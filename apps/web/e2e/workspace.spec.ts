@@ -497,8 +497,10 @@ test("only a passed program offers a deployment request from the run workspace",
     }),
   );
   await page.reload();
-  await expect(review).toBeEnabled();
-  await expect(deploy).toBeEnabled();
-  await review.click();
+  await expect(page.getByRole("link", { name: /^Deploy,/ })).toHaveAttribute(
+    "href",
+    "/deployments?project=" + PROJECT,
+  );
+  await page.getByRole("link", { name: /Review & approve/ }).click();
   await expect(page).toHaveURL("/deployments?run=" + failedRun.id);
 });

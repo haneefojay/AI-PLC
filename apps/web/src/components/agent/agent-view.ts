@@ -92,6 +92,8 @@ export function confirmBlockedReason(snapshot: SpecSnapshot): string | null {
 
 export type StageState = "done" | "current" | "todo" | "locked";
 export interface Stage {
+  /** Stages outside the workspace open a separate page. */
+  href?: string;
   id: "describe" | "spec" | "generate" | "review" | "deploy";
   name: string;
   state: StageState;
@@ -107,7 +109,7 @@ const OUTCOME: Partial<Record<Run["status"], string>> = {
   error: "not verified",
 };
 
-/** The three stages of the bar (design spec §14.1). `run` is the latest agent run. */
+/** The first three stages of the bar (design spec §14.1). `run` is the latest agent run. */
 export function stages(input: {
   draft: IoSpec | null;
   plantId: string | null | undefined;

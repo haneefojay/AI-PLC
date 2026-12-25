@@ -1579,17 +1579,20 @@ function Workspace({
         {
           id: "review",
           name: "Review & approve",
+          href: runId ? "/deployments?run=" + encodeURIComponent(runId) : undefined,
           state: reason ? "locked" : "todo",
           detail: reason,
         },
-        { id: "deploy", name: "Deploy", state: reason ? "locked" : "todo", detail: reason },
+        {
+          id: "deploy",
+          name: "Deploy",
+          href: "/deployments?project=" + encodeURIComponent(projectId),
+          state: reason ? "locked" : "todo",
+          detail: reason,
+        },
       ]}
       onSelect={(id: Stage["id"]) => {
-        if (id === "review" && runId && !reason)
-          window.location.assign("/deployments?run=" + encodeURIComponent(runId));
-        else if (id === "deploy" && !reason)
-          router.push("/deployments?project=" + encodeURIComponent(projectId));
-        else if (id === "describe") describe();
+        if (id === "describe") describe();
         else if (id === "spec") showSpec();
         else if (runId) setCentreTab("report");
         else showProgram();

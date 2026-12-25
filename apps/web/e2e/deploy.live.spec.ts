@@ -73,7 +73,7 @@ test("request a verified motor program, approve on site, stop and read the audit
   await expect(page.getByText("Simulated board").first()).toBeVisible();
   await page.goto("/projects/" + id + "/runs/" + run.id);
   await expect(page.getByRole("heading", { name: "Verification report" })).toBeVisible();
-  await page.getByRole("button", { name: /Review & approve/ }).click();
+  await page.getByRole("link", { name: /Review & approve/ }).click();
   await expect(page).toHaveURL("/deployments?run=" + run.id);
   await page.getByRole("combobox", { name: "Target" }).click();
   await page.getByRole("option", { name: /Motor bench/ }).click();

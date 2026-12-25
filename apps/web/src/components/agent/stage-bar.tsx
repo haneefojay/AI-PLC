@@ -34,14 +34,17 @@ export function StageBar({
         {stages.map((stage, i) => {
           const Icon = MARKS[stage.state];
           const locked = stage.state === "locked";
-          const button = (
-            <button
-              type="button"
+          const href = locked ? undefined : stage.href;
+          const Control = href ? "a" : "button";
+          const control = (
+            <Control
+              href={href}
+              type={href ? undefined : "button"}
               aria-disabled={locked || undefined}
               aria-current={stage.state === "current" ? "step" : undefined}
               data-stage={stage.id}
               data-state={stage.state}
-              onClick={() => (locked ? undefined : onSelect(stage.id))}
+              onClick={href || locked ? undefined : () => onSelect(stage.id)}
               aria-label={[stage.name, STATE_WORDS[stage.state], stage.detail]
                 .filter(Boolean)
                 .join(", ")}
@@ -61,7 +64,7 @@ export function StageBar({
                   · {stage.detail}
                 </span>
               ) : null}
-            </button>
+            </Control>
           );
           return (
             <li key={stage.id} className="flex items-center">
@@ -71,7 +74,7 @@ export function StageBar({
                 </span>
               ) : null}
               <Tooltip>
-                <TooltipTrigger asChild>{button}</TooltipTrigger>
+                <TooltipTrigger asChild>{control}</TooltipTrigger>
                 <TooltipContent>
                   {stage.name}
                   {locked ? " · " + (stage.detail ?? "Confirm a spec first") : ""}
