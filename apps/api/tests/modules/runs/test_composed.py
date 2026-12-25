@@ -73,7 +73,11 @@ def test_failed_proposal(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch) ->
     agent = r.harness.app.state.modules.agent
     r.harness.settings.ai_fake = True
     r.harness.queue.set_context(SimpleNamespace(agent=agent))
-    monkeypatch.setattr(agent, "fixture", lambda _: '{"components":[]}')
+
+    def invalid_proposal(_payload: str) -> str:
+        return '{"components":[]}'
+
+    monkeypatch.setattr(agent, "fixture", invalid_proposal)
     base = f"/v1/projects/{r.project(c)}"
     c.patch(base + "/spec", json={"revision": 0, "draft": EXAMPLE})
     version = c.post(base + "/spec/confirm", json={"revision": 1}).json()
