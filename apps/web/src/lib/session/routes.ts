@@ -10,6 +10,8 @@ export const PROTECTED_PREFIXES = [
   "/playground",
   "/reports",
   "/benchmark",
+  "/targets",
+  "/deployments",
 ] as const;
 
 /** Where a signed-in user lands when there is no usable `next`. */

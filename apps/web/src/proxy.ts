@@ -22,5 +22,7 @@ export const config = {
     "/playground/:path*",
     "/reports/:path*",
     "/benchmark/:path*",
+    "/targets/:path*",
+    "/deployments/:path*",
   ],
 };
