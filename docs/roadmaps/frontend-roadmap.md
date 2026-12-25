@@ -78,7 +78,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F6  | Ladder Diagram View                           | B6           | Renderer with fixtures             | COMPLETE    |
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | PARTIAL     |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | COMPLETE    |
-| F9  | Deploy & On-site Approval                     | B9           | No                                 | NOT STARTED |
+| F9  | Deploy & On-site Approval                     | B9           | No                                 | IN PROGRESS |
 | F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
@@ -1565,7 +1565,7 @@ and exported, the files say PASSED and the `.st` file's program is the saved tex
 
 # F9 — Deploy & On-site Approval
 
-**Status:** NOT STARTED · **Backend pair:** B9 · **Can start before backend:** no · **Target window:** March–April
+**Status:** IN PROGRESS · **Backend pair:** B9 · **Can start before backend:** no · **Target window:** March–April
 
 ## Objective
 
