@@ -19,6 +19,10 @@ describe("deployment eligibility", () => {
       { scripted: true },
       { scripted: null },
       { verification_level: "specification" },
+      {
+        verification_level: "composed_plant",
+        plant_id: "composed-01a2b22bb58e7232860aee025a114ec4",
+      },
     ]) {
       expect(unavailable({ ...run, ...changes })).toBeTruthy();
     }

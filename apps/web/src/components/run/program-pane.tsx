@@ -103,9 +103,11 @@ export function ProgramPane(props: ProgramPaneProps) {
       </div>
       {def ? (
         <p className="shrink-0 border-t border-border px-3 py-1.5 text-body-sm text-fg-muted">
-          {def.components.length
-            ? `Plant: ${def.name} · reference plant (level 3)`
-            : "No plant: scripted inputs only (level 1)"}
+          {def.version === 2
+            ? "Composed plant · level 2"
+            : def.components.length
+              ? `Plant: ${def.name} · reference plant (level 3)`
+              : "No plant: scripted inputs only (level 1)"}
         </p>
       ) : null}
     </section>

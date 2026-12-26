@@ -52,6 +52,8 @@ export interface RunBarProps {
   plants: readonly PlantSummary[] | null;
   /** Null: no plant (level 1). Undefined: not chosen yet. */
   plantId: string | null | undefined;
+  composition?: "choose" | "locked";
+  onCompose?: () => void;
   onPlantChange?: (plantId: string | null) => void;
   /** No plant change while a run is active, or on the run route. */
   plantLocked: boolean;
@@ -67,6 +69,7 @@ export interface RunBarProps {
 
 /** The select's value for "No plant": Radix keeps "" for "nothing chosen". */
 const NONE = "none";
+const COMPOSE = ":compose";
 
 /** The group of the plants with real process times, which only a manual run uses (runs.md §12). */
 const REAL_TIMES = "Level 3 at real process times: long manual runs";
@@ -76,6 +79,8 @@ export function RunBar({
   plants,
   plantId,
   onPlantChange,
+  composition,
+  onCompose,
   plantLocked,
   run,
   runReadAt = 0,
@@ -104,8 +109,10 @@ export function RunBar({
             Plant
           </label>
           <Select
-            value={plantId === null ? NONE : (plantId ?? "")}
-            onValueChange={(value) => onPlantChange?.(value === NONE ? null : value)}
+            value={composition ? COMPOSE : plantId === null ? NONE : (plantId ?? "")}
+            onValueChange={(value) =>
+              value === COMPOSE ? onCompose?.() : onPlantChange?.(value === NONE ? null : value)
+            }
             disabled={plantLocked || !plants || !onPlantChange}
           >
             <SelectTrigger id="run-plant" size="sm" className="w-52 @max-[1240px]/runbar:w-40">
@@ -124,6 +131,14 @@ export function RunBar({
                 <SelectLabel>{LEVEL_1}</SelectLabel>
                 <SelectItem value={NONE}>{NO_PLANT}</SelectItem>
               </SelectGroup>
+              {onCompose || composition ? (
+                <SelectGroup>
+                  <SelectLabel>Level 2: confirmed plant with injected faults</SelectLabel>
+                  <SelectItem value={COMPOSE}>
+                    {composition === "locked" ? "Composed plant" : "Compose a plant"}
+                  </SelectItem>
+                </SelectGroup>
+              ) : null}
               <SelectGroup>
                 <SelectLabel>{LEVEL_3}</SelectLabel>
                 {(plants ?? [])

@@ -2,6 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { PlantProposal } from "@/components/composer/plant-proposal";
+import { useProposal } from "@/components/composer/use-proposal";
+import { useOnlineStatus } from "@/lib/use-online-status";
 import { DraftLabel } from "@/components/domain/draft-label";
 import { StatusBadge } from "@/components/domain/status-badge";
 import { specQuery } from "@/lib/api/spec";
@@ -19,6 +22,8 @@ export function PhoneSpec({
   plantName: (id: string) => string;
 }) {
   const { data } = useQuery(specQuery(projectId));
+  const online = useOnlineStatus();
+  const proposal = useProposal(projectId, !!data?.versions.some((v) => !v.plant_id), false, online);
   // Nothing described, or it could not be read: the run history below still works.
   if (!data || (!data.draft && !data.messages.length)) return null;
   const confirmed = isConfirmed(data.draft, data.plant_id, data.versions);
@@ -56,6 +61,14 @@ export function PhoneSpec({
           />
         </details>
       ) : null}
+      {proposal.state && proposal.state.status !== "empty" && (
+        <details className="border-b border-border bg-panel">
+          <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-title-sm">
+            Plant · level 2
+          </summary>
+          <PlantProposal proposal={proposal} versions={data.versions} readOnly online={online} />
+        </details>
+      )}
     </>
   );
 }
