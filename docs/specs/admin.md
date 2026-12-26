@@ -1,6 +1,6 @@
 # Platform administration (admin.v1)
 
-B13 · ADR-0018 · Proposed for acceptance before implementation
+B13 · ADR-0018 · Accepted 2026-12-27
 
 ## Access and operations
 
