@@ -1,0 +1,31 @@
+{
+  "set": "v2",
+  "sha256": "sha256:4e5380c269dc3a34bb35df7f8eae7471da311611dace5c0a22044eed1606ac9a",
+  "frozen_on": null,
+  "tasks": {
+    "belt-index": "sha256:5589449b61434b2b899e3eca2025512c3fbcf1357a190b35cd96177b3851fbf3",
+    "motor-jog": "sha256:f57f5822d927911c307cce776a280a747651f115c02a49d28feedeaedf0c3fb1",
+    "motor-latch": "sha256:35756fe016f8059947ccba15748fe40d9e5ca0ba91d8c41dd013060d4ea04c7a",
+    "press-guard": "sha256:a4f40f23b3cb54a21b13d49983afb7655ecec5c2ba5b8b3825fe87a73648c555",
+    "tank-fill-once": "sha256:7860a315fab55c4c6df475d4abeff5e92c1434cc5ed71777ccf46b45d3dbc06a",
+    "mix-dose": "sha256:ebc31b586c5352d8e0f9affd74250a3988f8a2876a661be393b79919a22f4f71",
+    "fan-delay": "sha256:eb4ab212cd3118c4ab457858b5a62d6da3412085c755c379063e248b1c5e9d6d",
+    "hoist-direction": "sha256:146e31fd51e57080618122a40d6873b87437b68a770a5e38a1e09469685fa898",
+    "motor-feedback-fault": "sha256:bab932aa162558aae0da6d676198196a644dfa4b5444b41487d58cbcb14fcda7",
+    "motor-timed-run": "sha256:56588a8fb2ba62d1b0d74f84428c76938fb1caebde5cca5a66c81ed07c3f889f",
+    "transfer-fill": "sha256:eeec8dfeeb1887b5d545da6295ad7d4b4c58ca62fdc962fc1b817bcf6036e296",
+    "belt-sort": "sha256:1eeedccb4986cf55f4460d2a83fffa123a9a432efd802d239b2521228c66c8ae",
+    "sump-duty": "sha256:de87dcb437f643d81fa8fc172d107cdc75d2fa50664e471341a9b916f1c4c1b4",
+    "transfer-drain": "sha256:549a2440e20dffb4d1a963acbb46567520d3b0c24086708b20e68910e9152013",
+    "tank-cycle": "sha256:db5ee2b2db36d36a69f48793294f44bacd6b0ca3020141cd45327685bdf45e53",
+    "tank-switch-backstop": "sha256:05c63f0c733826fe6587569e729636259f8dde6d2d1f558caca62a49f67a201d",
+    "sbr-air-test": "sha256:2466f074617480a65eb24f925daef1d9040cca80d79bb62c0451b30cbb81fe4a",
+    "wastewater-feed": "sha256:5bc1dc75c93d55cccb082ec22946f51c19309f9614ea647254e8af70e1897ab0",
+    "mix-stabilise": "sha256:082ca8e31e100b2bc7d424dd42578812c2e3184d5336a1a56dcd5a30e3c6970a",
+    "purge-heat": "sha256:271b6007e71a756f095cd622f8900b74e3cbadfae5d7104eee6020f822cf78b4",
+    "tank-three-batches": "sha256:6bd7616478ba69661cdd57cde202f981c03ced53e6e5854d72a067d45ae39cc9",
+    "wash-rinse": "sha256:5ef4b09e1bedb2dbf8118a75fcf83771278fefe1e919c69cf8d85964356da7fb",
+    "wastewater-batch": "sha256:f92663a6c15a71a35384499ae64f069a1bc0e56184087c5d42def25588942775",
+    "wastewater-full-cycle": "sha256:3286c7be57f71b043438d1d3ade16117686312310d9d6d6897fbea443bff41f9"
+  }
+}

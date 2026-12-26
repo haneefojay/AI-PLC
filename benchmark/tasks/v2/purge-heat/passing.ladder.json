@@ -1,0 +1,74 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "wait_on_logic",
+      "kind": "logic",
+      "comment": "Time WAIT_ON.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "REQUEST",
+            "type": "no"
+          },
+          {
+            "tag": "AIR_OK",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "WAIT_ON",
+        "preset_ms": 1500
+      },
+      "outputs": []
+    },
+    {
+      "id": "heat_logic",
+      "kind": "logic",
+      "comment": "Drive HEAT.",
+      "logic": {
+        "tag": "WAIT_ON.Q",
+        "type": "no"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "HEAT"
+        }
+      ]
+    },
+    {
+      "id": "blower_logic",
+      "kind": "logic",
+      "comment": "Drive BLOWER.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "REQUEST",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "BLOWER"
+        }
+      ]
+    }
+  ]
+}

@@ -57,12 +57,30 @@ def failed(traces: dict[str, Trace]) -> dict[str, set[str]]:
     return {name: ids for name, ids in found.items() if ids}
 
 
-def test_the_set_has_ten_tasks_on_three_plants_from_simple_to_hard() -> None:
-    assert len(TASKS) == 10
-    plants = [task.plant for task in TASKS]
+def test_both_sets_cover_all_plants_and_difficulties() -> None:
+    original = TaskSet("v1")
+    assert len(original.tasks) == 10 and not original.changes()
+    assert len(TASKS) == 24
+    methods = [task.verification_method for task in TASKS]
+    assert methods.count("composed_plant") == methods.count("specification") == 6
+    plants = [task.plant for task in TASKS if task.verification_method == "reference_plant"]
     assert set(plants) == {"motor-start-stop", "tank-fill-drain", "wastewater-sbr"}
-    assert plants.count("wastewater-sbr") >= 3
+    assert all(plants.count(name) == 4 for name in set(plants))
     assert {task.level for task in TASKS} == {1, 2, 3}
+
+
+@each_task
+def test_product_checks_are_present(task: Task) -> None:
+    if task.verification_method == "reference_plant":
+        return
+    shown = task.visible.document
+    assert shown["components"] == task.held_out.document["components"]
+    assert any(s["id"].startswith("emergency-") for s in shown["scenarios"])
+    if task.verification_method == "composed_plant":
+        assert shown["version"] == 2 and shown["components"]
+        assert shown["faults"][0]["type"] == "stuck_sensor"
+    else:
+        assert not shown["components"]
 
 
 @each_task
@@ -73,7 +91,7 @@ def test_the_passing_program_passes_visible_and_held_out(task: Task, latency: in
 
 
 @each_task
-@pytest.mark.parametrize("latency", [1, 3])
+@pytest.mark.parametrize("latency", [1, 2, 3])
 def test_the_failing_program_fails_only_for_the_named_reason(task: Task, latency: int) -> None:
     found = failed(run(task.visible, task.failing, latency))
     assert found == {task.failing_scenario: {task.failing_check}}
@@ -165,7 +183,7 @@ def test_a_frozen_set_cannot_be_locked_again(tmp_path: Any) -> None:
 
     from aiplc_core.modules.evaluation.tasks import TaskError
 
-    copytree(SET.directory / "motor-latch", tmp_path / "v9/motor-latch")
+    copytree(TaskSet("v1").directory / "motor-latch", tmp_path / "v9/motor-latch")
     first = TaskSet("v9", directory=tmp_path)
     assert first.changes() == ["the set has no lock"]
     first.write_lock(freeze_on=date(2026, 12, 23))

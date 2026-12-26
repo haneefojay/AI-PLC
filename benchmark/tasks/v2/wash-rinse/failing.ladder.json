@@ -1,0 +1,86 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "wait_on_logic",
+      "kind": "logic",
+      "comment": "Time WAIT_ON.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "CYCLE",
+            "type": "no"
+          },
+          {
+            "tag": "LID_CLOSED",
+            "type": "no"
+          },
+          {
+            "tag": "WASH_REQ",
+            "type": "nc"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "WAIT_ON",
+        "preset_ms": 300
+      },
+      "outputs": []
+    },
+    {
+      "id": "rinse_logic",
+      "kind": "logic",
+      "comment": "Drive RINSE.",
+      "logic": {
+        "tag": "WAIT_ON.Q",
+        "type": "no"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "RINSE"
+        }
+      ]
+    },
+    {
+      "id": "wash_logic",
+      "kind": "logic",
+      "comment": "Drive WASH.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "CYCLE",
+            "type": "no"
+          },
+          {
+            "tag": "LID_CLOSED",
+            "type": "no"
+          },
+          {
+            "tag": "WASH_REQ",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "WASH"
+        }
+      ]
+    }
+  ]
+}

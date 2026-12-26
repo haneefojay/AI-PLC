@@ -1,0 +1,34 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "ram_logic",
+      "kind": "logic",
+      "comment": "Drive RAM.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "LEFT_PB",
+            "type": "no"
+          },
+          {
+            "tag": "RIGHT_PB",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "RAM"
+        }
+      ]
+    }
+  ]
+}

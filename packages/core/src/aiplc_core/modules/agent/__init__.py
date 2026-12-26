@@ -4,6 +4,7 @@ file is its public interface (ADR-0017 rule 2).
 
 from . import models as models
 from .api import router as router
+from .bench import bench as specification_bench
 from .config import AgentConfig as AgentConfig
 from .config import provider_key as provider_key
 from .proposal import register_proposals as register_proposals

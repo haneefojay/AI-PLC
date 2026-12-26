@@ -1,0 +1,95 @@
+version: 1
+id: belt-index
+title: Index the belt to the next part
+level: 1
+plant: index-belt
+verification_method: composed_plant
+io:
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 0
+    description: Estop
+    role: estop
+    active: high
+  - tag: ENABLE
+    type: BOOL
+    direction: input
+    address: 1
+    description: Enable
+  - tag: EYE
+    type: BOOL
+    direction: input
+    address: 2
+    description: Eye
+  - tag: DRIVE
+    type: BOOL
+    direction: output
+    address: 0
+    description: Drive
+    class: actuator
+interlocks: []
+components:
+  - id: BELT
+    type: conveyor
+    params:
+      period_s: 2
+    bind:
+      command: DRIVE
+      feedback: EYE
+description:
+  - Stop at the photo-eye. Energise DRIVE exactly while ENABLE and not EYE and not ESTOP. Follow changes within 0.3
+    s.
+checks:
+  - id: A1
+    text: Stop at the photo-eye. Turn on when requested.
+    expression: "after(ENABLE and not EYE and not ESTOP, within: 300ms) DRIVE"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Drop DRIVE when the condition clears.
+    expression: "after(not (ENABLE and not EYE and not ESTOP), within: 300ms) not DRIVE"
+    from:
+      requirements:
+        - 1
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6.5
+      actions:
+        - at_s: 2
+          set: ENABLE
+          value: true
+        - at_s: 5.5
+          set: ENABLE
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 7.6
+    actions:
+      - at_s: 2.4
+        set: ENABLE
+        value: true
+      - at_s: 3.1
+        set: ENABLE
+        value: false
+      - at_s: 4
+        set: ENABLE
+        value: true
+      - at_s: 6
+        set: ESTOP
+        value: true
+      - at_s: 6.6
+        set: ENABLE
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: The belt runs through the stopping position.
+    fails: A2

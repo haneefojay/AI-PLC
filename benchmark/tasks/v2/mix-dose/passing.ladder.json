@@ -1,0 +1,59 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "mix_logic",
+      "kind": "logic",
+      "comment": "Drive MIX.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MIX"
+        }
+      ]
+    },
+    {
+      "id": "dose_logic",
+      "kind": "logic",
+      "comment": "Drive DOSE.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "RUN_FB",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DOSE"
+        }
+      ]
+    }
+  ]
+}

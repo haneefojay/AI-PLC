@@ -1,6 +1,6 @@
 """The benchmark tasks' programs on the real compiler and OpenPLC Runtime v4 (``-m integration``).
 
-``make integration-tasks``; real time, about 15 minutes for the ten tasks.
+``make integration-tasks``; real time, one OpenPLC instance per CI shard.
 """
 
 from __future__ import annotations

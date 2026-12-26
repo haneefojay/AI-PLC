@@ -1,0 +1,55 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "drive_logic",
+      "kind": "logic",
+      "comment": "Drive DRIVE.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DRIVE"
+        }
+      ]
+    },
+    {
+      "id": "divert_logic",
+      "kind": "logic",
+      "comment": "Drive DIVERT.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DIVERT"
+        }
+      ]
+    }
+  ]
+}

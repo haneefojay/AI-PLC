@@ -1,0 +1,59 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "raise_logic",
+      "kind": "logic",
+      "comment": "Drive RAISE.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "UP_PB",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "RAISE"
+        }
+      ]
+    },
+    {
+      "id": "lower_logic",
+      "kind": "logic",
+      "comment": "Drive LOWER.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "DOWN_PB",
+            "type": "no"
+          },
+          {
+            "tag": "UP_PB",
+            "type": "nc"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LOWER"
+        }
+      ]
+    }
+  ]
+}

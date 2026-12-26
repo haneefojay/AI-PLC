@@ -160,7 +160,7 @@ class BenchmarkService:
     def _script(self, plant_id: str) -> TaskScript | None:
         """The failing program first and the passing one after feedback; the ST baseline gets the
         passing program on the simple tasks only. Development and CI: never published."""
-        if not (self.tasks.directory / plant_id / "task.yaml").is_file():
+        if not self.tasks.contains(plant_id):
             return None
         task = self.tasks.get(plant_id)
 

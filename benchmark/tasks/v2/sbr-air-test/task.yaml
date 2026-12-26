@@ -1,0 +1,88 @@
+version: 1
+id: sbr-air-test
+title: Service aeration in manual mode
+level: 2
+plant: wastewater-sbr
+description:
+  - Test the air pump in manual mode with both normally closed stops healthy. Energise AIR_PUMP exactly while START_PB
+    and STOP_PB and ESTOP and not MODE_SEL. Follow changes within 0.3 s.
+  - Show when the pump is commanded. Energise LAMP_RUN exactly while START_PB and STOP_PB and ESTOP and not MODE_SEL.
+    Follow changes within 0.3 s.
+  - Keep P1_FEED, P2_DECANT, SLUDGE_VALVE, LAMP_FAULT, BUZZER off throughout.
+checks:
+  - id: A1
+    text: Test the air pump in manual mode with both normally closed stops healthy. Turn on when requested.
+    expression: "after(START_PB and STOP_PB and ESTOP and not MODE_SEL, within: 300ms) AIR_PUMP"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Drop AIR_PUMP when the condition clears.
+    expression: "after(not (START_PB and STOP_PB and ESTOP and not MODE_SEL), within: 300ms) not AIR_PUMP"
+    from:
+      requirements:
+        - 1
+  - id: A3
+    text: Show when the pump is commanded. Turn on when requested.
+    expression: "after(START_PB and STOP_PB and ESTOP and not MODE_SEL, within: 300ms) LAMP_RUN"
+    from:
+      requirements:
+        - 2
+  - id: A4
+    text: Drop LAMP_RUN when the condition clears.
+    expression: "after(not (START_PB and STOP_PB and ESTOP and not MODE_SEL), within: 300ms) not LAMP_RUN"
+    from:
+      requirements:
+        - 2
+  - id: A5
+    text: Unused outputs stay off.
+    expression: never(P1_FEED or P2_DECANT or SLUDGE_VALVE or LAMP_FAULT or BUZZER)
+    from:
+      requirements:
+        - 3
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6
+      actions:
+        - at_s: 2
+          set: START_PB
+          value: true
+        - at_s: 3
+          set: MODE_SEL
+          value: true
+        - at_s: 4
+          set: MODE_SEL
+          value: false
+        - at_s: 5
+          set: START_PB
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 7
+    actions:
+      - at_s: 2.4
+        set: START_PB
+        value: true
+      - at_s: 3.4
+        set: STOP_PB
+        value: false
+      - at_s: 4.2
+        set: STOP_PB
+        value: true
+      - at_s: 5
+        set: ESTOP
+        value: false
+      - at_s: 6
+        set: START_PB
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: The service override is active in auto.
+    fails: A2

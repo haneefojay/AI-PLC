@@ -1,0 +1,34 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "drain_logic",
+      "kind": "logic",
+      "comment": "Drive DRAIN.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "LOW_SW",
+            "type": "nc"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DRAIN"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+version: 1
+id: motor-jog
+title: Jog with stop priority
+level: 1
+plant: motor-start-stop
+description:
+  - Hold START_PB to jog. STOP_PB takes priority. Energise MOTOR exactly while START_PB and not STOP_PB and not ESTOP.
+    Follow changes within 0.3 s.
+  - Keep FAULT off throughout.
+checks:
+  - id: A1
+    text: Hold START_PB to jog. STOP_PB takes priority. Turn on when requested.
+    expression: "after(START_PB and not STOP_PB and not ESTOP, within: 300ms) MOTOR"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Drop MOTOR when the condition clears.
+    expression: "after(not (START_PB and not STOP_PB and not ESTOP), within: 300ms) not MOTOR"
+    from:
+      requirements:
+        - 1
+  - id: A3
+    text: Unused outputs stay off.
+    expression: never(FAULT)
+    from:
+      requirements:
+        - 2
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6
+      actions:
+        - at_s: 2
+          set: START_PB
+          value: true
+        - at_s: 3
+          set: STOP_PB
+          value: true
+        - at_s: 4
+          set: STOP_PB
+          value: false
+        - at_s: 5
+          set: START_PB
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 6.4
+    actions:
+      - at_s: 2.3
+        set: START_PB
+        value: true
+      - at_s: 3.6
+        set: ESTOP
+        value: true
+      - at_s: 4.5
+        set: ESTOP
+        value: false
+      - at_s: 5.4
+        set: START_PB
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: STOP is ignored.
+    fails: A2
