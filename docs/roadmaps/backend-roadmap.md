@@ -60,7 +60,7 @@ notes** are added when the phase closes.
 | B7  | Wastewater Plant & Benchmark v0           | 0008, 0012                     | F7            | PARTIAL     |
 | B8  | Export & Interoperability                 | —                              | F8            | PARTIAL     |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011, 0020, 0021   | F9            | PARTIAL     |
-| B10 | Composed Plants (verification level 2)    | 0008                           | F10           | IN PROGRESS |
+| B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
 | B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | NOT STARTED |
@@ -2679,7 +2679,7 @@ the PLC runtime runs in Docker, so the serial link from the container to the Meg
 
 # B10 — Composed Plants (Verification Level 2)
 
-**Status:** IN PROGRESS · **Gating ADRs:** 0008 (level 2 must be accepted) · **Frontend pair:** F10 · **Target window:** April
+**Status:** COMPLETE · **Gating ADRs:** 0008 (level 2 accepted) · **Frontend pair:** F10 · **Target window:** April
 
 **Backend module (ADR-0017):** changes `aiplc_core.modules.plants` (composed plants).
 
@@ -2759,7 +2759,7 @@ None beyond B7.
 1. [x] ADR-0008 accepted for level 2.
 2. [x] Component library v2 and composition validator implemented.
 3. [x] Reference-plant equivalence passes.
-4. [ ] Agent proposal and user confirmation work; level-2 runs reported correctly.
+4. [x] Agent proposal and user confirmation work; level-2 runs reported correctly.
 
 ## Exit criteria
 
@@ -2769,7 +2769,7 @@ None beyond B7.
 
 - Free-form plant physics authored by users.
 
-## Implementation notes (2026-12-25)
+## Implementation notes (2026-12-25 to 2026-12-26)
 
 - Published [plant-composer.v1](../specs/plant-composer.md). The plants module owns
   project versions. The agent coordinates authorised project access, spec snapshots,
@@ -2782,6 +2782,18 @@ None beyond B7.
   access, stale revisions, invalid edits, failed proposals, confirmation and run pinning.
 - Updated the run workspace, reports and export labels for composed plants. The dedicated
   proposal review screen remains in F10.
+- The conveyor sorting integration test passed with the scripted provider, the pinned
+  compiler, the sandbox and OpenPLC. It confirmed the specification, proposed and edited
+  the plant, locked the reviewed version and obtained a passing level 2 report. The
+  project access tests passed, including replay after a later proposal and rejection
+  of mismatched specification versions. No paid provider or hardware was used.
+- Migration `0015` protects confirmed models against updates. Rebuild the sandbox
+  image as `aiplc/sandbox:0.8.0`. On this cloud host Docker copies image layers on
+  startup. The [development settings](../guides/development.md) allow up to 600 seconds
+  for that work. Production limits are unchanged.
+- Verification covers the confirmed model. The same misunderstanding can affect both
+  the proposed plant and the program. Reports explain that limit and composed runs
+  are ineligible for hardware deployment.
 
 ---
 
