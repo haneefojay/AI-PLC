@@ -1578,3 +1578,28 @@ The printouts of §15.9 and §16.3 stay as they are, with these additions:
 - A scenario and the provenance each stay on one page, so rows are never read without their name. Only the first scenario may
   break, because it starts under the summary, and one that is longer than a page.
 - Every page reads the same in greyscale: a result is an icon and a word, never only a colour.
+
+## 18. F10 — Plant composer review
+
+The F10 roadmap, [plant-composer.v1](../specs/plant-composer.md) and ADR-0008 govern this
+extension to §14. The workspace keeps the same panes, stage bar and design tokens.
+
+- The Plant selector adds **Compose a plant** between **No plant** and the reference plants.
+  This choice belongs to the workspace. The specification carries no reference plant. Confirming
+  the spec requests a proposal instead of starting the scripted run. An already confirmed
+  matching spec can go straight to **Propose plant**.
+- In the centre Spec view, review the proposal alongside the exact locked spec. Show progress,
+  failure with retry, or the proposed components, connections, I/O, scenarios and checks.
+  Show a lock and words on fixed safety rules. Explain that the same misunderstanding in
+  the program and model can pass the checks. A schematic derived from bindings and component
+  references has no invented wiring or live readings. A text equivalent accompanies the drawing.
+- Label editable parameters with units and bounds. Save valid edits after 800 ms of inactivity,
+  one revision at a time. Retain rejected input and explain the problem. On a conflict, require
+  an explicit reload before accepting a different revision. Never apply old edits to another model.
+- **Confirm and verify** locks the saved plant and starts the agent run on the returned version.
+  Ctrl+Shift+Enter follows the enabled stage action. If the run is refused, the locked model
+  stays available for **Generate and verify**. Never start a run on page load. A different
+  specification needs a new proposal. Replacing a draft requires a deliberate choice.
+- Show the actual level and plant of each run, including on narrow read-only screens.
+  Level 2 means closed-loop checks with injected faults against the confirmed model.
+  A composed plant cannot be deployed. Below 1024 px review is read-only.
