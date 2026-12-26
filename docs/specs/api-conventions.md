@@ -64,6 +64,12 @@ exceptions), has this body:
 | 403  | `reauthentication_required` | false | The action needs a recent password or TOTP entry (B3)  |
 | 403  | `mfa_required`        | false       | The action needs a recent TOTP or recovery code (B9)   |
 | 403  | `mfa_setup_required`  | false       | The same, and the account has no TOTP yet (B9)         |
+| 403  | `totp_required` | false | A staff write requires TOTP within ten minutes (B13) |
+| 403  | `account_suspended` | false | Sign-in is suspended, disclosed after a correct password |
+| 403  | `organization_suspended` | false | The organisation cannot start work |
+| 403  | `ai_paused` | false | Platform staff have paused AI calls |
+| 403  | `runs_paused` | false | Platform staff have paused new runs |
+| 403  | `registration_closed` | false | The platform is closed to new registrations |
 | 403  | `off_site`            | false       | Only possible on the computer at the rig (B9)          |
 | 404  | `not_found`           | false       | Resource or route does not exist, or is another tenant's |
 | 405  | `method_not_allowed`  | false       | Route exists, method does not                          |

@@ -54,10 +54,23 @@ Only the server CLI may grant or revoke roles, with verified email and TOTP requ
 
 ## Reads and integrity
 
-Use standard limit and cursor pagination. Prefix or UUID search uses q. Runs filter by
-status, organization_id, mode, since and until (UTC). Usage aggregates daily USD by
-organisation, provider and model, separating outstanding reservations. Report stale or
-missing worker evidence as unavailable. Only ADR-0018 §4 metadata may leave the service.
+Use standard `limit` and `cursor` pagination (20 by default, up to 100). Deployment targets
+have an independent `target_cursor`. All times and reporting days use UTC.
+
+- Users accept an email prefix or exact user UUID in `q`, and `status` of `active`
+  (unsuspended), `suspended` or `unverified`. Organisations accept a name prefix in `q`.
+- Runs filter by `status`, `organization_id`, `mode`, `since` (inclusive creation time)
+  and `until` (exclusive). Supply timestamps with offsets.
+- Audit filters by exact `event_type`, `organization_id` and `user_id` (actor or subject).
+  The result includes reasons, search terms, targets and OS users only for staff events.
+- Usage takes `month` (any date within the month, default current) and `organization_id`.
+  It aggregates USD by day, organisation, provider and model, separating outstanding
+  reservations. Budget and account totals count reservations until settlement.
+- Availability means at least one successful run-worker queue sweep or sandbox inspection
+  respectively in the previous 150 seconds. Missing evidence means unavailable.
+  Counts by status omit zero entries. Activity uses session last-seen timestamps.
+
+Only ADR-0018 §4 metadata may leave the service.
 Never serialize arbitrary audit details, content, secrets or credentials.
 The only run mutation is cancellation. Finished runs give 409 conflict. A committed
 cancellation wins over subsequent attempts to finish with a verdict.

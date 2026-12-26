@@ -363,5 +363,8 @@ with token from /mfa-reset#token=… (single use, 24 hours) and password starts 
 wait without issuing a session. POST /v1/auth/mfa-reset/cancel with the emailed token
 from /mfa-reset/cancel#token=… cancels it. Both return 204, 400 invalid_token for
 invalid links, 429 on throttling, and confirmation can return 401 invalid_credentials.
-At maturity a worker removes both factors and revokes every session. Notify the address
-at each transition. Staff never receive proof material.
+At maturity the mail worker removes TOTP and recovery codes and revokes every session
+and outstanding sign-in challenge. User-initiated MFA removal and suspension cancel a
+pending recovery. Notify the address at each transition. Staff never receive proof material.
+Record `auth.mfa_reset.confirmed`, `auth.mfa_reset.cancelled` (customer cancellation) and
+`auth.mfa_reset.completed`. Staff starts and cancellations are covered by [admin.v1](admin.md).
