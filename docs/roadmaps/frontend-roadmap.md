@@ -80,7 +80,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | COMPLETE    |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | PARTIAL     |
 | F10 | Plant Composer Review                         | B10          | No                                 | COMPLETE    |
-| F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
+| F11 | Evaluation Dashboard                          | B11          | Layout only                        | IN PROGRESS |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
 | F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | NOT STARTED |
 
@@ -1806,7 +1806,10 @@ B10.
 
 # F11 — Evaluation Dashboard
 
-**Status:** NOT STARTED · **Backend pair:** B11 · **Can start before backend:** layout only · **Target window:** May
+**Status:** IN PROGRESS · **Backend pair:** B11 · **Can start before backend:** layout only · **Target window:** May
+
+**Early start approved (26 Dec 2026).** Build the full dashboard and exports against the published
+contract while B11 is partial. P11 still needs the reviewed results of both providers.
 
 ## Objective
 
