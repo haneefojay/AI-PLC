@@ -2000,6 +2000,16 @@ B12 hosting and account data APIs; F13's console in place.
 
 **Status:** NOT STARTED · **Backend pair:** B13 · **Can start before backend:** design and layout only · **Target window:** May, after B13 and **before F12**
 
+## Implementation notes from B13 (27 Dec 2026)
+
+The customer routes required by [auth.v1 §13](../specs/auth.md) shipped with B13.
+Sign-up accepts the beta invitation fragment and retains normal verification.
+`/mfa-reset` and `/mfa-reset/cancel` discard the fragment on load and require deliberate submission.
+The staff fixture and live Mailpit test cover TOTP sign-in, the invitation and recovery.
+[admin.v1](../specs/admin.md) and the generated client are available. A recovery code gives
+30 minutes of reads. Writes require TOTP within ten minutes. Registration and invitations
+are administrator-only, including reads. The console and its design review remain F13 work.
+
 ## Objective
 
 A console for platform staff that shows the state of the whole product at a glance and lets them
@@ -2019,9 +2029,9 @@ nobody mistakes one for the other.
   group is code-split, so customers never download it.
 - **Console frame.** A persistent banner ("Admin console · <role>"), its own navigation, and a
   clear way back to the product. The banner stays visible in both themes and at 1024 px.
-- **MFA verification.** When the API asks for a fresh TOTP (ADR-0018 §2), a dialog asks for the
-  code (or a recovery code) and retries, like F3's step-up dialog; the reauthentication time left
-  is shown in the banner.
+- **MFA verification.** For `mfa_required`, offer TOTP or a recovery code for reads.
+  For `totp_required` on writes, offer only an authenticator code. Retry after successful
+  reauthentication and show the remaining time in the banner (ADR-0018 §2).
 - **Action dialogs.** Every write opens a dialog that says what will happen and to whom, requires a
   reason, runs the step-up when the API asks, and for platform-wide actions requires typing the
   action's name. Buttons the role cannot use are not shown to `support`; the server decides

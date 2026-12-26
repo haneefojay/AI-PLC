@@ -37,4 +37,6 @@
 | **Platform staff** | The Zoralogic team members who operate the product, with a platform role (`support` or `administrator`) granted from the server's command line ([ADR-0018](adr/0018-platform-administration.md)). Not the same as an organisation admin. |
 | **Admin console** | The staff-only screens under `/admin` (F13) and the `admin.v1` API (B13). Shows metadata across every organisation, never customer content. |
 | **Suspension** | A staff action that blocks an account (every session ended, sign-in refused) or an organisation (no new work started in it) until reactivated. |
+| **Beta invitation** | A single-use registration link bound to one email address, valid for seven days. It grants no organisation membership. The user still verifies their address. |
+| **Support-led MFA reset** | Recovery started by a platform administrator. The user confirms by email and password, then has 24 hours to cancel before the authenticator, recovery codes and sessions are revoked. |
 | **HMI** | Human-machine interface; ISA-101 describes high-performance HMI design principles used in this project's UI. |

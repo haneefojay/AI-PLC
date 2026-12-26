@@ -138,7 +138,7 @@ flowchart TB
   dependencies). `Kernel` (`kernel/app.py`) holds the long-lived resources of one process. The
   kernel never imports a module.
 - **Modules** (`aiplc_core.modules.<name>`): each owns its routes, schemas, logic, tables, jobs and
-  email templates. Its `__init__.py` is the only public interface; importing it registers the
+  email templates. Its `__init__.py` is the public interface for product code; importing it registers the
   module's tables and email templates. Modules depend on each other in
   one direction only: `audit` → `identity` → `organizations` → `projects` → `runs`; `plants` and
   `toolchain` use `identity` and their engine; `usage` (limits and counters,
@@ -157,9 +157,15 @@ flowchart TB
   `SimulatorError`); the module that wraps an engine maps each one to its API error. The plants
   module also turns the settings into the simulator's `ReferenceToolchain` and owns the `aiplc-sim`
   entry point.
-- **Planned** ([ADR-0018](../adr/0018-platform-administration.md), accepted): AI spend in `usage`
-  (B5) and an `admin` module in B13, last in the order. Cross-tenant reads and staff actions live in a separate `platform.py` per module,
-  and only `admin` may import them.
+- **Platform administration** ([ADR-0018](../adr/0018-platform-administration.md),
+  [admin.v1](../specs/admin.md)). The last module, `admin`, owns `platform_staff`.
+  Only it imports the eight `platform.py` interfaces. Each owner checks the staff role and
+  records changes with reasons in the same transaction. The API and server CLI share these
+  operations. Identity and deployment checks look up the platform role through an injected
+  function. Session proofs expire for reads after 30 minutes and TOTP for writes after ten.
+  Identity owns registration and recovery. The mail worker checks due requests each minute.
+  Runs owns intake and cancellation. Usage owns quota overrides, charges, the AI pause switch
+  and budget. Each process reads current policy from PostgreSQL at the point of use.
 - **Migrations** stay in `aiplc_core/migrations` (one history for the whole database); `env.py`
   imports `aiplc_core.modules`, which registers every module's tables.
 
@@ -288,10 +294,10 @@ sequenceDiagram
 | Trusting what the sandbox reports | The worker re-judges every trace itself and ends the run `error` (`trace_invalid`) on any disagreement; traces are stored with a SHA-256 checked on every read; finished runs and their results are immutable by database trigger, for every caller |
 | Unsafe logic reaching hardware | Deploy only from a verified run; explicit approval by a person on site; audit log of who, what and when |
 | Modbus abuse (no authentication) | Modbus bound to the sandbox network or the local plant network only; never exposed publicly |
-| Cost abuse by users | Per-user concurrent and daily run quotas, read at check time from the `usage` module (defaults from settings, overrides per user and organisation; [ADR-0018](../adr/0018-platform-administration.md)) and counted atomically; idempotent run creation; run capacity equals the number of run workers. AI spend limits and the global monthly budget cap arrive with the agent (B5) |
+| Cost abuse by users | Per-user concurrent and daily run quotas, read at check time from the `usage` module (defaults from settings, overrides per user and organisation; [ADR-0018](../adr/0018-platform-administration.md)) and counted atomically; idempotent run creation; run capacity equals the number of run workers. the budget guard reserves spend before each model call |
 | Account takeover | Own authentication service to OWASP ASVS 5.0 L2 ([ADR-0013](../adr/0013-own-authentication-service.md), [`auth.v1`](../specs/auth.md)): Argon2id, hashed opaque sessions in an `HttpOnly` `__Host-` cookie, Origin check, no account enumeration, progressive rate limits, optional TOTP, step-up before approve and deploy, audit log |
 | Cross-tenant access | Every record scoped to an organisation; checks in the service layer; another tenant's records answer 404 |
-| Platform staff misuse or takeover (planned, [ADR-0018](../adr/0018-platform-administration.md)) | Roles granted only from the server's command line; TOTP required and MFA-verified sessions; step-up and a reason for every write; staff see metadata, never customer content; staff cannot act on staff; every view and action audited; only the `admin` module may call the cross-tenant `platform.py` interfaces |
+| Platform staff misuse or takeover ([ADR-0018](../adr/0018-platform-administration.md)) | Roles granted only from the server's command line; TOTP required and MFA-verified sessions; step-up and a reason for every write; staff see metadata, never customer content; staff cannot act on staff; user and organisation detail views, searches and changes audited; only the `admin` module may call the cross-tenant `platform.py` interfaces |
 | Secret leakage | Secrets only in environment variables; never logged; `.env` never committed |
 
 ## 6. Deployment views
