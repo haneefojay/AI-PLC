@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from aiplc_agent import engine
 from aiplc_core.kernel.config import AIProvider, Environment, Settings
@@ -30,6 +31,9 @@ class AgentConfig(BaseModel):
     ladder_retries: int = MAX_LADDER_RETRIES
     #: A benchmark's own ceiling, on top of the monthly ones.
     spending_limit_usd_micros: int | None = None
+
+    # A sweep shares a lifetime cap across its two separately accounted benchmark runs.
+    sweep_peer: uuid.UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @property
     def scripted(self) -> bool:

@@ -27,6 +27,7 @@ class Ceiling:
 
     benchmark: uuid.UUID
     limit_usd_micros: int
+    peer: uuid.UUID | None = None
 
 
 def micros(amount: float) -> int:
@@ -42,10 +43,12 @@ async def spent(db: AsyncSession, user: uuid.UUID | None) -> int:
     return int(await db.scalar(stmt) or 0)
 
 
-async def spent_on_benchmark(db: AsyncSession, benchmark: uuid.UUID) -> int:
+async def spent_on_benchmark(
+    db: AsyncSession, benchmark: uuid.UUID, peer: uuid.UUID | None = None
+) -> int:
     """All its charges, whatever the month; a charge that was never settled counts in full."""
     stmt = select(func.sum(func.coalesce(Charge.cost, Charge.reserved))).where(
-        Charge.benchmark_id == benchmark
+        Charge.benchmark_id.in_([benchmark, peer] if peer else [benchmark])
     )
     return int(await db.scalar(stmt) or 0)
 
@@ -98,7 +101,7 @@ class BudgetGuard:
             ) > micros(settings.ai_monthly_budget_usd):
                 raise BudgetError("budget_exhausted")
             if ceiling is not None:
-                already = await spent_on_benchmark(db, ceiling.benchmark)
+                already = await spent_on_benchmark(db, ceiling.benchmark, ceiling.peer)
                 if maximum + already > ceiling.limit_usd_micros:
                     raise BudgetError("budget_exhausted")
             entry = Charge(
