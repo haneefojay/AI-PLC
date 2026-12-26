@@ -176,7 +176,7 @@ def test_the_ceiling_counts_only_its_own_benchmark(runs_harness: Runs) -> None:
     r.harness.settings.ai_global_monthly_budget_usd = 1
     guard = r.harness.app.state.modules.agent.budget
 
-    def reserve(maximum: int, benchmark: uuid.UUID | None) -> None:
+    def reserve(maximum: int, benchmark: uuid.UUID | None, peer: uuid.UUID | None = None) -> None:
         call: dict[str, Any] = {
             "user": uuid.uuid4(),
             "org": uuid.uuid4(),
@@ -185,7 +185,7 @@ def test_the_ceiling_counts_only_its_own_benchmark(runs_harness: Runs) -> None:
             "provider": "fixture",
             "model": "scripted",
             "maximum": maximum,
-            "ceiling": None if benchmark is None else Ceiling(benchmark, 100),
+            "ceiling": None if benchmark is None else Ceiling(benchmark, 100, peer),
         }
 
         async def go() -> None:
@@ -199,6 +199,13 @@ def test_the_ceiling_counts_only_its_own_benchmark(runs_harness: Runs) -> None:
     with pytest.raises(BudgetError, match="budget_exhausted"):
         reserve(41, BENCHMARK)
     reserve(40, BENCHMARK)
+    first, second = uuid.uuid4(), uuid.uuid4()
+    reserve(60, first, second)
+    with pytest.raises(BudgetError, match="budget_exhausted"):
+        reserve(41, second, first)
+    reserve(40, second, first)
+    with pytest.raises(BudgetError, match="budget_exhausted"):
+        reserve(1, first, second)
 
 
 def test_a_round_that_the_runtime_refuses_to_build_is_repaired(

@@ -1444,6 +1444,14 @@ the trace's list of signals could not be scrolled with the keyboard; it can now.
 - **Candidate:** the organisation and account menus in the header have accessible names that do not contain their visible
   text (WCAG 2.5.3, from F3).
 
+### Follow-up from B11 (26 Dec 2026)
+
+The benchmark table now labels task difficulty explicitly, separate from the verification
+method. The methodology no longer assumes ten tasks or a fixed effect for one task. The
+published-summary fixture includes the new fields. All ten benchmark browser checks passed
+in Chromium, including light and dark layouts and the empty and failed states. The dashboard
+and charts remain part of F11.
+
 ---
 
 # F8 — Export & Printable Reports

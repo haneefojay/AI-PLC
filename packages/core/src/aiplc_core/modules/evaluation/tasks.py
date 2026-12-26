@@ -19,12 +19,14 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from aiplc_agent.engine import ROOT, ladder_io, program_name
+from aiplc_core.modules.agent import specification_bench
 from aiplc_ladder import LadderModel, parse_ladder, validate
+from aiplc_simulator.composer import PlantComposer
 from aiplc_simulator.loader import Plant, load_plant_document, version_hash
 from aiplc_simulator.registry import PlantRegistry
 
 TASKS_DIR = ROOT / "benchmark/tasks"
-CURRENT_SET = "v1"
+CURRENT_SET = "v2"
 HELD_OUT_SUFFIX = "-held-out"
 SCHEMA_PATH = ROOT / "schemas/benchmark-task.schema.json"
 #: What a specification keeps of a scenario; it has no field for how a scenario starts.
@@ -41,6 +43,7 @@ class Task:
     title: str
     level: int
     plant: str
+    verification_method: str
     description: tuple[str, ...]
     #: Check id → the requirements (numbered from 1) and I/O points it follows from.
     sources: dict[str, dict[str, list[Any]]]
@@ -58,6 +61,15 @@ class Task:
         """The hash of all that a result depends on. The programs and ``from`` are not measured."""
         return version_hash(
             {
+                **(
+                    {
+                        "method": self.verification_method,
+                        "plant": self.plant,
+                        "difficulty": self.level,
+                    }
+                    if self.verification_method != "reference_plant"
+                    else {}
+                ),
                 "spec": self.spec,
                 "visible": self.visible.document,
                 "held_out": self.held_out.document,
@@ -110,22 +122,32 @@ def load_task(directory: Path, plants: PlantRegistry) -> Task:
     if task["id"] != directory.name:
         raise TaskError(f"{path}: the id must equal the folder's name")
 
-    plant = plants.get(task["plant"])
-    if plant.rig_times:
-        raise TaskError(f"{path}: a benchmark task never uses a plant with real process times")
-    base = cast(dict[str, Any], plant.document)
+    method = task.get("verification_method", "reference_plant")
+    if method == "reference_plant":
+        plant = plants.get(task["plant"])
+        if plant.rig_times:
+            raise TaskError(f"{path}: a benchmark task never uses a plant with real process times")
+        base = cast(dict[str, Any], plant.document)
+    else:
+        base = task
+        if method == "composed_plant" and not task.get("components"):
+            raise TaskError(f"{path}: a composition needs components")
+        if task["visible"].get("faults") or (method == "specification" and task.get("components")):
+            raise TaskError(f"{path}: the product builds the visible bench and its faults")
     visible, hidden = task["visible"], task["held_out"]
     shown = [s["id"] for s in visible["scenarios"]]
     secret = hidden["scenario"]["id"]
     if secret in shown:
         raise TaskError(f"{path}: the held-out scenario needs an id of its own")
 
-    common = {
+    common: dict[str, Any] = {
         "version": 1,
         "description": task["title"],
-        "timing": base["timing"],
+        **({"timing": base["timing"]} if method == "reference_plant" else {}),
         "io": base["io"],
-        "components": _merged(base["components"], task.get("components", [])),
+        "components": _merged(base["components"], task.get("components", []))
+        if method == "reference_plant"
+        else [],
         "interlocks": base.get("interlocks", []),
     }
     checks: list[dict[str, Any]] = []
@@ -159,20 +181,6 @@ def load_task(directory: Path, plants: PlantRegistry) -> Task:
     def build(name: str, title: str, **part: Any) -> Plant:
         return load_plant_document({**common, "id": name, "name": title, **part}, source=str(path))
 
-    visible_plant = build(
-        task["id"],
-        task["title"],
-        faults=visible.get("faults", []),
-        scenarios=visible["scenarios"],
-        assertions=checks,
-    )
-    held_out_plant = build(
-        task["id"] + HELD_OUT_SUFFIX,
-        task["title"] + " (held out)",
-        faults=hidden.get("faults", []),
-        scenarios=[hidden["scenario"]],
-        assertions=held_out_checks,
-    )
     spec: dict[str, Any] = {
         "version": 1,
         "io": base["io"],
@@ -186,6 +194,32 @@ def load_task(directory: Path, plants: PlantRegistry) -> Task:
         "assumptions": [],
         "open_questions": [],
     }
+    if method == "reference_plant":
+        visible_plant = build(
+            task["id"],
+            task["title"],
+            faults=visible.get("faults", []),
+            scenarios=visible["scenarios"],
+            assertions=checks,
+        )
+    else:
+        bench = specification_bench(spec)
+        visible_plant = (
+            PlantComposer.compose(bench, task["id"], task["components"])
+            if method == "composed_plant"
+            else load_plant_document({**bench.document, "id": task["id"]}, source=str(path))
+        )
+        # Keep the identical physics but only the novel scenario, without extra exercises.
+        common = dict(visible_plant.document)
+        if secret in {s.id for s in visible_plant.spec.scenarios}:
+            raise TaskError(f"{path}: held-out id collides with a derived scenario")
+    held_out_plant = build(
+        task["id"] + HELD_OUT_SUFFIX,
+        task["title"] + " (held out)",
+        faults=hidden.get("faults", []),
+        scenarios=[hidden["scenario"]],
+        assertions=held_out_checks,
+    )
     programs = task["programs"]
     failing = programs["failing"]
     if failing["scenario"] not in shown:
@@ -195,6 +229,7 @@ def load_task(directory: Path, plants: PlantRegistry) -> Task:
         title=task["title"],
         level=task["level"],
         plant=task["plant"],
+        verification_method=method,
         description=tuple(task["description"]),
         sources=sources,
         visible=visible_plant,
@@ -235,11 +270,23 @@ class TaskSet:
         self.directory = (directory or TASKS_DIR) / version
         self._plants = plants or PlantRegistry(ROOT / "plants")
 
+    def contains(self, task_id: str) -> bool:
+        """Avoid loading benchmark programs on ordinary scripted product requests."""
+        return (self.directory / task_id / "task.yaml").is_file() or (
+            self.version == "v2"
+            and (self.directory.parent / "v1" / task_id / "task.yaml").is_file()
+        )
+
     @cached_property
     def tasks(self) -> tuple[Task, ...]:
         found = [
             load_task(path.parent, self._plants) for path in self.directory.glob("*/task.yaml")
         ]
+        # Keep a single source for the ten shared definitions. Each set locks its own hashes.
+        if self.version == "v2":
+            found.extend(TaskSet("v1", directory=self.directory.parent, plants=self._plants).tasks)
+        if len({task.id for task in found}) != len(found):
+            raise TaskError("Task ids must be unique within the expanded set")
         if not found:
             raise TaskError(f"{self.directory}: no tasks")
         return tuple(sorted(found, key=lambda task: (task.level, task.plant, task.id)))

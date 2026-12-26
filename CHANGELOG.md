@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The benchmark page distinguishes difficulty from verification method and describes the limits
+  of a held-out scenario for any task count.
+
 - Two installations on one machine, such as the tests beside a real run, no longer remove each other's sandbox containers.
 - A free call of the scripted model no longer stores the global AI spending limit. It could fix the limit at zero, and
   a later change in `.env` had no effect. Migration `0011` removes such a zero.
@@ -36,6 +39,12 @@ All notable changes to this project are documented here. The format follows
   failing later in every generated program.
 
 ### Added
+
+- The [benchmark](benchmark/README.md) now covers 24 tasks across three verification methods.
+  The original ten remain available as v1. Paired model sweeps share a spending limit and resume
+  from stored answers. Reports include held-out and visible results, confidence intervals,
+  failures and cost distributions. Signed-in readers can compare published summaries.
+  Paid runs, publication and default model selection remain deferred.
 
 - Choose **Compose a plant** for level 2 verification. Confirming the specification opens
   a proposal for review. Inspect the connections, checks and locked safety rules, adjust

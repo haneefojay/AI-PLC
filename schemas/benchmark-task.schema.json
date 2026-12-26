@@ -30,6 +30,9 @@
       "uniqueItems": true,
       "items": { "type": "string", "minLength": 1, "maxLength": 400 }
     },
+    "verification_method": { "enum": ["reference_plant", "specification", "composed_plant"] },
+    "io": { "$ref": "#/$defs/objects" },
+    "interlocks": { "$ref": "#/$defs/objects" },
     "components": { "$ref": "#/$defs/objects" },
     "checks": {
       "type": "array",
@@ -109,6 +112,12 @@
       }
     }
   },
+  "if": {
+    "required": ["verification_method"],
+    "properties": { "verification_method": { "enum": ["specification", "composed_plant"] } }
+  },
+  "then": { "required": ["io", "interlocks"] },
+  "else": { "not": { "anyOf": [{ "required": ["io"] }, { "required": ["interlocks"] }] } },
   "$defs": {
     "kebabId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "maxLength": 48 },
     "ladderFile": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.ladder\\.json$" },

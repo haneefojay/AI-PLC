@@ -1,0 +1,111 @@
+version: 1
+id: sump-duty
+title: Select a duty or standby sump pump
+level: 2
+plant: sump-duty
+verification_method: specification
+io:
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 0
+    description: Estop
+    role: estop
+    active: high
+  - tag: HIGH
+    type: BOOL
+    direction: input
+    address: 1
+    description: High
+  - tag: DUTY_B
+    type: BOOL
+    direction: input
+    address: 2
+    description: Duty b
+  - tag: PUMP_A
+    type: BOOL
+    direction: output
+    address: 0
+    description: Pump a
+    class: actuator
+  - tag: PUMP_B
+    type: BOOL
+    direction: output
+    address: 1
+    description: Pump b
+    class: actuator
+interlocks:
+  - outputs:
+      - PUMP_A
+      - PUMP_B
+    reason: Opposing commands must never be active together.
+description:
+  - A is the default duty pump at high level. Energise PUMP_A exactly while HIGH and not DUTY_B and not ESTOP. Follow
+    changes within 0.3 s.
+  - Change over to B when selected. Energise PUMP_B exactly while HIGH and DUTY_B and not ESTOP. Follow changes within
+    0.3 s.
+checks:
+  - id: A1
+    text: A is the default duty pump at high level. Turn on when requested.
+    expression: "after(HIGH and not DUTY_B and not ESTOP, within: 300ms) PUMP_A"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Drop PUMP_A when the condition clears.
+    expression: "after(not (HIGH and not DUTY_B and not ESTOP), within: 300ms) not PUMP_A"
+    from:
+      requirements:
+        - 1
+  - id: A3
+    text: Change over to B when selected. Turn on when requested.
+    expression: "after(HIGH and DUTY_B and not ESTOP, within: 300ms) PUMP_B"
+    from:
+      requirements:
+        - 2
+  - id: A4
+    text: Drop PUMP_B when the condition clears.
+    expression: "after(not (HIGH and DUTY_B and not ESTOP), within: 300ms) not PUMP_B"
+    from:
+      requirements:
+        - 2
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 5
+      actions:
+        - at_s: 2
+          set: HIGH
+          value: true
+        - at_s: 3
+          set: DUTY_B
+          value: true
+        - at_s: 4
+          set: HIGH
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 6
+    actions:
+      - at_s: 2.2
+        set: DUTY_B
+        value: true
+      - at_s: 3
+        set: HIGH
+        value: true
+      - at_s: 4.3
+        set: DUTY_B
+        value: false
+      - at_s: 5
+        set: HIGH
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: Opposite selector contacts in series disable A.
+    fails: A1

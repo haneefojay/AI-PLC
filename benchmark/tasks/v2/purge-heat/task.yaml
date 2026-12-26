@@ -1,0 +1,121 @@
+version: 1
+id: purge-heat
+title: Purge before enabling heat
+level: 3
+plant: purge-heat
+verification_method: specification
+io:
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 0
+    description: Estop
+    role: estop
+    active: high
+  - tag: REQUEST
+    type: BOOL
+    direction: input
+    address: 1
+    description: Request
+  - tag: AIR_OK
+    type: BOOL
+    direction: input
+    address: 2
+    description: Air ok
+  - tag: HEAT
+    type: BOOL
+    direction: output
+    address: 0
+    description: Heat
+    class: actuator
+  - tag: BLOWER
+    type: BOOL
+    direction: output
+    address: 1
+    description: Blower
+    class: actuator
+interlocks: []
+description:
+  - Require continuous airflow before heating. When (REQUEST and AIR_OK and not ESTOP) stays true continuously for
+    1.5 s, energise HEAT. Allow 0.25 s either way. Drop within 0.3 s on loss of permission and reset the delay.
+  - Ventilate for the entire request. Energise BLOWER exactly while REQUEST and not ESTOP. Follow changes within 0.3
+    s.
+checks:
+  - id: A1
+    text: Run after the delay.
+    expression: "after(REQUEST and AIR_OK and not ESTOP, within: 1750ms) HEAT"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Do not start too early.
+    expression:
+      "holds(not HEAT, for: 1250ms) after REQUEST and AIR_OK and not ESTOP until not (REQUEST and AIR_OK
+      and not ESTOP)"
+    from:
+      requirements:
+        - 1
+  - id: A3
+    text: Drop HEAT when the condition clears.
+    expression: "after(not (REQUEST and AIR_OK and not ESTOP), within: 300ms) not HEAT"
+    from:
+      requirements:
+        - 1
+  - id: A4
+    text: Ventilate for the entire request. Turn on when requested.
+    expression: "after(REQUEST and not ESTOP, within: 300ms) BLOWER"
+    from:
+      requirements:
+        - 2
+  - id: A5
+    text: Drop BLOWER when the condition clears.
+    expression: "after(not (REQUEST and not ESTOP), within: 300ms) not BLOWER"
+    from:
+      requirements:
+        - 2
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6.8
+      actions:
+        - at_s: 2
+          set: REQUEST
+          value: true
+        - at_s: 2.6
+          set: AIR_OK
+          value: true
+        - at_s: 5
+          set: AIR_OK
+          value: false
+        - at_s: 5.8
+          set: REQUEST
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 7.8
+    actions:
+      - at_s: 2.1
+        set: AIR_OK
+        value: true
+      - at_s: 2.9
+        set: REQUEST
+        value: true
+      - at_s: 3.7
+        set: AIR_OK
+        value: false
+      - at_s: 4.4
+        set: AIR_OK
+        value: true
+      - at_s: 6.8
+        set: REQUEST
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: The on-delay is set to only 300 ms.
+    fails: A2

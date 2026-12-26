@@ -117,6 +117,7 @@ export const BENCHMARK: BenchmarkSummary = {
       id: "motor-latch",
       title: "Start and stop a motor",
       level: 1,
+      verification_method: "reference_plant",
       plant: "motor-start-stop",
       results: [
         {
@@ -139,6 +140,7 @@ export const BENCHMARK: BenchmarkSummary = {
       id: "wastewater-full-cycle",
       title: "Full automatic treatment cycle",
       level: 3,
+      verification_method: "reference_plant",
       plant: "wastewater-sbr",
       results: [],
     },

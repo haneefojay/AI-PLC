@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -76,3 +77,17 @@ def test_tasks_lists_the_set_and_its_state(capsys: pytest.CaptureFixture[str]) -
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == len(TaskSet().tasks) + 1
     assert f"{len(TaskSet().tasks)} tasks" in lines[-1]
+
+
+def test_sweep_requires_explicit_limits_and_never_echoes_config(
+    use: Callable[[_Service], None], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    use(_Service())
+    path = tmp_path / "config.json"
+    path.write_text('{"key":"private value"}', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        cli.main(["sweep", str(path)])
+    assert cli.main(["sweep", str(path), "--max-usd", "1"]) == 2
+    assert "private value" not in capsys.readouterr().err
+    assert cli.main(["--task-set", "v1", "tasks"]) == 0
+    assert "10 tasks" in capsys.readouterr().out

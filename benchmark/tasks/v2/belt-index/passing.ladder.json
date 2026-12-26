@@ -1,0 +1,34 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "drive_logic",
+      "kind": "logic",
+      "comment": "Drive DRIVE.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "EYE",
+            "type": "nc"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "DRIVE"
+        }
+      ]
+    }
+  ]
+}

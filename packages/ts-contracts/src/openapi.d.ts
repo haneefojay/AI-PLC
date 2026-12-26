@@ -1226,6 +1226,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/benchmark/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Benchmark Summaries
+         * @description Compare published configurations on common scored repeats.
+         */
+        get: operations["compare_benchmark_summaries_v1_benchmark_comparisons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/usage": {
         parameters: {
             query?: never;
@@ -1838,6 +1858,15 @@ export interface components {
             version: string;
         };
         /**
+         * ConfigurationComparison
+         * @description Matched outcomes only. Deltas are right minus left in percentage points.
+         */
+        ConfigurationComparison: {
+            left: components["schemas"]["Estimates"];
+            right: components["schemas"]["Estimates"];
+            difference: components["schemas"]["Estimates"];
+        };
+        /**
          * ConfirmedIoPoint
          * @description A point of ``io-spec.v1`` or ``plants.v1``. Fields that a ladder does not use are ignored.
          */
@@ -2188,6 +2217,19 @@ export interface components {
              */
             kind: "pipe" | "signal";
         };
+        /** Distribution */
+        Distribution: {
+            /** Minimum */
+            minimum: number;
+            /** Q1 */
+            q1: number;
+            /** Median */
+            median: number;
+            /** Q3 */
+            q3: number;
+            /** Maximum */
+            maximum: number;
+        };
         /** DownCounter */
         "DownCounter-Input": {
             /**
@@ -2307,6 +2349,37 @@ export interface components {
          */
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /**
+         * Estimate
+         * @description Rates and paired differences in percentage points, with a 95% interval.
+         */
+        Estimate: {
+            /** Value */
+            value: number;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+        };
+        /** Estimates */
+        Estimates: {
+            /** Task Count */
+            task_count: number;
+            /** Scored */
+            scored: number;
+            /** Seed */
+            seed: number;
+            /** Draws */
+            draws: number;
+            /** Held Out */
+            held_out: {
+                [key: string]: components["schemas"]["Estimate"];
+            };
+            /** Visible */
+            visible: {
+                [key: string]: components["schemas"]["Estimate"];
+            };
         };
         /** EstopFault */
         EstopFault: {
@@ -4390,6 +4463,14 @@ export interface components {
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
+        /** Statistics */
+        Statistics: {
+            estimates: components["schemas"]["Estimates"];
+            /** Distributions */
+            distributions: {
+                [key: string]: components["schemas"]["Distribution"];
+            };
+        };
         /**
          * StopReason
          * @enum {string}
@@ -4472,6 +4553,7 @@ export interface components {
             dropped: components["schemas"]["Dropped"][];
             /** Tasks */
             tasks: components["schemas"]["TaskResult"][];
+            statistics?: components["schemas"]["Statistics"] | null;
         };
         /**
          * SummaryDetail
@@ -4644,6 +4726,12 @@ export interface components {
             level: number;
             /** Plant */
             plant: string;
+            /**
+             * Verification Method
+             * @default reference_plant
+             * @enum {string}
+             */
+            verification_method: "specification" | "composed_plant" | "reference_plant";
             /**
              * Results
              * @description The scored repeats; dropped ones are not here.
@@ -10141,6 +10229,74 @@ export interface operations {
             };
             /** @description Not found (also: another organisation's resource) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compare_benchmark_summaries_v1_benchmark_comparisons_get: {
+        parameters: {
+            query: {
+                left: string;
+                right: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationComparison"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

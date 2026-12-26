@@ -389,6 +389,19 @@ def test_a_paid_benchmark_is_published_without_any_held_out_leak(
     stranger = b.r.harness.browser()
     assert stranger.get("/v1/benchmark/summaries").status_code == 401
     assert stranger.get(f"/v1/benchmark/summaries/{published}").status_code == 401
+    url = f"/v1/benchmark/comparisons?left={published}&right={published}"
+    assert stranger.get(url).status_code == 401
+    assert c.get(f"/v1/benchmark/comparisons?left={published}&right={benchmark}").status_code == 404
+    matched = c.get(url)
+    assert matched.status_code == 200
+    assert matched.json()["difference"]["held_out"]["repaired"]["value"] == 0
+    model.ladders, model.sources = [ladder(PASSING)], [st(b, PASSING)]
+    other = b.start(max_usd=20, seed=2)
+    b.run(other)
+    incompatible = b.publish(other)
+    assert (
+        c.get(f"/v1/benchmark/comparisons?left={published}&right={incompatible}").status_code == 409
+    )
     for statement in (
         "UPDATE benchmark_summaries SET summary = '{}'",
         "UPDATE benchmark_results SET stages = '{}'",
@@ -822,3 +835,86 @@ def test_members_go_first(make_bench: Callable[[int], Bench]) -> None:
 def test_a_stop_during_the_baseline_is_not_an_agent_failure() -> None:
     """The two kinds of stop are different types: one ends a run, the other pauses a benchmark."""
     assert not issubclass(BenchmarkStoppedError, AgentStopError)
+
+
+def test_scripted_sweep_pins_two_runs_and_resumes(
+    make_bench: Callable[[int], Bench], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiplc_core.modules.evaluation.service import SweepConfig
+
+    b = make_bench(1)
+    model = {"model": "fixture", "input_usd_per_million": 1, "output_usd_per_million": 1}
+    spec = SweepConfig.model_validate(dict(scripted=True, anthropic=model, openai=model))
+
+    async def create(repeats: int) -> uuid.UUID:
+        return await b.service.start_sweep(spec, max_usd=1, repeats=repeats)
+
+    with pytest.raises(BenchmarkRefusedError, match="three repeats"):
+        b.r.portal.call(create, 2)
+    first = b.r.portal.call(create, 3)
+    second = uuid.UUID(b.row(first).pins["sweep_peer"])
+    assert b.row(second).pins["sweep_peer"] == str(first)
+    with pytest.raises(BenchmarkRefusedError, match="shared spending"):
+        b.run(second, max_usd=2)
+
+    async def resume() -> None:
+        await b.service.run_sweep(first, wait=b.execute)
+
+    b.run(first)
+    with monkeypatch.context() as changed:
+        changed.setattr(b.r.executor, "_compile", newer_compiler)
+        with pytest.raises(BenchmarkStoppedError, match="go back to those versions"):
+            b.r.portal.call(resume)
+    assert b.summary(second).scored == 0
+    assert (
+        b.r.harness.sql(
+            "SELECT 1 FROM benchmark_results WHERE benchmark_id = :second"
+            " AND agent_run_id IS NOT NULL",
+            second=second,
+        )
+        == []
+    )
+    b.r.portal.call(resume)
+    calls = len(b.executed)
+    b.r.portal.call(resume)
+    assert len(b.executed) == calls
+    for run in (first, second):
+        summary = b.summary(run)
+        assert summary.scored == 3
+        assert summary.model.provider == "fixture"
+        assert summary == b.summary(run)
+        with pytest.raises(BenchmarkRefusedError, match="scripted"):
+            b.publish(run)
+
+
+def test_sweep_checks_both_providers_before_spending(
+    make_bench: Callable[[int], Bench], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiplc_core.modules.evaluation.service import SweepConfig
+
+    b = make_bench(1)
+    stub = Model(b, monkeypatch)
+    model = {"model": "stub", "input_usd_per_million": 1, "output_usd_per_million": 2}
+    spec = SweepConfig.model_validate(dict(anthropic=model, openai={**model, "model": "other"}))
+
+    async def create() -> uuid.UUID:
+        return await b.service.start_sweep(spec, max_usd=2)
+
+    for invalid in (float("nan"), float("inf"), 0, -1, 0.0000001, 1e15):
+        with pytest.raises(BenchmarkRefusedError, match="positive spending limit"):
+            b.start(max_usd=invalid)
+    with pytest.raises(BenchmarkRefusedError, match="seed"):
+        b.start(seed=2_147_483_646, repeats=3, max_usd=2)
+    b.r.harness.settings.openai_api_key = None
+    with pytest.raises(BenchmarkRefusedError, match="key"):
+        b.r.portal.call(create)
+    assert not b.r.harness.sql("SELECT id FROM benchmark_runs")
+    b.r.harness.settings.openai_api_key = SecretStr("not-a-real-key")
+    first = b.r.portal.call(create)
+    a = b.row(first)
+    other = b.row(uuid.UUID(a.pins["sweep_peer"]))
+    assert (a.pins["provider"], other.pins["provider"]) == ("anthropic", "openai")
+    assert (a.pins["model"], other.pins["model"]) == ("stub", "other")
+    assert a.limit_usd_micros == other.limit_usd_micros == 2_000_000
+    assert a.task_set_sha256 == other.task_set_sha256
+    assert not stub.requests

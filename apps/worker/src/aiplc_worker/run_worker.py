@@ -67,7 +67,9 @@ class RunWorker:
         while True:
             steps = {
                 # Either worker re-enqueues for both lanes: each run goes to its own stream.
-                "sweep": lambda: runs.maintenance.sweep_queued(sessions, service, self.kernel.jobs.enqueue),
+                "sweep": lambda: runs.maintenance.sweep_queued(
+                    sessions, service, self.kernel.jobs.enqueue
+                ),
                 "expire": lambda: runs.maintenance.expire_lost(
                     sessions, self.kernel.redis, service, heartbeat_timeout=timeout
                 ),

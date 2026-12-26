@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from aiplc_core.modules.evaluation.analysis import statistics
 from aiplc_core.modules.evaluation.models import BenchmarkResult, BenchmarkRun, RepeatStatus
 from aiplc_core.modules.evaluation.schemas import (
     Changed,
@@ -78,7 +79,7 @@ def build_summary(
     rows = [row for row in results if row.status == RepeatStatus.SCORED]
     agents = [row.agent or {} for row in rows]
     baselines = [row.baseline or {} for row in rows]
-    return Summary(
+    summary = Summary(
         benchmark_id=run.id,
         task_set=TaskSetInfo(version=run.task_set, sha256=run.task_set_sha256, tasks=len(tasks)),
         model=ModelInfo.model_validate(run.pins),
@@ -127,6 +128,7 @@ def build_summary(
                 title=about["title"],
                 level=about["level"],
                 plant=about["plant"],
+                verification_method=about.get("verification_method", "reference_plant"),
                 results=[
                     RepeatResult.model_validate(
                         {
@@ -143,6 +145,8 @@ def build_summary(
             for task_id, about in tasks.items()
         ],
     )
+    summary.statistics = statistics(summary)
+    return summary
 
 
 CSV_FIELDS = (
@@ -152,6 +156,7 @@ CSV_FIELDS = (
     "model",
     "task",
     "level",
+    "verification_method",
     "plant",
     "repeat",
     "stage",
@@ -163,6 +168,8 @@ CSV_FIELDS = (
     "held_out_passed",
     "held_out_reason",
     "held_out_failed_checks",
+    "held_out_fault_scenarios",
+    "held_out_fault_scenarios_passed",
     "agent_rounds",
     "agent_calls",
     "agent_seconds",
@@ -192,6 +199,7 @@ def to_csv(summary: Summary) -> str:
                         "model": summary.model.model,
                         "task": task.id,
                         "level": task.level,
+                        "verification_method": task.verification_method,
                         "plant": task.plant,
                         "repeat": result.repeat,
                         "stage": stage.value,
@@ -203,6 +211,8 @@ def to_csv(summary: Summary) -> str:
                         "held_out_passed": found.held_out.passed,
                         "held_out_reason": found.held_out.reason,
                         "held_out_failed_checks": " ".join(found.held_out.failed_checks),
+                        "held_out_fault_scenarios": found.held_out.fault_scenarios,
+                        "held_out_fault_scenarios_passed": found.held_out.fault_scenarios_passed,
                         "agent_rounds": agent.rounds if agent else None,
                         "agent_calls": agent.calls if agent else None,
                         "agent_seconds": agent.seconds if agent else None,

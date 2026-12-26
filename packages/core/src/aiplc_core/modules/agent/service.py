@@ -336,7 +336,7 @@ class AgentService:
         maximum = math.ceil((providers.request_bytes(request) + 4096) * ip + limit * op)
         ceiling = None
         if benchmark is not None and config.spending_limit_usd_micros is not None:
-            ceiling = Ceiling(benchmark, config.spending_limit_usd_micros)
+            ceiling = Ceiling(benchmark, config.spending_limit_usd_micros, config.sweep_peer)
         charged = 0
         for attempt in range(3):
             if run is not None and attempt:

@@ -1,0 +1,34 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "inlet_logic",
+      "kind": "logic",
+      "comment": "Drive INLET.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "FULL_SW",
+            "type": "nc"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "INLET"
+        }
+      ]
+    }
+  ]
+}

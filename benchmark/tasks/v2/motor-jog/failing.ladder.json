@@ -1,0 +1,30 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "motor_logic",
+      "kind": "logic",
+      "comment": "Drive MOTOR.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "START_PB",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MOTOR"
+        }
+      ]
+    }
+  ]
+}

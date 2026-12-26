@@ -140,6 +140,8 @@ export type RunEventOf<T extends RunEventType> = Extract<RunEvent, { type: T }>;
 
 // --- benchmark.v1 (docs/specs/benchmark.md section 7) -------------------------------------------
 
+export type BenchmarkComparison = Schemas["ConfigurationComparison"];
+export type BenchmarkStatistics = Schemas["Statistics"];
 export type BenchmarkSummary = Schemas["Summary"];
 export type BenchmarkSummaryDetail = Schemas["SummaryDetail"];
 export type BenchmarkSummaryItem = Schemas["SummaryItem"];

@@ -324,7 +324,7 @@ function TaskTable({ summary }: { summary: BenchmarkSummary }) {
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead>Task</TableHead>
-          <TableHead className="text-right">Level</TableHead>
+          <TableHead className="text-right">Difficulty</TableHead>
           <TableHead>Plant</TableHead>
           {summary.repeats > 1 ? <TableHead className="text-right">Repeat</TableHead> : null}
           {stages.map((s) => (
@@ -456,12 +456,12 @@ function Methodology() {
         <h3 className="text-title-sm">What it does not say</h3>
         <ul className="flex list-disc flex-col gap-1 pl-5">
           <li>
-            Ten tasks on three simulated plants are a small sample: one task is ten percentage
-            points.
+            Each repeat tests the same requirements again. The results describe this task set and
+            may differ on other processes.
           </li>
           <li>
-            One held-out scenario per task shows that a program is not fitted to the visible ones.
-            It is not a proof.
+            One held-out scenario per task tests a new condition. It cannot establish correctness
+            under every condition.
           </li>
           <li>
             Nothing here says that a program is ready for a real plant. Every program is a draft

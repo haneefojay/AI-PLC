@@ -1,0 +1,63 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "pump_a_logic",
+      "kind": "logic",
+      "comment": "Drive PUMP_A.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "HIGH",
+            "type": "no"
+          },
+          {
+            "tag": "DUTY_B",
+            "type": "nc"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "PUMP_A"
+        }
+      ]
+    },
+    {
+      "id": "pump_b_logic",
+      "kind": "logic",
+      "comment": "Drive PUMP_B.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "HIGH",
+            "type": "no"
+          },
+          {
+            "tag": "DUTY_B",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "PUMP_B"
+        }
+      ]
+    }
+  ]
+}

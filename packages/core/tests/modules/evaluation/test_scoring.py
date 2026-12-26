@@ -6,12 +6,16 @@ import csv
 import io
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from aiplc_core.modules.evaluation.analysis import compare, distribution, estimate, statistics
 from aiplc_core.modules.evaluation.models import BenchmarkResult, BenchmarkRun
+from aiplc_core.modules.evaluation.publication import write_report
 from aiplc_core.modules.evaluation.report import build_summary, to_csv
+from aiplc_core.modules.evaluation.schemas import Environment, Summary
 from aiplc_core.modules.evaluation.scoring import Judgement, Stage, changes, outcome
 
 SCENARIOS = [("normal", False), ("stuck", True), ("jammed", True)]
@@ -113,7 +117,7 @@ def _row(
     )
 
 
-def test_the_summary_counts_what_was_scored() -> None:
+def example_summary() -> Summary:
     pins = {
         "provider": "anthropic",
         "model": "m",
@@ -150,6 +154,11 @@ def test_the_summary_counts_what_was_scored() -> None:
     summary = build_summary(
         run, rows, facts, spent_usd_micros=1_250_000, not_publishable=["because"]
     )
+    return summary
+
+
+def test_the_summary_counts_what_was_scored() -> None:
+    summary = example_summary()
     assert (summary.scored, summary.planned, summary.descriptive_only) == (2, 3, True)
     held_out = {s.stage: (s.held_out.passed, s.held_out.total) for s in summary.stages}
     # The dropped repeat is in no stage and not in the baseline either.
@@ -188,3 +197,86 @@ def test_nothing_scored_has_no_rate() -> None:
     from aiplc_core.modules.evaluation.report import rate
 
     assert rate(0, 0).rate is None
+
+
+def test_whole_task_bootstrap_and_distributions() -> None:
+    # One task gains both its repeats, another loses its only repeat.
+    paired = estimate(((2, 2), (-1, 1)), 7, 10_000)
+    assert paired.value == pytest.approx(100 / 3)
+    assert (paired.low, paired.high) == (-100, 100)
+    assert estimate(((2, 2),), 7, 10_000).low is None
+    assert estimate(((1, 1), (0, 1)), 7, 0).high is None
+    assert tuple(distribution([10, 2, 4, 8]).model_dump().values()) == (2, 3.5, 6, 8.5, 10)
+
+
+def test_comparison_matches_drops_and_rejects_mixed_versions() -> None:
+    a = example_summary()
+    a.environment = Environment(
+        simulator_version="s",
+        sandbox_image="b",
+        runtime_image="i",
+        runtime_version="r",
+        compiler="c",
+    )
+    b = a.model_copy(deep=True)
+    b.tasks[1].results.clear()
+    b.tasks[0].results[0].stages.repaired.held_out.passed = False
+    result = compare(a, b)
+    assert result.left.scored == result.right.scored == 1
+    assert result.difference.held_out["repaired"].value == -100
+    assert result.left.held_out["repaired_minus_first_answer"].value == 100
+    with pytest.raises(ValueError, match="match"):
+        compare(a, b.model_copy(update={"seed": 15}))
+    with pytest.raises(ValueError, match="match"):
+        compare(a, b.model_copy(update={"environment": None}))
+    b.tasks[0].results.clear()
+    with pytest.raises(ValueError, match="common"):
+        compare(a, b)
+
+
+def test_report_rebuilds_identically_and_keeps_previews_local(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiplc_core.modules.evaluation import publication
+
+    monkeypatch.setattr(publication, "ROOT", tmp_path)
+    a = example_summary()
+    a.environment = Environment(
+        simulator_version="s",
+        sandbox_image="b",
+        runtime_image="i",
+        runtime_version="r",
+        compiler="c",
+    )
+    a.repeats = 3
+    for task in a.tasks[:2]:
+        task.results.extend(task.results[0].model_copy(update={"repeat": i}) for i in (2, 3))
+    a.statistics = statistics(a)
+    assert a.statistics.estimates.draws == 10_000
+    assert a.statistics.estimates.held_out["repaired_minus_first_answer"].value == 50
+    b = a.model_copy(update={"benchmark_id": uuid.uuid4()})
+    with pytest.raises(ValueError, match="previews"):
+        write_report(a, b, tmp_path / "docs")
+    folder = tmp_path / "var"
+
+    def snapshot() -> dict[str, bytes]:
+        return {p.name: p.read_bytes() for p in write_report(a, b, folder)}
+
+    first = snapshot()
+    assert len(first) == 8 and first == snapshot()
+    chapter = first["benchmark-results.md"]
+    assert b"Do not publish" in chapter
+    assert b"Held-out fault cases" in chapter
+    assert b"| Metric | Held out (pp) | 95% CI | Visible (pp) | 95% CI |" in chapter
+    assert b"+50.0 percentage points" in chapter
+    assert b"PREVIEW" in first[f"benchmark-{a.benchmark_id}.svg"]
+    assert Summary.model_validate_json(first[f"benchmark-{a.benchmark_id}.json"]) == a
+
+    # The chapter requires a completed, publishable run from each provider.
+    a.not_publishable, b.not_publishable = [], []
+    with pytest.raises(ValueError, match="both providers"):
+        write_report(a, b, tmp_path / "docs")
+    b.model = b.model.model_copy(update={"provider": "openai"})
+    outputs = write_report(a, b, tmp_path / "docs")
+    assert b"Preview" not in outputs[-1].read_bytes()
+    assert b"Second minus first on 6 matched repeats" in outputs[-1].read_bytes()

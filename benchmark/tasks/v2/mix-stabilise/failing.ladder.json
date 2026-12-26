@@ -1,0 +1,74 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "wait_on_logic",
+      "kind": "logic",
+      "comment": "Time WAIT_ON.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "RUN_FB",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": {
+        "type": "ton",
+        "name": "WAIT_ON",
+        "preset_ms": 300
+      },
+      "outputs": []
+    },
+    {
+      "id": "meter_logic",
+      "kind": "logic",
+      "comment": "Drive METER.",
+      "logic": {
+        "tag": "WAIT_ON.Q",
+        "type": "no"
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "METER"
+        }
+      ]
+    },
+    {
+      "id": "mix_logic",
+      "kind": "logic",
+      "comment": "Drive MIX.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "ENABLE",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "MIX"
+        }
+      ]
+    }
+  ]
+}

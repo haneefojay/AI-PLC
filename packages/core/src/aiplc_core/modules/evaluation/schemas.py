@@ -65,6 +65,9 @@ class TaskResult(BaseModel):
     title: str
     level: int = Field(ge=1, le=3)
     plant: str
+    verification_method: Literal["specification", "composed_plant", "reference_plant"] = (
+        "reference_plant"
+    )
     results: list[RepeatResult] = Field(
         description="The scored repeats; dropped ones are not here."
     )
@@ -152,6 +155,44 @@ class Effort(BaseModel):
     total_cost_usd: float = Field(description="Every charge of the benchmark, dropped ones too.")
 
 
+class Estimate(BaseModel):
+    """Rates and paired differences in percentage points, with a 95% interval."""
+
+    value: float
+    low: float | None
+    high: float | None
+
+
+class Distribution(BaseModel):
+    minimum: float
+    q1: float
+    median: float
+    q3: float
+    maximum: float
+
+
+class Estimates(BaseModel):
+    task_count: int
+    scored: int
+    seed: int
+    draws: int
+    held_out: dict[str, Estimate]
+    visible: dict[str, Estimate]
+
+
+class Statistics(BaseModel):
+    estimates: Estimates
+    distributions: dict[str, Distribution]
+
+
+class ConfigurationComparison(BaseModel):
+    """Matched outcomes only. Deltas are right minus left in percentage points."""
+
+    left: Estimates
+    right: Estimates
+    difference: Estimates
+
+
 class Summary(BaseModel):
     version: Literal[1] = 1
     benchmark_id: uuid.UUID
@@ -173,6 +214,7 @@ class Summary(BaseModel):
     effort: Effort
     dropped: list[Dropped]
     tasks: list[TaskResult]
+    statistics: Statistics | None = None
 
 
 class SummaryDetail(BaseModel):

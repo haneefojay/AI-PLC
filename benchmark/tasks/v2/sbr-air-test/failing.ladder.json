@@ -1,0 +1,67 @@
+{
+  "variables": [],
+  "rungs": [
+    {
+      "id": "air_pump_logic",
+      "kind": "logic",
+      "comment": "Drive AIR_PUMP.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "START_PB",
+            "type": "no"
+          },
+          {
+            "tag": "STOP_PB",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "no"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "AIR_PUMP"
+        }
+      ]
+    },
+    {
+      "id": "lamp_run_logic",
+      "kind": "logic",
+      "comment": "Drive LAMP_RUN.",
+      "logic": {
+        "type": "series",
+        "items": [
+          {
+            "tag": "START_PB",
+            "type": "no"
+          },
+          {
+            "tag": "STOP_PB",
+            "type": "no"
+          },
+          {
+            "tag": "ESTOP",
+            "type": "no"
+          },
+          {
+            "tag": "MODE_SEL",
+            "type": "nc"
+          }
+        ]
+      },
+      "block": null,
+      "outputs": [
+        {
+          "type": "coil",
+          "tag": "LAMP_RUN"
+        }
+      ]
+    }
+  ]
+}

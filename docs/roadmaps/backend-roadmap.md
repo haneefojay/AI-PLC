@@ -61,7 +61,7 @@ notes** are added when the phase closes.
 | B8  | Export & Interoperability                 | —                              | F8            | PARTIAL     |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011, 0020, 0021   | F9            | PARTIAL     |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
-| B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
+| B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | PARTIAL |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
 | B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | NOT STARTED |
 
@@ -2302,9 +2302,9 @@ AI budget available for benchmark runs; the wastewater design draft.
 
 ### Before the paid run (item 4)
 
-1. `make integration-tasks` passes on the final tasks (done). Run `uv run aiplc-benchmark tasks --freeze` and commit the lock.
+1. `make integration-tasks` passes on the final tasks (done). Run `uv run aiplc-benchmark --task-set v1 tasks --freeze` and commit the lock.
 2. The live check (B6 notes, $5 suggested). Correct the table below with its real token counts.
-3. Raise `AIPLC_AI_MONTHLY_BUDGET_USD` (10 by default) and run `aiplc-benchmark run --max-usd <approved>`.
+3. Raise `AIPLC_AI_MONTHLY_BUDGET_USD` (10 by default) and run `aiplc-benchmark --task-set v1 run --max-usd <approved>`.
 
 One repeat of the ten tasks. The ladder baseline costs nothing extra, because it is the agent's first answer.
 
@@ -2807,9 +2807,9 @@ None beyond B7.
 
 # B11 — Evaluation & Benchmark v1
 
-**Status:** NOT STARTED · **Gating ADRs:** 0012 · **Frontend pair:** F11 · **Target window:** April–May
+**Status:** PARTIAL · **Gating ADRs:** 0012 · **Frontend pair:** F11 · **Target window:** April–May
 
-**Backend module (ADR-0017):** creates `aiplc_core.modules.evaluation`.
+**Backend module (ADR-0017):** extends `aiplc_core.modules.evaluation` from B7.
 
 ## Objective
 
@@ -2876,7 +2876,7 @@ AI budget for the sweep (agreed with the team).
 
 ## Definition of Done
 
-1. [ ] Task set complete and reviewed.
+1. [x] Task set complete and reviewed.
 2. [ ] Sweep run on both providers with repeats.
 3. [ ] Results document generated from stored results and reproducible.
 4. [ ] Default model decision recorded.
@@ -2888,6 +2888,53 @@ AI budget for the sweep (agreed with the team).
 ## Deferred items
 
 - User-study results (with practising engineers) — tracked in B12/F12 if time allows.
+
+## Implementation notes (26 Dec 2026)
+
+**Partial by agreement.** This phase covers the unpaid work. Items 2–4 and the exit criterion
+remain open. The [operator guide](../../benchmark/README.md) gives the commands and the
+[protocol](../specs/benchmark.md#9-evaluation-protocol-b11) fixes the comparison before any paid run.
+
+- Reviewed and locked 24 tasks in v2. The original ten v1 definitions are reused by reference.
+  The motor, tank and short wastewater reference plants each have four tasks. Six tasks use
+  the product composer with fixed components, and six use the specification bench. The real-time
+  rig stays out. Both versions are unfrozen. B7's ten-task instructions now select v1 explicitly.
+- Compare repaired with first-answer ladder on the same held-out scenario. Both share a first
+  generation and language, so the difference measures the whole loop. Comparing repaired with
+  validated separates simulation feedback. The independent Structured Text answer also changes
+  language. Keep the four stages and both visible and held-out rates.
+- The runner pins two configurations and matches seeds across at least three repeats. Both
+  draw on one lifetime ceiling, in addition to the monthly limits. Reservations include retries
+  and unanswered calls. Member runs retain priority. Migration `0016` indexes configurations and repeats.
+- The signed-in `benchmark.v1` API adds statistics, per-task verification method and matched
+  comparison of published summaries. The report generator writes Markdown, SVG, CSV and JSON.
+  It resamples whole tasks for intervals and reports dropped repeats separately.
+- The F7 page labels difficulty and explains sample limits independently of task count.
+  F11 retains the dashboard work. The API and TypeScript contracts are updated together.
+
+**Verification**
+
+- Checked the two locks, prompt separation, traceability and both ladder fixtures at three
+  simulated delays. All 49 real-runtime checks passed across the initial runs and isolated
+  reruns. Under concurrent load three compiles timed out and three passing programs missed
+  assertions. The same six checks passed in isolation without changing their criteria. These were
+  fixture checks. The scoring protocol forbids redrawing a model answer after a failed check.
+- Hand-calculated estimates, mismatched settings, paired exclusions, provider readiness,
+  shared spending, version drift, resume and publication guards are covered by tests.
+  The migration and schema check passed, along with ten browser checks for the F7 page.
+- Ran a one-task rehearsal on OpenPLC with two scripted configurations and three repeats each.
+  All six repeats scored with zero spend. Two fresh CLI processes rebuilt the same eight files
+  byte for byte from stored data. These local previews demonstrate reproducibility only.
+  With one task the report correctly omits the confidence intervals.
+- `make check` passed on a complete rerun (2,052 Python and 957 web tests). A scripted
+  program test had failed an emergency-stop scenario under load and passed both alone and
+  on the full rerun. The two live API checks passed separately. Two firmware checks skipped
+  because the AVR build tools were unavailable.
+
+**Remaining work.** Obtain team approval for the live checks and sweep budget. Verify both
+keys, model IDs and prices, review and freeze v2, run both models and inspect exclusions.
+Rebuild and compare the report files before publishing the summaries and the results chapter.
+Record the default model decision under ADR-0012 only after reviewing those measurements.
 
 ---
 

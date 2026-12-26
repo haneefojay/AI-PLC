@@ -16,10 +16,12 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -60,6 +62,12 @@ class BenchmarkRun(IdMixin, Base):
     __tablename__ = "benchmark_runs"
     __table_args__ = (
         CheckConstraint("status IN ('running', 'interrupted', 'finished')", name="status"),
+        Index(
+            "ix_benchmark_configuration",
+            "task_set_sha256",
+            text("(pins ->> 'provider')"),
+            text("(pins ->> 'model')"),
+        ),
         CheckConstraint("repeats BETWEEN 1 AND 20", name="repeats"),
     )
 
@@ -86,6 +94,7 @@ class BenchmarkResult(IdMixin, Base):
     __tablename__ = "benchmark_results"
     __table_args__ = (
         UniqueConstraint("benchmark_id", "task_id", "repeat"),
+        Index("ix_benchmark_repeat", "benchmark_id", "repeat", "task_id"),
         CheckConstraint("status IN ('open', 'scored', 'dropped')", name="status"),
         CheckConstraint(
             "(status = 'scored') = (stages IS NOT NULL)"

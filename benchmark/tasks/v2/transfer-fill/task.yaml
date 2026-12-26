@@ -1,0 +1,105 @@
+version: 1
+id: transfer-fill
+title: Fill until the upper switch trips
+level: 2
+plant: receiving-tank
+verification_method: composed_plant
+io:
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 0
+    description: Estop
+    role: estop
+    active: high
+  - tag: ENABLE
+    type: BOOL
+    direction: input
+    address: 1
+    description: Enable
+  - tag: FULL_SW
+    type: BOOL
+    direction: input
+    address: 2
+    description: Full sw
+  - tag: INLET
+    type: BOOL
+    direction: output
+    address: 0
+    description: Inlet
+    class: actuator
+interlocks: []
+components:
+  - id: VESSEL
+    type: tank
+    params:
+      capacity_l: 20
+      initial_l: 4
+  - id: TRANSFER
+    type: valve
+    params:
+      tank: VESSEL
+      flow_lps: 5
+    bind:
+      command: INLET
+  - id: LIMIT_SW
+    type: level_switch
+    params:
+      tank: VESSEL
+      at_pct: 70
+      true_when: above
+    bind:
+      output: FULL_SW
+description:
+  - Transfer while the level permits it. Energise INLET exactly while ENABLE and not FULL_SW and not ESTOP. Follow
+    changes within 0.3 s.
+checks:
+  - id: A1
+    text: Transfer while the level permits it. Turn on when requested.
+    expression: "after(ENABLE and not FULL_SW and not ESTOP, within: 300ms) INLET"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Drop INLET when the condition clears.
+    expression: "after(not (ENABLE and not FULL_SW and not ESTOP), within: 300ms) not INLET"
+    from:
+      requirements:
+        - 1
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6.5
+      actions:
+        - at_s: 2
+          set: ENABLE
+          value: true
+        - at_s: 5.5
+          set: ENABLE
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 8.5
+    actions:
+      - at_s: 2.3
+        set: ENABLE
+        value: true
+      - at_s: 3.4
+        set: ENABLE
+        value: false
+      - at_s: 4.3
+        set: ENABLE
+        value: true
+      - at_s: 7.5
+        set: ENABLE
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: Filling continues past the upper switch.
+    fails: A2

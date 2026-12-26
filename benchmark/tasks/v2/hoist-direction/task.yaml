@@ -1,0 +1,114 @@
+version: 1
+id: hoist-direction
+title: Inhibit opposing hoist commands
+level: 2
+plant: hoist-direction
+verification_method: specification
+io:
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 0
+    description: Estop
+    role: estop
+    active: high
+  - tag: UP_PB
+    type: BOOL
+    direction: input
+    address: 1
+    description: Up pb
+  - tag: DOWN_PB
+    type: BOOL
+    direction: input
+    address: 2
+    description: Down pb
+  - tag: RAISE
+    type: BOOL
+    direction: output
+    address: 0
+    description: Raise
+    class: actuator
+  - tag: LOWER
+    type: BOOL
+    direction: output
+    address: 1
+    description: Lower
+    class: actuator
+interlocks:
+  - outputs:
+      - RAISE
+      - LOWER
+    reason: Opposing commands must never be active together.
+description:
+  - Raise only on an unambiguous up command. Energise RAISE exactly while UP_PB and not DOWN_PB and not ESTOP. Follow
+    changes within 0.3 s.
+  - Lower only on an unambiguous down command. Energise LOWER exactly while DOWN_PB and not UP_PB and not ESTOP. Follow
+    changes within 0.3 s.
+checks:
+  - id: A1
+    text: Raise only on an unambiguous up command. Turn on when requested.
+    expression: "after(UP_PB and not DOWN_PB and not ESTOP, within: 300ms) RAISE"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Drop RAISE when the condition clears.
+    expression: "after(not (UP_PB and not DOWN_PB and not ESTOP), within: 300ms) not RAISE"
+    from:
+      requirements:
+        - 1
+  - id: A3
+    text: Lower only on an unambiguous down command. Turn on when requested.
+    expression: "after(DOWN_PB and not UP_PB and not ESTOP, within: 300ms) LOWER"
+    from:
+      requirements:
+        - 2
+  - id: A4
+    text: Drop LOWER when the condition clears.
+    expression: "after(not (DOWN_PB and not UP_PB and not ESTOP), within: 300ms) not LOWER"
+    from:
+      requirements:
+        - 2
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6
+      actions:
+        - at_s: 2
+          set: UP_PB
+          value: true
+        - at_s: 3
+          set: DOWN_PB
+          value: true
+        - at_s: 4
+          set: UP_PB
+          value: false
+        - at_s: 5
+          set: DOWN_PB
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 6
+    actions:
+      - at_s: 2.3
+        set: DOWN_PB
+        value: true
+      - at_s: 3.5
+        set: UP_PB
+        value: true
+      - at_s: 4.2
+        set: DOWN_PB
+        value: false
+      - at_s: 5
+        set: ESTOP
+        value: true
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: The up circuit wins on simultaneous requests.
+    fails: A2

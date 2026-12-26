@@ -1,0 +1,118 @@
+version: 1
+id: belt-sort
+title: Divert parts at the photo-eye
+level: 2
+plant: sorting-belt
+verification_method: composed_plant
+io:
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 0
+    description: Estop
+    role: estop
+    active: high
+  - tag: ENABLE
+    type: BOOL
+    direction: input
+    address: 1
+    description: Enable
+  - tag: EYE
+    type: BOOL
+    direction: input
+    address: 2
+    description: Eye
+  - tag: DRIVE
+    type: BOOL
+    direction: output
+    address: 0
+    description: Drive
+    class: actuator
+  - tag: DIVERT
+    type: BOOL
+    direction: output
+    address: 1
+    description: Divert
+    class: actuator
+interlocks: []
+components:
+  - id: BELT
+    type: conveyor
+    params:
+      period_s: 2
+    bind:
+      command: DRIVE
+      feedback: EYE
+  - id: GATE
+    type: motor
+    bind:
+      command: DIVERT
+description:
+  - Run the belt on permission. Energise DRIVE exactly while ENABLE and not ESTOP. Follow changes within 0.3 s.
+  - Divert detected parts while enabled. Energise DIVERT exactly while ENABLE and EYE and not ESTOP. Follow changes
+    within 0.3 s.
+checks:
+  - id: A1
+    text: Run the belt on permission. Turn on when requested.
+    expression: "after(ENABLE and not ESTOP, within: 300ms) DRIVE"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Drop DRIVE when the condition clears.
+    expression: "after(not (ENABLE and not ESTOP), within: 300ms) not DRIVE"
+    from:
+      requirements:
+        - 1
+  - id: A3
+    text: Divert detected parts while enabled. Turn on when requested.
+    expression: "after(ENABLE and EYE and not ESTOP, within: 300ms) DIVERT"
+    from:
+      requirements:
+        - 2
+  - id: A4
+    text: Drop DIVERT when the condition clears.
+    expression: "after(not (ENABLE and EYE and not ESTOP), within: 300ms) not DIVERT"
+    from:
+      requirements:
+        - 2
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6.5
+      actions:
+        - at_s: 2
+          set: ENABLE
+          value: true
+        - at_s: 5.5
+          set: ENABLE
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 7.6
+    actions:
+      - at_s: 2.4
+        set: ENABLE
+        value: true
+      - at_s: 3.1
+        set: ENABLE
+        value: false
+      - at_s: 4
+        set: ENABLE
+        value: true
+      - at_s: 6
+        set: ESTOP
+        value: true
+      - at_s: 6.6
+        set: ENABLE
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: The diverter ignores the photo-eye.
+    fails: A4

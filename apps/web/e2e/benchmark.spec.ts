@@ -12,6 +12,7 @@ test("nothing published: an empty state and the method, and no number", async ({
   await page.goto("/benchmark");
   await expect(page.getByRole("heading", { name: "No benchmark result yet" })).toBeVisible();
   await expect(page.getByRole("region", { name: "How it is measured" })).toBeVisible();
+  await expect(page.getByText(/ten percentage points/i)).toHaveCount(0);
   await expect(page.getByText(/%/)).toHaveCount(0);
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Benchmark" })).toHaveAttribute(
@@ -44,6 +45,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(changes).toContainText("motor-latch#1, tank-cycle#1");
       await expect(changes).toContainText("tank-fill-once#1");
       const tasks = page.getByRole("table", { name: "Results per task" });
+      await expect(tasks.getByRole("columnheader", { name: "Difficulty" })).toBeVisible();
       await expect(tasks.locator('[data-task="motor-latch"]')).toContainText("did not compile");
       await expect(tasks.locator('[data-task="wastewater-full-cycle"]')).toContainText(
         "Every repeat was dropped",

@@ -1,0 +1,134 @@
+version: 1
+id: wash-rinse
+title: Delay rinse after wash release
+level: 3
+plant: wash-rinse
+verification_method: specification
+io:
+  - tag: ESTOP
+    type: BOOL
+    direction: input
+    address: 0
+    description: Estop
+    role: estop
+    active: high
+  - tag: CYCLE
+    type: BOOL
+    direction: input
+    address: 1
+    description: Cycle
+  - tag: WASH_REQ
+    type: BOOL
+    direction: input
+    address: 2
+    description: Wash req
+  - tag: LID_CLOSED
+    type: BOOL
+    direction: input
+    address: 3
+    description: Lid closed
+  - tag: RINSE
+    type: BOOL
+    direction: output
+    address: 0
+    description: Rinse
+    class: actuator
+  - tag: WASH
+    type: BOOL
+    direction: output
+    address: 1
+    description: Wash
+    class: actuator
+interlocks:
+  - outputs:
+      - WASH
+      - RINSE
+    reason: Opposing commands must never be active together.
+description:
+  - Wait for wash demand to clear before rinsing. When (CYCLE and LID_CLOSED and not WASH_REQ and not ESTOP) stays
+    true continuously for 1 s, energise RINSE. Allow 0.25 s either way. Drop within 0.3 s on loss of permission and
+    reset the delay.
+  - Wash immediately during wash demand. Energise WASH exactly while CYCLE and LID_CLOSED and WASH_REQ and not ESTOP.
+    Follow changes within 0.3 s.
+checks:
+  - id: A1
+    text: Run after the delay.
+    expression: "after(CYCLE and LID_CLOSED and not WASH_REQ and not ESTOP, within: 1250ms) RINSE"
+    from:
+      requirements:
+        - 1
+  - id: A2
+    text: Do not start too early.
+    expression:
+      "holds(not RINSE, for: 750ms) after CYCLE and LID_CLOSED and not WASH_REQ and not ESTOP until not
+      (CYCLE and LID_CLOSED and not WASH_REQ and not ESTOP)"
+    from:
+      requirements:
+        - 1
+  - id: A3
+    text: Drop RINSE when the condition clears.
+    expression: "after(not (CYCLE and LID_CLOSED and not WASH_REQ and not ESTOP), within: 300ms) not RINSE"
+    from:
+      requirements:
+        - 1
+  - id: A4
+    text: Wash immediately during wash demand. Turn on when requested.
+    expression: "after(CYCLE and LID_CLOSED and WASH_REQ and not ESTOP, within: 300ms) WASH"
+    from:
+      requirements:
+        - 2
+  - id: A5
+    text: Drop WASH when the condition clears.
+    expression: "after(not (CYCLE and LID_CLOSED and WASH_REQ and not ESTOP), within: 300ms) not WASH"
+    from:
+      requirements:
+        - 2
+visible:
+  scenarios:
+    - id: operation
+      description: Exercise the operating commands and release them.
+      duration_s: 6.5
+      actions:
+        - at_s: 2
+          set: CYCLE
+          value: true
+        - at_s: 2.1
+          set: WASH_REQ
+          value: true
+        - at_s: 2.5
+          set: LID_CLOSED
+          value: true
+        - at_s: 3.5
+          set: WASH_REQ
+          value: false
+        - at_s: 5.5
+          set: CYCLE
+          value: false
+held_out:
+  scenario:
+    id: alternate
+    description: Change the command timing and interrupt operation.
+    duration_s: 7.2
+    actions:
+      - at_s: 2.2
+        set: LID_CLOSED
+        value: true
+      - at_s: 2.7
+        set: CYCLE
+        value: true
+      - at_s: 3.3
+        set: WASH_REQ
+        value: true
+      - at_s: 4.4
+        set: WASH_REQ
+        value: false
+      - at_s: 6.2
+        set: LID_CLOSED
+        value: false
+programs:
+  passing: passing.ladder.json
+  failing:
+    file: failing.ladder.json
+    scenario: operation
+    description: The on-delay is set to only 300 ms.
+    fails: A2

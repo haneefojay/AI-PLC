@@ -159,8 +159,15 @@ jobs:
         include:
           - part: wastewater
             command: make integration K="wastewater"
-          - part: benchmark tasks
-            command: make integration-tasks
+          - part: composed and specification benchmark tasks
+            command: PYTEST_ADDOPTS="-k 'not (motor or tank or wastewater or sbr or example)'" make integration-tasks
+            paths: >-
+              benchmark plants schemas packages/simulator packages/ladder packages/plc packages/agent
+              packages/core/src/aiplc_core/modules/agent packages/core/src/aiplc_core/modules/evaluation
+              packages/core/tests/modules/evaluation .github/workflows/ci.yml
+              infra/images/strucpp compose.yaml uv.lock Makefile scripts
+          - part: reference benchmark tasks
+            command: PYTEST_ADDOPTS="-k 'motor or tank or wastewater or sbr or example'" make integration-tasks
             # Only when something that decides their result changed (always on main).
             paths: >-
               benchmark plants schemas packages/simulator packages/ladder packages/plc packages/agent
