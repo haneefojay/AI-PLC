@@ -67,22 +67,22 @@ class RunWorker:
         while True:
             steps = {
                 # Either worker re-enqueues for both lanes: each run goes to its own stream.
-                "sweep": runs.maintenance.sweep_queued(sessions, service, self.kernel.jobs.enqueue),
-                "expire": runs.maintenance.expire_lost(
+                "sweep": lambda: runs.maintenance.sweep_queued(sessions, service, self.kernel.jobs.enqueue),
+                "expire": lambda: runs.maintenance.expire_lost(
                     sessions, self.kernel.redis, service, heartbeat_timeout=timeout
                 ),
-                "reap": runs.maintenance.reap_sandboxes(
+                "reap": lambda: runs.maintenance.reap_sandboxes(
                     sessions,
                     service,
                     self.sandboxes,
                     worker_id=worker_id,
                     current_run=executor.current_run,
                 ),
-                "idempotency": runs.maintenance.delete_expired_idempotency(sessions),
+                "idempotency": lambda: runs.maintenance.delete_expired_idempotency(sessions),
             }
             for name, step in steps.items():
                 try:
-                    await step
+                    await step()
                 except Exception as exc:  # a failing step never stops the others or the worker
                     self.log.warning("maintenance.failed", step=name, error=type(exc).__name__)
             await asyncio.sleep(runs.maintenance.INTERVAL_SECONDS)

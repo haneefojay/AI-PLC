@@ -372,6 +372,7 @@ dev = [
     { name = "ruff" },
     { name = "types-jsonschema" },
     { name = "types-pyyaml" },
+    { name = "winloop", marker = "sys_platform == 'win32'" },
     { name = "xmlschema" },
 ]
 
@@ -391,6 +392,7 @@ dev = [
     { name = "ruff", specifier = ">=0.14" },
     { name = "types-jsonschema", specifier = ">=4.26.0.20261006" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261217" },
+    { name = "winloop", marker = "sys_platform == 'win32'", specifier = "==0.8.4" },
     { name = "xmlschema", specifier = ">=4.1" },
 ]
 
@@ -3799,6 +3801,26 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/29/3a/a05bc57eadcd7e8e072d917888128e6d22e1203984afb21a8da3198982fe/websockets-17.4-pp312-pypy312_pp80-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:868744c68e9342768888c7326604da2228c19bb6946aa46b5f9e1ac32ea8d40b", size = 218356, upload-time = "2026-10-30T15:10:31.432Z" },
     { url = "https://files.pythonhosted.org/packages/b2/49/eed86bfb8863093a82cbaa52c9159be1ce2374d5ace6fe1f8e8031567e7d/websockets-17.4-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:829bcaa90be8737c132d9515d6a466e8528e3b3d050d3f3466f36ea94d3beb48", size = 306838, upload-time = "2026-10-30T15:10:32.954Z" },
     { url = "https://files.pythonhosted.org/packages/eb/27/9db924cb0dbf22eade78d98fbae77790f9bf6bc729e6ab29aef9d68e4156/websockets-17.4-py3-none-any.whl", hash = "sha256:c6bd2c9781915592b209160d0f017d4c7c82ad53075e6b0c24d2a89299e7f9e9", size = 212900, upload-time = "2026-10-30T15:10:34.482Z" },
+]
+
+[[package]]
+name = "winloop"
+version = "0.8.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/ce/4479876d0fd97920ac682c9d5596130a3033741e3efcdf400dbc2ec375e6/winloop-0.8.4.tar.gz", hash = "sha256:16687656426839b025ac4d36d1167ea81340dfccb56ca27d504fb7916d6fedbb", size = 2856544, upload-time = "2026-11-20T02:04:52.798Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3f/a9/0cbab21a9b397894da7d7717cbeed9e0778c6a68ea451497cec3d9407c1f/winloop-0.8.4-cp312-cp312-win_amd64.whl", hash = "sha256:ea8c3251d3ae9650bfaa158ef0df03400aa823f1c87100a478e2b1c7da629009", size = 730593, upload-time = "2026-11-20T02:04:37.968Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/a1/abc06960b59edc590a68cc58c3bcc7756495bc4eff9a08606e3f42904494/winloop-0.8.4-cp312-cp312-win_arm64.whl", hash = "sha256:60bc7e8515d381a07ea198f320dd1c7c0068777428094d7c24dc1fe729c49f5b", size = 622650, upload-time = "2026-11-20T02:04:38.989Z" },
+    { url = "https://files.pythonhosted.org/packages/25/f2/b66ff68b533b633a93cfe707cd98dfaa761dfb560898dcc770f616e5d668/winloop-0.8.4-cp313-cp313-win_amd64.whl", hash = "sha256:1d83f606225bc7fb5931633a99e24bdea0fc4246dfae9e1ffa0dac58fefd767b", size = 729599, upload-time = "2026-11-20T02:04:40.083Z" },
+    { url = "https://files.pythonhosted.org/packages/56/78/751bdacaf89c2361986099f0d140978f5b7a3b7bc87f3985b5e44d310017/winloop-0.8.4-cp313-cp313-win_arm64.whl", hash = "sha256:524e280779fe57c3612b4e0dfdcfd6376938c0cdb0ac429b4cb9928ae502c5de", size = 621399, upload-time = "2026-11-20T02:04:41.381Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/38/ea8b9973f2fd96b31311688d4a8d4704cebcaa47b8a1960d2315ca3e87dd/winloop-0.8.4-cp314-cp314-win_amd64.whl", hash = "sha256:83e5bd6d4d7133d0ceee6e7356b4115adc756923dfaba7e66a305d51de724cbb", size = 736160, upload-time = "2026-11-20T02:04:42.328Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/51/4c375115371d4ea791dae7a3d288c5e052f6315d4f889f0e8d3f85278d80/winloop-0.8.4-cp314-cp314-win_arm64.whl", hash = "sha256:b84852007ec826e12e25af7a6f079aab414e4f1060f0097b0f20ceb18789bcbc", size = 639400, upload-time = "2026-11-20T02:04:43.288Z" },
+    { url = "https://files.pythonhosted.org/packages/c2/74/0275dd33ca92a82108abf9a563d1a0f14d9865c1d401970d0cbcef871aae/winloop-0.8.4-cp314-cp314t-win_amd64.whl", hash = "sha256:5f069bc5f94a4d8a6b0f75882bde3eb4f5dc6805384bc87bc512c7ab50e6a012", size = 798996, upload-time = "2026-11-20T02:04:44.311Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/70/282d0693d39648acf57ebc2a998173e179d88331ba9026edda61ef07bb6e/winloop-0.8.4-cp314-cp314t-win_arm64.whl", hash = "sha256:b841e268c10924206eba5c6426f938af33d19c9a49ca81078cbb536faa69d835", size = 688241, upload-time = "2026-11-20T02:04:45.489Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/83/9b6362b808fc6151020ac873effa27019431f8220646eb8fbe59d3daeff2/winloop-0.8.4-cp315-cp315-win_amd64.whl", hash = "sha256:3e80e3ef964b3e4b603a8aa36ac6cd535a4a5b52be03585e2cb11b8fced851fa", size = 735572, upload-time = "2026-11-20T02:04:46.334Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/0f/e0220006b646ebd4be7a4a686222ab431ebd886e88e018209b981d7399bf/winloop-0.8.4-cp315-cp315-win_arm64.whl", hash = "sha256:5ed64bd7a817159861259119023903b21bce1a818ab8df1d6d8d6721e83512b7", size = 639672, upload-time = "2026-11-20T02:04:47.4Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/68/618bdc7998ed4d78a6ef763122aa8389b3c27e42b1357af650301a3cb31d/winloop-0.8.4-cp315-cp315t-win_amd64.whl", hash = "sha256:6b384746c93e2971120fd3f0d2cfbb38cc6b26d1273f5aaa13edf613b0042294", size = 793747, upload-time = "2026-11-20T02:04:48.388Z" },
+    { url = "https://files.pythonhosted.org/packages/82/51/a26151c75041aba30fded4237a40ba94ff85edaff50483ca5c41e5ec6700/winloop-0.8.4-cp315-cp315t-win_arm64.whl", hash = "sha256:cfd35ba459d540d68d38f001cf3f3cccbf9cad503793ecd7b35990d8780f1c14", size = 687175, upload-time = "2026-11-20T02:04:50.122Z" },
 ]
 
 [[package]]
