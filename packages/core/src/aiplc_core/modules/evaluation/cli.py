@@ -13,25 +13,29 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from aiplc_core.kernel.app import build_kernel
 from aiplc_core.kernel.config import get_settings
 from aiplc_core.modules import build_modules, register_jobs
+from aiplc_core.modules.evaluation.publication import write_report
 from aiplc_core.modules.evaluation.report import to_csv
 from aiplc_core.modules.evaluation.schemas import Rate, Summary
 from aiplc_core.modules.evaluation.service import (
     BenchmarkRefusedError,
     BenchmarkService,
     BenchmarkStoppedError,
+    SweepConfig,
 )
-from aiplc_core.modules.evaluation.tasks import TaskError, TaskSet
+from aiplc_core.modules.evaluation.tasks import CURRENT_SET, TaskError, TaskSet
 
 
 def say(line: str) -> None:
     print(line, flush=True)
 
 
-def show_tasks(*, lock: bool, freeze: bool) -> int:
-    tasks = TaskSet()
+def show_tasks(*, lock: bool, freeze: bool, version: str = CURRENT_SET) -> int:
+    tasks = TaskSet(version)
     if lock or freeze:
         written = tasks.write_lock(freeze_on=datetime.now(UTC).date() if freeze else None)
         say(f"{tasks.version}: locked as {written.sha256}")
@@ -106,6 +110,24 @@ def _command(args: argparse.Namespace) -> Callable[[BenchmarkService], Awaitable
     async def resume(service: BenchmarkService) -> None:
         await _execute(service, args.id, args.max_usd)
 
+    async def sweep(service: BenchmarkService) -> None:
+        try:
+            spec = SweepConfig.model_validate_json(
+                await asyncio.to_thread(Path(args.config).read_bytes)
+            )
+        except (OSError, ValidationError) as exc:
+            raise BenchmarkRefusedError(
+                "Cannot read the two model configurations. Check the sweep file."
+            ) from exc
+        found = await service.start_sweep(
+            spec, repeats=args.repeats, seed=args.seed, max_usd=args.max_usd
+        )
+        say(f"sweep {found}")
+        await service.run_sweep(found, say=say)
+
+    async def resume_sweep(service: BenchmarkService) -> None:
+        await service.run_sweep(args.id, say=say)
+
     async def listing(service: BenchmarkService) -> None:
         async with service.session() as db:
             for row in await service.list(db):
@@ -125,22 +147,43 @@ def _command(args: argparse.Namespace) -> Callable[[BenchmarkService], Awaitable
         if summary.not_publishable:
             say("NOT PUBLISHABLE: " + " ".join(summary.not_publishable))
 
+    async def report(service: BenchmarkService) -> None:
+        async with service.session() as db:
+            left = await service.summarize(db, args.left)
+            right = await service.summarize(db, args.right)
+        try:
+            for path in await asyncio.to_thread(write_report, left, right, Path(args.out)):
+                say(f"wrote {path}")
+        except (ValueError, OSError) as exc:
+            raise BenchmarkRefusedError(str(exc)) from exc
+
     async def publish(service: BenchmarkService) -> None:
         async with service.session() as db:
             say(f"published as {await service.publish(db, args.id)}")
 
-    return {
+    commands: dict[str, Callable[[BenchmarkService], Awaitable[None]]] = {
+        "report": report,
         "run": run,
+        "sweep": sweep,
+        "resume-sweep": resume_sweep,
         "resume": resume,
         "list": listing,
         "show": show,
         "export": export,
         "publish": publish,
-    }[args.command]
+    }
+
+    async def configured(service: BenchmarkService) -> None:
+        if args.task_set != CURRENT_SET:
+            service.tasks = TaskSet(args.task_set)
+        await commands[args.command](service)
+
+    return configured
 
 
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(prog="aiplc-benchmark", description=__doc__)
+    top.add_argument("--task-set", choices=("v1", "v2"), default=CURRENT_SET)
     commands = top.add_subparsers(dest="command", required=True)
     tasks = commands.add_parser("tasks", help="list the tasks and check their lock")
     tasks.add_argument("--lock", action="store_true", help="write the lock of an unfrozen set")
@@ -148,6 +191,13 @@ def parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", help="start a benchmark")
     run.add_argument("--repeats", type=int, default=1)
     run.add_argument("--seed", type=int, default=1)
+    sweep = commands.add_parser("sweep", help="start paired provider runs with one budget")
+    sweep.add_argument("config")
+    sweep.add_argument("--max-usd", type=float, required=True)
+    sweep.add_argument("--repeats", type=int, default=3)
+    sweep.add_argument("--seed", type=int, default=1)
+    again = commands.add_parser("resume-sweep", help="continue both runs at their shared limit")
+    again.add_argument("id", type=uuid.UUID)
     resume = commands.add_parser("resume", help="go on with an interrupted benchmark")
     for command in (run, resume):
         command.add_argument("--max-usd", type=float, help="the approved spending limit")
@@ -155,6 +205,12 @@ def parser() -> argparse.ArgumentParser:
     show = commands.add_parser("show", help="print the results so far")
     export = commands.add_parser("export", help="write the results as JSON and CSV")
     export.add_argument("--out", default="var")
+    report = commands.add_parser(
+        "report", help="compare two stored runs and write the results chapter"
+    )
+    report.add_argument("left", type=uuid.UUID)
+    report.add_argument("right", type=uuid.UUID)
+    report.add_argument("--out", default="var/benchmark")
     publish = commands.add_parser("publish", help="make the summary visible in the product")
     for command in (resume, show, export, publish):
         command.add_argument("id", type=uuid.UUID)
@@ -165,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         if args.command == "tasks":
-            return show_tasks(lock=args.lock, freeze=args.freeze)
+            return show_tasks(lock=args.lock, freeze=args.freeze, version=args.task_set)
         asyncio.run(_with_service(_command(args)))
     except BenchmarkRefusedError as reason:
         print(f"refused: {reason}", file=sys.stderr)

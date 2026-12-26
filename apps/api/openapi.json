@@ -6521,6 +6521,100 @@
         }
       }
     },
+    "/v1/benchmark/comparisons": {
+      "get": {
+        "tags": [
+          "benchmark"
+        ],
+        "summary": "Compare Benchmark Summaries",
+        "description": "Compare published configurations on common scored repeats.",
+        "operationId": "compare_benchmark_summaries_v1_benchmark_comparisons_get",
+        "parameters": [
+          {
+            "name": "left",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Left"
+            }
+          },
+          {
+            "name": "right",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Right"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigurationComparison"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/usage": {
       "get": {
         "tags": [
@@ -8606,6 +8700,27 @@
         ],
         "title": "CompilerName"
       },
+      "ConfigurationComparison": {
+        "properties": {
+          "left": {
+            "$ref": "#/components/schemas/Estimates"
+          },
+          "right": {
+            "$ref": "#/components/schemas/Estimates"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/Estimates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "left",
+          "right",
+          "difference"
+        ],
+        "title": "ConfigurationComparison",
+        "description": "Matched outcomes only. Deltas are right minus left in percentage points."
+      },
       "ConfirmedIoPoint": {
         "properties": {
           "tag": {
@@ -9541,6 +9656,39 @@
         ],
         "title": "DiagramLink"
       },
+      "Distribution": {
+        "properties": {
+          "minimum": {
+            "type": "number",
+            "title": "Minimum"
+          },
+          "q1": {
+            "type": "number",
+            "title": "Q1"
+          },
+          "median": {
+            "type": "number",
+            "title": "Median"
+          },
+          "q3": {
+            "type": "number",
+            "title": "Q3"
+          },
+          "maximum": {
+            "type": "number",
+            "title": "Maximum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "minimum",
+          "q1",
+          "median",
+          "q3",
+          "maximum"
+        ],
+        "title": "Distribution"
+      },
       "DownCounter-Input": {
         "properties": {
           "type": {
@@ -9865,6 +10013,88 @@
         ],
         "title": "ErrorResponse",
         "description": "The body of every error response."
+      },
+      "Estimate": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "Estimate",
+        "description": "Rates and paired differences in percentage points, with a 95% interval."
+      },
+      "Estimates": {
+        "properties": {
+          "task_count": {
+            "type": "integer",
+            "title": "Task Count"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "draws": {
+            "type": "integer",
+            "title": "Draws"
+          },
+          "held_out": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "type": "object",
+            "title": "Held Out"
+          },
+          "visible": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "type": "object",
+            "title": "Visible"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_count",
+          "scored",
+          "seed",
+          "draws",
+          "held_out",
+          "visible"
+        ],
+        "title": "Estimates"
       },
       "EstopFault": {
         "properties": {
@@ -15666,6 +15896,26 @@
         ],
         "title": "State"
       },
+      "Statistics": {
+        "properties": {
+          "estimates": {
+            "$ref": "#/components/schemas/Estimates"
+          },
+          "distributions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Distribution"
+            },
+            "type": "object",
+            "title": "Distributions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estimates",
+          "distributions"
+        ],
+        "title": "Statistics"
+      },
       "StopReason": {
         "type": "string",
         "enum": [
@@ -15829,6 +16079,16 @@
             },
             "type": "array",
             "title": "Tasks"
+          },
+          "statistics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Statistics"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -16231,6 +16491,16 @@
           "plant": {
             "type": "string",
             "title": "Plant"
+          },
+          "verification_method": {
+            "type": "string",
+            "enum": [
+              "specification",
+              "composed_plant",
+              "reference_plant"
+            ],
+            "title": "Verification Method",
+            "default": "reference_plant"
           },
           "results": {
             "items": {

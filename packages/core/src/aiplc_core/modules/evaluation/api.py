@@ -10,12 +10,18 @@ from fastapi import APIRouter, Depends, Request
 from aiplc_core.kernel.http.deps import DbDep
 from aiplc_core.kernel.http.errors import responses_for
 from aiplc_core.modules.evaluation.models import BenchmarkSummary
-from aiplc_core.modules.evaluation.schemas import Summary, SummaryDetail, SummaryItem, SummaryList
+from aiplc_core.modules.evaluation.schemas import (
+    ConfigurationComparison,
+    Summary,
+    SummaryDetail,
+    SummaryItem,
+    SummaryList,
+)
 from aiplc_core.modules.evaluation.service import BenchmarkService
 from aiplc_core.modules.identity import CurrentUserDep
 
 router = APIRouter(
-    prefix="/v1/benchmark/summaries",
+    prefix="/v1/benchmark",
     tags=["benchmark"],
     dependencies=[CurrentUserDep],
     responses=responses_for(401),
@@ -46,13 +52,13 @@ def _item(row: BenchmarkSummary) -> SummaryItem:
     )
 
 
-@router.get("")
+@router.get("/summaries")
 async def list_benchmark_summaries(benchmarks: BenchmarksDep, db: DbDep) -> SummaryList:
     """The published summaries, newest first. Empty until a paid run has been published."""
     return SummaryList(items=[_item(row) for row in await benchmarks.published(db)])
 
 
-@router.get("/{summary_id}", responses=responses_for(401, 404))
+@router.get("/summaries/{summary_id}", responses=responses_for(401, 404))
 async def get_benchmark_summary(
     summary_id: uuid.UUID, benchmarks: BenchmarksDep, db: DbDep
 ) -> SummaryDetail:
@@ -61,3 +67,11 @@ async def get_benchmark_summary(
     return SummaryDetail(
         id=row.id, published_at=row.published_at, summary=Summary.model_validate(row.summary)
     )
+
+
+@router.get("/comparisons", responses=responses_for(401, 404, 409))
+async def compare_benchmark_summaries(
+    left: uuid.UUID, right: uuid.UUID, benchmarks: BenchmarksDep, db: DbDep
+) -> ConfigurationComparison:
+    """Compare published configurations on common scored repeats."""
+    return await benchmarks.compare_published(db, left, right)

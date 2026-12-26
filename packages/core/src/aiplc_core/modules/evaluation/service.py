@@ -14,15 +14,18 @@ import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_agent import engine
 from aiplc_core.kernel.app import Kernel
 from aiplc_core.kernel.db.base import utcnow
-from aiplc_core.kernel.errors import NotFoundError
+from aiplc_core.kernel.errors import ConflictError, NotFoundError
+from aiplc_core.kernel.ids import uuid7
 from aiplc_core.kernel.logging import get_logger
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules.agent import (
@@ -34,6 +37,7 @@ from aiplc_core.modules.agent import (
     provider_key,
 )
 from aiplc_core.modules.evaluation import workspace
+from aiplc_core.modules.evaluation.analysis import compare
 from aiplc_core.modules.evaluation.models import (
     BenchmarkResult,
     BenchmarkRun,
@@ -43,7 +47,7 @@ from aiplc_core.modules.evaluation.models import (
     RepeatStatus,
 )
 from aiplc_core.modules.evaluation.report import build_summary
-from aiplc_core.modules.evaluation.schemas import Environment, Summary
+from aiplc_core.modules.evaluation.schemas import ConfigurationComparison, Environment, Summary
 from aiplc_core.modules.evaluation.scoring import Judgement, Stage, outcome
 from aiplc_core.modules.evaluation.tasks import CURRENT_SET, Task, TaskSet
 from aiplc_core.modules.projects import ProjectService
@@ -133,6 +137,31 @@ def worst_repeat(config: AgentConfig) -> int:
     return math.ceil(call) * (config.round_cap + config.ladder_retries + 1)
 
 
+def _spending_limit(amount: float) -> int:
+    """Never round the approved amount up. Limits are stored in a signed bigint."""
+    if math.isfinite(amount):
+        limit = int(Decimal(str(amount)) * 1_000_000)
+        if 0 < limit < 2**63:
+            return limit
+    raise BenchmarkRefusedError("Give a positive spending limit in USD (at least 0.000001).")
+
+
+class SweepModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model: str = Field(min_length=1, max_length=128)
+    input_usd_per_million: Decimal = Field(gt=0)
+    output_usd_per_million: Decimal = Field(gt=0)
+
+
+class SweepConfig(BaseModel):
+    """One leading model per provider. A test sweep never sends a request."""
+
+    model_config = ConfigDict(extra="forbid")
+    anthropic: SweepModel
+    openai: SweepModel
+    scripted: bool = False
+
+
 class BenchmarkService:
     def __init__(
         self,
@@ -194,10 +223,52 @@ class BenchmarkService:
         self, *, repeats: int = 1, max_usd: float | None = None, seed: int = 1
     ) -> uuid.UUID:
         """Create a benchmark with every repeat open. Nothing is asked or run yet."""
+        return await self._create([self._agent.config()], repeats, max_usd, seed)
+
+    async def start_sweep(
+        self, spec: SweepConfig, *, max_usd: float, repeats: int = 3, seed: int = 1
+    ) -> uuid.UUID:
+        base = self._agent.config()
+        if repeats < 3:
+            raise BenchmarkRefusedError("A sweep needs at least three repeats.")
+        if spec.scripted != base.scripted:
+            raise BenchmarkRefusedError("The sweep and worker must agree on scripted mode.")
+        configs: list[AgentConfig] = []
+        for provider, model in (("anthropic", spec.anthropic), ("openai", spec.openai)):
+            values = model.model_dump()
+            if base.scripted:
+                values["model"] = f"scripted-{provider}"
+                values["input_usd_per_million"] = values["output_usd_per_million"] = Decimal(0)
+            else:
+                values["provider"] = provider
+            configs.append(base.model_copy(update=values))
+        return await self._create(configs, repeats, max_usd, seed)
+
+    async def run_sweep(
+        self, sweep_id: uuid.UUID, *, wait: Wait | None = None, say: Say = lambda line: None
+    ) -> None:
+        async with self.session() as db:
+            first = await self.get(db, sweep_id)
+            peer = AgentConfig.model_validate(first.pins).sweep_peer
+            if peer is None:
+                raise BenchmarkRefusedError("This benchmark is not part of a sweep.")
+        for run_id in (sweep_id, peer):
+            async with self.session() as db:
+                run = await self.get(db, run_id)
+                if run.status == BenchmarkStatus.FINISHED:
+                    continue
+            say(f"benchmark {run_id}")
+            await self.run(run_id, wait=wait, say=say)
+
+    async def _create(
+        self, configs: list[AgentConfig], repeats: int, max_usd: float | None, seed: int
+    ) -> uuid.UUID:
         if not 1 <= repeats <= 20:
             raise BenchmarkRefusedError("Repeat the tasks 1 to 20 times.")
-        config = self._agent.config()
-        limit = None if max_usd is None else round(max_usd * 1_000_000)
+        if not 0 <= seed <= 2_147_483_647 - (repeats - 1):
+            raise BenchmarkRefusedError("Every repeat needs a seed between 0 and 2147483647.")
+        limit = None if max_usd is None else _spending_limit(max_usd)
+        ids = [uuid7() for _ in configs]
         problems = self.tasks.changes()
         if problems:
             raise BenchmarkRefusedError(
@@ -210,37 +281,43 @@ class BenchmarkService:
             uow = UnitOfWork(db, self._kernel.run_queue)
             place = await workspace.ensure(uow, self._projects)
             await uow.commit()
-            await self._check_spending(db, place.user_id, config, limit, spent=0)
-            if not config.scripted and lock.frozen_on is None:
-                raise BenchmarkRefusedError("Freeze the task set before a paid run.")
             await self._store_tasks(db)
-            run = BenchmarkRun(
-                status=BenchmarkStatus.INTERRUPTED,
-                stopped="Not started yet.",
-                task_set=self.tasks.version,
-                task_set_sha256=lock.sha256,
-                repeats=repeats,
-                seed=seed,
-                pins=pins_of(config),
-                limit_usd_micros=limit,
-            )
-            db.add(run)
-            await db.flush()
-            for position, (repeat, task) in enumerate(
-                (repeat, task) for repeat in range(1, repeats + 1) for task in self.tasks.tasks
-            ):
-                db.add(
-                    BenchmarkResult(
-                        benchmark_id=run.id,
-                        task_id=task.id,
-                        repeat=repeat,
-                        position=position,
-                        status=RepeatStatus.OPEN,
-                        runs={},
+            for run_id, config in zip(ids, configs, strict=True):
+                await self._check_spending(db, place.user_id, config, limit, spent=0)
+                if not config.scripted and lock.frozen_on is None:
+                    raise BenchmarkRefusedError("Freeze the task set before a paid run.")
+                if len(ids) == 2:
+                    config = config.model_copy(
+                        update={"sweep_peer": ids[1] if run_id == ids[0] else ids[0]}
                     )
+                run = BenchmarkRun(
+                    id=run_id,
+                    status=BenchmarkStatus.INTERRUPTED,
+                    stopped="Not started yet.",
+                    task_set=self.tasks.version,
+                    task_set_sha256=lock.sha256,
+                    repeats=repeats,
+                    seed=seed,
+                    pins=pins_of(config),
+                    limit_usd_micros=limit,
                 )
+                db.add(run)
+                await db.flush()
+                for position, (repeat, task) in enumerate(
+                    (repeat, task) for repeat in range(1, repeats + 1) for task in self.tasks.tasks
+                ):
+                    db.add(
+                        BenchmarkResult(
+                            benchmark_id=run.id,
+                            task_id=task.id,
+                            repeat=repeat,
+                            position=position,
+                            status=RepeatStatus.OPEN,
+                            runs={},
+                        )
+                    )
             await db.commit()
-            return run.id
+            return ids[0]
 
     async def _check_spending(
         self,
@@ -284,6 +361,7 @@ class BenchmarkService:
                         level=task.level,
                         plant=task.plant,
                         content={
+                            "verification_method": task.verification_method,
                             "spec": task.spec,
                             "visible": task.visible.document,
                             "held_out": task.held_out.document,
@@ -343,7 +421,9 @@ class BenchmarkService:
             if run.status == BenchmarkStatus.FINISHED:
                 raise BenchmarkRefusedError("This benchmark is finished.")
             if max_usd is not None:
-                run.limit_usd_micros = round(max_usd * 1_000_000)
+                if run.pins.get("sweep_peer"):
+                    raise BenchmarkRefusedError("A sweep keeps its shared spending limit.")
+                run.limit_usd_micros = _spending_limit(max_usd)
             lock = self.tasks.lock
             if (
                 run.task_set != self.tasks.version
@@ -360,7 +440,7 @@ class BenchmarkService:
             config = pinned.model_copy(update={"spending_limit_usd_micros": run.limit_usd_micros})
             await self._check_lower_limit(db, benchmark_id, run.limit_usd_micros)
             place = await workspace.ensure(UnitOfWork(db, self._kernel.run_queue), self._projects)
-            spent = await spent_on_benchmark(db, benchmark_id)
+            spent = await spent_on_benchmark(db, benchmark_id, pinned.sweep_peer)
             await self._check_spending(db, place.user_id, config, run.limit_usd_micros, spent=spent)
             run.status, run.stopped = BenchmarkStatus.RUNNING, None
             seed = run.seed
@@ -408,13 +488,21 @@ class BenchmarkService:
         async with self._kernel.session_factory() as db:
             rows = await self.results(db, benchmark_id)
             environment = (await self.get(db, benchmark_id)).environment
+            # A sweep may change workers between configurations. Probe with an existing
+            # program before the second model spends anything, including on resume.
+            probes = rows
+            if config.sweep_peer:
+                peer = await self.get(db, config.sweep_peer)
+                if peer.environment:
+                    environment = peer.environment
+                    probes = [*rows, *await self.results(db, peer.id)]
         in_a_row = 0
         checked = environment is None
         for row in rows:
             if row.status != RepeatStatus.OPEN:
                 continue
             if row.agent_run_id is None and not checked:
-                await self._check_versions(benchmark_id, place, seed, rows, wait)
+                await self._check_versions(benchmark_id, place, seed, probes, wait)
                 checked = True
             say(f"{row.position + 1}/{len(rows)} {row.task_id}, repeat {row.repeat}")
             task = self.tasks.get(row.task_id)
@@ -542,19 +630,23 @@ class BenchmarkService:
 
     async def _check_room(self, work: _Work) -> None:
         """A repeat starts only when the most it could cost still fits (section 6)."""
-        if work.config.scripted:
+        if work.config.scripted and work.config.sweep_peer is None:
             return
         async with self._kernel.session_factory() as db:
             left = min(
                 (work.config.spending_limit_usd_micros or 0)
-                - await spent_on_benchmark(db, work.benchmark_id),
+                - await spent_on_benchmark(db, work.benchmark_id, work.config.sweep_peer),
                 await self._agent.budget.headroom(db, work.place.user_id),
             )
         needed = worst_repeat(work.config)
         if left < needed:
+            action = (
+                "The sweep has a fixed limit."
+                if work.config.sweep_peer
+                else "Resume with a higher --max-usd."
+            )
             raise BenchmarkStoppedError(
-                f"${left / 1e6:.2f} is left and one repeat may cost up to ${needed / 1e6:.2f}."
-                " Resume with a higher --max-usd."
+                f"${left / 1e6:.2f} left. A repeat may cost up to ${needed / 1e6:.2f}. {action}"
             )
 
     # --- the plain baseline ---------------------------------------------------------------
@@ -780,6 +872,11 @@ class BenchmarkService:
             known = benchmark.environment or {}
             if any(known.get(name, value) != value for name, value in named.items()):
                 return False
+            if peer_id := benchmark.pins.get("sweep_peer"):
+                peer = await db.get_one(BenchmarkRun, uuid.UUID(peer_id))
+                other = peer.environment or {}
+                if any(other.get(name, value) != value for name, value in named.items()):
+                    return False
             benchmark.environment = {**known, **named}
         return True
 
@@ -789,13 +886,19 @@ class BenchmarkService:
         run = await self.get(db, benchmark_id)
         results = await self.results(db, benchmark_id)
         stored = {
-            row.task_id: {"title": row.title, "level": row.level, "plant": row.plant}
+            row.task_id: {
+                "title": row.title,
+                "level": row.level,
+                "plant": row.plant,
+                "verification_method": row.content.get("verification_method", "reference_plant"),
+            }
             for row in await db.scalars(
                 select(BenchmarkTask).where(BenchmarkTask.task_set == run.task_set)
             )
         }
         shown = {row.task_id: stored[row.task_id] for row in results}
-        return build_summary(
+        return await asyncio.to_thread(
+            build_summary,
             run,
             results,
             shown,
@@ -805,6 +908,8 @@ class BenchmarkService:
 
     def _problems(self, run: BenchmarkRun, results: list[BenchmarkResult]) -> list[str]:
         found: list[str] = []
+        if run.task_set == "v2" and run.repeats < 3:
+            found.append("The expanded task set needs at least three repeats.")
         if run.status != BenchmarkStatus.FINISHED:
             found.append("The benchmark is not finished.")
         if AgentConfig.model_validate(run.pins).scripted:
@@ -847,3 +952,13 @@ class BenchmarkService:
         if row is None:
             raise NotFoundError("Benchmark summary not found.")
         return row
+
+    async def compare_published(
+        self, db: AsyncSession, left: uuid.UUID, right: uuid.UUID
+    ) -> ConfigurationComparison:
+        a = Summary.model_validate((await self.published_one(db, left)).summary)
+        b = Summary.model_validate((await self.published_one(db, right)).summary)
+        try:
+            return await asyncio.to_thread(compare, a, b)
+        except ValueError as exc:
+            raise ConflictError(str(exc)) from exc

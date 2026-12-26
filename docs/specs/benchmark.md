@@ -10,13 +10,16 @@ every program is judged by the product's own compiler, PLC runtime, simulator an
 
 ## 1. Tasks
 
-A task set is a folder `benchmark/tasks/<set>/`. Each task is a folder with `task.yaml`, a program that passes
-and a program that fails.
+A task set has a folder `benchmark/tasks/<set>/` and a lock. Each task has a folder with
+`task.yaml`, a program that passes and a program that fails. Section 9 describes how v2
+reuses v1 definitions.
 
 | Field | Meaning |
 | --- | --- |
-| `plant` | The reference plant whose I/O map, interlocks, components and timing the task uses. They are read from the plant's own file, so tags and addresses are written once |
-| `components` | Components to add to the plant, or to replace by id, for example a collecting tank |
+| `plant` | Reference plant ID or the ID of the task-specific bench |
+| `verification_method` | `reference_plant` (default), `composed_plant` or `specification` |
+| `io`, `interlocks` | Read from a reference plant or given by the task for the other two methods |
+| `components` | Reference plant additions or replacements by ID, or fixed inputs to the composer for level 2 |
 | `title`, `level` | A short name, and 1 (simple) to 3 (hard) |
 | `description` | The requirements, one per entry (at most 400 characters). They are numbered from 1 |
 | `checks` | Assertions (`A1`, `A2`, …) in the plant's assertion language, each with `from`: the requirements and I/O points it follows from |
@@ -49,7 +52,7 @@ written to the benchmark's own tables and is never part of a repair request.
 ### Versions
 
 `lock.json` in the task set holds a hash of each task as it is built (both documents and the description) and
-one hash of the set. **A changed task needs a new set** (`v2`): CI fails when a task and its lock differ, and the
+one hash of the set. **A changed frozen task needs a new set**. CI fails when a task and its lock differ, and the
 tool that writes the lock refuses to change a frozen set. A change to a reference plant that a task uses counts
 as a change of the task. Every result stores the set and its hash. Results of different sets are never mixed.
 
@@ -165,7 +168,7 @@ A summary holds no user, organisation, key, prompt text or program.
 ## 8. Limits of what it says
 
 - The task set is a small sample. Repeats of the same task share requirements and checks.
-- One held-out scenario per task shows that a program is not fitted to the visible scenarios. It is not a proof.
+- One held-out scenario tests a new condition. It cannot establish correctness under every condition.
 - The three agent stages come from the same run, so they are paired. The baseline is a separate draw.
 - Times are scaled down for simulation. Nothing here says that a program is ready for a real plant.
 
@@ -207,14 +210,19 @@ including dropped attempts, separately. No program, prompt, key or member data e
 
 `aiplc-benchmark sweep CONFIG --max-usd LIMIT` runs two configurations sequentially with a
 shared lifetime ceiling, at least three repeats each and matching simulator seeds (base plus
-repeat minus one). The JSON file specifies model names and input/output USD per million tokens
+repeat minus one). The [configuration](../../benchmark/README.md) specifies model names and input/output USD per million tokens
 per provider. Credentials stay in the environment. A scripted sweep is local test data only.
-Resume with `resume-sweep ID`. Resume reuses stored answers and pins. Keep the monthly guards,
-one active benchmark and priority for member runs.
+Resume with `resume-sweep ID`. Resume reuses stored answers and pins. Both configurations
+retain the original total spending limit, including prior reservations. When a program has
+reached the runtime, replay one before a new configuration makes its first request to check
+the toolchain. The monthly guards, exclusive runner and priority for member runs still apply.
 
 The signed-in summary detail adds per-task method and statistics. Existing summaries remain
 readable. `GET /v1/benchmark/comparisons?left=UUID&right=UUID` compares two published summaries.
-Unknown or unpublished ids give 404 and incompatible settings give 409. The CLI `report`
+Unknown or unpublished IDs give 404. Incompatible settings or no shared scored repeats give
+409. The response gives both configurations and their difference (right minus left) on the
+common pairs. Estimate values use percentages or percentage points. The original stage
+rates still use fractions from zero to one. The CLI `report`
 generates Markdown, SVG, JSON and CSV from stored results. Scripted previews stay under
 ignored local output and are marked as such. Only real, completed, reviewed results may become
 the results chapter or support a model decision. The benchmark page labels difficulty and uses

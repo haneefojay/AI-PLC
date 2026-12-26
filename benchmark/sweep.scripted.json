@@ -1,0 +1,13 @@
+{
+  "scripted": true,
+  "anthropic": {
+    "model": "fixture-a",
+    "input_usd_per_million": 1,
+    "output_usd_per_million": 1
+  },
+  "openai": {
+    "model": "fixture-b",
+    "input_usd_per_million": 1,
+    "output_usd_per_million": 1
+  }
+}
