@@ -80,7 +80,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | COMPLETE    |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | PARTIAL     |
 | F10 | Plant Composer Review                         | B10          | No                                 | COMPLETE    |
-| F11 | Evaluation Dashboard                          | B11          | Layout only                        | IN PROGRESS |
+| F11 | Evaluation Dashboard                          | B11          | Layout only                        | PARTIAL |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
 | F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | NOT STARTED |
 
@@ -1806,7 +1806,7 @@ B10.
 
 # F11 — Evaluation Dashboard
 
-**Status:** IN PROGRESS · **Backend pair:** B11 · **Can start before backend:** layout only · **Target window:** May
+**Status:** PARTIAL · **Backend pair:** B11 · **Can start before backend:** layout only · **Target window:** May
 
 **Early start approved (26 Dec 2026).** Build the full dashboard and exports against the published
 contract while B11 is partial. P11 still needs the reviewed results of both providers.
@@ -1839,11 +1839,12 @@ Present the evaluation clearly for the report, the seminars and public posts.
 
 ## State management and data fetching
 
-Queries with long cache.
+Cache the list for five minutes. Published summaries and ordered comparisons are immutable.
 
 ## API calls
 
-Extended `benchmark.v1` endpoints.
+Use the published summary list, summary detail and `GET /v1/benchmark/comparisons`.
+Pass the two publication IDs in order. The difference is right minus left.
 
 ## Live-run and real-time considerations
 
@@ -1866,9 +1867,9 @@ B11 results published.
 
 ## Definition of Done
 
-1. [ ] Comparison, distributions and drill-down complete.
-2. [ ] Figures export for the report.
-3. [ ] `ai-plc-ui` checklist passes.
+1. [x] Comparison, distributions and drill-down complete.
+2. [x] Figures export for the report.
+3. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -1877,6 +1878,38 @@ B11 results published.
 ## Deferred items
 
 - Public benchmark page outside the app (candidate).
+
+## Implementation notes (26 Dec 2026)
+
+**Partial by agreement.** The three dashboard items are complete. The developer approved going
+beyond layout before B11 publication because the API and generated types were available.
+The [dashboard](../design/spec.md#19-f11--evaluation-dashboard) uses the existing contract.
+No backend changes, paid calls, sample publications or default model decision were needed.
+
+- The headline compares the repaired ladder with the first answer on held-out scenarios.
+  A second publication adds a separate comparison restricted to common scored repeats.
+  Summaries without statistics still show their recorded results.
+- Charts have equivalent tables, neutral marks, counts and units. Inspect the visible and
+  held-out fault cases, failure counts, gains and losses, then expand a task for its repeats.
+  Each figure downloads as SVG. The task CSV follows the CLI format and the matched CSV
+  gives both configurations, differences, intervals and sample sizes.
+- Checked nine focused unit and component tests and 22 Chromium tests, including keyboard
+  controls, light and dark themes at 1440, 1024 and 390 px, offline use and downloads.
+  Axe found no violations in the paired dashboard's main region in either theme.
+  A signed-in browser against the local API verified the unpublished empty state.
+- Compared both fixture summaries with the B11 statistics and CSV generator. All 44 stage
+  rows agreed by value, as did the matched estimates and confidence bounds. These fixtures
+  test presentation and export only.
+- All 26 benchmark API cases passed. The full `make check` stopped after 2,054 Python
+  passes when the simulator's hanging internal read case recorded one late step. All eight
+  variants passed unchanged in isolation. Two firmware tests skipped without the AVR tools.
+  The remaining checks passed separately, including 963 web tests, two live API checks
+  and both contract checks. Lint, formatting and type checks passed.
+
+**P11 remains open.** After B11 publishes both reviewed provider summaries with at least three
+repeats per task, select them in report order. Check the full and matched counts, estimates,
+intervals, distributions, exclusions and downloads against the regenerated report and data.
+Record that check before closing P11. B13 may start in the meantime.
 
 ---
 

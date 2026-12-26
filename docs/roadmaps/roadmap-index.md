@@ -107,7 +107,7 @@ tools follow the same steps by hand.
 | `B10`             | **COMPLETE** on `feature/b10-composed-plants` (26 Dec). [plant-composer.v1](../specs/plant-composer.md) is published. The conveyor passed level 2 on OpenPLC with the scripted provider. |
 | `F10`             | **COMPLETE** on `feature/f10-plant-composer-review` (26 Dec). The P10 browser test reviewed, edited and confirmed a conveyor and passed level 2 on OpenPLC. |
 | `B11`             | **PARTIAL** on `feature/b11-evaluation-benchmark` (26 Dec). The [24-task benchmark](../../benchmark/README.md), paired sweep runner, reports and extended `benchmark.v1` are ready. Items 2–4 await the approved budget, provider runs, publication and model decision. |
-| `F11`             | **IN PROGRESS** on `feature/f11-evaluation-dashboard` (26 Dec). Full dashboard and exports approved ahead of publication. P11 remains open. |
+| `F11`             | **PARTIAL** on `feature/f11-evaluation-dashboard` (26 Dec). Dashboard and exports checked against fixtures. P11 awaits comparison with the published B11 report. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -422,8 +422,9 @@ reference plant, hardware deployment, and the §5 matrix.
    **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
    **F8 is complete** (23 Dec). **B9 is closed as PARTIAL** (23 Dec): the rig is not built. **F9 is PARTIAL** (25 Dec).
    **B10 and F10 are complete** (26 Dec). **B11 is PARTIAL** (26 Dec).
-   **F11 Evaluation Dashboard is in progress.** The developer approved full implementation ahead of publication.
-   Published B11 results are still required for P11. B11 paid work needs a separate team-approved budget.
+   **F11 is PARTIAL** (26 Dec). **B13 Platform Administration is next.** The developer approved
+   finishing the dashboard ahead of B11 publication. P11 remains open until the two published
+   results match the reproducible report. B11 paid work needs a separate team-approved budget.
    Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
    the benchmark run. The paid live check is still deferred (§7 has the terms). When
    there is a budget: approve a spending limit ($5 is suggested), run the live check (backend roadmap,
