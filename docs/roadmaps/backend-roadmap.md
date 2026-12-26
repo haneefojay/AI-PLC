@@ -2791,6 +2791,9 @@ None beyond B7.
   image as `aiplc/sandbox:0.8.0`. On this cloud host Docker copies image layers on
   startup. The [development settings](../guides/development.md) allow up to 600 seconds
   for that work. Production limits are unchanged.
+- While testing the sandbox, malformed display reads delayed simulation steps during
+  error logging. The recorder now treats a partial read as a gap before buffering it.
+  The driver tests cover recovery and keep the original timing checks.
 - Verification covers the confirmed model. The same misunderstanding can affect both
   the proposed plant and the program. Reports explain that limit and composed runs
   are ineligible for hardware deployment.

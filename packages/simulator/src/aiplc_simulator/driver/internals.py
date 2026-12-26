@@ -119,6 +119,9 @@ class InternalsRecorder:
             asked = clock()
             try:
                 reading = await reader.read()
+                # A partial row would invalidate the whole chunk during transposition.
+                if len(reading.values) != len(self._names):
+                    raise DebugReadError("Incomplete internal values.")
             except DebugReadError:
                 self._failures += 1
                 continue
