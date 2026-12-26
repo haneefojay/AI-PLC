@@ -106,6 +106,7 @@ tools follow the same steps by hand.
 | `F9`              | **PARTIAL** on `feature/f9-deploy-approval` (25 Dec). The [simulated site](../guides/simulated-deployment.md) passed. Item 3 and P9 await the physical wastewater rig and [bench checklist](../evaluation/rig-bench-checklist.md). |
 | `B10`             | **COMPLETE** on `feature/b10-composed-plants` (26 Dec). [plant-composer.v1](../specs/plant-composer.md) is published. The conveyor passed level 2 on OpenPLC with the scripted provider. |
 | `F10`             | **COMPLETE** on `feature/f10-plant-composer-review` (26 Dec). The P10 browser test reviewed, edited and confirmed a conveyor and passed level 2 on OpenPLC. |
+| `B11`             | **IN PROGRESS** on `feature/b11-evaluation-benchmark`. Paid runs, publication and model selection deferred. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |

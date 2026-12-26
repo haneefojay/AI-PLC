@@ -61,7 +61,7 @@ notes** are added when the phase closes.
 | B8  | Export & Interoperability                 | —                              | F8            | PARTIAL     |
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011, 0020, 0021   | F9            | PARTIAL     |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
-| B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | NOT STARTED |
+| B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | IN PROGRESS |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
 | B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | NOT STARTED |
 
@@ -2807,7 +2807,7 @@ None beyond B7.
 
 # B11 — Evaluation & Benchmark v1
 
-**Status:** NOT STARTED · **Gating ADRs:** 0012 · **Frontend pair:** F11 · **Target window:** April–May
+**Status:** IN PROGRESS · **Gating ADRs:** 0012 · **Frontend pair:** F11 · **Target window:** April–May
 
 **Backend module (ADR-0017):** creates `aiplc_core.modules.evaluation`.
 
