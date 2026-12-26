@@ -1,4 +1,8 @@
-import type { BenchmarkSummaryDetail, BenchmarkSummaryItem } from "@aiplc/ts-contracts";
+import type {
+  BenchmarkComparison,
+  BenchmarkSummaryDetail,
+  BenchmarkSummaryItem,
+} from "@aiplc/ts-contracts";
 import { queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
@@ -8,6 +12,7 @@ import { api, unwrap } from "./client";
 /** Newest first. Empty until a paid run has been published. */
 export const benchmarkListQuery = queryOptions({
   queryKey: ["benchmark", "list"] as const,
+  staleTime: 5 * 60_000,
   queryFn: async ({ signal }): Promise<BenchmarkSummaryItem[]> =>
     (await unwrap(api.GET("/v1/benchmark/summaries", { signal }))).items,
 });
@@ -23,6 +28,16 @@ export function benchmarkQuery(id: string) {
           signal,
         }),
       ),
+    staleTime: Infinity,
+  });
+}
+
+/** Ordered publication IDs. Changing the order reverses the reported difference. */
+export function benchmarkComparisonQuery(left: string, right: string) {
+  return queryOptions({
+    queryKey: ["benchmark", "comparison", left, right] as const,
+    queryFn: ({ signal }): Promise<BenchmarkComparison> =>
+      unwrap(api.GET("/v1/benchmark/comparisons", { params: { query: { left, right } }, signal })),
     staleTime: Infinity,
   });
 }
