@@ -1786,6 +1786,11 @@ B10.
   The P10 browser test used the scripted provider with the real API, workers, compiler and
   OpenPLC. The edited conveyor survived a reload and passed normal, emergency-stop and
   feedback-fault scenarios. A new proposal left the earlier report unchanged.
+- The web suite passed (957 tests, two skipped), as did the browser suite (179 passed,
+  25 environment-dependent skips) and the separate live P10 test. The production build,
+  lint, type checks and both contract checks passed. In `make check`, 1,777 Python tests
+  passed and 11 skipped. Two simulator cases missed the zero-late-step assertion described
+  in B10. All 27 driver tests passed together on one CPU with the assertions unchanged.
 - B10 supplied all required endpoints. No backend or contract change was needed. Free-form
   drawing stays deferred.
 
