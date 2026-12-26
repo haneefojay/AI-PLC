@@ -5,7 +5,7 @@ API: `GET /v1/benchmark/summaries` in [`apps/api/openapi.json`](../../apps/api/o
 Decisions: [B7 in the backend roadmap](../roadmaps/backend-roadmap.md).
 
 The benchmark answers one question: **how much does the verification loop add** to what a model writes by
-itself? Ten fixed tasks are given to the agent and to a plain baseline, with the same model and settings, and
+itself? The fixed tasks are given to the agent and to a plain baseline, with the same model and settings, and
 every program is judged by the product's own compiler, PLC runtime, simulator and checks.
 
 ## 1. Tasks
@@ -164,7 +164,58 @@ A summary holds no user, organisation, key, prompt text or program.
 
 ## 8. Limits of what it says
 
-- Ten tasks on three simulated plants are a small sample. A difference of one task is ten points.
+- The task set is a small sample. Repeats of the same task share requirements and checks.
 - One held-out scenario per task shows that a program is not fitted to the visible scenarios. It is not a proof.
 - The three agent stages come from the same run, so they are paired. The baseline is a separate draw.
 - Times are scaled down for simulation. Nothing here says that a program is ready for a real plant.
+
+## 9. Evaluation protocol (B11)
+
+The benchmark edition and task set have separate versions. The original ten tasks stay in
+`tasks/v1`. The expanded set `v2` includes those definitions by reference and locks all 24
+hashes together. Four tasks each use the motor, tank and short wastewater reference plants.
+Six use fixed, reviewed compositions and six use scripted specification checks. The real-time
+rig is excluded (ADR-0020). The experiment measures program generation given a specification.
+It does not measure how well a model proposes a plant.
+
+`level` is difficulty. The separate `verification_method` is `reference_plant` by default.
+For `specification` and `composed_plant`, the task supplies its own I/O and interlocks.
+Build the visible bench from io-spec.v1 with its derived emergency exercises and, for level 2,
+use plant-composer.v1 with fixed component arguments and its stuck-feedback exercise. Preserve
+the same I/O, physics, fixed rules and applicable checks for the one novel held-out scenario.
+Only visible scenarios may enter a request. Internal runs keep the benchmark_task designation.
+The new set must pass review and runtime tests before freezing.
+
+### Comparison
+
+The primary estimate for each model is repaired minus first_answer held-out pass rate, in
+percentage points. This pairing holds the initial generation and language constant.
+Validated to repaired measures the additional effect of simulation feedback. The one-shot
+Structured Text comparison also changes the output format. Report every stage, visible and
+held-out separately. Show counts and the reasons for exclusions. Compare configurations only
+on common scored task/repeat pairs, with identical task hashes, prompts, seed schedule,
+limits and toolchain. Do not treat matching simulator seeds as deterministic model sampling.
+
+Use 10,000 seeded bootstrap draws of whole tasks with replacement. Keep each task's scored
+repeats and paired outcomes together and recompute the ratio of counts on each draw. Use the
+2.5th and 97.5th percentiles with linear interpolation. Omit intervals with fewer than two
+tasks or one repeat. Record the method and seed. Report rounds, agent wall time (including
+simulation) and costs per scored repeat using quartiles and range. Account for all spend,
+including dropped attempts, separately. No program, prompt, key or member data enters a report.
+
+### Sweeps and outputs
+
+`aiplc-benchmark sweep CONFIG --max-usd LIMIT` runs two configurations sequentially with a
+shared lifetime ceiling, at least three repeats each and matching simulator seeds (base plus
+repeat minus one). The JSON file specifies model names and input/output USD per million tokens
+per provider. Credentials stay in the environment. A scripted sweep is local test data only.
+Resume with `resume-sweep ID`. Resume reuses stored answers and pins. Keep the monthly guards,
+one active benchmark and priority for member runs.
+
+The signed-in summary detail adds per-task method and statistics. Existing summaries remain
+readable. `GET /v1/benchmark/comparisons?left=UUID&right=UUID` compares two published summaries.
+Unknown or unpublished ids give 404 and incompatible settings give 409. The CLI `report`
+generates Markdown, SVG, JSON and CSV from stored results. Scripted previews stay under
+ignored local output and are marked as such. Only real, completed, reviewed results may become
+the results chapter or support a model decision. The benchmark page labels difficulty and uses
+sample-size-independent wording even when no result is published.
