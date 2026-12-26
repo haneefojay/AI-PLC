@@ -257,13 +257,6 @@ def test_call_guards(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, blocke
     s.ai_monthly_budget_usd = 0 if blocked == "user" else 10
     s.ai_input_usd_per_million = Decimal(1)
     s.ai_output_usd_per_million = Decimal(2)
-    if blocked == "paused":
-        with r.harness.db.begin() as conn:
-            conn.execute(
-                text(
-                    "INSERT INTO usage_budget (id,limit_usd_micros,paused) VALUES (1,1000000,true)"
-                )
-            )
     calls: list[int] = []
 
     async def reject(*_: Any) -> providers.Completion:
@@ -273,6 +266,16 @@ def test_call_guards(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch, blocke
     monkeypatch.setattr(providers, "complete", reject)
     c = r.harness.user("guard@example.com")
     run = new_run(r, c)
+    if blocked == "paused":
+        with r.harness.db.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO usage_budget (id,limit_usd_micros,paused) VALUES (1,1000000,true)"
+                )
+            )
+        spec_id = r.harness.sql("SELECT spec_version_id FROM runs WHERE id=:id", id=run)[0][0]
+        refused = c.post("/v1/runs", json={"mode": "agent", "spec_version_id": str(spec_id)})
+        assert refused.json()["error"]["code"] == "ai_paused"
     r.execute(run)
     report = c.get(f"/v1/runs/{run}/report")
     assert (
