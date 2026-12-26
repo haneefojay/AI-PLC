@@ -525,6 +525,7 @@ class RunService:
         organization_id: uuid.UUID,
         user_id: uuid.UUID,
         run_id: uuid.UUID,
+        staff: bool = False,
     ) -> Run:
         run = await self.get(db, organization_id, run_id)
         if RunStatus(run.status).terminal:
@@ -538,7 +539,7 @@ class RunService:
             run.id,
             RunStatus.CANCELLED,
             FailureCategory.CANCELLED,
-            message="Cancelled by a member.",
+            message="Cancelled by platform staff." if staff else "Cancelled by a member.",
             only_from=(RunStatus.QUEUED,),
         ):
             requested = await db.scalar(
@@ -546,7 +547,10 @@ class RunService:
                 .where(Run.id == run.id)
                 .where(Run.status.in_(_values(RUNNING)))
                 .where(Run.cancel_requested_at.is_(None))
-                .values(cancel_requested_at=utcnow())
+                .values(
+                    cancel_requested_at=utcnow(),
+                    error_message="Cancelled by platform staff." if staff else None,
+                )
                 .returning(Run.id)
             )
             if requested is None:
@@ -557,18 +561,19 @@ class RunService:
             await events.append(
                 db, outbox, run.id, [(EventType.LOG, {"level": "info", "message": "Cancelling…"})]
             )
-        audit.record(
-            db,
-            AuditType.RUN_CANCELLED,
-            meta,
-            actor_user_id=user_id,
-            organization_id=organization_id,
-            details={
-                "run_id": str(run.id),
-                "program_sha256": run.program_sha256,
-                "plant": run.plant_id,
-            },
-        )
+        if not staff:
+            audit.record(
+                db,
+                AuditType.RUN_CANCELLED,
+                meta,
+                actor_user_id=user_id,
+                organization_id=organization_id,
+                details={
+                    "run_id": str(run.id),
+                    "program_sha256": run.program_sha256,
+                    "plant": run.plant_id,
+                },
+            )
         await db.flush()
         await db.refresh(run)
         return run
@@ -682,11 +687,16 @@ class RunService:
             raise ValueError(f"{status} cannot end with category {category}")
         # Serialize the last poll with the terminal update. Cancellation may have arrived
         # after the executor checked, including during the final evaluation or worker shutdown.
-        if status != RunStatus.CANCELLED and await db.scalar(
-            select(Run.cancel_requested_at).where(Run.id == run_id).with_for_update()
-        ):
+        pending = (
+            await db.execute(
+                select(Run.cancel_requested_at, Run.error_message)
+                .where(Run.id == run_id)
+                .with_for_update()
+            )
+        ).one_or_none()
+        if pending and pending.cancel_requested_at:
+            message = pending.error_message or "Cancelled by a member."
             status, category = RunStatus.CANCELLED, FailureCategory.CANCELLED
-            message = "Cancellation requested."
         stmt = (
             update(Run)
             .where(Run.id == run_id)

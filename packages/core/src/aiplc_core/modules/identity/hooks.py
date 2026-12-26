@@ -7,6 +7,7 @@ organizations implementations; the defaults here do nothing.
 from __future__ import annotations
 
 import uuid
+from enum import StrEnum
 from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,7 +45,12 @@ async def no_active_organization(db: AsyncSession, user: User) -> uuid.UUID | No
     return None
 
 
+class PlatformRole(StrEnum):
+    SUPPORT = "support"
+    ADMINISTRATOR = "administrator"
+
+
 class PlatformRoleResolver(Protocol):
     """Read the current role in the caller's transaction (ADR-0018)."""
 
-    async def __call__(self, db: AsyncSession, user_id: uuid.UUID) -> str | None: ...
+    async def __call__(self, db: AsyncSession, user_id: uuid.UUID) -> PlatformRole | None: ...

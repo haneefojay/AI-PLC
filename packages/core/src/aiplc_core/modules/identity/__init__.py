@@ -19,6 +19,7 @@ from aiplc_core.modules.identity.deps import (
 from aiplc_core.modules.identity.emails import EmailTemplate
 from aiplc_core.modules.identity.hooks import (
     ActiveOrganizationResolver,
+    PlatformRole,
     PlatformRoleResolver,
     UserRegisteredHook,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "IdentityModule",
     "OptionalUserDep",
     "PasswordHasher",
+    "PlatformRole",
     "PlatformRoleResolver",
     "RecentAuthDep",
     "RecentMfaDep",

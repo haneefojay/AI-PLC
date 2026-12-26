@@ -85,6 +85,8 @@ class RunWorker:
             for name, step in steps.items():
                 try:
                     await step()
+                    if name in ("reap", "sweep"):
+                        await self.kernel.redis.set(f"health:runs:{name}", worker_id, ex=150)
                 except Exception as exc:  # a failing step never stops the others or the worker
                     self.log.warning("maintenance.failed", step=name, error=type(exc).__name__)
             await asyncio.sleep(runs.maintenance.INTERVAL_SECONDS)

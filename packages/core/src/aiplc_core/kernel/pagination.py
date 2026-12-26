@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from aiplc_core.kernel.errors import ValidationFailedError
@@ -36,3 +37,10 @@ def decode_cursor(cursor: str | None) -> uuid.UUID | None:
                 {"location": ["query", "cursor"], "message": "Invalid cursor", "type": "cursor"}
             ],
         ) from exc
+
+
+def page_of[T](rows: list[T], limit: int, identifier: Callable[[T], uuid.UUID]) -> Page[T]:
+    """Format the limit+1 rows of a keyset query."""
+    return Page(
+        rows[:limit], encode_cursor(identifier(rows[limit - 1])) if len(rows) > limit else None
+    )
