@@ -79,7 +79,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | PARTIAL     |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | COMPLETE    |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | PARTIAL     |
-| F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
+| F10 | Plant Composer Review                         | B10          | No                                 | COMPLETE    |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
 | F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | NOT STARTED |
@@ -1694,7 +1694,7 @@ Built already in B9, on the web side: named times in the ladder view and its edi
 
 # F10 — Plant Composer Review
 
-**Status:** NOT STARTED · **Backend pair:** B10 · **Can start before backend:** no · **Target window:** April
+**Status:** COMPLETE · **Backend pair:** B10 · **Can start before backend:** no · **Target window:** April
 
 ## Objective
 
@@ -1718,7 +1718,7 @@ verification rests on a plant they agreed to.
 
 **B10 integration notes (2026-12-25).** The existing workspace and reports fetch the locked
 plant by specification version and plant ID. Reports include the shared misunderstanding
-limit and exports identify level 2. F10 still owns the proposal, editing and confirmation UI.
+limit and exports identify level 2. F10 adds proposal review, editing and confirmation.
 
 ## Screens, routes and components
 
@@ -1756,9 +1756,9 @@ B10.
 
 ## Definition of Done
 
-1. [ ] Proposal review, bounded editing and confirmation work.
-2. [ ] Level shown on runs and reports.
-3. [ ] `ai-plc-ui` checklist passes.
+1. [x] Proposal review, bounded editing and confirmation work.
+2. [x] Level shown on runs and reports.
+3. [x] `ai-plc-ui` checklist passes.
 
 ## Exit criteria
 
@@ -1767,6 +1767,32 @@ B10.
 ## Deferred items
 
 - Free-form plant drawing.
+
+## Implementation notes (2026-12-26)
+
+- **Compose a plant** is a distinct choice in the workspace. **No plant** keeps scripted level 1
+  and reference plants keep level 3. The workspace remembers the choice per project in this
+  browser. The confirmed spec still has no reference plant. Confirming it requests a proposal,
+  and an existing confirmed specification can be reused.
+- The Spec pane shows the exact specification, signal paths from component bindings, I/O
+  addresses, parameters, assertions, locked safety rules, scenarios and faults. The same view
+  shows recorded values and faults on runs. Narrow screens support read-only review.
+- Edits use the catalogue bounds and save after 800 ms, one revision at a time. A changed
+  revision requires an explicit reload. **Confirm and verify** saves any pending edit, checks
+  the returned version and starts one agent run. A refused start can reuse the locked model.
+  Reports remain pinned to the original model. Level 2 cannot authorize deployment.
+- Unit, component and browser tests cover validation, stale revisions, refusal and retry,
+  keyboard operation, both themes, reduced motion, narrow screens and live trace updates.
+  The P10 browser test used the scripted provider with the real API, workers, compiler and
+  OpenPLC. The edited conveyor survived a reload and passed normal, emergency-stop and
+  feedback-fault scenarios. A new proposal left the earlier report unchanged.
+- The web suite passed (957 tests, two skipped), as did the browser suite (179 passed,
+  25 environment-dependent skips) and the separate live P10 test. The production build,
+  lint, type checks and both contract checks passed. In `make check`, 1,777 Python tests
+  passed and 11 skipped. Two simulator cases missed the zero-late-step assertion described
+  in B10. All 27 driver tests passed together on one CPU with the assertions unchanged.
+- B10 supplied all required endpoints. No backend or contract change was needed. Free-form
+  drawing stays deferred.
 
 ---
 

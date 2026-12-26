@@ -32,6 +32,7 @@ export interface AgentPaneProps {
   emailVerified: boolean;
   online: boolean;
   runActive: boolean;
+  plantBusy?: boolean;
   /** Runs just before a message is sent. */
   onBeforeSend?: () => void;
   onShowHistory: () => void;
@@ -74,8 +75,9 @@ export function AgentPane(props: AgentPaneProps) {
     if (body && atEnd.current) body.scrollTop = body.scrollHeight;
   }, [follow]);
 
-  const disabledReason =
-    snapshot.status !== "ready"
+  const disabledReason = props.plantBusy
+    ? "Finish saving the plant first"
+    : snapshot.status !== "ready"
       ? "Loading the conversation…"
       : !props.online
         ? "Offline"

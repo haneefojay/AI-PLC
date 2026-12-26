@@ -27,6 +27,8 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import { PlantProposal } from "@/components/composer/plant-proposal";
+import { useProposal } from "@/components/composer/use-proposal";
 import { AgentPane } from "@/components/agent/agent-pane";
 import { AgentRounds, ProgramExplanation } from "@/components/agent/agent-rounds";
 import {
@@ -247,6 +249,7 @@ type RunTab = "report" | "ladder" | "program";
 
 /** "No plant" as this browser remembers it; never a plant's id (those are kebab-case). */
 const NO_PLANT_CHOICE = "-";
+const COMPOSE_CHOICE = ":compose";
 
 function plantKey(projectId: string) {
   return `zoralogic-plant:${projectId}`;
@@ -348,6 +351,9 @@ function Workspace({
   // latest run's. Null is "No plant" (level 1), undefined is "not chosen".
   const plants = useQuery(plantsQuery);
   const [chosenPlant, setChosenPlant] = useState<string | null>(() => readPlant(projectId));
+  const composing = !runId && chosenPlant === COMPOSE_CHOICE && !specSnap.plantId;
+  const proposal = useProposal(projectId, composing, !archived, online);
+  const [replaceProposal, setReplaceProposal] = useState<string | null>(null);
   const composed = storedRun?.verification_level === "composed_plant";
   const benchRun = composed || storedRun?.verification_level === "specification";
   const known = manualPlantId(
@@ -358,8 +364,9 @@ function Workspace({
   // A plant with real process times is for manual runs only: it never becomes the spec's plant, and
   // the spec view keeps showing the spec's own.
   const realTimes = !runId && hasRealTimes(known, plants.data?.items);
-  const plantChoice: string | null | undefined =
-    realTimes && centreChoice !== "spec"
+  const plantChoice: string | null | undefined = composing
+    ? null
+    : realTimes && centreChoice !== "spec"
       ? known
       : !runId && (specSnap.draft || realTimes)
         ? specSnap.plantId
@@ -369,34 +376,56 @@ function Workspace({
   const plantId = plantChoice ?? null;
   // Level 1 has no plant, but the bench of the spec version has I/O, checks and scenarios.
   const lastVersion = specVersions.at(-1);
+  const confirmed = isConfirmed(specSnap.draft, specSnap.plantId ?? null, specVersions);
+  const matching =
+    composing && confirmed && lastVersion && proposal.state?.spec_version_id === lastVersion.id
+      ? proposal.state
+      : null;
+  const lockedPlant = matching?.status === "confirmed" ? matching.detail : null;
+  const showRunBench =
+    benchRun &&
+    (!!runId ||
+      !terminal ||
+      (composing
+        ? lockedPlant?.definition.id === storedRun.plant_id
+        : !composed && lastVersion?.id === storedRun.spec_version_id));
   const benchVersion =
     plantChoice !== null
       ? null
-      : benchRun
+      : showRunBench
         ? (storedRun.spec_version_id ?? null)
-        : lastVersion?.plant_id === null
-          ? lastVersion.id
-          : null;
+        : composing
+          ? null
+          : lastVersion?.plant_id === null
+            ? lastVersion.id
+            : null;
   const noPlantView =
-    plantId || benchVersion
+    plantId || benchVersion || matching?.detail
       ? null
       : runId && storedRun && plants.data
         ? "This run has no plant view."
-        : plantChoice === null
-          ? "No plant. The checks of your spec appear here once it is confirmed."
-          : null;
+        : composing
+          ? "Review the proposed plant in Spec."
+          : plantChoice === null
+            ? "No plant. The checks of your spec appear here once it is confirmed."
+            : null;
   const plantQ = useQuery({ ...plantQuery(plantId ?? ""), enabled: !!plantId });
   const benchQ = useQuery({
-    ...benchQuery(projectId, benchVersion ?? "", composed ? storedRun.plant_id : undefined),
+    ...benchQuery(
+      projectId,
+      benchVersion ?? "",
+      showRunBench && composed ? storedRun.plant_id : undefined,
+    ),
     enabled: !!benchVersion,
   });
-  const plant = plantId ? plantQ.data : benchVersion ? benchQ.data : null;
+  const plant = plantId ? plantQ.data : benchVersion ? benchQ.data : (matching?.detail ?? null);
   const plantName = (id: string) => plantLabel(id, plants.data?.items);
   const versionOf = (id: string) => versions.find((v) => v.id === id)?.version;
 
   // The run on screen belongs to the plant shown: its results only then.
   const runMatchesPlant =
-    !!run && (benchRun ? !!benchVersion && plantChoice === null : run.plant_id === plantId);
+    !!run &&
+    (benchRun ? showRunBench && !!benchVersion && plantChoice === null : run.plant_id === plantId);
   const results: AssertionResults | null = !runMatchesPlant
     ? null
     : report
@@ -439,13 +468,17 @@ function Workspace({
   const againstId = viewingId ? searchParams.get("against") : null;
   const againstQ = useQuery({ ...programQuery(againstId ?? ""), enabled: !!againstId });
   if (centreChoice === null && !runId) {
-    if (versions.length || programs.isError || snap.source !== "") setCentreChoice("program");
+    if (composing && !viewingId) setCentreChoice("spec");
+    else if (versions.length || programs.isError || snap.source !== "") setCentreChoice("program");
     else if (!programs.isPending && snap.status !== "loading" && specSnap.status !== "loading")
       setCentreChoice(specSnap.status === "error" ? "program" : "spec");
   }
   const [programShown, setProgramShown] = useState(false);
   if (centreChoice === "program" && !programShown) setProgramShown(true);
+  const [editingSpec, setEditingSpec] = useState(false);
   const [specVersionId, setSpecVersionId] = useState<string | null>(null);
+  const reviewing = composing && !editingSpec && !specVersionId && confirmed;
+  const plantBusy = proposal.dirty || !!proposal.job;
   const [specGroup, setSpecGroup] = useState<string | null>(null);
   const specGroupDone = useCallback(() => setSpecGroup(null), []);
   useFocusOnShow(specGroup, centreChoice === "spec" && specSnap.status === "ready", specGroupDone);
@@ -461,6 +494,7 @@ function Workspace({
     }
     setCentreChoice("spec");
     if (group) {
+      setEditingSpec(composing);
       setSpecVersionId(null);
       setSpecGroup(group);
     }
@@ -658,16 +692,23 @@ function Workspace({
       draftReady: true,
       refused: control.refused,
     }) ?? (budgetWords(usage.data)?.none ? "AI budget used up" : null);
-  const confirmed = isConfirmed(specSnap.draft, specSnap.plantId ?? null, specVersions);
+  function requestProposal(id: string) {
+    if (proposal.state?.status === "draft") setReplaceProposal(id);
+    else void proposal.write("propose", id);
+  }
   const generate = () => {
     if (!lastVersion || agentReason !== null || archived) return;
-    void control.startAgent(lastVersion.id, lastVersion.plant_id);
+    if (composing && !lockedPlant) return;
+    void control.startAgent(lastVersion.id, lockedPlant?.definition.id ?? lastVersion.plant_id);
   };
   const confirmAndGenerate = async () => {
     try {
       const version = await spec.sync.confirm();
       if (!version) return;
-      if (agentReason === null) await control.startAgent(version.id, version.plant_id);
+      if (composing) {
+        setEditingSpec(false);
+        requestProposal(version.id);
+      } else if (agentReason === null) await control.startAgent(version.id, version.plant_id);
       else toast(`Spec v${specVersions.length + 1} confirmed`, { description: agentReason });
     } catch (error) {
       toast.error("Could not confirm the spec", {
@@ -675,7 +716,7 @@ function Workspace({
       });
     }
   };
-  const specAction: RunAction = specSnap.confirming
+  const regularAction: RunAction = specSnap.confirming
     ? { kind: "starting", label: "Confirming…" }
     : confirmed
       ? {
@@ -695,6 +736,55 @@ function Workspace({
           onRun: () => void confirmAndGenerate(),
           tooltip: "Lock this version, then generate and verify a program (Ctrl Shift Enter)",
         };
+  function compositionAction(): RunAction {
+    if (specSnap.confirming || proposal.job === "confirm" || proposal.job === "propose")
+      return { kind: "starting", label: proposal.job === "propose" ? "Proposing…" : "Confirming…" };
+    const reason = specVersionId
+      ? "Go back to the draft"
+      : (confirmBlockedReason(specSnap) ?? proposal.blocked ?? agentReason);
+    if (!confirmed || !lastVersion)
+      return {
+        kind: "run",
+        confirm: true,
+        label: `Confirm spec v${specVersions.length + 1}`,
+        disabledReason: reason,
+        onRun: () => void confirmAndGenerate(),
+        tooltip: "Lock the specification and request a plant for review",
+      };
+    if (editingSpec)
+      return {
+        kind: "run",
+        label: "Review plant",
+        disabledReason: specVersionId ? "Go back to the draft" : null,
+        tooltip: "Review the plant for this spec",
+        onRun: () => setEditingSpec(false),
+      };
+    if (lockedPlant)
+      return {
+        kind: "run",
+        label: "Generate and verify",
+        disabledReason: reason,
+        onRun: generate,
+        tooltip: "Verify against this confirmed model at level 2",
+      };
+    if (matching?.status === "draft")
+      return {
+        kind: "run",
+        confirm: true,
+        label: "Confirm and verify",
+        disabledReason: reason,
+        tooltip: "Lock this plant and verify at level 2",
+        onRun: () => void proposal.write("confirm", lastVersion.id, control.startAgent),
+      };
+    return {
+      kind: "run",
+      label: matching?.status === "failed" ? "Retry proposal" : "Propose plant",
+      disabledReason: reason,
+      tooltip: "Request a plant from the confirmed specification",
+      onRun: () => requestProposal(lastVersion.id),
+    };
+  }
+  const specAction = composing ? compositionAction() : regularAction;
   const startRun = () => {
     if (archived || control.starting || disabledReason !== null || !plantId) return;
     void control.start(
@@ -986,7 +1076,7 @@ function Workspace({
       onSelectVersion={openVersion}
       spec={
         <Group title="Spec" icon={ClipboardListIcon} count={null}>
-          <SpecTree spec={specSnap.draft} onOpen={showSpec} />
+          <SpecTree spec={specSnap.draft} onOpen={plantBusy ? undefined : showSpec} />
         </Group>
       }
       plant={plant}
@@ -1404,7 +1494,21 @@ function Workspace({
           view={centreChoice ?? "spec"}
           onChange={(next) => (next === "spec" ? showSpec() : showProgram())}
         >
-          {centreChoice === "spec" ? (
+          {centreChoice === "spec" && reviewing ? (
+            <div className="flex items-center gap-2 text-body-sm">
+              <LockIcon aria-hidden className="size-3.5" /> Spec v{specVersions.length} confirmed
+              {!archived && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={plantBusy}
+                  onClick={() => setEditingSpec(true)}
+                >
+                  Edit spec
+                </Button>
+              )}
+            </div>
+          ) : centreChoice === "spec" ? (
             <SpecToolbar
               snapshot={specSnap}
               archived={archived}
@@ -1415,7 +1519,28 @@ function Workspace({
         </CentreSwitch>
         {centreChoice === null ? <EditorSkeleton /> : null}
         {centreChoice === "spec" ? archivedBanner : null}
-        {centreChoice === "spec" ? (
+        {centreChoice === "spec" && composing && !confirmed && proposal.read.isError && (
+          <ErrorState
+            title="Could not load the plant"
+            error={proposal.read.error}
+            onRetry={() => void proposal.read.refetch()}
+          />
+        )}
+        {centreChoice === "spec" && reviewing ? (
+          <div className="min-h-0 flex-1 scroll-py-2 overflow-auto">
+            <PlantProposal
+              proposal={proposal}
+              versions={specVersions}
+              online={online}
+              readOnly={archived || !matching || active || !!specSnap.pending}
+              onReplace={
+                !archived && matching && lastVersion && !active && !agentReason
+                  ? () => requestProposal(lastVersion.id)
+                  : undefined
+              }
+            />
+          </div>
+        ) : centreChoice === "spec" ? (
           <SpecView
             snapshot={specSnap}
             sync={spec.sync}
@@ -1502,9 +1627,13 @@ function Workspace({
       sync={spec.sync}
       usage={usage.data}
       plantLabel={
-        specSnap.plantId
-          ? `${plantName(specSnap.plantId)} · level 3`
-          : `${NO_PLANT} · scripted inputs, level 1`
+        composing || (runId && composed)
+          ? lockedPlant || (runId && composed)
+            ? "Composed plant · level 2"
+            : "Compose a plant · level 2 requested"
+          : specSnap.plantId
+            ? `${plantName(specSnap.plantId)} · level 3`
+            : `${NO_PLANT} · scripted inputs, level 1`
       }
       onBeforeSend={() => {
         // Before a draft exists the choice is only on this screen: the message carries it.
@@ -1515,6 +1644,7 @@ function Workspace({
       emailVerified={emailVerified}
       online={online}
       runActive={active}
+      plantBusy={plantBusy}
       onShowHistory={() => setRightChoice("runs")}
       onOpenSpec={() => {
         setSpecVersionId(null);
@@ -1574,7 +1704,8 @@ function Workspace({
           draft: specSnap.draft,
           plantId: specSnap.plantId,
           versions: specVersions,
-          run: stageRun,
+          run: !runId && !runMatchesPlant && (composing || composed) ? null : stageRun,
+          needsPlant: composing && !lockedPlant && !active,
           round: events.live.round,
         }),
         {
@@ -1683,8 +1814,12 @@ function Workspace({
           ) : null}
           {plant ? (
             <StatusBarItem className="min-w-0 border-r-0 border-l">
-              <span className="truncate">{plantId ? plant.definition.name : NO_PLANT}</span>
-              <span className="shrink-0">· level {plantId ? 3 : 1}</span>
+              <span className="truncate">
+                {plantId || plant.definition.version === 2 ? plant.definition.name : NO_PLANT}
+              </span>
+              <span className="shrink-0">
+                · level {plant.definition.version === 2 ? 2 : plantId ? 3 : 1}
+              </span>
             </StatusBarItem>
           ) : null}
         </>
@@ -1722,6 +1857,26 @@ function Workspace({
               ) ?? null
             }
             plantId={noPlantView && runId ? undefined : plantChoice}
+            composition={
+              (runId && composed) || (composing && lockedPlant)
+                ? "locked"
+                : composing
+                  ? "choose"
+                  : undefined
+            }
+            onCompose={
+              runId
+                ? undefined
+                : () => {
+                    setEditingSpec(false);
+                    control.clearRefused();
+                    setChosenPlant(COMPOSE_CHOICE);
+                    writePlant(projectId, COMPOSE_CHOICE);
+                    spec.sync.choosePlant(null);
+                    setSpecVersionId(null);
+                    showSpec();
+                  }
+            }
             onPlantChange={
               runId
                 ? undefined
@@ -1734,7 +1889,14 @@ function Workspace({
                       ? setAskPlant(id)
                       : choosePlant(id)
             }
-            plantLocked={active || !!runId || archived || (!!specSnap.draft && !spec.sync.editable)}
+            plantLocked={
+              plantBusy ||
+              specSnap.confirming ||
+              active ||
+              !!runId ||
+              archived ||
+              (!!specSnap.draft && !spec.sync.editable)
+            }
             run={runMatchesPlant || runId || active ? run : null}
             runReadAt={shownRunReadAt}
             action={action}
@@ -1829,6 +1991,40 @@ function Workspace({
         }}
       />
       <SpecConflictDialog snapshot={specSnap} sync={spec.sync} />
+      <AlertDialog
+        open={!!replaceProposal}
+        onOpenChange={(open) => {
+          if (!open) setReplaceProposal(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace the plant draft?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The new proposal replaces the current draft and its parameter edits. Confirmed plants
+              and past runs stay available.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep draft</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={
+                !composing ||
+                !confirmed ||
+                replaceProposal !== lastVersion?.id ||
+                !!proposal.blocked ||
+                active ||
+                archived
+              }
+              onClick={() => {
+                if (replaceProposal) void proposal.write("propose", replaceProposal);
+              }}
+            >
+              Replace draft
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         open={askPlant !== null}
         onOpenChange={(open) => (open ? undefined : setAskPlant(null))}
