@@ -27,10 +27,42 @@ for (const cancel of [true, false]) {
       await expect(button).toBeDisabled();
       await page.getByLabel("Password", { exact: true }).fill("my test password");
     }
-    await button.click();
+    await button.focus();
+    await page.keyboard.press("Enter");
     await expect(
       page.getByRole("heading", { name: cancel ? "Recovery cancelled" : "Recovery scheduled" }),
     ).toBeVisible();
     expect(posts).toBe(1);
   });
+}
+
+for (const width of [1024, 1440]) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`invitation and recovery forms fit at ${width}px in ${theme} mode`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.route("**/api/v1/me", (route) =>
+        route.fulfill({ status: 401, json: { error: { code: "unauthorized" } } }),
+      );
+      for (const [path, label] of [
+        ["/sign-up", "Create account"],
+        ["/mfa-reset", "Confirm recovery"],
+        ["/mfa-reset/cancel", "Cancel recovery"],
+      ] as const) {
+        await page.goto(path + "#token=opaque");
+        const button = page.getByRole("button", { name: label });
+        await expect(button).toBeInViewport();
+        await expect(page.locator("html")).toHaveClass(
+          theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+        );
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(new URL(page.url()).hash).toBe("");
+        if (path === "/sign-up") {
+          await expect(
+            page.getByText(/Use the email address on your beta invitation/),
+          ).toBeVisible();
+        }
+      }
+    });
+  }
 }
