@@ -63,7 +63,7 @@ notes** are added when the phase closes.
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | PARTIAL |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
-| B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | NOT STARTED |
+| B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | IN PROGRESS |
 
 ---
 
@@ -3062,7 +3062,7 @@ Hosting account and budget agreed with the team.
 
 # B13 — Platform Administration
 
-**Status:** NOT STARTED · **Gating ADRs:** 0013, 0017, 0018 (accepted 18 Dec) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
+**Status:** IN PROGRESS · **Gating ADRs:** 0013, 0017, 0018 (accepted 18 Dec) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
 
 **Backend module (ADR-0017, ADR-0018):** creates `aiplc_core.modules.admin`, the last module in
 the dependency order, and adds a `platform.py` to every module whose data staff need.
