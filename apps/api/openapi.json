@@ -5268,7 +5268,7 @@
           "agent"
         ],
         "summary": "Read Bench",
-        "description": "The level 1 test bench of a confirmed version, with the fixed safety rules as applied.",
+        "description": "A confirmed version's scripted bench or its pinned level 2 plant with fixed checks.",
         "operationId": "read_bench_v1_projects__project_id__spec_versions__version_id__bench_get",
         "parameters": [
           {
@@ -5289,6 +5289,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Version Id"
+            }
+          },
+          {
+            "name": "plant_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plant Id"
             }
           }
         ],
@@ -5769,6 +5785,539 @@
                     }
                   },
                   "title": "Response Agent Log V1 Runs  Run Id  Agent Log Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plant-components": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Plant Components",
+        "operationId": "plant_components_v1_plant_components_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Plant Components V1 Plant Components Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/plant": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Read Plant",
+        "operationId": "read_plant_v1_projects__project_id__plant_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Edit Plant",
+        "operationId": "edit_plant_v1_projects__project_id__plant_patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePlant"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/plant/propose": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Request Proposal",
+        "operationId": "request_proposal_v1_projects__project_id__plant_propose_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Propose"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, including password rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: role, unverified email, step-up needed, or untrusted origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also: another organisation's resource)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/plant/confirm": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Confirm Plant",
+        "operationId": "confirm_plant_v1_projects__project_id__plant_confirm_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Revision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantState"
                 }
               }
             }
@@ -7788,6 +8337,32 @@
           }
         }
       },
+      "ChangePlant": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "components": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Components"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "components"
+        ],
+        "title": "ChangePlant"
+      },
       "Changed": {
         "properties": {
           "gained": {
@@ -8108,6 +8683,98 @@
         ],
         "title": "Contact",
         "description": "Normally open (``no``) or normally closed (``nc``)."
+      },
+      "ConveyorParams": {
+        "properties": {
+          "period_s": {
+            "type": "number",
+            "title": "Period S",
+            "default": 2.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ConveyorParams"
+      },
+      "ConveyorSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/SensorDriveBind"
+          },
+          "type": {
+            "type": "string",
+            "const": "conveyor",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/ConveyorParams",
+            "default": {
+              "period_s": 2.0
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "bind",
+          "type"
+        ],
+        "title": "ConveyorSpec"
+      },
+      "CounterSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/SensorDriveBind"
+          },
+          "type": {
+            "type": "string",
+            "const": "counter_sensor",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/_Model",
+            "default": {}
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "bind",
+          "type"
+        ],
+        "title": "CounterSpec"
       },
       "DeploymentCreate": {
         "properties": {
@@ -9562,6 +10229,59 @@
           "version"
         ],
         "title": "HealthResponse"
+      },
+      "HeaterParams": {
+        "properties": {
+          "rate_per_s": {
+            "type": "number",
+            "title": "Rate Per S",
+            "default": 1.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HeaterParams"
+      },
+      "HeaterSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "bind": {
+            "$ref": "#/components/schemas/SensorDriveBind"
+          },
+          "type": {
+            "type": "string",
+            "const": "heater",
+            "title": "Type"
+          },
+          "params": {
+            "$ref": "#/components/schemas/HeaterParams",
+            "default": {
+              "rate_per_s": 1.0
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "bind",
+          "type"
+        ],
+        "title": "HeaterSpec"
       },
       "IOSpec": {
         "properties": {
@@ -11888,7 +12608,10 @@
         "properties": {
           "version": {
             "type": "integer",
-            "const": 1,
+            "enum": [
+              1,
+              2
+            ],
             "title": "Version"
           },
           "id": {
@@ -11934,6 +12657,15 @@
             "items": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/ConveyorSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/HeaterSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/CounterSpec"
+                },
+                {
                   "$ref": "#/components/schemas/MotorSpec"
                 },
                 {
@@ -11965,6 +12697,9 @@
                 "propertyName": "type",
                 "mapping": {
                   "air_pump": "#/components/schemas/AirPumpSpec",
+                  "conveyor": "#/components/schemas/ConveyorSpec",
+                  "counter_sensor": "#/components/schemas/CounterSpec",
+                  "heater": "#/components/schemas/HeaterSpec",
                   "level_sensor": "#/components/schemas/LevelSensorSpec",
                   "level_switch": "#/components/schemas/LevelSwitchSpec",
                   "motor": "#/components/schemas/MotorSpec",
@@ -12066,6 +12801,70 @@
         ],
         "title": "PlantSpec",
         "description": "A plant definition as written (after schema validation)."
+      },
+      "PlantState": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "proposing",
+              "failed",
+              "draft",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "spec_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Version Id"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "components": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Components"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "status"
+        ],
+        "title": "PlantState"
       },
       "PlantSummary": {
         "properties": {
@@ -12802,6 +13601,27 @@
         },
         "type": "object",
         "title": "ProjectUpdate"
+      },
+      "Propose": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "spec_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Spec Version Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "spec_version_id"
+        ],
+        "title": "Propose"
       },
       "Provenance": {
         "properties": {
@@ -13758,9 +14578,21 @@
             "enum": [
               "reference_plant",
               "specification",
-              "benchmark_task"
+              "benchmark_task",
+              "composed_plant"
             ],
             "title": "Verification Level"
+          },
+          "verification_limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Limit"
           },
           "draft_label": {
             "type": "string",
@@ -14223,6 +15055,25 @@
           "message"
         ],
         "title": "Send"
+      },
+      "SensorDriveBind": {
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": "Command"
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "command",
+          "feedback"
+        ],
+        "title": "SensorDriveBind"
       },
       "SensorFailureFault": {
         "properties": {
@@ -16222,6 +17073,12 @@
           "created_at"
         ],
         "title": "Version"
+      },
+      "_Model": {
+        "properties": {},
+        "additionalProperties": false,
+        "type": "object",
+        "title": "_Model"
       }
     }
   }

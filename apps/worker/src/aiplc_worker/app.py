@@ -9,12 +9,15 @@ and the connections close when it stops.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from aiplc_core.kernel.app import build_kernel
 from aiplc_core.kernel.config import get_settings
 from aiplc_core.kernel.logging import configure_logging, get_logger
 from aiplc_core.kernel.mail.job import EmailJobContext
 from aiplc_core.kernel.mail.sender import SmtpMailSender
 from aiplc_core.modules import build_modules, register_jobs
+from aiplc_core.modules.agent import AgentService
 
 settings = get_settings()
 configure_logging(settings.log_level, json=settings.is_production)
@@ -28,9 +31,15 @@ queue = kernel.queue
 broker = queue.broker
 
 
+@dataclass(frozen=True)
+class WorkerContext(EmailJobContext):
+    agent: AgentService
+
+
 async def _startup() -> None:
     queue.set_context(
-        EmailJobContext(
+        WorkerContext(
+            agent=modules.agent,
             session_factory=kernel.session_factory,
             box=kernel.box,
             sender=SmtpMailSender(settings),

@@ -110,6 +110,7 @@ def register_jobs(
     and long ones on ``long_run_queue`` (ADR-0020). Each defaults to the one before it (tests use
     one in-memory queue)."""
     register_kernel_jobs(queue)
+    agent.register_proposals(queue)
     settings = settings or get_settings()
     runs.register_run_jobs(run_queue or queue, settings)
     runs.register_long_run_jobs(long_run_queue or run_queue or queue, settings)

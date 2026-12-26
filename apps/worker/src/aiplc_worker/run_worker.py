@@ -52,6 +52,7 @@ class RunWorker:
                 driver_memory_mb=settings.sandbox_driver_memory_mb,
                 runtime_memory_mb=settings.sandbox_runtime_memory_mb,
                 cpus=settings.sandbox_cpus,
+                start_timeout_seconds=settings.container_timeout(30.0),
             )
         )
         self._executor: runs.RunExecutor | None = None

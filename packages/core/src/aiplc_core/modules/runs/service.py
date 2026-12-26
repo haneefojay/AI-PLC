@@ -282,13 +282,13 @@ class RunService:
         if project.archived_at is not None:
             raise ConflictError(ARCHIVED)
         plan = plan_for(plant)
+        level = VerificationLevel.REFERENCE_PLANT
         if plant_id is None:
+            level = VerificationLevel.SPECIFICATION
             plan["bench"] = plant.document
-        level = (
-            VerificationLevel.SPECIFICATION
-            if plant_id is None
-            else VerificationLevel.REFERENCE_PLANT
-        )
+        elif mode == RunMode.AGENT and plant_id.startswith("composed-"):
+            level = VerificationLevel.COMPOSED_PLANT
+            plan["bench"] = plant.document
 
         # One creation at a time per user, so the concurrent limit cannot be raced past.
         await db.execute(

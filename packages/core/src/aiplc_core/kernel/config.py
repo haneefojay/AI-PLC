@@ -101,6 +101,7 @@ class Settings(BaseSettings):
     compiler_image: str = "aiplc/strucpp:1.0.0"
     compile_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     compile_test_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+    dev_container_timeout_seconds: float | None = Field(default=None, gt=0, le=600)
     compile_rate_limit: int = Field(default=30, ge=1)
     compile_rate_window_seconds: int = Field(default=60, ge=1)
     # Validating and compiling ladder models (B6; docs/specs/ladder-model.md section 5).
@@ -125,7 +126,7 @@ class Settings(BaseSettings):
 
     # --- Runs (B4; docs/specs/runs.md, ADR-0016) -----------------------------------------
     # The sandbox driver image (`make sandbox-image`); the runtime image is plc_runtime_image.
-    sandbox_image: str = "aiplc/sandbox:0.7.0"
+    sandbox_image: str = "aiplc/sandbox:0.8.0"
     # Default quotas (docs/specs/runs.md section 5); overrides live in the usage module.
     runs_concurrent_limit: int = Field(default=1, ge=1, le=100)
     runs_daily_limit: int = Field(default=50, ge=1, le=100_000)
@@ -245,6 +246,12 @@ class Settings(BaseSettings):
     @property
     def mfa_cookie_name(self) -> str:
         return "__Host-zl_mfa" if self.is_production else "zl_mfa"
+
+    def container_timeout(self, standard: float) -> float:
+        """VFS can copy hundreds of MB per container. Only opt in on development hosts."""
+        if self.env == Environment.DEVELOPMENT and self.dev_container_timeout_seconds:
+            return max(standard, self.dev_container_timeout_seconds)
+        return standard
 
     @property
     def is_production(self) -> bool:

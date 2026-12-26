@@ -112,6 +112,9 @@ def test_warm_up_compiles_for_the_runtime_with_its_own_longer_limit() -> None:
     assert args == ["bundle"]
     assert "CONFIGURATION Config0" in json.loads(stdin)["source"]
     assert limits.timeout_seconds == WARM_UP_TIMEOUT_SECONDS > 10
+    slow = FakeRunner(ok(json.dumps(document).encode(), 9_000))
+    CompilerService(slow, image=IMAGE, timeout_seconds=600).warm_up()
+    assert slow.calls[0][3].timeout_seconds == 600
 
 
 def test_docker_missing_means_compiler_unavailable() -> None:

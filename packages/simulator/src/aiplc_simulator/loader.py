@@ -19,8 +19,11 @@ from jsonschema import Draft202012Validator, ValidationError
 from aiplc_simulator.assertions import AssertionSyntaxError, Temporal, parse_assertion, signals_in
 from aiplc_simulator.model import (
     AirPumpSpec,
+    ConveyorSpec,
+    CounterSpec,
     DiagramItem,
     EstopFault,
+    HeaterSpec,
     JammedActuatorFault,
     LevelSensorSpec,
     LevelSwitchSpec,
@@ -234,6 +237,17 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
 
     for component in spec.components:
         match component:
+            case ConveyorSpec() | HeaterSpec() | CounterSpec():
+                bind(component.id, "command", component.bind.command, "BOOL", "output")
+                bind(
+                    component.id,
+                    "feedback",
+                    component.bind.feedback,
+                    "BOOL" if isinstance(component, ConveyorSpec) else "INT",
+                    "input",
+                )
+                if isinstance(component, HeaterSpec):
+                    needs_scale(component.bind.feedback)
             case MotorSpec() | PumpSpec() | AirPumpSpec():
                 bind(component.id, "command", component.bind.command, "BOOL", "output")
                 if component.bind.feedback is not None:
@@ -302,9 +316,21 @@ def _check(spec: PlantSpec, problems: list[str]) -> dict[str, Temporal]:
                     problems.append(f"{where}: value does not match {point.tag}'s type")
             case JammedActuatorFault():
                 if not isinstance(
-                    components.get(fault.target), MotorSpec | PumpSpec | ValveSpec | AirPumpSpec
+                    components.get(fault.target),
+                    MotorSpec
+                    | PumpSpec
+                    | ValveSpec
+                    | AirPumpSpec
+                    | ConveyorSpec
+                    | HeaterSpec
+                    | CounterSpec,
                 ):
-                    problems.append(f"{where}: target must be a motor, pump, valve or air pump")
+                    targets = (
+                        "motor, pump, valve or air pump"
+                        if spec.version == 1
+                        else "motor, pump, valve, air pump, conveyor, heater or counter sensor"
+                    )
+                    problems.append(f"{where}: target must be a {targets}")
             case EstopFault():
                 if fault.at_s < spec.timing.startup_s:
                     problems.append(f"{where}: at_s is inside the start-up window")

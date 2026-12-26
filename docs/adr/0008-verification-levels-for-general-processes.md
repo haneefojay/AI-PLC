@@ -1,6 +1,6 @@
 # ADR-0008: Verify arbitrary processes at three levels
 
-- **Status:** Accepted for level 1 (2026-12-21). Level 2 remains proposed for B10.
+- **Status:** Accepted for level 1 (2026-12-21). Accepted for level 2 (2026-12-25, B10).
 - **Date:** 2026-12-17
 - **Deciders:** Ojutalayo Haneef Abiola
 

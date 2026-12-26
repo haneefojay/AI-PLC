@@ -263,6 +263,12 @@ def test_semantic_rules(change: str, expected: str) -> None:
     assert any(expected in problem for problem in problems), problems
 
 
+def test_v2_jam_target_error_lists_sensor_drives() -> None:
+    document = dict(_mutate("jam a tank"), version=2)
+    document.pop("reference", None)
+    assert any("conveyor, heater or counter sensor" in error for error in problems_of(document))
+
+
 def test_known_bad_must_name_an_applicable_check(tmp_path: Path) -> None:
     document = example("valid-minimal.yaml")
     document["reference"] = {

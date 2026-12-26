@@ -50,6 +50,7 @@ export interface VerificationReportProps {
 
 const LEVEL_WORDS: Record<string, string> = {
   reference_plant: "reference plant, level 3",
+  composed_plant: "confirmed composed plant, level 2",
   specification: "scripted inputs, level 1",
   benchmark_task: "benchmark task, simulated plant",
 };
@@ -162,6 +163,7 @@ export function VerificationReport({
           {summary.scenarios_total} · {plural(summary.assertions_checked, "check")} ·{" "}
           {plural(summary.assertions_failed, "failed result")}
         </p>
+        {report.verification_limit && <p className="text-body-sm">{report.verification_limit}</p>}
       </header>
 
       {children}

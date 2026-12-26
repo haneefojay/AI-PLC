@@ -52,15 +52,18 @@ export function confirmSpec(projectId: string, revision: number): Promise<SpecVe
   );
 }
 
-/** The level 1 test bench of a confirmed version, which never changes. */
-export function benchQuery(projectId: string, versionId: string) {
+/** A confirmed specification’s scripted bench or its pinned level 2 plant. */
+export function benchQuery(projectId: string, versionId: string, plantId?: string) {
   return queryOptions({
-    queryKey: ["spec", projectId, "bench", versionId] as const,
+    queryKey: ["spec", projectId, "bench", versionId, plantId] as const,
     // As for a plant: openapi-fetch widens the interlock pair to an array.
     queryFn: async ({ signal }): Promise<PlantDetail> =>
       (await unwrap(
         api.GET("/v1/projects/{project_id}/spec/versions/{version_id}/bench", {
-          params: { path: { project_id: projectId, version_id: versionId } },
+          params: {
+            query: { plant_id: plantId },
+            path: { project_id: projectId, version_id: versionId },
+          },
           signal,
         }),
       )) as PlantDetail,

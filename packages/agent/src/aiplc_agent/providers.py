@@ -11,6 +11,7 @@ from .engine import TOOLS, Inputs, SubmitInput
 LADDER_TOOL = "render_ladder"
 ST_TOOL = "submit_program"
 DESCRIPTIONS = {
+    "propose_plant": "Propose only the components, connections and bindings of a plant.",
     LADDER_TOOL: "Submit the complete ladder program. It is validated, compiled to Structured"
     " Text and tested on the bench. Call it once, with every variable and rung of the program.",
     ST_TOOL: "Submit the complete Structured Text program. It is compiled and tested on the bench."

@@ -437,10 +437,11 @@ function TraceSection({
   onScenario: (scenario: string) => void;
   cursor: CursorStore;
 }) {
-  const bench = run.verification_level === "specification";
+  const composed = run.verification_level === "composed_plant";
+  const bench = composed || run.verification_level === "specification";
   const plantQ = useQuery({ ...plantQuery(run.plant_id), enabled: !bench });
   const benchQ = useQuery({
-    ...benchQuery(run.project_id, run.spec_version_id ?? ""),
+    ...benchQuery(run.project_id, run.spec_version_id ?? "", composed ? run.plant_id : undefined),
     enabled: bench && !!run.spec_version_id,
   });
   const query = bench ? benchQ : plantQ;

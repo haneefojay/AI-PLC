@@ -73,6 +73,8 @@ a locally built image. OpenPLC Runtime v4 runs under the compose profile `plc`. 
 Docker; nothing else in the stack does.
 
 ```sh
+# On slow Docker VFS development hosts only, export AIPLC_DEV_CONTAINER_TIMEOUT_SECONDS=600
+# before starting the API and workers. This extends compiler and sandbox startup deadlines.
 make compiler-image                       # builds aiplc/strucpp:1.0.0 (once per version)
 make plc-up                               # dev TLS certificate, then the runtime on 127.0.0.1:8443
 make integration                          # compile sandbox and runtime end-to-end tests

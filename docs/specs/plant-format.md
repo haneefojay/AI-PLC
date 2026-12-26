@@ -186,7 +186,7 @@ faults:
 | --- | --- | --- |
 | `stuck_sensor` | `target`: plant input tag; `value`: BOOL or integer | The PLC reads `value` whatever the plant does. |
 | `sensor_failure` | `target`: plant INT input tag; `reads`: `low` or `high` | Wire break (`low`, reads `raw_min`) or short (`high`, reads `raw_max`). |
-| `jammed_actuator` | `target`: a `motor`, `pump`, `valve` or `air_pump` component | The component keeps the state it had when the fault started and ignores its command; feedback follows the real state. |
+| `jammed_actuator` | `target`: a `motor`, `pump`, `valve` or `air_pump` component. Version 2 also accepts `conveyor`, `heater` and `counter_sensor` | The component keeps the state it had when the fault started and ignores its command; feedback follows the real state. |
 | `estop` | `duration_s` (0.5–60); `at_s` ≥ `timing.startup_s` | The plant's (first) E-stop input reads pressed for `duration_s`, then released. |
 
 `id` is kebab-case and unique. A fault is active only in the scenarios that list it (§6).
@@ -444,3 +444,19 @@ settling curve, sensor noise decides within a few seconds when the limit is cros
 
 **Where it runs.** In the lane for long runs ([`runs.v1`](runs.md) §12). The agent, the specification stage and the
 benchmark refuse it.
+
+## 14. Composed definitions (plant.v2)
+
+Version 2 keeps v1's component graph. Each bind connects a port to a confirmed I/O tag,
+and the `tank`, `from` and `into` parameters link components. Parameter edits preserve
+these links. Every actuator needs a command binding and each tank must be connected to
+an actuator. A feedback path to the PLC is required. E-stops and scripted inputs cannot be sensor-driven.
+The server copies the confirmed scenarios and assertions, keeps emergency exercises and
+injects a stuck feedback fault in a separate safety scenario. Section 12 limits apply.
+No reference programs, real-time privileges or user-supplied code are accepted.
+
+Additional drives use a BOOL command and mandatory feedback. A conveyor advances one
+item per period_s of running time, with its BOOL photo-eye occupied for the second half
+of each period. A heater approaches the top of the temperature scale at rate_per_s when
+on and cools to its lower limit at the same rate when off (scaled INT). A counter_sensor
+counts rising command edges up to 32767 (INT). Timings use simulation time.

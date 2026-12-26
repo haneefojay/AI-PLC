@@ -282,7 +282,7 @@ largest possible cost would pass the caller's or the global limit, so that can h
 
 | Field | Meaning |
 | --- | --- |
-| `verification_level` | `reference_plant`: the plant is a hand-built reference plant with a golden program that passes and known-bad programs that fail. Further levels arrive with B5 and B10 ([ADR-0008](../adr/0008-verification-levels-for-general-processes.md), level 1 accepted); the field is a string so they are additive. |
+| `verification_level` | `reference_plant`: the plant is a hand-built reference plant with a golden program that passes and known-bad programs that fail. `specification` uses a scripted bench. `composed_plant` uses an immutable user-confirmed model. Its `verification_limit` discloses that a shared misunderstanding in model and program can pass ([ADR-0008](../adr/0008-verification-levels-for-general-processes.md)). |
 | `draft_label` | Always present, always this text. A program is a draft until an engineer approves it (B9). |
 | `scripted` | Whether the scripted model stood in for a real one in this run; `program.scripted` says the same of the program (§10b). A manual run of a program that the scripted model wrote is `false` and its program `true`. |
 | `compile` | `ok` and the compiler diagnostics (the shape of `toolchain.v1`). A program that does not compile ends `failed` / `compile_error` with no scenarios run. |
@@ -419,3 +419,5 @@ enough to replay. A short press may be missing from the live view. The stored tr
 
 **Who can use it.** Manual runs only. The agent, the specification stage and the benchmark refuse a plant with real
 process times: they work on its base plant.
+
+See [plant-composer.v1](plant-composer.md) for agent runs pinned to level 2.

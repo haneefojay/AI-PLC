@@ -8,6 +8,7 @@ Never send keys, private logs or raw provider errors over the progress channel.
 
 | Tool | Input | Result |
 | --- | --- | --- |
+| propose_plant | components, including connection parameters and port bindings | proposed components validated against the pinned specification before human review (plant-composer.v1) |
 | get_scenario | empty object | pinned I/O, scenario and fault descriptions |
 | render_ladder (B6) | variables and rungs of a [`ladder.v1`](ladder-model.md) model, and an explanation (1 to 4000 characters) | the model with the confirmed I/O, its problems, or the compiled ST and its source map |
 | compile_program | source (nonempty Structured Text, at most 64 KiB) | compile status and diagnostics |
