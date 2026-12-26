@@ -676,6 +676,13 @@ class RunService:
             category is not None and category not in allowed
         ):
             raise ValueError(f"{status} cannot end with category {category}")
+        # Serialize the last poll with the terminal update. Cancellation may have arrived
+        # after the executor checked, including during the final evaluation or worker shutdown.
+        if status != RunStatus.CANCELLED and await db.scalar(
+            select(Run.cancel_requested_at).where(Run.id == run_id).with_for_update()
+        ):
+            status, category = RunStatus.CANCELLED, FailureCategory.CANCELLED
+            message = "Cancellation requested."
         stmt = (
             update(Run)
             .where(Run.id == run_id)

@@ -334,3 +334,21 @@ def test_the_service_refuses_illegal_endings(runs_harness: Runs) -> None:
     ]:
         with pytest.raises(ValueError):
             runs_harness.portal.call(finish, status, category)
+
+
+def test_committed_cancel_wins_even_after_last_worker_poll(runs_harness: Runs) -> None:
+    harness = runs_harness.harness
+    user = harness.user("end@example.com")
+    rid = runs_harness.new_run(user, GOOD)["id"]
+    for stage in ("compiling", "simulating", "evaluating"):
+        harness.sql("UPDATE runs SET status = :stage WHERE id = :id", id=rid, stage=stage)
+    assert user.post(f"/v1/runs/{rid}/cancel").status_code == 202
+
+    async def late_verdict() -> None:
+        service = harness.app.state.modules.runs.runs
+        async with harness.app.state.kernel.session_factory.begin() as db:
+            assert await service.finish(db, Outbox(), uuid.UUID(rid), RunStatus.PASSED, None)
+
+    runs_harness.portal.call(late_verdict)
+    assert user.get(f"/v1/runs/{rid}").json()["status"] == "cancelled"
+    assert events_of(runs_harness, rid)[-1].data["status"] == "cancelled"
