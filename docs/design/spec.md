@@ -1603,3 +1603,35 @@ extension to §14. The workspace keeps the same panes, stage bar and design toke
 - Show the actual level and plant of each run, including on narrow read-only screens.
   Level 2 means closed-loop checks with injected faults against the confirmed model.
   A composed plant cannot be deployed. Below 1024 px review is read-only.
+
+## 19. F11 — Evaluation dashboard
+
+The signed-in `/benchmark` page extends §16.4 under [benchmark.v1 §9](../specs/benchmark.md#9-evaluation-protocol-b11).
+Only published results appear. With none, show the existing explanation and method without
+sample figures or a fixed task count.
+
+- **Result.** Start with the newest publication. Identify provider, model, task set, scored
+  repeats and date. Lead with the held-out change from first answer to repaired in percentage
+  points. Show the visible change separately. The three ladder stages share a generation.
+  Plain Structured Text uses a separate answer and changes language.
+- **Compare with.** Optionally choose another published summary. Show both configurations
+  and the second minus the first on common scored repeats. Label the matched task and repeat
+  counts. Never subtract independent headlines. Keep single-result sections available during
+  loading, offline or after an incompatible choice. Allow changing or clearing the choice.
+- **Evidence.** Use neutral SVG marks, distinct shapes for held-out and visible outcomes,
+  labelled scales and 95% interval whiskers. Tables repeat the values and counts. Keep rates
+  and percentage-point changes distinct. Missing intervals stay unavailable. Older summaries
+  retain their recorded rates and counts even without statistics.
+- **Effort.** Show the range, quartiles and median for rounds, wall time and each cost per
+  scored repeat. Keep total spend including drops separate.
+- **Details.** Show compilation, fault cases and failure reasons by stage, separately for
+  visible and held-out scenarios where applicable. Expand a task by keyboard or pointer for
+  repeat outcomes, failed checks and effort. Distinguish difficulty from verification method.
+  Keep gained, lost and dropped repeats identifiable, with the reason for each drop.
+- **Report downloads.** Each chart exports as a standalone SVG with its context. The selected
+  run exports the B11 CSV columns in task, repeat and stage order. Three ladder rows share one
+  agent cost. The comparison CSV includes both summary IDs, matched counts, metrics, units,
+  estimates and bounds. Only offer downloads when the corresponding data is available.
+- **Layout.** Use the existing panel, text, border and focus tokens in both themes. Stack
+  sections on narrow screens and keep horizontal scrolling local to wide tables and figures.
+  Retain skeletons, retryable errors and the methodology. Label cached data when offline.
