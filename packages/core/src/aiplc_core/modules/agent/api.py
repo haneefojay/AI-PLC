@@ -30,7 +30,7 @@ from aiplc_core.modules import audit
 from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
 from aiplc_core.modules.plants import PlantDetail, PlantEvent, ProjectPlant, plant_detail
 from aiplc_core.modules.runs import AgentStopError, ReportCompile, ReportFailure, Run
-from aiplc_simulator.composer import CompositionValidator, PlantComposer, catalogue
+from aiplc_simulator.composer import CompositionValidator, PlantComposer, catalogue, topology
 
 from .bench import IOSpec, bench, validate
 from .models import Conversation, LogEntry, Message, Round, Snapshot
@@ -512,17 +512,6 @@ async def edit_plant(
         updated = PlantComposer.compose(bench(snap.spec), row.plant_id, body.components)
     except (ValueError, OverflowError) as exc:
         raise ValidationFailedError("Invalid component parameters.") from exc
-
-    def topology(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return [
-            {
-                **part,
-                "params": {
-                    k: v for k, v in part.get("params", {}).items() if k in ("tank", "into")
-                },
-            }
-            for part in parts
-        ]
 
     if topology(body.components) != topology(row.document["components"]):
         raise ValidationFailedError("Only parameters can be edited.")

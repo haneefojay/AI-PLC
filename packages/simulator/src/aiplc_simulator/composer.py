@@ -19,6 +19,16 @@ def catalogue() -> dict[str, Any]:
     }
 
 
+def _links(component: dict[str, Any]) -> dict[str, str]:
+    params = component.get("params", {})
+    return {k: params[k] for k in ("tank", "into", "from") if k in params}
+
+
+def topology(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep graph links when excluding tunable parameters from a draft comparison."""
+    return [{**part, "params": _links(part)} for part in parts]
+
+
 class CompositionValidator:
     @staticmethod
     def validate(document: dict[str, Any]) -> Plant:
@@ -34,13 +44,10 @@ class CompositionValidator:
             bind = component.get("bind", {})
             if "command" in bind:
                 commands.add(bind["command"])
+                connected.update(_links(component).values())
             for port in ("feedback", "output"):
                 if port in bind:
                     sensors.add(bind[port])
-            params = component.get("params", {})
-            for key in ("tank", "into"):
-                if key in params:
-                    connected.add(params[key])
         for component in document["components"]:
             if not component.get("bind") and component["id"] not in connected:
                 raise ValueError("Disconnected component.")

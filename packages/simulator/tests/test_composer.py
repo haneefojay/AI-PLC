@@ -7,7 +7,7 @@ import pytest
 
 from aiplc_simulator.compare import compare_traces
 from aiplc_simulator.components import SensorDrive
-from aiplc_simulator.composer import CompositionValidator
+from aiplc_simulator.composer import CompositionValidator, topology
 from aiplc_simulator.model import Scale
 from aiplc_simulator.registry import PlantRegistry
 from aiplc_simulator.testing import run_soft
@@ -74,4 +74,27 @@ def test_invalid(change: dict[str, Any]) -> None:
     doc.pop("reference", None)
     doc["components"][0].update(change)
     with pytest.raises(ValueError):
+        CompositionValidator.validate(doc)
+
+
+def test_drain_link_is_part_of_topology() -> None:
+    valve = dict(id="V1", type="valve", bind={"command": "DRAIN"})
+    original = topology([dict(valve, params={"from": "T1", "flow_lps": 2})])
+    assert topology([dict(valve, params={"from": "T1", "flow_lps": 4})]) == original
+    assert topology([dict(valve, params={"from": "T2", "flow_lps": 2})]) != original
+
+
+def test_sensor_alone_cannot_connect_a_tank() -> None:
+    doc = dict(PlantRegistry().get("tank-fill-drain").document, version=2)
+    doc.pop("reference", None)
+    parts = doc["components"]
+    parts.append(dict(parts[0], id="T2"))
+    valve = next(c for c in parts if c["type"] == "valve")
+    # Leave the pump and all sensors on T1. Only the drain connects T2.
+    valve["params"].pop("tank")
+    valve["params"]["from"] = "T2"
+    CompositionValidator.validate(doc)
+    valve["params"]["from"] = "T1"
+    next(c for c in parts if c["type"] == "level_sensor")["params"]["tank"] = "T2"
+    with pytest.raises(ValueError, match="Disconnected"):
         CompositionValidator.validate(doc)

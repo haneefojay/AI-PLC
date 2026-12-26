@@ -448,8 +448,9 @@ benchmark refuse it.
 ## 14. Composed definitions (plant.v2)
 
 Version 2 keeps v1's component graph. Each bind connects a port to a confirmed I/O tag,
-and tank and into parameters link components. Every actuator needs a command binding.
-A feedback path to the PLC is required. E-stops and scripted inputs cannot be sensor-driven.
+and the `tank`, `from` and `into` parameters link components. Parameter edits preserve
+these links. Every actuator needs a command binding and each tank must be connected to
+an actuator. A feedback path to the PLC is required. E-stops and scripted inputs cannot be sensor-driven.
 The server copies the confirmed scenarios and assertions, keeps emergency exercises and
 injects a stuck feedback fault in a separate safety scenario. Section 12 limits apply.
 No reference programs, real-time privileges or user-supplied code are accepted.
