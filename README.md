@@ -55,6 +55,12 @@ switches off every output", are fixed checks that the agent cannot edit.
 | [`infra`](infra) | Container images and deployment configuration |
 | [`docs`](docs) | Product, architecture, decisions (ADRs), roadmap and guides |
 
+## Windows quick start
+
+With uv, Node.js 22+, pnpm 10+ and Docker Desktop running Linux containers, run
+`.\dev.bat` from PowerShell in the repository root. Open [Zoralogic](http://localhost:3000)
+once ready. See [Windows setup and verification](docs/guides/development.md#windows-quick-start).
+
 ## Quick start
 
 Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node.js 22+,

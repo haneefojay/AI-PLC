@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
   label) ended "Something went wrong" as if the product had failed. It now ends "Did not compile" and says why.
 - An AI provider that answers with an error status is no longer counted against the budget.
 - An unknown component in a plant definition is refused. It was skipped before, which would have frozen its signals.
+- Email and verification workers resume Redis stream reads after transient timeouts and
+  connection failures. Cancelling run maintenance no longer leaves unawaited coroutines.
+- Windows developers can start the web app, API, workers and PLC toolchain with `.\dev.bat`.
+  The launcher supports both asynchronous PostgreSQL connections and Docker subprocesses.
 - Running or saving a program that was not changed keeps its own version. An older ladder program could
   have been saved again as Structured Text and lost its ladder.
 - An archived project that opens on its spec says it is read-only and how to edit it again, as it does

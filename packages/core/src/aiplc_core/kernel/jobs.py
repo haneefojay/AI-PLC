@@ -17,13 +17,22 @@ from __future__ import annotations
 import asyncio
 import json
 import random
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+from redis import exceptions as redis_errors
 from redis.asyncio import Redis
-from taskiq import AsyncBroker, InMemoryBroker, TaskiqEvents, TaskiqMessage, TaskiqMiddleware
+from taskiq import (
+    AckableMessage,
+    AsyncBroker,
+    InMemoryBroker,
+    TaskiqEvents,
+    TaskiqMessage,
+    TaskiqMiddleware,
+)
 from taskiq.acks import AcknowledgeType
 from taskiq.cli.worker.args import WorkerArgs
 from taskiq.cli.worker.run import run_worker as taskiq_run_worker
@@ -245,6 +254,32 @@ class QueueRouter:
         raise ValueError(f"unknown job {job!r}")
 
 
+class _ResilientStreamBroker(RedisStreamBroker):
+    """Keep Taskiq's receiver alive when a blocking Redis read loses its connection."""
+
+    async def listen(self) -> AsyncGenerator[AckableMessage, None]:
+        delay = 1
+        while True:
+            try:
+                async with aclosing(super().listen()) as messages:
+                    async for message in messages:
+                        delay = 1
+                        yield message
+                return
+            except (redis_errors.AuthenticationError, redis_errors.AuthorizationError):
+                raise
+            except (redis_errors.TimeoutError, redis_errors.ConnectionError) as exc:
+                # Only resume consumption. Taskiq still owns acknowledgements and pending jobs.
+                log.warning(
+                    "queue.read_retry",
+                    stream=self.queue_name,
+                    error=type(exc).__name__,
+                    delay_seconds=delay,
+                )
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 30)
+
+
 def create_redis_queue(
     settings: Settings,
     *,
@@ -254,7 +289,7 @@ def create_redis_queue(
     idle_timeout_ms: int = IDLE_TIMEOUT_MS,
     read_count: int = 100,
 ) -> TaskiqJobQueue:
-    broker = RedisStreamBroker(
+    broker = _ResilientStreamBroker(
         settings.redis_url,
         queue_name=stream,
         consumer_group_name=consumer_group,
