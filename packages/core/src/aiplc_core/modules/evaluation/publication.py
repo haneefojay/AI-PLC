@@ -26,7 +26,16 @@ def _count(rate: Rate) -> str:
 
 
 def _label(metric: str) -> str:
-    return metric.replace("_minus_", " minus ").replace("_", " ").capitalize().replace("usd", "USD")
+    words = metric.replace("_minus_", " minus ").replace("_", " ").capitalize()
+    return (
+        words.replace("usd", "USD")
+        .replace("Structured text", "Structured Text")
+        .replace("structured text", "Structured Text")
+    )
+
+
+def _tasks(n: int) -> str:
+    return "1 task" if n == 1 else f"{n} tasks"
 
 
 def _chart(summary: Summary, preview: bool) -> str:
@@ -66,13 +75,16 @@ def _section(s: Summary, stem: str) -> list[str]:
     stats = s.statistics or statistics(s)
     data = stats.estimates
     primary = data.held_out[PRIMARY]
+    interval = (
+        f"95% interval {_interval(primary)}" if primary.low is not None else "interval unavailable"
+    )
     lines = [
         f"## {s.model.provider} / {escape(s.model.model or '')}",
         "",
         f"**Held-out change from first answer to repaired** {primary.value:+.1f} percentage points "
-        f"(95% interval {_interval(primary)}).",
+        f"({interval}).",
         "",
-        f"{s.scored} of {s.planned} repeats scored across {data.task_count} tasks. "
+        f"{s.scored} of {s.planned} repeats scored across {_tasks(data.task_count)}. "
         f"Total spend including exclusions was USD {s.effort.total_cost_usd:.6f}.",
         "",
         f"![Held-out pass rates]({stem}.svg)",
@@ -136,9 +148,13 @@ def _section(s: Summary, stem: str) -> list[str]:
             ("held out", stage.reasons_held_out),
             ("visible", stage.reasons_visible),
         ):
-            details = ", ".join(f"{n} {reason}" for reason, n in sorted(counts.items()))
+            details = ", ".join(
+                f"{n} {reason.replace('_', ' ')}" for reason, n in sorted(counts.items())
+            )
             lines.append(f"- {_label(stage.stage)} ({part}) — {details or 'none'}")
-    lines.extend(["", f"Dropped repeats ({len(s.dropped)})", ""])
+    lines.extend(["", f"Dropped repeats ({len(s.dropped)})"])
+    if s.dropped:
+        lines.append("")
     lines.extend(f"- {r.task} #{r.repeat} — {r.reason}" for r in s.dropped)
     lines.extend(
         ["", f"[Per-task data]({stem}.csv) · [Settings and full results]({stem}.json)", ""]
@@ -176,11 +192,12 @@ def write_report(left: Summary, right: Summary, folder: Path) -> list[Path]:
             "Structured Text uses a separate one-shot answer.",
             "",
             f"Task set {left.task_set.version} (`{left.task_set.sha256}`), {left.repeats} repeats "
-            f"per configuration, base seed {left.seed}.",
+            f"per task and configuration, base seed {left.seed}.",
             "",
-            "We estimate 95% confidence intervals using 10,000 bootstrap samples of whole tasks. "
-            "Changes are in percentage points (pp). A dash means "
-            "insufficient replication. Simulation cannot establish readiness for a real plant.",
+            "Changes are in percentage points (pp). We estimate 95% confidence intervals "
+            "using 10,000 bootstrap samples of whole tasks when at least two tasks have "
+            "scores and at least one has repeated scores. A dash marks an unavailable value. "
+            "Simulation cannot establish readiness for a real plant.",
             "",
         ]
     )
@@ -195,14 +212,19 @@ def write_report(left: Summary, right: Summary, folder: Path) -> list[Path]:
         [
             "## Matched configurations",
             "",
-            f"Second minus first on {matched.scored} matched repeats ({matched.task_count} tasks).",
+            f"Second minus first on {matched.scored} matched repeats "
+            f"({_tasks(matched.task_count)}).",
             "",
-            "| Held-out metric | Difference (pp) | 95% interval |",
-            "|---|---:|---:|",
+            "| Metric | Held out (pp) | 95% CI | Visible (pp) | 95% CI |",
+            "|---|---:|---:|---:|---:|",
         ]
     )
     for name, est in matched.held_out.items():
-        lines.append(f"| {_label(name)} | {est.value:+.1f} | {_interval(est)} |")
+        visible = matched.visible[name]
+        lines.append(
+            f"| {_label(name)} | {est.value:+.1f} | {_interval(est)} | "
+            f"{visible.value:+.1f} | {_interval(visible)} |"
+        )
     files["comparison.json"] = comparison.model_dump_json(indent=2) + "\n"
     files["benchmark-results.md"] = "\n".join(lines) + "\n"
     folder.mkdir(parents=True, exist_ok=True)

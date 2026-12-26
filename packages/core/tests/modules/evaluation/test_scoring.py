@@ -267,6 +267,7 @@ def test_report_rebuilds_identically_and_keeps_previews_local(
     chapter = first["benchmark-results.md"]
     assert b"Do not publish" in chapter
     assert b"Held-out fault cases" in chapter
+    assert b"| Metric | Held out (pp) | 95% CI | Visible (pp) | 95% CI |" in chapter
     assert b"+50.0 percentage points" in chapter
     assert b"PREVIEW" in first[f"benchmark-{a.benchmark_id}.svg"]
     assert Summary.model_validate_json(first[f"benchmark-{a.benchmark_id}.json"]) == a
