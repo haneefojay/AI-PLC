@@ -28,7 +28,7 @@ from aiplc_core.modules.identity.deps import (
     RecentAuthDep,
     require_recent_auth,
 )
-from aiplc_core.modules.identity.models import MfaMethod
+from aiplc_core.modules.identity.models import MfaMethod, User
 from aiplc_core.modules.identity.schemas import (
     Accepted,
     CodeRequest,
@@ -48,7 +48,7 @@ from aiplc_core.modules.identity.schemas import (
     TokenRequest,
     TotpSetupResponse,
 )
-from aiplc_core.modules.identity.services.recovery import respond
+from aiplc_core.modules.identity.services.recovery import cancel, respond
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
@@ -365,15 +365,20 @@ async def mfa_totp_disable(
     response: Response,
     identity: IdentityDep,
     settings: SettingsDep,
-    db: DbDep,
+    kernel: KernelDep,
+    uow: UowDep,
     meta: MetaDep,
 ) -> None:
+    db = uow.session
+    # A pending recovery must never remove a newly enrolled authenticator.
+    await db.get(User, auth.user.id, with_for_update=True)
+    await cancel(uow, kernel, auth.user, required=False)
     if not await identity.mfa.disable(db, auth.user.id):
         raise ConflictError("Two-step verification is not on.")
     await identity.sessions.forget_mfa(db, auth.user.id)
     token = await identity.sessions.rotate(db, auth.session)
     record(db, AuditType.MFA_DISABLED, meta, actor_user_id=auth.user.id)
-    await db.commit()
+    await uow.commit()
     set_session_cookie(response, settings, token, auth.session.absolute_expires_at)
 
 

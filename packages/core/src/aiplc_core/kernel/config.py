@@ -58,8 +58,9 @@ class Settings(BaseSettings):
     # Origins allowed to send state-changing requests (the web app's origin).
     trusted_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     # Peers whose X-Forwarded-For is believed (the Next.js server that rewrites /api).
-    admin_allowed_networks: list[str] = Field(default_factory=list)
     trusted_proxies: list[str] = Field(default_factory=lambda: ["127.0.0.1", "::1"])
+    # Optional restriction on the peer and every forwarded hop for staff endpoints.
+    admin_allowed_networks: list[str] = Field(default_factory=list)
     web_base_url: str = "http://localhost:3000"
     # 32 random bytes, base64url: encrypts TOTP secrets and queued email payloads.
     secrets_key: SecretStr | None = None
@@ -198,6 +199,13 @@ class Settings(BaseSettings):
         # `.env.example` lists these keys with empty values; an empty value means "not set".
         if isinstance(value, str) and not value.strip():
             return None
+        return value
+
+    @field_validator("admin_allowed_networks")
+    @classmethod
+    def _admin_networks(cls, value: list[str]) -> list[str]:
+        for entry in value:
+            ipaddress.ip_network(entry)
         return value
 
     @field_validator("site_approval_addresses")

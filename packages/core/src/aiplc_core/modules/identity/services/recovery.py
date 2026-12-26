@@ -66,13 +66,17 @@ async def start(uow: UnitOfWork, kernel: Kernel, user: User, identity: IdentityM
     )
 
 
-async def cancel(uow: UnitOfWork, kernel: Kernel, user: User) -> None:
+async def cancel(uow: UnitOfWork, kernel: Kernel, user: User, *, required: bool = True) -> None:
     removed = await uow.session.scalar(
         delete(MfaReset).where(MfaReset.user_id == user.id).returning(MfaReset.user_id)
     )
     if not removed:
-        raise ConflictError("No recovery is pending.")
-    notify(uow, kernel, user.email, "Recovery cancelled", "Two-step verification remains enabled.")
+        if required:
+            raise ConflictError("No recovery is pending.")
+        return
+    notify(
+        uow, kernel, user.email, "Recovery cancelled", "The scheduled recovery has been cancelled."
+    )
 
 
 async def respond(
@@ -113,7 +117,7 @@ async def respond(
             kernel,
             user.email,
             "Cancel two-step recovery",
-            "Two-step verification will be removed in 24 hours. Cancel if you did not request this.",
+            "Two-step verification will be removed in 24 hours. Cancel if unexpected.",
             f"{kernel.settings.web_base_url.rstrip('/')}/mfa-reset/cancel#token={key}",
         )
         event = AuditType.RESET_CONFIRMED
@@ -125,15 +129,19 @@ async def complete_mfa_reset(kernel: Kernel, identity: IdentityModule) -> None:
     """Claim due requests from durable storage. Concurrent workers skip locked rows."""
     async with kernel.session_factory() as db:
         uow = UnitOfWork(db, kernel.jobs)
-        rows = await db.scalars(
-            select(MfaReset)
-            .where(MfaReset.complete_at <= utcnow())
+        now = utcnow()
+        await db.execute(
+            delete(MfaReset).where(MfaReset.complete_at.is_(None), MfaReset.expires_at <= now)
+        )
+        rows = await db.execute(
+            select(MfaReset, User)
+            .join(User, MfaReset.user_id == User.id)
+            .where(MfaReset.complete_at <= now)
             .with_for_update(skip_locked=True)
             .limit(100)
         )
-        for row in rows:
-            user = await db.get(User, row.user_id, with_for_update=True)
-            if not user or user.suspended_at or await identity.role_for(db, row.user_id):
+        for row, user in rows:
+            if user.suspended_at or await identity.role_for(db, row.user_id):
                 await db.delete(row)
                 continue
             await identity.mfa.disable(db, user.id)
