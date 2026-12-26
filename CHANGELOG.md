@@ -40,6 +40,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The signed-in benchmark dashboard shows how the held-out pass rate changes from the first
+  ladder answer to the repaired program. Compare published models on shared repeats, inspect
+  failures and effort per task, and download SVG figures and CSV data. The page stays empty
+  until a real result is published. Verification against both providers is still open.
+
 - The [benchmark](benchmark/README.md) now covers 24 tasks across three verification methods.
   The original ten remain available as v1. Paired model sweeps share a spending limit and resume
   from stored answers. Reports include held-out and visible results, confidence intervals,

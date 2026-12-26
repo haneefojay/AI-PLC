@@ -1,4 +1,5 @@
 import type {
+  BenchmarkComparison,
   BenchmarkPart,
   BenchmarkRate,
   BenchmarkStage,
@@ -154,3 +155,153 @@ export const BENCHMARK_DETAIL: BenchmarkSummaryDetail = {
   published_at: "2026-12-20T12:00:00Z",
   summary: BENCHMARK,
 };
+
+// Two tasks, three repeats. The right publication drops the final motor repeat.
+const estimate = (value: number, low = value, high = value) => ({ value, low, high });
+const distribution = (value: number) => ({
+  minimum: value,
+  q1: value,
+  median: value,
+  q3: value,
+  maximum: value,
+});
+const first = estimate(50, 0, 100);
+const gain = estimate(50, 0, 100);
+const metrics = {
+  first_answer: first,
+  validated: first,
+  repaired: estimate(100),
+  structured_text: first,
+  repaired_minus_first_answer: gain,
+  repaired_minus_validated: gain,
+  validated_minus_first_answer: estimate(0),
+  repaired_minus_structured_text: gain,
+};
+const estimates = {
+  task_count: 2,
+  scored: 6,
+  seed: 0,
+  draws: 10000,
+  held_out: metrics,
+  visible: metrics,
+};
+const repeatResult = (repeat: number, passed: boolean, repair: boolean) => ({
+  repeat,
+  agent,
+  baseline: { input_tokens: 3000, output_tokens: 1000, cost_usd: 0.02 },
+  stages: {
+    first_answer: outcome(passed, passed),
+    validated: outcome(passed, passed),
+    repaired: outcome(repair, repair),
+    structured_text: outcome(passed, passed),
+  },
+});
+
+const matchedMetrics = {
+  ...metrics,
+  first_answer: estimate(40, 0, 100),
+  validated: estimate(40, 0, 100),
+  structured_text: estimate(40, 0, 100),
+  repaired_minus_first_answer: estimate(60, 0, 100),
+  repaired_minus_validated: estimate(60, 0, 100),
+  repaired_minus_structured_text: estimate(60, 0, 100),
+};
+const rightMetrics = {
+  ...matchedMetrics,
+  repaired: estimate(80, 200 / 3, 100),
+  repaired_minus_first_answer: estimate(40, 0, 200 / 3),
+  repaired_minus_validated: estimate(40, 0, 200 / 3),
+  repaired_minus_structured_text: estimate(40, 0, 200 / 3),
+};
+const difference = Object.fromEntries(
+  Object.keys(metrics).map((key) => [
+    key,
+    key.startsWith("repaired") ? estimate(-20, -100 / 3, 0) : estimate(0),
+  ]),
+);
+const matched = (values: typeof difference) => ({
+  ...estimates,
+  scored: 5,
+  held_out: values,
+  visible: values,
+});
+export const MATCHED: BenchmarkComparison = {
+  left: matched(matchedMetrics),
+  right: matched(rightMetrics),
+  difference: matched(difference),
+};
+
+export function publication(right = false): BenchmarkSummaryDetail {
+  const scored = right ? 5 : 6;
+  const gained = {
+    gained: [1, 2, 3].slice(0, right ? 2 : 3).map((i) => `wastewater-full-cycle#${i}`),
+    lost: [],
+  };
+  return {
+    id: right ? "0b000000-0000-4000-8000-0000000000bb" : BENCHMARK_ID,
+    published_at: right ? "2026-12-19T12:00:00Z" : BENCHMARK_DETAIL.published_at,
+    summary: {
+      ...BENCHMARK,
+      benchmark_id: right ? "0b000000-0000-4000-8000-000000000002" : BENCHMARK.benchmark_id,
+      model: {
+        ...BENCHMARK.model,
+        ...(right ? { provider: "other-provider", model: "second-model" } : {}),
+      },
+      task_set: { ...BENCHMARK.task_set, version: "v2", tasks: 2 },
+      repeats: 3,
+      planned: 6,
+      scored,
+      descriptive_only: false,
+      dropped: right ? [{ task: "motor-latch", repeat: 3, reason: "worker_lost" }] : [],
+      tasks: BENCHMARK.tasks.map((task, i) => ({
+        ...task,
+        results: [1, 2, 3]
+          .slice(0, right && i === 0 ? 2 : 3)
+          .map((r) => repeatResult(r, i === 0, !right || i === 0 || r !== 3)),
+      })),
+      stages: BENCHMARK.stages.map(({ stage }) => {
+        const passed = (right ? 2 : 3) + (stage === "repaired" ? gained.gained.length : 0);
+        const result = rate(passed, scored);
+        const reasons = { failed_check: scored - passed };
+        return {
+          stage,
+          held_out: result,
+          visible: result,
+          compiled: rate(scored, scored),
+          fault_scenarios: result,
+          reasons_visible: reasons,
+          reasons_held_out: reasons,
+        };
+      }),
+      effort: {
+        ...BENCHMARK.effort,
+        mean_rounds: 2,
+        mean_seconds: 312,
+        agent_calls: 3 * scored,
+        agent_tokens: 12000 * scored,
+        agent_cost_usd: 0.07 * scored,
+        baseline_tokens: 4000 * scored,
+        baseline_cost_usd: 0.02 * scored,
+        total_cost_usd: 0.54,
+      },
+      comparisons: [
+        { before: "first_answer", after: "validated", held_out: none, visible: none },
+        ...(["first_answer", "validated", "structured_text"] as const).map((before) => ({
+          before,
+          after: "repaired" as const,
+          held_out: gained,
+          visible: gained,
+        })),
+      ],
+      statistics: {
+        estimates: right ? MATCHED.right : estimates,
+        distributions: {
+          agent_rounds: distribution(2),
+          agent_seconds: distribution(312),
+          agent_cost_usd: distribution(0.07),
+          baseline_cost_usd: distribution(0.02),
+        },
+      },
+    },
+  };
+}

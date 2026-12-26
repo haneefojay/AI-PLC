@@ -1,6 +1,6 @@
 import type { BenchmarkPart, BenchmarkRate, BenchmarkStage } from "@aiplc/ts-contracts";
 
-/** The words of the benchmark page (design spec §16.4, docs/specs/benchmark.md §3 and §4). */
+/** The words of the benchmark page (design spec §19, docs/specs/benchmark.md §3, §4 and §9). */
 
 export const STAGE_WORDS: Record<BenchmarkStage, { name: string; what: string }> = {
   first_answer: {
@@ -44,9 +44,9 @@ export function rateWords(rate: BenchmarkRate): string {
 }
 
 export function percent(rate: number): string {
-  return `${Math.round(rate * 100)} %`;
+  return `${Number((rate * 100).toFixed(1))} %`;
 }
 
-export function usd(amount: number | string): string {
-  return `US$${Number(amount).toFixed(2)}`;
+export function preciseUsd(amount: number) {
+  return `US$${amount.toFixed(6)}`;
 }
