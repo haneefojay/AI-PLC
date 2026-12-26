@@ -79,7 +79,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F7  | Reports, Benchmark View & Demo Readiness      | B7           | No                                 | PARTIAL     |
 | F8  | Export & Printable Reports                    | B8           | Print styles yes                   | COMPLETE    |
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | PARTIAL     |
-| F10 | Plant Composer Review                         | B10          | No                                 | NOT STARTED |
+| F10 | Plant Composer Review                         | B10          | No                                 | IN PROGRESS |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | NOT STARTED |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
 | F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | NOT STARTED |
@@ -1694,7 +1694,7 @@ Built already in B9, on the web side: named times in the ladder view and its edi
 
 # F10 — Plant Composer Review
 
-**Status:** NOT STARTED · **Backend pair:** B10 · **Can start before backend:** no · **Target window:** April
+**Status:** IN PROGRESS · **Backend pair:** B10 · **Can start before backend:** no · **Target window:** April
 
 ## Objective
 
