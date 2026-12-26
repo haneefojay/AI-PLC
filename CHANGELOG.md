@@ -33,9 +33,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Choose **Compose a plant** for level 2 verification. Confirming the specification opens
+  a proposal for review. Inspect the connections, checks and locked safety rules, adjust
+  parameters within their limits, then choose **Confirm and verify** to run against that
+  exact plant. **No plant** still starts level 1 when the specification is confirmed.
+
 - B10 adds the composed plant API, bounded conveyor, heater and counter components,
   and human confirmation before level 2 simulation. Reports identify the confirmed
-  model and explain the risk of a shared misunderstanding. The review UI follows in F10.
+  model and explain the risk of a shared misunderstanding.
 
 - Phase F9 (partial) adds Targets and Deployments. Members can request deployment from a verified
   run, inspect the audit trail and stop the rig from any device. On-site approval requires an
