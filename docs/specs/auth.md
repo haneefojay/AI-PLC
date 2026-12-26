@@ -347,3 +347,21 @@ own headers. The API therefore sends its own on every response (`ResponseHeaders
 on every response that is not HTML, `Content-Security-Policy: default-src 'none';
 frame-ancestors 'none'`. The development-only `/docs` page is HTML and keeps its scripts.
 
+
+## 13. Platform controls (B13)
+
+Me includes platform_role (support, administrator or null). A suspended account loses
+all sessions and challenges, receives no reset mail and gets 403 account_suspended
+after a correct password. Registration accepts optional beta_token from /sign-up#token=…
+under the standard 7-day invitation rules. In invitation mode require that token and
+matching email, atomically consume it and still verify the address normally. Invalid
+tokens give 400 invalid_token. Closed registration gives 403 registration_closed.
+Neither error depends on account existence.
+
+An administrator may start recovery for a customer with MFA. POST /v1/auth/mfa-reset/confirm
+with token from /mfa-reset#token=… (single use, 24 hours) and password starts a 24-hour
+wait without issuing a session. POST /v1/auth/mfa-reset/cancel with the emailed token
+from /mfa-reset/cancel#token=… cancels it. Both return 204, 400 invalid_token for
+invalid links, 429 on throttling, and confirmation can return 401 invalid_credentials.
+At maturity a worker removes both factors and revokes every session. Notify the address
+at each transition. Staff never receive proof material.

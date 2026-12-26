@@ -66,3 +66,7 @@ review finds a reason. MFA became mandatory for approving deployments in B9; the
 - **"This is a shared computer" at sign-in**, using short lifetimes (for example idle 30 minutes,
   absolute 12 hours) for university lab PCs and shared engineering stations. Recorded in B3's
   deferred items.
+
+For admin.v1 only, MFA grants read access for 30 minutes. Writes need TOTP within
+10 minutes. Staff cannot use deployment actions, including stop. Suspension and
+completed support recovery revoke every session.

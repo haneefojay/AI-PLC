@@ -155,7 +155,7 @@ lower case count.
 deployment and in the audit event.
 
 **Platform staff** ([ADR-0018](../adr/0018-platform-administration.md)) never register a target, request, approve or stop.
-One function decides who may act on deployments. B13, which adds staff roles, adds the refusal there, with a test for
+One function decides who may act on deployments. B13 enforces this refusal there, with a test for
 each of the four actions. A person who gets a staff role needs another account for the rig.
 
 ## 5. Target status

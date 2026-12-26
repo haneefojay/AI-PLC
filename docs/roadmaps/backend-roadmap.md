@@ -3174,9 +3174,9 @@ the plan. `S` = `support`, `A` = `administrator`; every write needs a reason and
 | `GET /v1/admin/switches`                             | S    | AI calls and new runs: on or paused                  |
 | `PUT /v1/admin/switches/{switch}`                    | A    | Pause or resume (typed confirmation)                 |
 | `POST /v1/admin/sessions/revoke-all`                 | A    | End every session except this one (typed confirmation) |
-| `GET /v1/admin/registration`                         | S    | Registration mode                                    |
+| `GET /v1/admin/registration`                         | A    | Registration mode                                    |
 | `PUT /v1/admin/registration`                         | A    | Set `open`, `invitation` or `closed`                 |
-| `GET /v1/admin/beta-invitations`                     | S    | List beta invitations                                |
+| `GET /v1/admin/beta-invitations`                     | A    | List beta invitations                                |
 | `POST /v1/admin/beta-invitations`                    | A    | Invite an email address                              |
 | `DELETE /v1/admin/beta-invitations/{invitation_id}`  | A    | Revoke                                               |
 | `GET /v1/admin/deployments`                          | S    | Targets and deployments (read-only)                  |
