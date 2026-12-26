@@ -2794,6 +2794,11 @@ None beyond B7.
 - While testing the sandbox, malformed display reads delayed simulation steps during
   error logging. The recorder now treats a partial read as a gap before buffering it.
   The driver tests cover recovery and keep the original timing checks.
+- The full `make check` run exposed a version 1 diagnostic regression, now fixed.
+  The affected Python tests passed across reruns. The cloud host still intermittently
+  misses the driver’s zero-late-step assertion, also reproduced on the unchanged
+  `main` simulator. A clean single run remains unverified. Web tests passed separately
+  (946 passed, two skipped), as did lint, types and both generated contract checks.
 - Verification covers the confirmed model. The same misunderstanding can affect both
   the proposed plant and the program. Reports explain that limit and composed runs
   are ineligible for hardware deployment.
