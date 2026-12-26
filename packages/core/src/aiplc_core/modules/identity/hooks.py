@@ -42,3 +42,9 @@ async def no_registration_hook(
 
 async def no_active_organization(db: AsyncSession, user: User) -> uuid.UUID | None:
     return None
+
+
+class PlatformRoleResolver(Protocol):
+    """Read the current role in the caller's transaction (ADR-0018)."""
+
+    async def __call__(self, db: AsyncSession, user_id: uuid.UUID) -> str | None: ...

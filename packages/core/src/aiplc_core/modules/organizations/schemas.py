@@ -100,6 +100,7 @@ class MembershipInfo(BaseModel):
 
 
 class Me(BaseModel):
+    platform_role: str | None
     user: UserInfo
     active_organization_id: uuid.UUID | None
     memberships: list[MembershipInfo]

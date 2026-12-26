@@ -17,7 +17,11 @@ from aiplc_core.modules.identity.deps import (
     require_recent_mfa,
 )
 from aiplc_core.modules.identity.emails import EmailTemplate
-from aiplc_core.modules.identity.hooks import ActiveOrganizationResolver, UserRegisteredHook
+from aiplc_core.modules.identity.hooks import (
+    ActiveOrganizationResolver,
+    PlatformRoleResolver,
+    UserRegisteredHook,
+)
 from aiplc_core.modules.identity.models import User, UserSession
 from aiplc_core.modules.identity.module import IdentityModule, build
 from aiplc_core.modules.identity.services.accounts import normalize_email
@@ -43,6 +47,7 @@ __all__ = [
     "IdentityModule",
     "OptionalUserDep",
     "PasswordHasher",
+    "PlatformRoleResolver",
     "RecentAuthDep",
     "RecentMfaDep",
     "SessionService",

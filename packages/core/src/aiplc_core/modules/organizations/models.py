@@ -27,6 +27,8 @@ class Role(StrEnum):
 
 class Organization(IdMixin, TimestampMixin, Base):
     __tablename__ = "organizations"
+    suspended_at: Mapped[datetime | None]
+    suspension_reason: Mapped[str | None] = mapped_column(String(200))
 
     name: Mapped[str] = mapped_column(String(80))
     personal: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -150,3 +150,25 @@ def test_one_worker_serves_a_site(rig: Rig) -> None:
     rig.portal.call(rig.worker.release)
     rig.portal.call(other.acquire)
     rig.portal.call(other.release)
+
+
+@pytest.mark.parametrize("action", ["register", "request", "approve", "stop"])
+def test_platform_staff_cannot_operate_the_rig(rig: Rig, action: str) -> None:
+    owner = rig.owner()
+    target = rig.target(owner)
+    run = rig.passed_run(owner)
+    deployment = rig.request(owner, run["id"], target["id"])
+    review = rig.review(owner, deployment["id"])
+    rig.harness.sql(
+        "INSERT INTO platform_staff(user_id,role,granted_at,granted_by) "
+        "SELECT id,'administrator',now(),'operator' FROM users WHERE email='ada@example.com'"
+    )
+    actions = {
+        "register": lambda: owner.post("/v1/targets", json={"profile": rig.profile}),
+        "request": lambda: rig.ask(owner, run["id"], target["id"]),
+        "approve": lambda: rig.send_approval(owner, review),
+        "stop": lambda: owner.post(f"/v1/deployments/{deployment['id']}/stop"),
+    }
+    response = actions[action]()
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"

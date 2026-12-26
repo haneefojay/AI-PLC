@@ -39,6 +39,8 @@ class TokenPurpose(StrEnum):
 
 class User(IdMixin, TimestampMixin, Base):
     __tablename__ = "users"
+    suspended_at: Mapped[datetime | None]
+    suspension_reason: Mapped[str | None] = mapped_column(String(200))
 
     email: Mapped[str] = mapped_column(String(320))
     # Lower-cased form used for look-ups and uniqueness.
@@ -143,3 +145,32 @@ class RecoveryCode(IdMixin, Base):
     code_hash: Mapped[str] = mapped_column(String(255))
     used_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+
+
+class RegistrationMode(Base):
+    __tablename__ = "registration_mode"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16))
+    __table_args__ = (CheckConstraint("mode IN ('open','invitation','closed')", name="mode"),)
+
+
+class BetaInvitation(IdMixin, Base):
+    __tablename__ = "beta_invitations"
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
+    expires_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class MfaReset(Base):
+    """One outstanding recovery per account. Delete on completion or cancellation."""
+
+    __tablename__ = "mfa_reset_requests"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
+    expires_at: Mapped[datetime]
+    complete_at: Mapped[datetime | None] = mapped_column(index=True)

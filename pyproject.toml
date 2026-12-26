@@ -105,6 +105,7 @@ id = "module-layers"
 name = "2. Modules depend only downwards: evaluation, deployments, exports, agent, runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
 type = "layers"
 layers = [
+  "aiplc_core.modules.admin",
   "aiplc_core.modules.evaluation",
   "aiplc_core.modules.deployments",
   "aiplc_core.modules.exports",
@@ -264,3 +265,10 @@ name = "Only deployments imports its internals"
 type = "protected"
 protected_modules = ["aiplc_core.modules.deployments.*"]
 allowed_importers = ["aiplc_core.modules.deployments"]
+
+[[tool.importlinter.contracts]]
+id = "private-admin"
+name = "Only admin imports its internals"
+type = "protected"
+protected_modules = ["aiplc_core.modules.admin.*"]
+allowed_importers = ["aiplc_core.modules.admin"]

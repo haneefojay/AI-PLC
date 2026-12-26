@@ -482,3 +482,9 @@ class RunTrace(Base):
     compressed_bytes: Mapped[int] = mapped_column(Integer)
     data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), default=utcnow)
+
+
+class RunIntake(Base):
+    __tablename__ = "run_intake"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    paused: Mapped[bool]

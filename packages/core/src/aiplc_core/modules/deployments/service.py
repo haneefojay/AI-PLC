@@ -42,6 +42,7 @@ from aiplc_core.modules.deployments.models import (
     TargetVersion,
 )
 from aiplc_core.modules.deployments.roles import require_role
+from aiplc_core.modules.identity import PlatformRoleResolver
 from aiplc_core.modules.organizations import Action, membership_for
 from aiplc_core.modules.projects import ProjectService
 from aiplc_core.modules.runs import ProgramVersion, RunsModule
@@ -98,7 +99,14 @@ def is_expired(deployment: Deployment) -> bool:
 
 
 class DeploymentService:
-    def __init__(self, runs: RunsModule, projects: ProjectService, plants: PlantRegistry) -> None:
+    def __init__(
+        self,
+        runs: RunsModule,
+        projects: ProjectService,
+        plants: PlantRegistry,
+        role_for: PlatformRoleResolver,
+    ) -> None:
+        self.role_for = role_for
         self._runs = runs
         self._projects = projects
         self._plants = plants
@@ -453,7 +461,7 @@ class DeploymentService:
         )
         # The role as it is now, and it stays so until this approval is saved.
         _, membership = await membership_for(db, user_id, organization_id, hold=True)
-        require_role(membership, Action.APPROVE_DEPLOYMENTS)
+        await require_role(db, self.role_for, membership, Action.APPROVE_DEPLOYMENTS)
         approval = await db.get(DeploymentApproval, deployment.id, populate_existing=True)
         valid = (
             approval is not None

@@ -56,27 +56,34 @@ def current_site(_auth: AuthDep, on_site: IsOnSiteDep, settings: SettingsDep) ->
 SiteDep = Annotated[str, Depends(current_site)]
 
 
-async def requester(org: CurrentOrgDep) -> OrgContext:
-    require_role(org.membership, Action.REQUEST_DEPLOYMENTS)
+async def requester(org: CurrentOrgDep, db: DbDep, module: DeploymentsDep) -> OrgContext:
+    await require_role(db, module.deployments.role_for, org.membership, Action.REQUEST_DEPLOYMENTS)
     return org
 
 
-async def stopper(org: CurrentOrgDep) -> OrgContext:
-    """Nothing but membership: no code, password or confirmation may delay a stop."""
-    require_role(org.membership, Action.STOP_DEPLOYMENTS)
+async def stopper(org: CurrentOrgDep, db: DbDep, module: DeploymentsDep) -> OrgContext:
+    """For non-staff members: no code, password or confirmation may delay a stop."""
+    await require_role(db, module.deployments.role_for, org.membership, Action.STOP_DEPLOYMENTS)
     return org
 
 
-async def target_manager(_site: SiteDep, org: CurrentOrgDep) -> OrgContext:
-    require_role(org.membership, Action.MANAGE_TARGETS)
+async def target_manager(
+    _site: SiteDep, org: CurrentOrgDep, db: DbDep, module: DeploymentsDep
+) -> OrgContext:
+    await require_role(db, module.deployments.role_for, org.membership, Action.MANAGE_TARGETS)
     return org
 
 
 async def approver(
-    _site: SiteDep, org: CurrentOrgDep, auth: AuthDep, identity: IdentityDep, db: DbDep
+    _site: SiteDep,
+    org: CurrentOrgDep,
+    auth: AuthDep,
+    identity: IdentityDep,
+    db: DbDep,
+    module: DeploymentsDep,
 ) -> AuthContext:
     """In this order: at the rig, allowed by the role, and the second factor proved just now."""
-    require_role(org.membership, Action.APPROVE_DEPLOYMENTS)
+    await require_role(db, module.deployments.role_for, org.membership, Action.APPROVE_DEPLOYMENTS)
     return await require_recent_mfa(auth, identity, db)
 
 
