@@ -20,6 +20,7 @@ class Accepted(BaseModel):
 
 
 class RegisterRequest(BaseModel):
+    beta_token: Token | None = None
     email: EmailStr = Field(max_length=320)
     password: Password
     display_name: DisplayName
@@ -98,3 +99,7 @@ class CodeRequest(BaseModel):
 
 class RecoveryCodes(BaseModel):
     recovery_codes: list[str] = Field(description="Shown once. Each works once.")
+
+
+class RecoveryProof(TokenRequest):
+    password: Password

@@ -30,6 +30,7 @@ export function me({ emailVerified = true, mfaEnabled = false }: MeOptions = {})
     ],
     recent_auth_expires_at: null,
     recent_mfa_expires_at: null,
+    platform_role: null,
   };
 }
 

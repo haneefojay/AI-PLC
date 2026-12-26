@@ -373,6 +373,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/mfa-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Recovery */
+        post: operations["confirm_recovery_v1_auth_mfa_reset_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mfa-reset/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Recovery */
+        post: operations["cancel_recovery_v1_auth_mfa_reset_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -2342,7 +2376,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "bad_request" | "invalid_token" | "unauthorized" | "invalid_credentials" | "forbidden" | "email_not_verified" | "reauthentication_required" | "mfa_required" | "mfa_setup_required" | "off_site" | "not_found" | "method_not_allowed" | "conflict" | "approval_changed" | "payload_too_large" | "validation_error" | "not_deployable" | "rate_limited" | "internal_error" | "service_unavailable" | "timeout";
+        ErrorCode: "bad_request" | "invalid_token" | "unauthorized" | "invalid_credentials" | "forbidden" | "email_not_verified" | "reauthentication_required" | "mfa_required" | "mfa_setup_required" | "account_suspended" | "organization_suspended" | "ai_paused" | "runs_paused" | "registration_closed" | "totp_required" | "off_site" | "not_found" | "method_not_allowed" | "conflict" | "approval_changed" | "payload_too_large" | "validation_error" | "not_deployable" | "rate_limited" | "internal_error" | "service_unavailable" | "timeout";
         /**
          * ErrorResponse
          * @description The body of every error response.
@@ -3013,6 +3047,8 @@ export interface components {
         };
         /** Me */
         Me: {
+            /** Platform Role */
+            platform_role: string | null;
             user: components["schemas"]["UserInfo"];
             /** Active Organization Id */
             active_organization_id: string | null;
@@ -3766,6 +3802,13 @@ export interface components {
              */
             recovery_codes: string[];
         };
+        /** RecoveryProof */
+        RecoveryProof: {
+            /** Token */
+            token: string;
+            /** Password */
+            password: string;
+        };
         /** Reference */
         Reference: {
             /** Golden */
@@ -3783,6 +3826,8 @@ export interface components {
         RefusalCode: "direct_address" | "shared_address" | "memory_address" | "global_variables" | "unsupported_declaration" | "unsupported_initial_value" | "nested_comment" | "unsupported_comment" | "pragma" | "characters" | "unreadable";
         /** RegisterRequest */
         RegisterRequest: {
+            /** Beta Token */
+            beta_token?: string | null;
             /**
              * Email
              * Format: email
@@ -5209,6 +5254,24 @@ export interface operations {
                     "application/json": components["schemas"]["Accepted"];
                 };
             };
+            /** @description The link is invalid or has expired (`invalid_token`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid input, including password rules */
             422: {
                 headers: {
@@ -5376,6 +5439,15 @@ export interface operations {
             };
             /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6190,6 +6262,131 @@ export interface operations {
             };
             /** @description Validation error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_recovery_v1_auth_mfa_reset_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryProof"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is invalid or has expired (`invalid_token`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_recovery_v1_auth_mfa_reset_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is invalid or has expired (`invalid_token`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,7 +7,13 @@ It implements identity's hooks: ``create_personal_organization`` (``UserRegister
 
 from aiplc_core.modules.organizations import emails, models  # noqa: F401  # pyright: ignore[reportUnusedImport] - registers the templates and tables
 from aiplc_core.modules.organizations.api import router
-from aiplc_core.modules.organizations.authz import Action, is_allowed, membership_for, require
+from aiplc_core.modules.organizations.authz import (
+    Action,
+    is_allowed,
+    membership_for,
+    require,
+    require_active,
+)
 from aiplc_core.modules.organizations.deps import (
     CurrentOrgDep,
     OrganizationsDep,
@@ -43,5 +49,6 @@ __all__ = [
     "me_router",
     "membership_for",
     "require",
+    "require_active",
     "router",
 ]

@@ -14,6 +14,7 @@ import { useMe } from "@/components/session/session";
 import { Button } from "@/components/ui/button";
 import {
   confirmPasswordReset,
+  recoverMfa,
   meKey,
   resendVerification,
   setActiveOrganization,
@@ -320,6 +321,79 @@ export function AcceptInvitationScreen() {
       <Button className="w-full" disabled={accept.isPending} onClick={() => accept.mutate(token)}>
         {accept.isPending ? "Accepting" : "Accept invitation"}
       </Button>
+    </AuthCard>
+  );
+}
+
+export function MfaRecoveryScreen({ cancel = false }: { cancel?: boolean }) {
+  const fragment = useFragmentToken();
+  const [password, setPassword] = useState("");
+  const mutation = useMutation({
+    mutationFn: (token: string) => recoverMfa(token, cancel ? undefined : password),
+    onSuccess: () => setPassword(""),
+  });
+  const wait = useRetryAfter(mutation.error);
+  const title = cancel ? "Cancel two-step recovery" : "Recover two-step verification";
+  if (fragment.status === "reading") return <AuthCardSkeleton />;
+  if (
+    fragment.status === "missing" ||
+    (isApiError(mutation.error) && mutation.error.code === "invalid_token")
+  ) {
+    return (
+      <InvalidLink title={title}>
+        Contact support if you still need help with your account.
+      </InvalidLink>
+    );
+  }
+  if (mutation.isSuccess)
+    return (
+      <AuthCard title={cancel ? "Recovery cancelled" : "Recovery scheduled"}>
+        <p role="status" className="text-body-md">
+          {cancel
+            ? "Two-step verification remains on."
+            : "In 24 hours, two-step verification will turn off and all sessions will end. Check your email for a cancellation link."}
+        </p>
+        <Button asChild className="w-full">
+          <Link href="/sign-in">Back to sign in</Link>
+        </Button>
+      </AuthCard>
+    );
+  return (
+    <AuthCard
+      title={title}
+      description={
+        cancel
+          ? "Keep your authenticator and recovery codes."
+          : "Confirm your password to start the 24-hour waiting period. This will remove your authenticator and recovery codes."
+      }
+    >
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!wait && !mutation.isPending && (cancel || password)) mutation.mutate(fragment.token);
+        }}
+      >
+        {!cancel && (
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        )}
+        <SubmitError error={mutation.error} secondsLeft={wait} />
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={mutation.isPending || wait > 0 || (!cancel && !password)}
+        >
+          {mutation.isPending ? "Submitting" : cancel ? "Cancel recovery" : "Confirm recovery"}
+        </Button>
+      </form>
     </AuthCard>
   );
 }

@@ -17,8 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aiplc_agent import engine, providers
 from aiplc_agent.tools.propose_plant import scripted_proposal, sorting_spec
 from aiplc_core.kernel.app import Kernel
-from aiplc_core.kernel.errors import NotFoundError, ValidationFailedError
+from aiplc_core.kernel.errors import (
+    NotFoundError,
+    OrganizationSuspendedError,
+    ValidationFailedError,
+)
 from aiplc_core.kernel.logging import get_logger
+from aiplc_core.modules.organizations import require_active
 from aiplc_core.modules.plants import ProjectPlant, simulator_errors
 from aiplc_core.modules.projects import ProjectService
 from aiplc_core.modules.runs import AgentProgram, AgentStopError, Run, RunsModule, plan_for
@@ -339,6 +344,11 @@ class AgentService:
             ceiling = Ceiling(benchmark, config.spending_limit_usd_micros, config.sweep_peer)
         charged = 0
         for attempt in range(3):
+            async with self.kernel.session_factory() as check_db:
+                try:
+                    await require_active(check_db, org)
+                except OrganizationSuspendedError:
+                    raise AgentStopError("ai_paused", attempt) from None
             if run is not None and attempt:
                 async with self.kernel.session_factory() as db:
                     if await self.runs.runs.cancel_requested(db, run):

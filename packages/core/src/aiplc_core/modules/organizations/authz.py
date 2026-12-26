@@ -12,7 +12,7 @@ from enum import StrEnum
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiplc_core.kernel.errors import ForbiddenError, NotFoundError
+from aiplc_core.kernel.errors import ForbiddenError, NotFoundError, OrganizationSuspendedError
 from aiplc_core.modules.organizations.models import Membership, Organization, Role
 
 
@@ -84,3 +84,14 @@ async def membership_for(
     if row is None:
         raise NotFoundError(NOT_FOUND)
     return row
+
+
+async def require_active(db: AsyncSession, organization_id: uuid.UUID) -> None:
+    """Share the row lock with other admissions, serialize against suspension."""
+    suspended = await db.scalar(
+        select(Organization.suspended_at)
+        .where(Organization.id == organization_id)
+        .with_for_update(read=True)
+    )
+    if suspended:
+        raise OrganizationSuspendedError()

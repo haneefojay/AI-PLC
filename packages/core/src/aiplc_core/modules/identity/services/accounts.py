@@ -22,12 +22,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.config import Settings
-from aiplc_core.kernel.crypto import SecretBox
+from aiplc_core.kernel.crypto import SecretBox, hash_token
 from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.errors import (
+    AccountSuspendedError,
     InvalidCredentialsError,
     InvalidTokenError,
     RateLimitedError,
+    RegistrationClosedError,
     ValidationFailedError,
 )
 from aiplc_core.kernel.http.request import RequestMeta
@@ -44,7 +46,14 @@ from aiplc_core.modules.identity.hooks import (
     no_active_organization,
     no_registration_hook,
 )
-from aiplc_core.modules.identity.models import MfaMethod, TokenPurpose, User, UserSession
+from aiplc_core.modules.identity.models import (
+    BetaInvitation,
+    MfaMethod,
+    RegistrationMode,
+    TokenPurpose,
+    User,
+    UserSession,
+)
 from aiplc_core.modules.identity.services import tokens
 from aiplc_core.modules.identity.services.mfa import MfaService
 from aiplc_core.modules.identity.services.passwords import PasswordHasher, check_password
@@ -127,6 +136,10 @@ class AccountService:
     ) -> tuple[bool, str | None]:
         return await asyncio.to_thread(self._hasher.verify, password, password_hash)
 
+    async def password_matches(self, user: User, password: str) -> bool:
+        ok, _ = await self._verify_password(password, user.password_hash)
+        return ok
+
     async def _hash_password(self, password: str) -> str:
         return await asyncio.to_thread(self._hasher.hash, password)
 
@@ -167,7 +180,14 @@ class AccountService:
     # --- registration and verification ------------------------------------------------------
 
     async def register(
-        self, uow: UnitOfWork, *, email: str, password: str, display_name: str, meta: RequestMeta
+        self,
+        uow: UnitOfWork,
+        *,
+        email: str,
+        password: str,
+        display_name: str,
+        meta: RequestMeta,
+        beta_token: str | None = None,
     ) -> None:
         """Always returns normally (202): an existing address receives an email instead."""
         await self._limit("register_ip", meta.ip_address, REGISTER_IP)
@@ -177,6 +197,24 @@ class AccountService:
             raise password_error(problem.type, problem.message, "password")
 
         db = uow.session
+        gate = await db.get(RegistrationMode, 1)
+        if gate and gate.mode == "closed":
+            raise RegistrationClosedError()
+        if beta_token or (gate and gate.mode == "invitation"):
+            invite = await db.scalar(
+                select(BetaInvitation)
+                .where(
+                    BetaInvitation.token_hash == hash_token(beta_token or ""),
+                    BetaInvitation.email == normalize_email(email),
+                    BetaInvitation.revoked_at.is_(None),
+                    BetaInvitation.used_at.is_(None),
+                    BetaInvitation.expires_at > utcnow(),
+                )
+                .with_for_update()
+            )
+            if not invite:
+                raise InvalidTokenError()
+            invite.used_at = utcnow()
         existing = await self.user_by_email(db, email)
         # Hash in both branches so the response takes as long either way.
         password_hash = await self._hash_password(password)
@@ -240,9 +278,12 @@ class AccountService:
         await self._limit("resend_user", str(user.id), RESEND_USER)
         if user.email_verified_at is not None:
             return
+        await self.send_verification(uow, user)
+        await uow.commit()
+
+    async def send_verification(self, uow: UnitOfWork, user: User) -> None:
         token, row = await tokens.issue(uow.session, user.id, TokenPurpose.EMAIL_VERIFICATION)
         self._queue_verification(uow, user, token, row.id)
-        await uow.commit()
 
     # --- sign-in ---------------------------------------------------------------------------
 
@@ -273,6 +314,9 @@ class AccountService:
             await uow.commit()
             raise InvalidCredentialsError()
 
+        await db.refresh(user, attribute_names=["suspended_at"], with_for_update=True)
+        if user.suspended_at:
+            raise AccountSuspendedError()
         await self._limiter.clear_failures("sign_in_account", email_key)
         if new_hash is not None:
             user.password_hash = new_hash
@@ -342,7 +386,7 @@ class AccountService:
         row.used_at = utcnow()
         await self._limiter.clear_failures("mfa_user", user_key)
         user = await db.get(User, row.user_id)
-        if user is None:
+        if user is None or user.suspended_at is not None:
             raise InvalidCredentialsError()
         if check.used_recovery_code:
             record(db, AuditType.MFA_RECOVERY_CODE_USED, meta, actor_user_id=user.id)
@@ -374,9 +418,14 @@ class AccountService:
         await self._limit("reset_email", normalize_email(email), RESET_EMAIL)
         db = uow.session
         user = await self.user_by_email(db, email)
-        if user is None:
+        if user is None or user.suspended_at is not None:
             return
-        token, row = await tokens.issue(db, user.id, TokenPurpose.PASSWORD_RESET)
+        await self.send_reset(uow, user)
+        record(db, AuditType.PASSWORD_RESET_REQUESTED, meta, actor_user_id=user.id)
+        await uow.commit()
+
+    async def send_reset(self, uow: UnitOfWork, user: User) -> None:
+        token, row = await tokens.issue(uow.session, user.id, TokenPurpose.PASSWORD_RESET)
         queue_email(
             uow,
             self._box,
@@ -390,8 +439,6 @@ class AccountService:
                 "expires_in": "30 minutes",
             },
         )
-        record(db, AuditType.PASSWORD_RESET_REQUESTED, meta, actor_user_id=user.id)
-        await uow.commit()
 
     async def confirm_password_reset(
         self, uow: UnitOfWork, *, token: str, new_password: str, meta: RequestMeta
@@ -400,7 +447,7 @@ class AccountService:
         db = uow.session
         row = await tokens.find_live(db, token, TokenPurpose.PASSWORD_RESET)
         user = await db.get(User, row.user_id) if row is not None else None
-        if row is None or user is None:
+        if row is None or user is None or user.suspended_at:
             raise InvalidTokenError()
         problem = check_password(new_password, email=user.email)
         if problem is not None:

@@ -146,3 +146,17 @@ export function totp(secret: string, step = totpStep()): string {
 
 export const test = base;
 export { expect };
+
+/** Requires the local seed password and the development-only secret printed by make seed. */
+export async function signInAsStaff(page: Page, role: "administrator" | "support") {
+  const secret = process.env[`AIPLC_SEED_${role.toUpperCase()}_TOTP`];
+  if (!SEED_PASSWORD || !secret) throw new Error("Set seed password and staff TOTP secret");
+  const first = await apiPost(page.request, "/v1/auth/sign-in", {
+    email: `${role}@zoralogic.example`,
+    password: SEED_PASSWORD,
+  });
+  expect((await first.json()).status).toBe("mfa_required");
+  const second = await apiPost(page.request, "/v1/auth/sign-in/mfa", { code: totp(secret) });
+  expect((await second.json()).status).toBe("signed_in");
+  expect((await (await page.request.get("/api/v1/me")).json()).platform_role).toBe(role);
+}

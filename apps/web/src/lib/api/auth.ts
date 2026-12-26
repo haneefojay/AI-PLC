@@ -44,6 +44,7 @@ export async function signOutRequest(): Promise<void> {
 }
 
 export async function register(body: {
+  beta_token?: string;
   email: string;
   password: string;
   display_name: string;
@@ -132,4 +133,12 @@ export async function disableTotp(): Promise<void> {
 
 export function regenerateRecoveryCodes() {
   return unwrap(api.POST("/v1/auth/mfa/recovery-codes"));
+}
+
+export async function recoverMfa(token: string, password?: string): Promise<void> {
+  if (password === undefined) {
+    await unwrap(api.POST("/v1/auth/mfa-reset/cancel", { body: { token } }));
+  } else {
+    await unwrap(api.POST("/v1/auth/mfa-reset/confirm", { body: { token, password } }));
+  }
 }

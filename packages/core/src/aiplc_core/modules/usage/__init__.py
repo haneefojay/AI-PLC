@@ -7,6 +7,7 @@ from aiplc_core.modules.usage.budget import (
     BudgetError,
     BudgetGuard,
     Ceiling,
+    require_ai,
     spent_on_benchmark,
 )
 from aiplc_core.modules.usage.module import UsageModule, build
@@ -30,6 +31,7 @@ __all__ = [
     "UsageService",
     "build",
     "next_reset",
+    "require_ai",
     "spent_on_benchmark",
     "utc_day",
 ]
