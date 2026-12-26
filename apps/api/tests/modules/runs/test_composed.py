@@ -64,7 +64,22 @@ def test_confirmation(runs_harness: Runs) -> None:
     other = r.harness.user("outside@example.com")
     run_id = sorting_run(r, c)
     project = c.get(f"/v1/runs/{run_id}").json()["project_id"]
-    assert other.get(f"/v1/projects/{project}/plant").status_code == 404
+    base = f"/v1/projects/{project}"
+    assert other.get(base + "/plant").status_code == 404
+    locked = c.get(base + "/plant").json()
+    pinned = locked["detail"]
+    query = {"plant_id": pinned["definition"]["id"]}
+    bench_path = f"{base}/spec/versions/{locked['spec_version_id']}/bench"
+    assert other.get(bench_path, params=query).status_code == 404
+
+    # A later specification and proposal must leave the original run reproducible.
+    revision = c.get(base + "/spec").json()["revision"]
+    later = c.post(base + "/spec/confirm", json={"revision": revision}).json()["id"]
+    proposal = {"revision": locked["revision"], "spec_version_id": later}
+    assert c.post(base + "/plant/propose", json=proposal).status_code == 202
+    assert c.get(base + "/plant").json()["status"] == "draft"
+    assert c.get(bench_path, params=query).json() == pinned
+    assert c.get(f"{base}/spec/versions/{later}/bench", params=query).status_code == 404
 
 
 def test_failed_proposal(runs_harness: Runs, monkeypatch: pytest.MonkeyPatch) -> None:
