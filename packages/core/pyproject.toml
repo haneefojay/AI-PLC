@@ -37,5 +37,6 @@ aiplc-plc = { workspace = true }
 aiplc-simulator = { workspace = true }
 
 [project.scripts]
+aiplc-admin = "aiplc_core.modules.admin.cli:main"
 aiplc-sim = "aiplc_core.modules.plants.cli:main"
 aiplc-benchmark = "aiplc_core.modules.evaluation.cli:main"
