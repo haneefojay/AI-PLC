@@ -186,7 +186,7 @@ faults:
 | --- | --- | --- |
 | `stuck_sensor` | `target`: plant input tag; `value`: BOOL or integer | The PLC reads `value` whatever the plant does. |
 | `sensor_failure` | `target`: plant INT input tag; `reads`: `low` or `high` | Wire break (`low`, reads `raw_min`) or short (`high`, reads `raw_max`). |
-| `jammed_actuator` | `target`: a `motor`, `pump`, `valve` or `air_pump` component | The component keeps the state it had when the fault started and ignores its command; feedback follows the real state. |
+| `jammed_actuator` | `target`: a `motor`, `pump`, `valve` or `air_pump` component. Version 2 also accepts `conveyor`, `heater` and `counter_sensor` | The component keeps the state it had when the fault started and ignores its command; feedback follows the real state. |
 | `estop` | `duration_s` (0.5–60); `at_s` ≥ `timing.startup_s` | The plant's (first) E-stop input reads pressed for `duration_s`, then released. |
 
 `id` is kebab-case and unique. A fault is active only in the scenarios that list it (§6).
