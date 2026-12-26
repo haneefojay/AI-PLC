@@ -105,6 +105,40 @@ class IoPoint(_Model):
 # --- Components ----------------------------------------------------------------------------
 
 
+class SensorDriveBind(_Model):
+    command: str
+    feedback: str
+
+
+class ConveyorParams(_Model):
+    period_s: float = 2.0
+
+
+class HeaterParams(_Model):
+    rate_per_s: float = 1.0
+
+
+class SensorDriveSpec(_Model):
+    id: str
+    name: str | None = None
+    bind: SensorDriveBind
+
+
+class ConveyorSpec(SensorDriveSpec):
+    type: Literal["conveyor"]
+    params: ConveyorParams = ConveyorParams()
+
+
+class HeaterSpec(SensorDriveSpec):
+    type: Literal["heater"]
+    params: HeaterParams = HeaterParams()
+
+
+class CounterSpec(SensorDriveSpec):
+    type: Literal["counter_sensor"]
+    params: _Model = _Model()
+
+
 class MotorParams(_Model):
     feedback_delay_s: float = 0.2
 
@@ -246,7 +280,10 @@ class TurbiditySensorSpec(_Model):
 
 
 ComponentSpec = Annotated[
-    MotorSpec
+    ConveyorSpec
+    | HeaterSpec
+    | CounterSpec
+    | MotorSpec
     | PumpSpec
     | ValveSpec
     | AirPumpSpec
@@ -266,6 +303,18 @@ _LEVEL_STATES: tuple[tuple[str, Literal["BOOL", "REAL"], str | None], ...] = (
 
 # State signals each component type exposes, in recording order, with their trace type.
 COMPONENT_STATES: dict[str, tuple[tuple[str, Literal["BOOL", "REAL"], str | None], ...]] = {
+    "conveyor": (
+        ("running", "BOOL", None),
+        ("position", "REAL", None),
+    ),
+    "heater": (
+        ("running", "BOOL", None),
+        ("temperature", "REAL", None),
+    ),
+    "counter_sensor": (
+        ("running", "BOOL", None),
+        ("count", "REAL", None),
+    ),
     "motor": (("running", "BOOL", None),),
     "pump": (("running", "BOOL", None), ("flow_lps", "REAL", "L/s")),
     "valve": (("position", "REAL", None), ("flow_lps", "REAL", "L/s")),
@@ -428,7 +477,7 @@ class Reference(_Model):
 class PlantSpec(_Model):
     """A plant definition as written (after schema validation)."""
 
-    version: Literal[1]
+    version: Literal[1, 2]
     id: str
     name: str
     description: str
@@ -475,6 +524,8 @@ class PlantSpec(_Model):
         driven: dict[str, str] = {}
         for component in self.components:
             match component:
+                case ConveyorSpec() | HeaterSpec() | CounterSpec():
+                    driven[component.bind.feedback] = component.id
                 case MotorSpec() | PumpSpec() | AirPumpSpec():
                     if component.bind.feedback is not None:
                         driven[component.bind.feedback] = component.id

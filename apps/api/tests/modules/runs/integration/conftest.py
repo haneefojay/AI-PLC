@@ -95,8 +95,15 @@ def _images() -> None:
                 pytrace=False,
             )
     # As the run worker does at startup: the first compile on a fresh machine can pass the limit.
+    timeout = (
+        settings.compile_test_timeout_seconds
+        if "AIPLC_TEST_SANDBOX_START_SECONDS" in os.environ
+        else settings.compile_timeout_seconds
+    )
     CompilerService(
-        DockerContainerRunner(settings.docker_binary), image=settings.compiler_image
+        DockerContainerRunner(settings.docker_binary),
+        image=settings.compiler_image,
+        timeout_seconds=timeout,
     ).warm_up()
 
 

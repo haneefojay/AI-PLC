@@ -1,0 +1,338 @@
+{
+  "spec": {
+    "version": 1,
+    "io": [
+      {
+        "tag": "START",
+        "description": "Start",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 0
+      },
+      {
+        "tag": "ESTOP",
+        "description": "Emergency stop",
+        "type": "BOOL",
+        "direction": "input",
+        "address": 1,
+        "role": "estop",
+        "active": "high"
+      },
+      {
+        "tag": "MOTOR",
+        "description": "Conveyor",
+        "type": "BOOL",
+        "direction": "output",
+        "address": 0
+      },
+      {
+        "tag": "EYE",
+        "direction": "input",
+        "type": "BOOL",
+        "address": 2,
+        "description": "Photo-eye"
+      },
+      {
+        "tag": "DIVERT",
+        "direction": "output",
+        "type": "BOOL",
+        "address": 1,
+        "description": "Sorting gate"
+      }
+    ],
+    "timers": [],
+    "steps": [
+      "Start the motor on START. Stop on emergency stop.",
+      "Divert each detected item while the conveyor runs."
+    ],
+    "interlocks": [],
+    "assumptions": [],
+    "open_questions": [],
+    "scenarios": [
+      {
+        "id": "normal",
+        "description": "Start",
+        "duration_s": 6,
+        "actions": [
+          {
+            "at_s": 3,
+            "press": "START"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "id": "A1",
+        "text": "Starts promptly",
+        "expression": "eventually(MOTOR, within: 1s) after START"
+      },
+      {
+        "id": "A2",
+        "text": "Items arrive",
+        "expression": "eventually(EYE, within: 2s) after MOTOR"
+      },
+      {
+        "id": "A3",
+        "text": "Sort detected items",
+        "expression": "eventually(DIVERT, within: 1s) after EYE"
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "BELT",
+      "type": "conveyor",
+      "params": {
+        "period_s": 2
+      },
+      "bind": {
+        "command": "MOTOR",
+        "feedback": "EYE"
+      }
+    },
+    {
+      "id": "GATE",
+      "type": "motor",
+      "bind": {
+        "command": "DIVERT"
+      }
+    }
+  ],
+  "detail": {
+    "version": "sha256:9f85d65325aaffa4c09f8e21df7a453d87920298705635c09cc125682c14071e",
+    "definition": {
+      "version": 2,
+      "id": "composed-01a2b22bb58e7232860aee025a114ec4",
+      "name": "Composed plant",
+      "description": "Closed-loop model of the confirmed specification.",
+      "rig_time_of": null,
+      "timing": {
+        "step_ms": 50,
+        "scan_ms": 20,
+        "poll_ms": 20,
+        "startup_s": 2.0
+      },
+      "io": [
+        {
+          "tag": "START",
+          "type": "BOOL",
+          "direction": "input",
+          "address": 0,
+          "description": "Start",
+          "role": null,
+          "active": null,
+          "output_class": null,
+          "unit": null,
+          "scale": null,
+          "table": "discrete_inputs",
+          "iec_location": "%IX0.0"
+        },
+        {
+          "tag": "ESTOP",
+          "type": "BOOL",
+          "direction": "input",
+          "address": 1,
+          "description": "Emergency stop",
+          "role": "estop",
+          "active": "high",
+          "output_class": null,
+          "unit": null,
+          "scale": null,
+          "table": "discrete_inputs",
+          "iec_location": "%IX0.1"
+        },
+        {
+          "tag": "MOTOR",
+          "type": "BOOL",
+          "direction": "output",
+          "address": 0,
+          "description": "Conveyor",
+          "role": null,
+          "active": null,
+          "output_class": null,
+          "unit": null,
+          "scale": null,
+          "table": "coils",
+          "iec_location": "%QX0.0"
+        },
+        {
+          "tag": "EYE",
+          "type": "BOOL",
+          "direction": "input",
+          "address": 2,
+          "description": "Photo-eye",
+          "role": null,
+          "active": null,
+          "output_class": null,
+          "unit": null,
+          "scale": null,
+          "table": "discrete_inputs",
+          "iec_location": "%IX0.2"
+        },
+        {
+          "tag": "DIVERT",
+          "type": "BOOL",
+          "direction": "output",
+          "address": 1,
+          "description": "Sorting gate",
+          "role": null,
+          "active": null,
+          "output_class": null,
+          "unit": null,
+          "scale": null,
+          "table": "coils",
+          "iec_location": "%QX0.1"
+        }
+      ],
+      "components": [
+        {
+          "id": "BELT",
+          "name": null,
+          "bind": {
+            "command": "MOTOR",
+            "feedback": "EYE"
+          },
+          "type": "conveyor",
+          "params": {
+            "period_s": 2.0
+          }
+        },
+        {
+          "id": "GATE",
+          "name": null,
+          "type": "motor",
+          "params": {
+            "feedback_delay_s": 0.2
+          },
+          "bind": {
+            "command": "DIVERT",
+            "feedback": null
+          }
+        }
+      ],
+      "interlocks": [],
+      "faults": [
+        {
+          "id": "feedback-0",
+          "type": "stuck_sensor",
+          "description": "Feedback stuck at zero.",
+          "at_s": 0.0,
+          "target": "EYE",
+          "value": false
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "normal",
+          "description": "Start",
+          "duration_s": 6.0,
+          "faults": [],
+          "initial": null,
+          "actions": [
+            {
+              "at_s": 3.0,
+              "press": "START",
+              "hold_s": 0.5
+            }
+          ]
+        },
+        {
+          "id": "emergency-0",
+          "description": "Emergency stop during operation",
+          "duration_s": 5.0,
+          "faults": [],
+          "initial": null,
+          "actions": [
+            {
+              "at_s": 3.0,
+              "press": "START",
+              "hold_s": 0.5
+            },
+            {
+              "at_s": 4.0,
+              "set": "ESTOP",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "feedback-0",
+          "description": "Fixed safety checks with stuck feedback.",
+          "duration_s": 6.0,
+          "faults": ["feedback-0"],
+          "initial": null,
+          "actions": [
+            {
+              "at_s": 3.0,
+              "press": "START",
+              "hold_s": 0.5
+            }
+          ]
+        }
+      ],
+      "assertions": [
+        {
+          "id": "A1",
+          "text": "Starts promptly",
+          "expression": "eventually(MOTOR, within: 1s) after START",
+          "scenarios": ["normal"]
+        },
+        {
+          "id": "A2",
+          "text": "Items arrive",
+          "expression": "eventually(EYE, within: 2s) after MOTOR",
+          "scenarios": ["normal"]
+        },
+        {
+          "id": "A3",
+          "text": "Sort detected items",
+          "expression": "eventually(DIVERT, within: 1s) after EYE",
+          "scenarios": ["normal"]
+        }
+      ],
+      "diagram": null,
+      "reference": null
+    },
+    "safety_rules": [
+      {
+        "id": "SR-ESTOP",
+        "text": "Pressing the E-stop switches off every actuator within one scan of the PLC seeing it, and keeps them off while it is pressed.",
+        "fixed": true,
+        "expressions": [
+          {
+            "scenario": "normal",
+            "expression": "after(ESTOP, within: 150ms) not MOTOR and not DIVERT"
+          },
+          {
+            "scenario": "emergency-0",
+            "expression": "after(ESTOP, within: 150ms) not MOTOR and not DIVERT"
+          },
+          {
+            "scenario": "feedback-0",
+            "expression": "after(ESTOP, within: 150ms) not MOTOR and not DIVERT"
+          }
+        ]
+      },
+      {
+        "id": "SR-STARTUP",
+        "text": "Every actuator is off from start-up until the first operator action.",
+        "fixed": true,
+        "expressions": [
+          {
+            "scenario": "normal",
+            "expression": "always(not MOTOR and not DIVERT) before 3s"
+          },
+          {
+            "scenario": "emergency-0",
+            "expression": "always(not MOTOR and not DIVERT) before 3s"
+          },
+          {
+            "scenario": "feedback-0",
+            "expression": "always(not MOTOR and not DIVERT) before 3s"
+          }
+        ]
+      }
+    ]
+  }
+}

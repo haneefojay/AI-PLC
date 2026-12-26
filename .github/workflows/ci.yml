@@ -244,6 +244,9 @@ jobs:
           - name: Run workspace end-to-end (Docker)
             specs: runs.live agent.live ladder.live
             budget: "10.9"
+          - name: Plant composer end-to-end (Docker)
+            specs: composer.live
+            budget: "100"
           - name: Wastewater demonstration end-to-end (Docker)
             specs: demo.live
             budget: "100"

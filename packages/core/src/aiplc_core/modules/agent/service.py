@@ -15,10 +15,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_agent import engine, providers
+from aiplc_agent.tools.propose_plant import scripted_proposal, sorting_spec
 from aiplc_core.kernel.app import Kernel
 from aiplc_core.kernel.errors import NotFoundError, ValidationFailedError
 from aiplc_core.kernel.logging import get_logger
-from aiplc_core.modules.plants import simulator_errors
+from aiplc_core.modules.plants import ProjectPlant, simulator_errors
 from aiplc_core.modules.projects import ProjectService
 from aiplc_core.modules.runs import AgentProgram, AgentStopError, Run, RunsModule, plan_for
 from aiplc_core.modules.usage import BudgetError, BudgetGuard, Ceiling
@@ -199,6 +200,10 @@ class AgentService:
         test = bench(snap.spec)
         if plant_id is None:
             return snap.project_id, test
+        if plant_id.startswith("composed-"):
+            return snap.project_id, await ProjectPlant.confirmed(
+                db, snap.project_id, spec_id, plant_id
+            )
         plant = self._plant(plant_id)
         if plant.spec.io != test.spec.io or plant.spec.interlocks != test.spec.interlocks:
             raise ValidationFailedError(
@@ -243,6 +248,8 @@ class AgentService:
         """Deterministic development fixtures. Never choose a source path from model text."""
         request: dict[str, Any] = json.loads(payload)
         data: dict[str, Any] = request["data"]
+        if request["stage"] == "propose_plant":
+            return scripted_proposal()
         if request["stage"] == "spec":
             if not data["messages"]:
                 return engine.Reply(
@@ -258,6 +265,8 @@ class AgentService:
             spec = engine.EXAMPLE
             if plant_id in FIXTURE_CHECKS:
                 spec = {**self.pin(spec, plant_id), **FIXTURE_CHECKS[plant_id]}
+            elif plant_id is None and "conveyor" in said and "sort" in said:
+                spec = sorting_spec()
             elif plant_id is None and "mixer" in said:
                 spec = MIXER_SPEC
             if FAIL_FIRST in said:
@@ -276,6 +285,17 @@ class AgentService:
             return _reference(f"plants/{plant}/{file}", f"Reference fixture for {plant}")
         if data["spec"]["io"] == MIXER_SPEC["io"]:
             return _reference(MIXER_LADDER, "Fill, heat, mix and drain, one step at a time.")
+        if plant and plant.startswith("composed-"):
+            result = _conveyor(stops=not fail)
+            result["rungs"].append(
+                rung(
+                    series(no("MOTOR"), no("EYE"), nc("ESTOP")),
+                    coil("DIVERT"),
+                    id="sort",
+                    comment="Divert detected items.",
+                )
+            )
+            return result
         return _conveyor(stops=not fail)
 
     def _fixture_source(self, payload: str) -> str:
@@ -442,6 +462,8 @@ class AgentService:
             engine.tool("inject_fault", {"fault_id": fault}, stage="inject_fault", faults=faults)
         config = self._config_of(run)
         data = self._request_data(snap.spec, run.plant_id, run.plan["scenarios"])
+        if run.verification_level == "composed_plant":
+            data["components"] = run.plan["bench"]["components"]
         data["feedback"] = feedback
         io = engine.ladder_io(snap.spec["io"])
         while True:

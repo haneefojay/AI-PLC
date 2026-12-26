@@ -20,7 +20,7 @@ def build(kernel: Kernel) -> ToolchainModule:
         compiler=CompilerService(
             DockerContainerRunner(settings.docker_binary),
             image=settings.compiler_image,
-            timeout_seconds=settings.compile_timeout_seconds,
+            timeout_seconds=settings.container_timeout(settings.compile_timeout_seconds),
             test_timeout_seconds=settings.compile_test_timeout_seconds,
         )
     )

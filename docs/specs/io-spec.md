@@ -70,3 +70,7 @@ an engineer should have to retype them. The chosen plant is therefore part of th
   scenarios, the process assertions and the fixed safety rules as applied. It has no components.
   An unknown version, or one of another project, is 404. It is read-only: nothing in it can be
   changed through any route.
+
+For a confirmed composed plant, pass its exact plant_id as a query parameter to GET
+/versions/{version_id}/bench. The response is that version's level 2 plant detail with
+fixed safety rules. Omission returns the original scripted bench.

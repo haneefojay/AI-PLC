@@ -1038,7 +1038,7 @@ export interface paths {
         };
         /**
          * Read Bench
-         * @description The level 1 test bench of a confirmed version, with the fixed safety rules as applied.
+         * @description A confirmed version's scripted bench or its pinned level 2 plant with fixed checks.
          */
         get: operations["read_bench_v1_projects__project_id__spec_versions__version_id__bench_get"];
         put?: never;
@@ -1111,6 +1111,75 @@ export interface paths {
         get: operations["agent_log_v1_runs__run_id__agent_log_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plant-components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plant Components */
+        get: operations["plant_components_v1_plant_components_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/plant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Plant */
+        get: operations["read_plant_v1_projects__project_id__plant_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Plant */
+        patch: operations["edit_plant_v1_projects__project_id__plant_patch"];
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/plant/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Proposal */
+        post: operations["request_proposal_v1_projects__project_id__plant_propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/plant/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Plant */
+        post: operations["confirm_plant_v1_projects__project_id__plant_confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1647,6 +1716,15 @@ export interface components {
         };
         "Block-Input": components["schemas"]["Timer"] | components["schemas"]["UpCounter-Input"] | components["schemas"]["DownCounter-Input"];
         "Block-Output": components["schemas"]["Timer"] | components["schemas"]["UpCounter-Output"] | components["schemas"]["DownCounter-Output"];
+        /** ChangePlant */
+        ChangePlant: {
+            /** Revision */
+            revision: number;
+            /** Components */
+            components: {
+                [key: string]: unknown;
+            }[];
+        };
         /**
          * Changed
          * @description Task repeats (``task#repeat``) that pass in only one of two stages.
@@ -1793,6 +1871,48 @@ export interface components {
             type: "nc" | "no";
             /** Tag */
             tag: string;
+        };
+        /** ConveyorParams */
+        ConveyorParams: {
+            /**
+             * Period S
+             * @default 2
+             */
+            period_s: number;
+        };
+        /** ConveyorSpec */
+        ConveyorSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            bind: components["schemas"]["SensorDriveBind"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "conveyor";
+            /**
+             * @default {
+             *       "period_s": 2
+             *     }
+             */
+            params: components["schemas"]["ConveyorParams"];
+        };
+        /** CounterSpec */
+        CounterSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            bind: components["schemas"]["SensorDriveBind"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "counter_sensor";
+            /** @default {} */
+            params: components["schemas"]["_Model"];
         };
         /** DeploymentCreate */
         DeploymentCreate: {
@@ -2314,6 +2434,33 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** HeaterParams */
+        HeaterParams: {
+            /**
+             * Rate Per S
+             * @default 1
+             */
+            rate_per_s: number;
+        };
+        /** HeaterSpec */
+        HeaterSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
+            bind: components["schemas"]["SensorDriveBind"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "heater";
+            /**
+             * @default {
+             *       "rate_per_s": 1
+             *     }
+             */
+            params: components["schemas"]["HeaterParams"];
         };
         /** io-spec.v1 */
         IOSpec: {
@@ -3090,9 +3237,9 @@ export interface components {
         PlantSpec: {
             /**
              * Version
-             * @constant
+             * @enum {integer}
              */
-            version: 1;
+            version: 1 | 2;
             /** Id */
             id: string;
             /** Name */
@@ -3113,7 +3260,7 @@ export interface components {
             /** Io */
             io: components["schemas"]["IoPoint"][];
             /** Components */
-            components: (components["schemas"]["MotorSpec"] | components["schemas"]["PumpSpec"] | components["schemas"]["ValveSpec"] | components["schemas"]["AirPumpSpec"] | components["schemas"]["TankSpec"] | components["schemas"]["SettlingTankSpec"] | components["schemas"]["LevelSwitchSpec"] | components["schemas"]["LevelSensorSpec"] | components["schemas"]["TurbiditySensorSpec"])[];
+            components: (components["schemas"]["ConveyorSpec"] | components["schemas"]["HeaterSpec"] | components["schemas"]["CounterSpec"] | components["schemas"]["MotorSpec"] | components["schemas"]["PumpSpec"] | components["schemas"]["ValveSpec"] | components["schemas"]["AirPumpSpec"] | components["schemas"]["TankSpec"] | components["schemas"]["SettlingTankSpec"] | components["schemas"]["LevelSwitchSpec"] | components["schemas"]["LevelSensorSpec"] | components["schemas"]["TurbiditySensorSpec"])[];
             /**
              * Interlocks
              * @default []
@@ -3130,6 +3277,23 @@ export interface components {
             assertions: components["schemas"]["AssertionSpec"][];
             diagram?: components["schemas"]["Diagram"] | null;
             reference?: components["schemas"]["Reference"] | null;
+        };
+        /** PlantState */
+        PlantState: {
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "empty" | "proposing" | "failed" | "draft" | "confirmed";
+            /** Spec Version Id */
+            spec_version_id?: string | null;
+            detail?: components["schemas"]["PlantDetail"] | null;
+            /** Components */
+            components?: {
+                [key: string]: unknown;
+            }[] | null;
         };
         /** PlantSummary */
         PlantSummary: {
@@ -3434,6 +3598,16 @@ export interface components {
             name?: string | null;
             /** Description */
             description?: string | null;
+        };
+        /** Propose */
+        Propose: {
+            /** Revision */
+            revision: number;
+            /**
+             * Spec Version Id
+             * Format: uuid
+             */
+            spec_version_id: string;
         };
         /** Provenance */
         Provenance: {
@@ -3801,7 +3975,9 @@ export interface components {
              * Verification Level
              * @enum {string}
              */
-            verification_level: "reference_plant" | "specification" | "benchmark_task";
+            verification_level: "reference_plant" | "specification" | "benchmark_task" | "composed_plant";
+            /** Verification Limit */
+            verification_limit?: string | null;
             /**
              * Draft Label
              * @constant
@@ -3966,6 +4142,13 @@ export interface components {
             plant_id?: string | null;
             /** Message */
             message: string;
+        };
+        /** SensorDriveBind */
+        SensorDriveBind: {
+            /** Command */
+            command: string;
+            /** Feedback */
+            feedback: string;
         };
         /** SensorFailureFault */
         SensorFailureFault: {
@@ -4820,6 +5003,8 @@ export interface components {
              */
             created_at: string;
         };
+        /** _Model */
+        _Model: Record<string, never>;
     };
     responses: never;
     parameters: never;
@@ -9005,7 +9190,9 @@ export interface operations {
     };
     read_bench_v1_projects__project_id__spec_versions__version_id__bench_get: {
         parameters: {
-            query?: never;
+            query?: {
+                plant_id?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -9372,6 +9559,443 @@ export interface operations {
                             [key: string]: unknown;
                         }[];
                     };
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plant_components_v1_plant_components_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_plant_v1_projects__project_id__plant_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantState"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    edit_plant_v1_projects__project_id__plant_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePlant"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantState"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    request_proposal_v1_projects__project_id__plant_propose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Propose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantState"];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed: role, unverified email, step-up needed, or untrusted origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (also: another organisation's resource) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input, including password rules */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many attempts; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_plant_v1_projects__project_id__plant_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Revision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantState"];
                 };
             };
             /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */

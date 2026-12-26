@@ -116,10 +116,12 @@ export function stages(input: {
   versions: readonly SpecVersion[];
   run: Pick<Run, "status" | "spec_version_id"> | null;
   round: number | null;
+  needsPlant?: boolean;
 }): Stage[] {
   const { draft, versions, run } = input;
   const latest = versions.at(-1);
   const confirmed = isConfirmed(draft, input.plantId ?? null, versions);
+  const reviewing = confirmed && input.needsPlant;
   const active = !!run && !isTerminal(run.status);
   // An outcome of an older version says nothing about the one confirmed now.
   const current = run && run.spec_version_id === latest?.id ? run : null;
@@ -134,22 +136,37 @@ export function stages(input: {
     {
       id: "spec",
       name: "Spec",
-      state: confirmed ? "done" : draft ? "current" : "todo",
-      detail: confirmed ? `v${versions.length} confirmed` : draft ? "needs you" : null,
+      state: reviewing ? "current" : confirmed ? "done" : draft ? "current" : "todo",
+      detail: reviewing
+        ? "review plant"
+        : confirmed
+          ? `v${versions.length} confirmed`
+          : draft
+            ? "needs you"
+            : null,
     },
     {
       id: "generate",
       name: "Generate & verify",
-      state: !latest ? "locked" : passed ? "done" : active || confirmed ? "current" : "todo",
-      detail: !latest
-        ? null
-        : active
-          ? input.round
-            ? `round ${input.round}`
-            : "starting"
-          : current
-            ? (OUTCOME[current.status] ?? null)
-            : null,
+      state:
+        !latest || reviewing
+          ? "locked"
+          : passed
+            ? "done"
+            : active || confirmed
+              ? "current"
+              : "todo",
+      detail: reviewing
+        ? "Confirm the plant first"
+        : !latest
+          ? null
+          : active
+            ? input.round
+              ? `round ${input.round}`
+              : "starting"
+            : current
+              ? (OUTCOME[current.status] ?? null)
+              : null,
     },
   ];
 }

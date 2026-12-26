@@ -3,6 +3,7 @@
 """
 
 from aiplc_core.modules.plants.api import plant_detail, router
+from aiplc_core.modules.plants.compositions import PlantEvent, ProjectPlant
 from aiplc_core.modules.plants.errors import ENGINE_ERRORS, simulator_errors, to_app_error
 from aiplc_core.modules.plants.module import PlantsModule, build
 from aiplc_core.modules.plants.reference import reference_toolchain
@@ -11,7 +12,9 @@ from aiplc_core.modules.plants.schemas import PlantDetail
 __all__ = [
     "ENGINE_ERRORS",
     "PlantDetail",
+    "PlantEvent",
     "PlantsModule",
+    "ProjectPlant",
     "build",
     "plant_detail",
     "reference_toolchain",

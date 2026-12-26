@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import motorDetail from "../../../e2e/fixtures/plants/motor-start-stop.json";
 import motorNormal from "../../../e2e/fixtures/plants/motor-start-stop.normal.trace.json";
+import sorter from "../../../e2e/fixtures/plants/sorter.json";
 import tankDetail from "../../../e2e/fixtures/plants/tank-fill-drain.json";
 import tankNormal from "../../../e2e/fixtures/plants/tank-fill-drain.normal.trace.json";
 import tankStuck from "../../../e2e/fixtures/plants/tank-fill-drain.stuck-high-switch.trace.json";
@@ -41,6 +42,42 @@ const devicesOf = (plant: typeof TANK) =>
 const item = (ref: string) => document.querySelector(`[data-ref="${ref}"]`)!;
 
 describe("PlantView", () => {
+  it("shows the composer's signal paths without inventing readings before simulation", () => {
+    const plant = plantModel(sorter.detail.definition as unknown as PlantSpec);
+    const store = TraceStore.live({
+      plantId: plant.spec.id,
+      scenario: "feedback-0",
+      stepMs: 50,
+      signals: [
+        {
+          name: "EYE",
+          type: "BOOL",
+          source: "plant",
+          kind: "input",
+          iec_location: "%IX0.2",
+          unit: null,
+          faulted: true,
+        },
+      ],
+    });
+    render(<Live store={store} plant={plant} cursorMs={0} />);
+    const paths = screen.getByRole("list", { name: "Plant connections" });
+    expect(paths).toHaveTextContent("EYE");
+    expect(paths).toHaveTextContent("%IX0.2");
+    expect(paths).toHaveTextContent("DIVERT");
+    expect(paths).not.toHaveTextContent(/TRUE|FALSE|No sample|FAULT INJECTED/);
+    act(() =>
+      store.append({
+        t_ms: [0],
+        signals: [{ name: "EYE", values: [false] }],
+        events: [{ t_ms: 0, type: "fault_on", fault: "feedback-0" }],
+      }),
+    );
+    expect(paths).toHaveTextContent("FALSE");
+    expect(paths).toHaveTextContent("FAULT INJECTED");
+    expect(paths).toHaveTextContent("No sample");
+  });
+
   it("draws every item of the tank plant from its definition", () => {
     show(TANK, tankNormal as Trace, 8.4);
     for (const { ref } of devicesOf(TANK)) expect(item(ref)).not.toBeNull();

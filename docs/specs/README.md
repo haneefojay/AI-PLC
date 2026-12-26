@@ -14,6 +14,7 @@ these documents.
 | [io-spec.md](io-spec.md) + `schemas/io-spec.schema.json` | The structured I/O specification confirmed by the user | Agent, web, API | B5 | Accepted |
 | [`api-conventions.md`](api-conventions.md) + `apps/api/openapi.json` | Error envelope, request ids, idempotency, pagination; REST and WebSocket contracts | Web, API | B0 | Accepted |
 | [`toolchain.md`](toolchain.md) + `apps/api/openapi.json` | `toolchain.v1`: compile ST and return compiler diagnostics; pinned toolchain versions | Web (F1), API | B1 | Accepted |
+| [`plant-composer.md`](plant-composer.md) | `plant-composer.v1` proposal, review, confirmation and level 2 runs | F10 | B10 | Published |
 | [`plants.md`](plants.md) + `apps/api/openapi.json` | `plants.v1`: reference plant catalogue, definitions with the fixed safety rules applied, golden `trace.v1` traces | Web (F2), API | B2 | Accepted |
 | [`auth.md`](auth.md) + `apps/api/openapi.json` | `auth.v1`: registration, sign-in, sessions, verification, reset, MFA, step-up, rate limits, audit events | Web (F3), API | B3 | Accepted |
 | [`session-policy.md`](session-policy.md) | Session timeouts and why they are acceptable (ASVS 5.0 V7) | API, web, security review | B3 | Accepted |

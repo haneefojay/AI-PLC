@@ -69,7 +69,7 @@ def problems(
             message = "It is not recorded which model wrote this program."
         found.append(Problem(Reason.SCRIPTED_PROGRAM, message))
     plant = hardware_plant(plants, profile.plant)
-    if run.plant_id != profile.plant or plant is None:
+    if run.verification_level == "composed_plant" or run.plant_id != profile.plant or plant is None:
         found.append(
             Problem(
                 Reason.WRONG_PLANT,

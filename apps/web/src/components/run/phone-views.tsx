@@ -34,6 +34,7 @@ export function plantLabel(
   id: string,
   plants: readonly { id: string; name: string }[] | undefined,
 ): string {
+  if (id.startsWith("composed-")) return "Composed plant · level 2";
   return id === "spec-bench" ? NO_PLANT : (plants?.find((p) => p.id === id)?.name ?? id);
 }
 

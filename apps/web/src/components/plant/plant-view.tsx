@@ -7,7 +7,9 @@ import type { TraceSnapshot } from "@/components/trace/trace-store";
 import { formatSeconds, indexAt } from "@/components/trace/trace-math";
 import { cn } from "@/lib/utils";
 
+import { ComposedView } from "./composed-view";
 import {
+  sampleReader,
   activeFaultIds,
   deviceStates,
   isPassive,
@@ -43,14 +45,22 @@ export function PlantView({ plant, snapshot, cursorMs, className }: PlantViewPro
   const diagram = plant.spec.diagram;
   const k = Math.max(0, indexAt(snapshot.t, cursorMs));
   const ms = snapshot.t[k] ?? 0;
-  const active = useMemo(() => activeFaultIds(snapshot.events, ms), [snapshot.events, ms]);
+  // Live chunks append to the same event and value arrays, even at a stationary cursor.
+  const active = useMemo(() => activeFaultIds(snapshot.events, ms), [snapshot, ms]);
   const states = useMemo(
     () => deviceStates(plant, snapshot.byName, k, active),
-    // `revision` changes when a live chunk arrives at the same cursor index.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [plant, snapshot.byName, snapshot.revision, k, active],
+    [plant, snapshot, k, active],
   );
 
+  if (!diagram && plant.spec.version === 2) {
+    return (
+      <ComposedView
+        plant={plant}
+        read={snapshot.t.length ? sampleReader(snapshot.byName, k) : undefined}
+        active={active}
+      />
+    );
+  }
   if (!diagram) {
     return (
       <p className={cn("p-3 text-body-md text-fg-muted", className)}>

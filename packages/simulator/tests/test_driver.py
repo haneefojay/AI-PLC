@@ -203,7 +203,7 @@ class FakeReader:
             await asyncio.Event().wait()
         if self.fail == "always" or (self.fail == "some" and 20 <= self.reads < 30):
             raise DebugReadError("refused")
-        if self.fail == "misfit":  # cannot be sent, not even by the last flush
+        if self.fail == "misfit" or (self.fail == "partial" and 20 <= self.reads < 30):
             return DebugReading(scan=self.reads, values=(True,))
         return DebugReading(scan=self.reads, values=(self.reads % 2 == 0, self.reads))
 
@@ -264,7 +264,9 @@ WATCH = [
 ]
 
 
-@pytest.mark.parametrize("fail", ["", "some", "always", "hang", "open", "crash", "misfit"])
+@pytest.mark.parametrize(
+    "fail", ["", "some", "partial", "always", "hang", "open", "crash", "misfit"]
+)
 async def test_reading_internal_values_never_changes_the_run(
     fail: str,
     short_plant: Plant,
@@ -284,14 +286,16 @@ async def test_reading_internal_values_never_changes_the_run(
 
     internals = [m for m in messages if isinstance(m, Internals)]
     t = [t for m in internals for t in m.t_ms]
-    if fail not in ("", "some"):
+    if fail not in ("", "some", "partial"):
         assert t == []
         return
     assert max(len(m.t_ms) for m in internals) <= 10
     assert all(set(m.values) == {"RUN", "T1.ET"} for m in internals)
     assert t == sorted(set(t))
     gaps = [b - a for a, b in itertools.pairwise(t)]
-    assert (max(gaps) > 400) == (fail == "some")  # ten failed reads are a gap, not values
+    assert (max(gaps) > 400) == (
+        fail in ("some", "partial")
+    )  # ten failed reads are a gap, not values
     # They are sent before the trace, while the worker still has the scenario open.
     last = max(i for i, m in enumerate(messages) if isinstance(m, Internals))
     assert last < min(i for i, m in enumerate(messages) if isinstance(m, TraceChunk))

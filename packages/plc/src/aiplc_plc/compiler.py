@@ -120,7 +120,9 @@ class CompilerService:
 
         Returns how long it took in milliseconds; raises the same errors as a compile.
         """
-        limits = SandboxLimits(timeout_seconds=WARM_UP_TIMEOUT_SECONDS)
+        limits = SandboxLimits(
+            timeout_seconds=max(WARM_UP_TIMEOUT_SECONDS, self._limits.timeout_seconds)
+        )
         output, duration_ms = self._invoke("bundle", {"source": WARM_UP_SOURCE}, limits)
         if not self._result(output, duration_ms).ok:
             raise CompilerCrashedError("The compiler refused the warm-up program.")

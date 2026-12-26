@@ -82,6 +82,12 @@ class ReportService:
             "status": run.status,
             "failure_category": run.failure_category,
             "verification_level": run.verification_level,
+            "verification_limit": (
+                "The AI helped design both the program and the confirmed plant. "
+                "A shared misunderstanding can pass these checks."
+                if run.verification_level == "composed_plant"
+                else None
+            ),
             "draft_label": DRAFT_LABEL,
             "scripted": run.scripted,
             "program": {

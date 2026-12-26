@@ -6,6 +6,7 @@ from . import models as models
 from .api import router as router
 from .config import AgentConfig as AgentConfig
 from .config import provider_key as provider_key
+from .proposal import register_proposals as register_proposals
 from .service import AgentHistory as AgentHistory
 from .service import AgentService as AgentService
 from .service import RoundRecord as RoundRecord

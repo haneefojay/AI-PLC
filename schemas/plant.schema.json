@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zoralogic.dev/schemas/plant.schema.json",
-  "title": "Plant definition (plant.v1)",
+  "title": "Plant definition (v1 and v2)",
   "description": "A plant the PLC controls: I/O map, components, interlocks, faults, scenarios, assertions and layout hints. Meaning: docs/specs/plant-format.md.",
   "type": "object",
   "additionalProperties": false,
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "version": {
-      "const": 1
+      "enum": [1, 2]
     },
     "id": {
       "$ref": "#/$defs/kebabId",
@@ -351,7 +351,10 @@
             "level_sensor",
             "air_pump",
             "settling_tank",
-            "turbidity_sensor"
+            "turbidity_sensor",
+            "conveyor",
+            "heater",
+            "counter_sensor"
           ]
         },
         "name": {
@@ -387,6 +390,15 @@
         },
         {
           "$ref": "#/$defs/turbiditySensor"
+        },
+        {
+          "$ref": "#/$defs/conveyor"
+        },
+        {
+          "$ref": "#/$defs/heater"
+        },
+        {
+          "$ref": "#/$defs/counter_sensor"
         }
       ]
     },
@@ -1265,6 +1277,161 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*\\.st$",
       "maxLength": 120
+    },
+    "conveyor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "bind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/componentId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "type": {
+          "const": "conveyor"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "period_s": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 60
+            }
+          }
+        },
+        "bind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command", "feedback"],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/tag"
+            },
+            "feedback": {
+              "$ref": "#/$defs/tag"
+            }
+          }
+        }
+      }
+    },
+    "heater": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "bind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/componentId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "type": {
+          "const": "heater"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rate_per_s": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 60
+            }
+          }
+        },
+        "bind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command", "feedback"],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/tag"
+            },
+            "feedback": {
+              "$ref": "#/$defs/tag"
+            }
+          }
+        }
+      }
+    },
+    "counter_sensor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "bind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/componentId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "type": {
+          "const": "counter_sensor"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "bind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command", "feedback"],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/tag"
+            },
+            "feedback": {
+              "$ref": "#/$defs/tag"
+            }
+          }
+        }
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "const": 2
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "components": {
+            "minItems": 1
+          },
+          "rig_time_of": false,
+          "reference": false
+        }
+      },
+      "else": {
+        "properties": {
+          "components": {
+            "items": {
+              "properties": {
+                "type": {
+                  "not": {
+                    "enum": ["conveyor", "heater", "counter_sensor"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

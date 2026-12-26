@@ -368,6 +368,16 @@ TENANT_BODIES: dict[tuple[str, str], dict[str, Any] | None] = {
     ("POST", "/v1/projects/{project_id}/programs"): {"source": "PROGRAM Main\nEND_PROGRAM\n"},
     ("GET", "/v1/projects/{project_id}/programs"): None,
     ("GET", "/v1/projects/{project_id}/runs"): None,
+    ("GET", "/v1/projects/{project_id}/plant"): None,
+    ("POST", "/v1/projects/{project_id}/plant/propose"): {
+        "revision": 0,
+        "spec_version_id": str(uuid.uuid4()),
+    },
+    ("PATCH", "/v1/projects/{project_id}/plant"): {
+        "revision": 1,
+        "components": [{"type": "motor", "id": "DRIVE", "bind": {"command": "MOTOR"}}],
+    },
+    ("POST", "/v1/projects/{project_id}/plant/confirm"): {"revision": 1},
     ("GET", "/v1/projects/{project_id}/spec"): None,
     ("PATCH", "/v1/projects/{project_id}/spec"): {"revision": 0, "draft": EXAMPLE},
     ("GET", "/v1/projects/{project_id}/spec/versions/{version_id}/bench"): None,

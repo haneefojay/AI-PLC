@@ -47,6 +47,7 @@ MEDIA_TYPES = {
 #: The words of the verification report, so a file and the page never name a level differently.
 LEVELS = {
     "reference_plant": "reference plant, level 3",
+    "composed_plant": "composed plant, level 2 (the AI may misunderstand both program and plant)",
     "specification": "scripted inputs, level 1",
     "benchmark_task": "benchmark task, simulated plant",
 }
