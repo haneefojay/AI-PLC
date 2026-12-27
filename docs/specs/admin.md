@@ -15,6 +15,8 @@ Switch writes require confirmation equal to "pause ai", "resume ai", "pause runs
 422 validation_error. Limit each operator to 120 requests/minute (429 rate_limited).
 AIPLC_ADMIN_ALLOWED_NETWORKS optionally restricts access to trusted client CIDRs.
 Never target a staff account with a web write. Global revocation preserves only the acting session.
+The banner uses the two staff expiry timestamps in [auth.v1 §7.7](auth.md#77-current-user-me).
+On a challenge, reauthenticate by code, refresh Me and retry the rejected operation once.
 Only the server CLI may grant or revoke roles, with verified email and TOTP required to grant.
 
 | Endpoint                                             | Role | Purpose                                              |

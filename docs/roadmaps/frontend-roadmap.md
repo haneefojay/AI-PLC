@@ -82,7 +82,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F10 | Plant Composer Review                         | B10          | No                                 | COMPLETE    |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | PARTIAL |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
-| F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | NOT STARTED |
+| F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | COMPLETE    |
 
 ---
 
@@ -1998,7 +1998,7 @@ B12 hosting and account data APIs; F13's console in place.
 
 # F13 — Platform Administration Console
 
-**Status:** NOT STARTED · **Backend pair:** B13 · **Can start before backend:** design and layout only · **Target window:** May, after B13 and **before F12**
+**Status:** COMPLETE · **Backend pair:** B13 · **Can start before backend:** design and layout only · **Target window:** May, after B13 and **before F12**
 
 ## Implementation notes from B13 (27 Dec 2026)
 
@@ -2112,14 +2112,56 @@ Playwright fixture.
 
 ## Definition of Done
 
-1. [ ] Design section and mockups approved before code.
-2. [ ] Every route in the table exists, reachable only by staff; customers see not-found.
-3. [ ] Every action goes through `StaffActionDialog` with reason, step-up and, where needed,
+1. [x] Design section and mockups approved before code.
+2. [x] Every route in the table exists, reachable only by staff; customers see not-found.
+3. [x] Every action goes through `StaffActionDialog` with reason, step-up and, where needed,
    typed confirmation.
-4. [ ] Loading, empty, error, denied and disconnected states on every data view.
-5. [ ] No page shows customer content.
-6. [ ] `ai-plc-ui` checklist passes; checked at 1440 px and 1024 px.
-7. [ ] Unit, component and live end-to-end tests pass.
+4. [x] Loading, empty, error, denied and disconnected states on every data view.
+5. [x] No page shows customer content.
+6. [x] `ai-plc-ui` checklist passes; checked at 1440 px and 1024 px.
+7. [x] Unit, component and live end-to-end tests pass.
+
+## Design review (27 Dec 2026, approved)
+
+- [Design §20](../design/spec.md#20-f13-in-detail--platform-administration) and the
+  [offline mockups](../design/mockups/admin.html) cover the overview, user and organisation
+  details, and action dialogs. The [screenshots](../design/screenshots/) use the prefix
+  `admin-` and show the four views at 1440 and 1024 px in light and dark themes.
+- Chromium and axe checked seven preview states at 1440, 1024 and 390 px in both themes.
+  The checks covered keyboard focus and return, role differences, reason and confirmation
+  errors, and the recovery option. These checks cover the design only. The console and
+  live P13 tests follow the approved design.
+- The banner needs separate read and write expiries. The existing ten-minute MFA timestamp
+  cannot distinguish a recovery code from TOTP. The additional session fields were
+  documented in auth.v1 and admin.v1 before the API change.
+
+## Implementation notes (27 Dec 2026)
+
+- The account menu links staff to a separately loaded console. All 12 routes use the
+  generated client and in-memory queries scoped to the signed-in operator. Customers
+  see the product's not-found screen. Staff views contain only administrative metadata.
+  Deployment and role lists are read-only. Below 1024 px all views are read-only.
+- [auth.v1](../specs/auth.md) and [admin.v1](../specs/admin.md) now describe
+  `admin_read_expires_at` and `admin_write_expires_at` on `GET /v1/me`. B13's access
+  check and the banner use the same server deadlines. A server challenge immediately
+  hides protected data even if the local timer still shows time remaining.
+- Shared dialogs require a reason and the exact confirmation for switches and global
+  revocation. A write can be retried once after authenticator verification. A network
+  failure leaves the result uncertain and prompts the operator to check the audit log.
+  Health refreshes every 30 seconds and runs every 15 seconds while visible.
+- 50 console component tests and five browser scenarios covered access, recovery codes,
+  reauthentication, keyboard focus, conflict handling and data states. The isolated
+  [live walkthrough](../guides/development.md#platform-administration) verified both staff
+  roles, customer isolation, suspension and reactivation, session loss, both pauses and
+  the reasons in the audit log. All 12 routes passed axe. Layout checks covered both
+  themes at 1024 and 1440 px. The live beta invitation and MFA recovery test also passed.
+- The production build passed. `make check` completed in stages. All 20 import contracts,
+  lint, type checks, 1,015 web tests including live health, OpenAPI and generated contracts
+  passed. Of 2,074 selected Python tests, 2,062 passed on the first run, 11 lacked the
+  schema or AVR tools at collection and one simulator case recorded a late step.
+  Timing failures varied on rechecks. With the local service containers stopped, all
+  27 driver tests and all 11 schema and firmware tests passed together. No timing limits
+  changed. The containers were restarted and reported healthy.
 
 ## Exit criteria
 

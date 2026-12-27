@@ -5,6 +5,7 @@
 
 /** Pages that need a session. Everything below each prefix is protected too. */
 export const PROTECTED_PREFIXES = [
+  "/admin",
   "/projects",
   "/settings",
   "/playground",

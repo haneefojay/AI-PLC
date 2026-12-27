@@ -3693,6 +3693,10 @@ export interface components {
         /** Me */
         Me: {
             platform_role: components["schemas"]["PlatformRole"] | null;
+            /** Admin Read Expires At */
+            admin_read_expires_at: string | null;
+            /** Admin Write Expires At */
+            admin_write_expires_at: string | null;
             user: components["schemas"]["UserInfo"];
             /** Active Organization Id */
             active_organization_id: string | null;

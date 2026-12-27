@@ -115,6 +115,20 @@ class SessionService:
         )
 
     @staticmethod
+    def admin_deadlines(session: UserSession) -> tuple[datetime | None, datetime | None]:
+        """ADR-0018 §2. Callers check role and MFA enrolment separately."""
+        proof = session.mfa_verified_at
+        if proof is None:
+            return None, None
+        now = utcnow()
+        read = proof + timedelta(minutes=30)
+        write = proof + timedelta(minutes=10)
+        return (
+            read if read > now else None,
+            write if session.mfa_method == "totp" and write > now else None,
+        )
+
+    @staticmethod
     def recent_mfa_expires_at(session: UserSession) -> datetime | None:
         if session.mfa_verified_at is None:
             return None

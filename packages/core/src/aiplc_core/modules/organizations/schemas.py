@@ -102,6 +102,8 @@ class MembershipInfo(BaseModel):
 
 class Me(BaseModel):
     platform_role: PlatformRole | None
+    admin_read_expires_at: datetime | None
+    admin_write_expires_at: datetime | None
     user: UserInfo
     active_organization_id: uuid.UUID | None
     memberships: list[MembershipInfo]

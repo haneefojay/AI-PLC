@@ -25,6 +25,7 @@ browser and choose the screen with query parameters:
 | `mockups/workspace.html` | `screen` | `spec`, `verify` (default), `review`, `deploy` |
 | `mockups/playground.html` | `state` | `empty`, `idle`, `typing`, `compiling`, `clean`, `errors` (default), `warnings`, `eof`, `ratelimited`, `unavailable`, `timeout`, `offline`, `readonly`, `diff` |
 | `mockups/plants.html` | `screen`, `scenario`, `t`, `tab`, and `zoom`, `playing`, `offline`, `trace` | See §11.1 |
+| `mockups/admin.html` | `screen`, `role` | F13 design review, see §20 |
 | all | `theme` | `light` (default), `dark` |
 
 Example: `workspace.html?screen=review&theme=dark`. Screenshots of every screen at 1440×900 in both
@@ -1641,3 +1642,109 @@ sample figures or a fixed task count.
 - **Layout.** Use the existing panel, text, border and focus tokens in both themes. Stack
   sections on narrow screens and keep horizontal scrolling local to wide tables and figures.
   Retain skeletons, retryable errors and the methodology. Label cached data when offline.
+
+## 20. F13 in detail — Platform administration
+
+**Approved by Haneef, 27 Dec 2026.** [ADR-0018](../adr/0018-platform-administration.md),
+[admin.v1](../specs/admin.md) and [auth.v1](../specs/auth.md) govern these screens.
+The [phase roadmap](../roadmaps/frontend-roadmap.md#f13--platform-administration-console)
+lists all twelve routes. Reuse the existing design tokens.
+
+### 20.1 Review the four mockups
+
+Open [admin.html](mockups/admin.html) offline. The sample records are fictional. The selector
+under **Design preview** switches between the two roles. This selector, the preview shortcuts
+and the sample data are only for review. The product gets its role from the signed-in session.
+
+| View | How to reach it | Review |
+| --- | --- | --- |
+| Overview | `?screen=overview` | A paused AI switch, available workers, budget, queue and run counts |
+| User detail | `?screen=user` | Compare support and administrator actions. Follow the membership to its organisation. |
+| Organisation detail | `?screen=organization` | Follow the member back to the account. Inspect the suspension warning. |
+| Action dialogs | `?screen=dialogs` | Try an empty reason, then a reason and `pause runs`. The preview stops before collecting a code. |
+
+Append `&theme=dark` or `&role=support` to any example. The platform controls behind the dialogs
+are also available with `?screen=platform`. Use `?screen=verify` for a read challenge or
+`?screen=stepup` for a write challenge. Navigation to lists outside these examples and the
+return to the product are illustrated only. Times and proof counters are fixed in the mockups.
+
+### 20.2 Entry, identity and navigation
+
+- In the product account menu, show **Admin console** only for a non-null `platform_role`.
+  Keep the console in a separate route group. Check access before showing staff information
+  on any deep link. Signed-out users follow §12.1 of auth.v1. Customers get the ordinary
+  not-found screen, with no staff navigation. The API checks access on each request.
+- Keep **Admin console · Administrator** or **Admin console · Support**, read and write time
+  remaining, theme, account menu with sign-out and **Back to product** visible across the top
+  at 1024 px and wider. Back goes to Projects. A labelled navigation rail marks the current
+  section. Use neutral panels, the existing focus ring and a text label with every state.
+- Only administrators see registration controls or the beta invitations page. Support can
+  read switch states, end one customer's sessions and send verification and password reset
+  emails. Hide all other writes from support. Never offer account actions on staff, including
+  the current operator. Staff roles are read-only.
+- Read and write timers need separate server expiry times. Read access lasts 30 minutes
+  after TOTP or a recovery code. Only TOTP permits writes, for 10 minutes. Use
+  `admin_read_expires_at` and `admin_write_expires_at` from [auth.v1](../specs/auth.md).
+  Show **Verification required** when a window lapses. Hide protected data on read expiry
+  and recheck on return to the tab. Never use the countdown to grant access.
+
+### 20.3 Data views
+
+- **Overview.** Lead with counts. Align today and this month's run counts by status, with
+  neutral bars for today's distribution. Show queue age or oldest queued time, worker and
+  sandbox availability, deployment counts, both switch states and AI spend against budget.
+  Include reservations in spend. For a zero budget show the amount without computing a ratio.
+  Label UTC and USD. Link to the relevant control panel before offering changes.
+- **Users and organisations.** Search on submission so each keystroke does not create an audit
+  entry. Support email prefix or exact user ID and status, or organisation name prefix.
+  Show the entity ID, name, state and any suspension reason above the details. Link between
+  users and organisations through memberships. Reading a detail page is audited.
+  Show session metadata, recovery state, recent audit, usage and limit overrides on user
+  detail. Show members, project count, runs, deployments, spend and overrides on organisation
+  detail. Distinguish default limits from zero. Allow clearing an override explicitly.
+- **Runs.** Filter by status, organisation, mode and UTC time range. Open a metadata drawer
+  with identifiers, timings, status, failure category, failing assertion IDs, verification
+  level, versions, rounds and cost where supplied. Only offer cancellation for unfinished
+  runs. Wait for the server and refresh after a conflict. No links into customer projects.
+- **Usage and cost.** Select UTC month and optionally organisation. Group costs by day,
+  organisation, provider and model. Label settled and reserved USD separately and accompany
+  each chart with a table. Changing the current global budget is an administrator action.
+- **Platform controls and beta.** Separate AI calls, new runs and global session revocation.
+  State that revocation preserves the acting session. Registration offers open, invitation
+  only and closed. List invitation email, creation, expiry and use or revocation. Invite
+  and revoke through the standard dialog. Never display invitation tokens.
+- **Deployments, audit and staff.** Paginate targets independently of deployments. Never
+  offer rig controls. Filter audit by event type, organisation and user. Use only the
+  returned event fields, including actor, subject, time and reason. The staff list shows
+  role, account and grant time. Role changes remain a server command.
+- Use only the metadata in admin.v1. Exclude program source, specifications, prompts, agent
+  logs, traces and credentials from the page and its data requests.
+
+### 20.4 Confirming an action
+
+1. Name the action, target and effect. Put the relevant value fields first. Require a
+   nonblank reason of at most 200 characters, with the audit notice beside it. Keep Cancel
+   as the initial focus. For a switch or global revocation, show the exact confirmation
+   from admin.v1 and require a match. Disable repeat submission while the request is pending.
+2. For a read challenge offer an authenticator or recovery code. For a write challenge
+   ask only for an authenticator code, even if the read window expired. Direct staff who
+   need MFA setup to account settings. Keep the pending action in memory while verifying.
+3. Retry once after successful verification. Cancel discards the pending request. Never
+   resubmit a write on a network error. Check the current state and audit log before
+   attempting an uncertain action again. Refresh affected records, audit and overview on
+   success. Announce the result and return focus to the opener or the updated section.
+
+### 20.5 States and accessibility
+
+- Use in-memory queries under `admin`. Use API cursors, reset pagination when a filter
+  changes, and clear staff data on sign-out or loss of access. Poll the overview every
+  30 seconds and runs every 15 seconds only while visible. Include manual run refresh.
+- Use static skeletons on first load, specific empty results with a way to clear filters,
+  retryable errors and a dated stale indicator when offline. Keep unaffected panels usable
+  on partial failures. Disable writes while disconnected. Respect rate-limit delays.
+  A staff permission denial must hide previously loaded restricted data.
+- Provide a skip link, semantic table headings, keyboard-accessible row actions and visible
+  focus. Trap dialog focus, announce field errors and restore focus on Escape. Avoid
+  announcing a countdown every second. Pair colour with words or icons. Respect reduced
+  motion. Keep wide tables locally scrollable, stack narrow panels and use read-only
+  views below 1024 px. Check light and dark at 1440 px and 1024 px.

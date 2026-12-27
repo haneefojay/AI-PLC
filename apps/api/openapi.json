@@ -16284,6 +16284,30 @@
               }
             ]
           },
+          "admin_read_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Read Expires At"
+          },
+          "admin_write_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Write Expires At"
+          },
           "user": {
             "$ref": "#/components/schemas/UserInfo"
           },
@@ -16334,6 +16358,8 @@
         "type": "object",
         "required": [
           "platform_role",
+          "admin_read_expires_at",
+          "admin_write_expires_at",
           "user",
           "active_organization_id",
           "memberships",

@@ -55,14 +55,19 @@ async def build_me(db: DbDep, identity: IdentityDep, user: User, session: UserSe
     active = session.active_organization_id
     if active not in {m.organization.id for m in memberships}:
         active = await default_organization_id(db, user)
+    role = await identity.role_for(db, user.id)
+    enabled = await identity.mfa.is_enabled(db, user.id)
+    read, write = SessionService.admin_deadlines(session) if role and enabled else (None, None)
     return Me(
-        platform_role=await identity.role_for(db, user.id),
+        platform_role=role,
+        admin_read_expires_at=read,
+        admin_write_expires_at=write,
         user=UserInfo(
             id=user.id,
             email=user.email,
             display_name=user.display_name,
             email_verified=user.email_verified_at is not None,
-            mfa_enabled=await identity.mfa.is_enabled(db, user.id),
+            mfa_enabled=enabled,
             created_at=user.created_at,
         ),
         active_organization_id=active,

@@ -1,7 +1,7 @@
 """Platform administration (ADR-0018)."""
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -11,7 +11,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.app import Kernel
-from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.errors import (
     ConflictError,
     ForbiddenError,
@@ -31,6 +30,7 @@ from aiplc_core.modules.identity import (
     IdentityDep,
     IdentityModule,
     PlatformRole,
+    SessionService,
     users_by_ids,
 )
 from aiplc_core.modules.identity import platform as accounts
@@ -79,18 +79,15 @@ async def access(
         raise RateLimitedError(retry_after_seconds=retry)
     if not await identity.mfa.is_enabled(db, uid):
         raise MfaSetupRequiredError()
-    now = utcnow()
-    proof = auth.session.mfa_verified_at
-    if proof is None or proof <= now - timedelta(minutes=30):
+    read, write = SessionService.admin_deadlines(auth.session)
+    if read is None:
         raise MfaRequiredError()
     actor = StaffActor(uid, role, meta)
     actor.check()
     networks = kernel.settings.admin_allowed_networks
     if networks and not came_from(request, networks):
         raise ForbiddenError()
-    if request.method != "GET" and (
-        auth.session.mfa_method != "totp" or proof <= now - timedelta(minutes=10)
-    ):
+    if request.method != "GET" and write is None:
         raise TotpRequiredError()
     return Access(uow, kernel, identity, actor, auth.session.id)
 
