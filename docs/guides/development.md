@@ -159,6 +159,18 @@ browser test origin (`http://localhost:3100`) and run
 AIPLC_API_URL=http://localhost:8000 pnpm --filter @aiplc/web exec playwright test admin.live.spec.ts
 ```
 
+Run the P13 console walkthrough separately, after all other browser tests. Use only a
+disposable development database with the default seed, both switches on and the same
+three seed variables exported. The test creates a project, suspends and restores the demo
+user, pauses and resumes AI and new runs, and revokes **every other session**, including
+support sessions. The project and audit records remain. Allow a new 30-second authenticator
+window between staff sign-ins.
+
+```sh
+AIPLC_API_URL=http://localhost:8000 AIPLC_P13_TEST=1 \
+  pnpm --filter @aiplc/web exec playwright test admin-console.p13.spec.ts --workers=1
+```
+
 ### PLC toolchain (compiler and runtime)
 
 The compile endpoint (`POST /v1/toolchain/compile`) runs STruC++ in a throwaway container from

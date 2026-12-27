@@ -122,7 +122,13 @@ jobs:
         # times out waiting for it and fails the job.
         run: |
           (cd "$GITHUB_WORKSPACE/packages/core" && "$GITHUB_WORKSPACE/.venv/bin/alembic" upgrade head)
-          "$GITHUB_WORKSPACE/.venv/bin/python" -m aiplc_api.seed > /dev/null
+          # Preserve only the two ephemeral staff secrets for the isolated console step.
+          umask 077
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m aiplc_api.seed |
+            grep -E '^AIPLC_SEED_(ADMINISTRATOR|SUPPORT)_TOTP=' > "$RUNNER_TEMP/staff.env"
+          while IFS='=' read -r key value; do
+            echo "::add-mask::$value"
+          done < "$RUNNER_TEMP/staff.env"
           nohup "$GITHUB_WORKSPACE/.venv/bin/python" -m aiplc_worker > "$RUNNER_TEMP/worker.log" 2>&1 &
           nohup "$GITHUB_WORKSPACE/.venv/bin/fastapi" run --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
           for _ in $(seq 1 30); do
@@ -137,6 +143,15 @@ jobs:
           AIPLC_API_URL: http://localhost:8000
           AIPLC_MAILPIT_URL: http://localhost:8025
         run: pnpm --filter @aiplc/web exec playwright test live security
+      # Keep global revocation and the temporary platform pauses out of other tests.
+      - name: P13 staff console against the development seed
+        env:
+          AIPLC_API_URL: http://localhost:8000
+          AIPLC_P13_TEST: "1"
+          E2E_SKIP_BUILD: "1"
+        run: |
+          while IFS= read -r entry; do export "$entry"; done < "$RUNNER_TEMP/staff.env"
+          pnpm --filter @aiplc/web exec playwright test admin-console.p13.spec.ts --workers=1
       - name: Runtime logs
         if: failure()
         run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300
