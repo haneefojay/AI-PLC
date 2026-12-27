@@ -37,6 +37,31 @@ def operations(h: Harness) -> list[tuple[str, str]]:
     ]
 
 
+def test_console_deadlines(harness: Harness) -> None:
+    from datetime import datetime, timedelta
+
+    customer = harness.user("customer@example.com")
+    enable_totp(harness, customer)
+    staff = operator(harness)
+
+    def deadlines(client: TestClient) -> tuple[str | None, str | None]:
+        me = harness.me(client)
+        return me["admin_read_expires_at"], me["admin_write_expires_at"]
+
+    assert deadlines(customer) == (None, None)
+    read, write = deadlines(staff)
+    assert read and write
+    assert datetime.fromisoformat(read) - datetime.fromisoformat(write) == timedelta(minutes=20)
+    harness.sql("UPDATE sessions SET mfa_verified_at=now()-interval '11 minutes'")
+    read, write = deadlines(staff)
+    assert read and write is None
+    harness.sql("UPDATE sessions SET mfa_verified_at=now(),mfa_method='recovery_code'")
+    read, write = deadlines(staff)
+    assert read and write is None
+    harness.sql("UPDATE sessions SET mfa_verified_at=now()-interval '30 minutes'")
+    assert deadlines(staff) == (None, None)
+
+
 def test_route_sweep(harness: Harness) -> None:
     routes = operations(harness)
     assert len(routes) == 32
