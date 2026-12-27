@@ -42,6 +42,8 @@ class Settings(BaseSettings):
 
     env: Environment = Environment.DEVELOPMENT
     log_level: str = "INFO"
+    sentry_dsn: SecretStr | None = None
+    metrics_directory: Path | None = None
 
     # Credentials come from the environment (.env); the default has none.
     database_url: str = "postgresql+psycopg://localhost:5432/aiplc"
@@ -183,6 +185,8 @@ class Settings(BaseSettings):
         "plc_runtime_password",
         "plc_runtime_ca_file",
         "secrets_key",
+        "sentry_dsn",
+        "metrics_directory",
         "smtp_username",
         "smtp_password",
         "run_idle_timeout_seconds",
@@ -200,6 +204,11 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @field_validator("metrics_directory")
+    @classmethod
+    def _local_metrics_path(cls, path: Path | None) -> Path | None:
+        return _REPO_ENV_FILE.parent / path if path is not None else None
 
     @field_validator("admin_allowed_networks")
     @classmethod

@@ -37,6 +37,7 @@ from aiplc_core.modules.runs.service import EXECUTE_JOB, plan_for
 from aiplc_core.modules.runs.ws import events_router
 
 from . import account as account
+from .metrics import metrics as metrics
 
 __all__ = [
     "DRAFT_LABEL",

@@ -25,6 +25,7 @@ from aiplc_core.kernel.errors import (
 )
 from aiplc_core.kernel.http.errors import ErrorBody, ErrorResponse
 from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.telemetry import report_failure
 
 log = get_logger("aiplc.api.errors")
 
@@ -107,6 +108,7 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
 
 
 async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+    report_failure("api.unhandled", exc)
     log.error("request.unhandled_error", exc_info=exc)
     return error_response(request, ErrorCode.INTERNAL_ERROR)
 
