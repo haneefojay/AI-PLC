@@ -19,12 +19,16 @@ from aiplc_core.kernel.crypto import hash_token, new_token
 from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.errors import ConflictError, InvalidTokenError, RateLimitedError
 from aiplc_core.kernel.http.request import RequestMeta
+from aiplc_core.kernel.idempotency import IdempotencyRecord
 from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.mail.models import EmailDelivery
+from aiplc_core.kernel.mail.outbox import queue_email
 from aiplc_core.kernel.ratelimit import Window
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules.audit import record
 
 from ..audit import AuditType
+from ..emails import EmailTemplate
 from ..models import AuthToken, BetaInvitation, MfaReset, TermsAcceptance, User
 
 if TYPE_CHECKING:
@@ -127,7 +131,6 @@ class AccountDataService:
     async def schedule(
         self, uow: UnitOfWork, kernel: Kernel, user: User, identity: IdentityModule
     ) -> None:
-        from .recovery import notify
 
         db = uow.session
         await db.refresh(user, with_for_update=True)
@@ -136,19 +139,25 @@ class AccountDataService:
         org = await self.scope(db, user.id, True, None)
         await self.check_site(db, org)
         token = new_token()
-        user.cancellation_hash = hash_token(token)
+        digest = hash_token(token)
+        user.cancellation_hash = digest
         user.deletion_due = utcnow() + timedelta(days=7)
         await identity.sessions.revoke_all(db, user.id)
         await db.execute(delete(AuthToken).where(AuthToken.user_id == user.id))
         await db.execute(delete(MfaReset).where(MfaReset.user_id == user.id))
-        notify(
+        queue_email(
             uow,
-            kernel,
-            user.email,
-            "Cancel account deletion",
-            f"Deletion is scheduled for {user.deletion_due:%Y-%m-%d %H:%M UTC}. "
-            "You have seven days to cancel.",
-            f"{kernel.settings.web_base_url.rstrip('/')}/deletion/cancel#token={token}",
+            kernel.box,
+            template=EmailTemplate.ACCOUNT_NOTICE,
+            to=user.email,
+            user_id=user.id,
+            send_key="deletion:" + digest.hex(),
+            context={
+                "title": "Cancel account deletion",
+                "message": f"Deletion is scheduled for {user.deletion_due:%Y-%m-%d %H:%M UTC}. "
+                "You have seven days to cancel.",
+                "link": f"{kernel.settings.web_base_url.rstrip('/')}/deletion/cancel#token={token}",
+            },
         )
 
     async def purge(self, db: AsyncSession, identity: IdentityModule, uid: UUID) -> None:
@@ -158,6 +167,24 @@ class AccountDataService:
             .with_for_update(skip_locked=True)
         )
         if not user:
+            return
+        # Never purge if dispatch failed after the request committed.
+        if user.cancellation_hash is None or not await db.scalar(
+            select(EmailDelivery.id).where(
+                EmailDelivery.send_key == "deletion:" + user.cancellation_hash.hex(),
+                EmailDelivery.user_id == uid,
+            )
+        ):
+            user.deletion_due = None
+            user.cancellation_hash = None
+            record(
+                db,
+                AuditType.CANCELLED,
+                RequestMeta(),
+                subject_user_id=uid,
+                details={"reason": "notice_not_sent"},
+            )
+            await db.commit()
             return
         if await identity.role_for(db, uid):
             raise ConflictError("Remove staff access first.")
@@ -169,6 +196,8 @@ class AccountDataService:
         await db.execute(
             delete(BetaInvitation).where(BetaInvitation.email == user.email_normalized)
         )
+        await db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.user_id == uid))
+        await db.execute(delete(EmailDelivery).where(EmailDelivery.user_id == uid))
         await db.delete(user)
         record(db, AuditType.DELETED, RequestMeta(), subject_user_id=uid)
         await db.commit()

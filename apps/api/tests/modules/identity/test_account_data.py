@@ -6,6 +6,8 @@ from io import BytesIO
 from uuid import UUID
 from zipfile import ZipFile
 
+from fastapi.testclient import TestClient
+
 from ...conftest import PASSWORD, Harness
 
 EMAIL = "ada@example.com"
@@ -51,8 +53,12 @@ def test_delete_and_cancel(harness: Harness) -> None:
     client = harness.user(EMAIL)
     other = harness.browser()
     harness.sign_in(other, EMAIL)
+
+    def request(client: TestClient) -> int:
+        return client.delete("/v1/me").status_code
+
     with ThreadPoolExecutor(2) as pool:
-        codes = list(pool.map(lambda c: c.delete("/v1/me").status_code, [client, other]))
+        codes = list(pool.map(request, [client, other]))
     assert sorted(codes) in ([204, 401], [204, 409])
     assert harness.audit_types().count("auth.deletion.requested") == 1
     for c in (client, other):
@@ -94,3 +100,35 @@ def test_expiry_and_purge(harness: Harness) -> None:
     assert not harness.sql("SELECT id FROM projects")
     assert not harness.sql("SELECT id FROM organizations")
     assert harness.audit_types().count("auth.deleted") == 1
+
+
+def test_pending_owner_does_not_count_as_a_successor(harness: Harness) -> None:
+    from ..organizations.test_organizations import create_team, join
+
+    first = harness.user(EMAIL)
+    team = create_team(first)
+    second = join(harness, first, team["id"], "bob@example.com", "owner")
+    assert first.delete("/v1/me").status_code == 204
+    assert second.delete("/v1/me").status_code == 409
+    bob = harness.me(second)["user"]["id"]
+    assert second.delete(f"/v1/organizations/{team['id']}/members/{bob}").status_code == 409
+
+
+def test_missing_notice_receipt_prevents_purge(harness: Harness) -> None:
+    client = harness.user(EMAIL)
+    uid = UUID(harness.me(client)["user"]["id"])
+    assert client.delete("/v1/me").status_code == 204
+    harness.sql("DELETE FROM email_deliveries WHERE send_key LIKE 'deletion:%'")
+    harness.sql("UPDATE users SET deletion_due=now()-interval '1 second'")
+
+    async def purge() -> None:
+        state = harness.app.state
+        async with state.kernel.session_factory() as db:
+            await state.modules.identity.data.purge(db, state.modules.identity, uid)
+
+    portal = harness.main.portal
+    assert portal
+    portal.call(purge)
+    assert client.get("/v1/me").status_code == 401
+    harness.sign_in(client, EMAIL)
+    assert "auth.deletion.cancelled" in harness.audit_types()

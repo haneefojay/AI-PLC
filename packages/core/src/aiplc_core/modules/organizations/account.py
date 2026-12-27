@@ -27,6 +27,13 @@ async def scope(db: AsyncSession, uid: UUID, lock: bool, z: ZipFile | None) -> U
     personal = None
     for oid, _, is_personal, role in (await db.execute(mine)).all():
         if is_personal:
+            others = (
+                select(Membership.id)
+                .where(Membership.organization_id == oid, Membership.user_id != uid)
+                .limit(1)
+            )
+            if personal is not None or role != Role.OWNER or await db.scalar(others):
+                raise ConflictError("Check personal workspace ownership.")
             personal = oid
         elif lock and role == Role.OWNER and not await available_owners(db, oid, uid):
             raise ConflictError(LAST_OWNER)

@@ -21,3 +21,7 @@ challenges and recovery, deny sign-in and send a seven-day single-use cancellati
 Keep suspension independent. After seven days a worker rechecks eligibility, waits for
 unfinished work and removes the personal workspace and account atomically. Preserve shared
 projects, audit history and de-identified costs. A cancellation requires a fresh sign-in.
+
+If there is no dispatch receipt for the cancellation notice at expiry, cancel
+the deletion and record the failure. No session is restored. A successful SMTP
+handoff is not proof of inbox delivery.

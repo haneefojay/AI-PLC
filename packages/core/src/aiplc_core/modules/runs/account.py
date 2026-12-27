@@ -1,3 +1,4 @@
+from urllib.parse import quote
 from uuid import UUID
 from zipfile import ZipFile
 
@@ -119,7 +120,7 @@ async def export(db: AsyncSession, org: UUID, z: ZipFile) -> list[UUID]:
         )
     ).all():
         trace = await TraceStore().load(db, run, scenario)
-        z.writestr(f"traces/{run}/{scenario}.json", trace.text)
+        z.writestr(f"traces/{run}/{quote(scenario, safe='')}.json", trace.text)
     for run, scenario in (
         await db.execute(
             select(RunInternalValues.run_id, RunInternalValues.scenario_id).where(
@@ -128,7 +129,7 @@ async def export(db: AsyncSession, org: UUID, z: ZipFile) -> list[UUID]:
         )
     ).all():
         z.writestr(
-            f"internals/{run}/{scenario}.json.gz",
+            f"internals/{run}/{quote(scenario, safe='')}.json.gz",
             await InternalValuesStore().load_gzip(db, run, scenario),
         )
     return ids
