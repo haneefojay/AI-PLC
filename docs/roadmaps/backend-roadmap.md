@@ -63,7 +63,7 @@ notes** are added when the phase closes.
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | PARTIAL |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
-| B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | IN PROGRESS |
+| B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | COMPLETE    |
 
 ---
 
@@ -3062,7 +3062,7 @@ Hosting account and budget agreed with the team.
 
 # B13 — Platform Administration
 
-**Status:** IN PROGRESS · **Gating ADRs:** 0013, 0017, 0018 (accepted 18 Dec) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
+**Status:** COMPLETE · **Gating ADRs:** 0013, 0017, 0018 (accepted 18 Dec) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
 
 **Backend module (ADR-0017, ADR-0018):** creates `aiplc_core.modules.admin`, the last module in
 the dependency order, and adds a `platform.py` to every module whose data staff need.
@@ -3248,19 +3248,19 @@ needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in w
 ## Definition of Done
 
 1. [x] ADR-0018 accepted (18 Dec).
-2. [ ] `docs/specs/admin.md` accepted before the code that depends on it.
-3. [ ] `admin` module and the `platform.py` interfaces in place; the import-linter contract is
+2. [x] `docs/specs/admin.md` accepted before the code that depends on it.
+3. [x] `admin` module and the `platform.py` interfaces in place; the import-linter contract is
    shown to fail on a deliberate bad import.
-4. [ ] Every `admin.v1` endpoint implemented with the permission matrix tested.
-5. [ ] Access checks (404, MFA-verified session, step-up, reason, typed confirmation) tested.
-6. [ ] Suspension, session ending, MFA reset, limits, switches, registration mode and beta
+4. [x] Every `admin.v1` endpoint implemented with the permission matrix tested.
+5. [x] Access checks (404, MFA-verified session, step-up, reason, typed confirmation) tested.
+6. [x] Suspension, session ending, MFA reset, limits, switches, registration mode and beta
    invitations work end to end, with their emails.
-7. [ ] Every staff write and view audited; the metadata-only schema test passes.
-8. [ ] `aiplc-admin` works and is documented in the development guide.
-9. [ ] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
-10. [ ] Seed data and the staff Playwright fixture exist.
-11. [ ] Architecture overview, glossary and CHANGELOG updated.
-12. [ ] Platform staff are refused all four deployment actions of B9 (register a target, request, approve, stop), with a
+7. [x] Every staff write and view audited; the metadata-only schema test passes.
+8. [x] `aiplc-admin` works and is documented in the development guide.
+9. [x] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
+10. [x] Seed data and the staff Playwright fixture exist.
+11. [x] Architecture overview, glossary and CHANGELOG updated.
+12. [x] Platform staff are refused all four deployment actions of B9 (register a target, request, approve, stop), with a
     test for each.
 
 ## Exit criteria
@@ -3319,6 +3319,16 @@ needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in w
 - Chromium covered keyboard submission and the customer forms at 1024 and 1440 px in both
   themes. The live test used development TOTP, the API, worker and Mailpit for a beta
   invitation, verification, recovery confirmation and cancellation.
+
+- `make check` ran in stages across a workspace restart. Of 2,073 non-integration Python
+  cases, 2,062 passed and 11 skipped locally (nine require the PLCopen schema, whose host
+  was blocked, and two require the AVR toolchain). The security inventories now explicitly
+  classify both public recovery routes, the organisation endpoints and staff cancellation.
+  A 70-test recheck passed, including both benchmark cases and the simulator timing case
+  that had failed earlier. Timing thresholds were unchanged.
+- All 20 import contracts, lint, types, OpenAPI and generated-contract checks passed.
+  963 web tests passed in the default suite and the two live health tests passed separately
+  against the local API. This phase used scripted models, with no paid calls.
 
 ## Deferred items
 
