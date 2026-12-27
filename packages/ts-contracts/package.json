@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "json-schema-to-typescript": "15.0.4",
+    "json-schema-to-typescript": "16.0.0",
     "openapi-typescript": "7.13.0",
-    "typescript": "^5"
+    "typescript": "^7"
   }
 }
