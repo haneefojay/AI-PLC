@@ -160,6 +160,9 @@ with open("/proc/self/status") as f:
     status = dict(l.split(":", 1) for l in f if ":" in l)
 result["cap_eff"] = status["CapEff"].strip()
 result["no_new_privs"] = status["NoNewPrivs"].strip()
+result["daemon_socket"] = os.path.exists("/var/run/docker.sock")
+result["cap_bnd"] = status["CapBnd"].strip()
+result["seccomp"] = status["Seccomp"].strip()
 try:
     open("/probe", "w").close()
     result["root_writable"] = True
@@ -198,6 +201,9 @@ def _assert_isolated(probe: dict[str, Any]) -> None:
     assert probe["uid"] == 10001 and probe["gid"] == 10001
     assert probe["interfaces"] == ["lo"]
     assert probe["cap_eff"] == "0000000000000000"
+    assert probe["cap_bnd"] == "0000000000000000"
+    assert probe["seccomp"] == "2"
+    assert probe["daemon_socket"] is False
     assert probe["no_new_privs"] == "1"
     assert probe["root_writable"] is False
     assert probe["dns"] != "resolved"

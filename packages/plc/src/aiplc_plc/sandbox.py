@@ -120,7 +120,7 @@ def build_run_command(
 class DockerContainerRunner:
     """:class:`ContainerRunner` backed by the Docker CLI.
 
-    On timeout the container is killed by name, because stopping the ``docker run`` client alone
+    On timeout, remove even a created container by name. Stopping the Docker client alone
     would leave the container running.
     """
 
@@ -148,7 +148,7 @@ class DockerContainerRunner:
                 check=False,
             )
         except subprocess.TimeoutExpired as expired:
-            self._kill(name)
+            self._remove(name)
             duration_ms = int((time.monotonic() - started) * 1000)
             log.warning("sandbox_timeout", image=image, timeout=limits.timeout_seconds)
             return SandboxResult(
@@ -170,13 +170,13 @@ class DockerContainerRunner:
             timed_out=False,
         )
 
-    def _kill(self, name: str) -> None:
+    def _remove(self, name: str) -> None:
         try:
             subprocess.run(  # noqa: S603 - fixed argument list, no shell
-                [self._docker, "kill", name],
+                [self._docker, "rm", "--force", name],
                 capture_output=True,
                 timeout=10,
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
-            log.error("sandbox_kill_failed", container=name, error=str(error))
+            log.error("sandbox_remove_failed", container=name, error=str(error))

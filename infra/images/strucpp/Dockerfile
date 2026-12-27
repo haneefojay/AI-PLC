@@ -36,6 +36,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 compiler \
     && useradd --system --uid 10001 --gid compiler --no-create-home --shell /usr/sbin/nologin compiler
+# The compiler never installs packages at run time. Drop npm and its bundled tools.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=fetch /opt/aiplc-strucpp /opt/aiplc-strucpp
 LABEL org.opencontainers.image.title="aiplc-strucpp" \
       org.opencontainers.image.description="STruC++ compile sandbox for Zoralogic" \

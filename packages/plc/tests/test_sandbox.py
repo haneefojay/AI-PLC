@@ -72,15 +72,15 @@ def test_runner_passes_stdin_and_collects_output(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(os.name != "posix", reason="uses a shell script as a fake docker binary")
-def test_runner_kills_the_container_on_timeout(tmp_path: Path) -> None:
+def test_runner_removes_the_container_on_timeout(tmp_path: Path) -> None:
     docker = fake_docker(tmp_path, 'if [ "$1" = run ]; then sleep 5; fi')
     limits = SandboxLimits(timeout_seconds=0.3)
     result = DockerContainerRunner(docker).run("img", ["check"], stdin=b"", limits=limits)
     assert result.timed_out is True
     calls = (tmp_path / "calls").read_text().splitlines()
-    run_call, kill_call = calls
+    run_call, remove_call = calls
     name = run_call.split()[run_call.split().index("--name") + 1]
-    assert kill_call == f"kill {name}"
+    assert remove_call == f"rm --force {name}"
 
 
 def test_missing_docker_binary_is_unavailable(tmp_path: Path) -> None:
