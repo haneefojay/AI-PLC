@@ -1,0 +1,31 @@
+name: Beta security
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+permissions:
+  contents: read
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash scripts/scan-local.sh
+      - run: python3 scripts/test_local_backup.py
+      - run: POSTGRES_PASSWORD=unused make test-alerts
+      - run: bash scripts/test-local-proxy.sh
+  release-images:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: make compiler-image sandbox-image
+      - name: Scan every image in the local deployment
+        env:
+          POSTGRES_PASSWORD: unused
+        run: |
+          mapfile -t images < <(docker compose -f compose.yaml -f compose.operations.yaml --profile '*' config --images | sort -u)
+          for image in "${images[@]}"; do docker pull "$image"; done
+          bash scripts/scan-local.sh aiplc/strucpp:1.0.0 aiplc/sandbox:0.8.0 "${images[@]}"

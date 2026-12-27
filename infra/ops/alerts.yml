@@ -1,0 +1,20 @@
+groups:
+  - name: operations
+    rules:
+      - alert: MetricsUnavailable
+        expr: up{job="zoralogic"} == 0 or time() - zl_sample_timestamp > 60
+        for: 1m
+      - alert: WorkerUnavailable
+        expr: zl_worker_available == 0 or zl_sandbox_available == 0
+        for: 2m
+      - alert: QueueStalled
+        expr: zl_oldest_queue_seconds > 300
+        for: 2m
+      - alert: BackupOverdue
+        expr: time() - zl_backup_timestamp > 90000
+      - alert: BackupFailed
+        expr: zl_backup_failed > 0
+      - alert: BudgetApproaching
+        expr: zl_budget_ratio >= 0.8
+      - alert: ElevatedErrors
+        expr: increase(zl_errors_total[5m]) >= 3

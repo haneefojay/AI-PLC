@@ -1,0 +1,37 @@
+# Optional, loopback-only local operations profile. Run together with compose.yaml.
+services:
+  metrics:
+    profiles: [monitoring]
+    image: nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    volumes:
+      - ./infra/ops/metrics.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./var/metrics:/metrics:ro
+    networks: [operations]
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./infra/ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/ops/alerts.yml:/etc/prometheus/alerts.yml:ro
+    networks: [operations, dashboards]
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    ports: ["127.0.0.1:3101:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./infra/ops/datasource.yml:/etc/grafana/provisioning/datasources/local.yml:ro
+      - ./infra/ops/provider.yml:/etc/grafana/provisioning/dashboards/local.yml:ro
+      - ./infra/ops/dashboard.json:/var/lib/grafana/dashboards/operations.json:ro
+    networks: [operations, dashboards]
+networks:
+  dashboards: {}
+  operations:
+    internal: true

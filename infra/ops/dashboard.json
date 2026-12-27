@@ -1,0 +1,336 @@
+{
+  "title": "Zoralogic operations",
+  "uid": "zoralogic",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API latency \u00b7 p95",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, rate(zl_request_seconds_bucket[5m]))",
+          "refId": "A",
+          "legendFormat": "API latency \u00b7 p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Server errors \u00b7 5 min",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "increase(zl_errors_total[5m])",
+          "refId": "A",
+          "legendFormat": "Server errors \u00b7 5 min"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Queued runs",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_queue_depth",
+          "refId": "A",
+          "legendFormat": "Queued runs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Oldest queued run",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_oldest_queue_seconds",
+          "refId": "A",
+          "legendFormat": "Oldest queued run"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Run worker available",
+      "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_worker_available",
+          "refId": "A",
+          "legendFormat": "Run worker available"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bool"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Sandbox inspection healthy",
+      "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_sandbox_available",
+          "refId": "A",
+          "legendFormat": "Sandbox inspection healthy"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bool"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Agent pass rate \u00b7 decided runs",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_loop_pass_ratio",
+          "refId": "A",
+          "legendFormat": "Agent pass rate \u00b7 decided runs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Mean completed run time",
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_mean_run_seconds",
+          "refId": "A",
+          "legendFormat": "Mean completed run time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Monthly spend and reservations",
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_monthly_usd",
+          "refId": "A",
+          "legendFormat": "Monthly spend and reservations"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Monthly budget used",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_budget_ratio",
+          "refId": "A",
+          "legendFormat": "Monthly budget used"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Mean settled cost per billed run",
+      "gridPos": {
+        "x": 8,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "zl_cost_per_run_usd",
+          "refId": "A",
+          "legendFormat": "Mean settled cost per billed run"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Time since verified backup",
+      "gridPos": {
+        "x": 16,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local"
+      },
+      "targets": [
+        {
+          "expr": "time() - (zl_backup_timestamp > 0)",
+          "refId": "A",
+          "legendFormat": "Time since verified backup"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    }
+  ]
+}
