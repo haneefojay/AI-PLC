@@ -2121,6 +2121,20 @@ Playwright fixture.
 6. [ ] `ai-plc-ui` checklist passes; checked at 1440 px and 1024 px.
 7. [ ] Unit, component and live end-to-end tests pass.
 
+## Design review (27 Dec 2026, pending approval)
+
+- [Design §20](../design/spec.md#20-f13-in-detail--platform-administration) and the
+  [offline mockups](../design/mockups/admin.html) cover the overview, user and organisation
+  details, and action dialogs. The [screenshots](../design/screenshots/) use the prefix
+  `admin-` and show the four views at 1440 and 1024 px in light and dark themes.
+- Chromium and axe checked seven preview states at 1440, 1024 and 390 px in both themes.
+  The checks covered keyboard focus and return, role differences, reason and confirmation
+  errors, and the recovery option. These checks cover the design only. The console and
+  live P13 tests await design approval.
+- The banner needs separate read and write expiries. The existing ten-minute MFA timestamp
+  cannot distinguish a recovery code from TOTP. Document the additional session fields
+  in auth.v1 and admin.v1 before changing the API.
+
 ## Exit criteria
 
 - P13 integration-complete: the beta minimum (ADR-0018 §7) works from the console against the
