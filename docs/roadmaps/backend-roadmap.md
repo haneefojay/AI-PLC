@@ -3285,7 +3285,12 @@ needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in w
   seven-day email token must match, then normal verification follows. Recovery requires an
   email link and password, then a 24-hour cancellation window. The mail worker processes due
   resets from the database each minute. The sign-up and recovery pages clear URL fragments.
-  The console screens and the P13 browser walkthrough are F13 work.
+  F13 added the console and verified the P13 workflow against these routes.
+- **F13 follow-up (27 Dec 2026).** [auth.v1](../specs/auth.md) exposes
+  `admin_read_expires_at` and `admin_write_expires_at` on `GET /v1/me`. The session service
+  computes both timestamps for the response and staff access checks. A recovery code
+  cannot extend write access. Customers receive null for both fields. OpenAPI and the
+  TypeScript contract were regenerated. No database migration was required.
 - The CLI and API share actions and audit records. Account changes notify the affected
   address, role changes notify administrators, and staff see only the allowed metadata.
   Suspension ends sessions in the same transaction. Organisation suspension cancels queued

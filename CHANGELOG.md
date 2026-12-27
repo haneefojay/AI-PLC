@@ -43,6 +43,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Staff can open the Admin console from the account menu to review platform health,
+  usage and audit history, manage accounts and invitations, and pause AI calls or new runs.
+  The console shows separate read and write verification timers and records a reason for
+  each action. Customer project content stays out of staff views.
 - Platform administration API and server CLI with audited staff permissions, service health,
   suspension, session revocation, usage limits, spending and run controls. Platform staff cannot
   operate the rig.

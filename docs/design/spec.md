@@ -1683,8 +1683,8 @@ return to the product are illustrated only. Times and proof counters are fixed i
   emails. Hide all other writes from support. Never offer account actions on staff, including
   the current operator. Staff roles are read-only.
 - Read and write timers need separate server expiry times. Read access lasts 30 minutes
-  after TOTP or a recovery code. Only TOTP permits writes, for 10 minutes. The current
-  `recent_mfa_expires_at` alone cannot express both. Update the contract before implementation.
+  after TOTP or a recovery code. Only TOTP permits writes, for 10 minutes. Use
+  `admin_read_expires_at` and `admin_write_expires_at` from [auth.v1](../specs/auth.md).
   Show **Verification required** when a window lapses. Hide protected data on read expiry
   and recheck on return to the tab. Never use the countdown to grant access.
 

@@ -108,8 +108,8 @@ tools follow the same steps by hand.
 | `F10`             | **COMPLETE** on `feature/f10-plant-composer-review` (26 Dec). The P10 browser test reviewed, edited and confirmed a conveyor and passed level 2 on OpenPLC. |
 | `B11`             | **PARTIAL** on `feature/b11-evaluation-benchmark` (26 Dec). The [24-task benchmark](../../benchmark/README.md), paired sweep runner, reports and extended `benchmark.v1` are ready. Items 2–4 await the approved budget, provider runs, publication and model decision. |
 | `F11`             | **PARTIAL** on `feature/f11-evaluation-dashboard` (26 Dec). Dashboard and exports checked against fixtures. P11 awaits comparison with the published B11 report. |
-| `B13`             | **COMPLETE** on `feature/b13-platform-administration` (27 Dec). [admin.v1](../specs/admin.md), staff CLI, recovery and beta invitations verified. P13 awaits F13. |
-| `F13`             | **IN PROGRESS** on `feature/f13-platform-administration` (27 Dec). [Console mockups](../design/mockups/admin.html) approved. Implementation in progress. |
+| `B13`             | **COMPLETE** on `feature/b13-platform-administration` (27 Dec). [admin.v1](../specs/admin.md), staff CLI, recovery and beta invitations verified. |
+| `F13`             | **COMPLETE** on `feature/f13-platform-administration` (27 Dec). All 12 [console views](../design/spec.md#20-f13-in-detail--platform-administration) verified. P13 passed against the live API. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -159,7 +159,7 @@ A frontend phase names the **capability** it consumes, never "connect to the bac
 | **P10** | `plant-composer.v1`                                                    | Describe an unmodelled conveyor process → agent proposes plant → user confirms → level-2 run                     | Composed versions of reference plants reproduce reference traces within tolerance |
 | **P11** | `benchmark.v1` (extended)                                              | Full benchmark on both providers with repeats; dashboard matches the exported results                            | Results reproducible from pinned models, prompts and seeds                        |
 | **P12** | No new product contracts; account data endpoints and the `admin.v1` deletion action | Staging golden path; load test of the worker pool; security review checklist (console included)            | Beta opens to invited testers; no open critical findings                          |
-| **P13** | `admin.v1`; `platform_role` in `/v1/me` (`auth.v1`)                    | Staff signs in with TOTP → suspends a user (their session ends) → pauses AI (an agent run cannot start) → audit shows both with reasons; a customer gets not-found on `/admin` and `404` on `/v1/admin/*` | Every row of §5 marked P13 passes; ASVS 6.4.4, 7.4.2 (disable) and 7.4.5 met |
+| **P13** | `admin.v1`, staff role and verification deadlines in `/v1/me` (`auth.v1`)                    | Staff signs in with TOTP → suspends a user (their session ends) → pauses AI (an agent run cannot start) → audit shows both with reasons; a customer gets not-found on `/admin` and `404` on `/v1/admin/*` | Every row of §5 marked P13 passes; ASVS 6.4.4, 7.4.2 (disable) and 7.4.5 met |
 
 ---
 
@@ -424,7 +424,8 @@ reference plant, hardware deployment, and the §5 matrix.
    **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
    **F8 is complete** (23 Dec). **B9 is closed as PARTIAL** (23 Dec): the rig is not built. **F9 is PARTIAL** (25 Dec).
    **B10 and F10 are complete** (26 Dec). **B11 is PARTIAL** (26 Dec).
-   **F11 is PARTIAL** (26 Dec). **B13 is complete** (27 Dec). **F13 Platform Administration Console is in progress.** The developer approved
+   **F11 is PARTIAL** (26 Dec). **B13 is complete** (27 Dec). **F13 and P13 are complete** (27 Dec).
+   **B12 Beta Hardening & Operations is next.** The developer approved
    finishing the dashboard ahead of B11 publication. P11 remains open until the two published
    results match the reproducible report. B11 paid work needs a separate team-approved budget.
    Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and
