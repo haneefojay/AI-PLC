@@ -62,7 +62,7 @@ notes** are added when the phase closes.
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011, 0020, 0021   | F9            | PARTIAL     |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | PARTIAL |
-| B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
+| B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | IN PROGRESS |
 | B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | COMPLETE    |
 
 ---
@@ -2940,7 +2940,9 @@ Record the default model decision under ADR-0012 only after reviewing those meas
 
 # B12 — Beta Hardening & Operations
 
-**Status:** NOT STARTED · **Gating ADRs:** 0010, 0018 (accepted 18 Dec) · **Frontend pair:** F12 · **Target window:** May onward, after B13/F13
+**Status:** IN PROGRESS · **Gating ADRs:** 0010, 0018 (accepted 18 Dec) · **Frontend pair:** F12 · **Target window:** May onward, after B13/F13
+
+**Implementation notes (2026-12-27).** Local preparation approved ahead of hosting and budget. Production rollout and invitations remain blocked.
 
 **Backend module (ADR-0017):** adds account export and the deletion workflow to `identity` (and
 the modules whose data it must remove), and a staff entry point for deletion to `admin`. Under

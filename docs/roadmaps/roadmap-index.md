@@ -110,6 +110,7 @@ tools follow the same steps by hand.
 | `F11`             | **PARTIAL** on `feature/f11-evaluation-dashboard` (26 Dec). Dashboard and exports checked against fixtures. P11 awaits comparison with the published B11 report. |
 | `B13`             | **COMPLETE** on `feature/b13-platform-administration` (27 Dec). [admin.v1](../specs/admin.md), staff CLI, recovery and beta invitations verified. |
 | `F13`             | **COMPLETE** on `feature/f13-platform-administration` (27 Dec). All 12 [console views](../design/spec.md#20-f13-in-detail--platform-administration) verified. P13 passed against the live API. |
+| `B12` | **IN PROGRESS** on `feature/b12-beta-hardening` (27 Dec). Local preparation only, hosting pending. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
