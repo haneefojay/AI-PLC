@@ -82,7 +82,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F10 | Plant Composer Review                         | B10          | No                                 | COMPLETE    |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | PARTIAL |
 | F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
-| F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | NOT STARTED |
+| F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | IN PROGRESS |
 
 ---
 
@@ -1998,7 +1998,7 @@ B12 hosting and account data APIs; F13's console in place.
 
 # F13 — Platform Administration Console
 
-**Status:** NOT STARTED · **Backend pair:** B13 · **Can start before backend:** design and layout only · **Target window:** May, after B13 and **before F12**
+**Status:** IN PROGRESS · **Backend pair:** B13 · **Can start before backend:** design and layout only · **Target window:** May, after B13 and **before F12**
 
 ## Implementation notes from B13 (27 Dec 2026)
 
