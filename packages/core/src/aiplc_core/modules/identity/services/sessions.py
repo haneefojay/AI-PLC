@@ -79,7 +79,7 @@ class SessionService:
         if row is None:
             return None
         session, user = row
-        if user.suspended_at is not None:
+        if user.deletion_due or user.suspended_at is not None:
             return None
         now = utcnow()
         if now >= session.idle_expires_at or now >= session.absolute_expires_at:

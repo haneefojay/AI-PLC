@@ -49,6 +49,7 @@ def build_api_router() -> APIRouter:
     router = APIRouter(max_body_size=MAX_BODY_BYTES)
     router.include_router(health.router)
     router.include_router(identity.router)
+    router.include_router(identity.data_api.router, tags=["me"])
     router.include_router(admin.router)
     router.include_router(organizations.me_router)
     router.include_router(organizations.router)

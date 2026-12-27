@@ -20,6 +20,8 @@ from aiplc_core.modules.usage.service import (
     utc_day,
 )
 
+from . import account as account
+
 __all__ = [
     "BudgetError",
     "BudgetGuard",

@@ -38,6 +38,8 @@ class TokenPurpose(StrEnum):
 
 
 class User(IdMixin, TimestampMixin, Base):
+    deletion_due: Mapped[datetime | None] = mapped_column(index=True)
+    cancellation_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
     __tablename__ = "users"
     suspended_at: Mapped[datetime | None]
     suspension_reason: Mapped[str | None] = mapped_column(String(200))
@@ -174,3 +176,13 @@ class MfaReset(Base):
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
     expires_at: Mapped[datetime]
     complete_at: Mapped[datetime | None] = mapped_column(index=True)
+
+
+class TermsAcceptance(Base):
+    __tablename__ = "terms_acceptances"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    terms_version: Mapped[str] = mapped_column(String(32), primary_key=True)
+    privacy_version: Mapped[str] = mapped_column(String(32), primary_key=True)
+    accepted_at: Mapped[datetime] = mapped_column(default=utcnow)

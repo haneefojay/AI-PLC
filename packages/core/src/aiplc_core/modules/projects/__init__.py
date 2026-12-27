@@ -8,6 +8,8 @@ from aiplc_core.modules.projects.deps import ProjectsDep
 from aiplc_core.modules.projects.module import ProjectsModule, build
 from aiplc_core.modules.projects.service import ProjectService, ProjectStatus
 
+from . import account as account
+
 __all__ = [
     "ProjectService",
     "ProjectStatus",

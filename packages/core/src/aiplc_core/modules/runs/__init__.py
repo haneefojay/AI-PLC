@@ -36,6 +36,8 @@ from aiplc_core.modules.runs.schemas import ReportCompile, ReportFailure
 from aiplc_core.modules.runs.service import EXECUTE_JOB, plan_for
 from aiplc_core.modules.runs.ws import events_router
 
+from . import account as account
+
 __all__ = [
     "DRAFT_LABEL",
     "EXECUTE_JOB",

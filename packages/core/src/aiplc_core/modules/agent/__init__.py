@@ -2,6 +2,7 @@
 file is its public interface (ADR-0017 rule 2).
 """
 
+from . import account as account
 from . import models as models
 from .api import router as router
 from .bench import bench as _bench

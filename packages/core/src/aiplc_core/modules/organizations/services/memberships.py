@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.errors import ConflictError, NotFoundError
@@ -17,7 +17,13 @@ from aiplc_core.kernel.http.request import RequestMeta
 from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules.audit import record
-from aiplc_core.modules.identity import User, clear_active_organization, get_user, users_by_ids
+from aiplc_core.modules.identity import (
+    User,
+    clear_active_organization,
+    get_user,
+    pending_ids,
+    users_by_ids,
+)
 from aiplc_core.modules.organizations.audit import AuditType
 from aiplc_core.modules.organizations.authz import Action, membership_for, require
 from aiplc_core.modules.organizations.hooks import MembershipEndedHook, no_membership_ended_hook
@@ -33,14 +39,19 @@ async def _lock_organization(db: AsyncSession, organization_id: uuid.UUID) -> No
     )
 
 
-async def _owner_count(db: AsyncSession, organization_id: uuid.UUID) -> int:
-    count = await db.scalar(
-        select(func.count())
-        .select_from(Membership)
-        .where(Membership.organization_id == organization_id)
-        .where(Membership.role == Role.OWNER)
+async def available_owners(
+    db: AsyncSession, organization_id: uuid.UUID, excluding: uuid.UUID
+) -> set[uuid.UUID]:
+    owners = list(
+        await db.scalars(
+            select(Membership.user_id).where(
+                Membership.organization_id == organization_id,
+                Membership.role == Role.OWNER,
+                Membership.user_id != excluding,
+            )
+        )
     )
-    return int(count or 0)
+    return set(owners) - await pending_ids(db, owners)
 
 
 class MembershipService:
@@ -99,7 +110,9 @@ class MembershipService:
         require(mine, Action.MANAGE_OWNERS if owners_involved else Action.MANAGE_MEMBERS)
         if target.role == role:
             return target, target_user
-        if target.role is Role.OWNER and await _owner_count(db, organization_id) <= 1:
+        if target.role is Role.OWNER and not await available_owners(
+            db, organization_id, target_user_id
+        ):
             raise ConflictError(LAST_OWNER)
         old = target.role
         target.role = role
@@ -137,7 +150,9 @@ class MembershipService:
             require(
                 mine, Action.MANAGE_OWNERS if target.role is Role.OWNER else Action.MANAGE_MEMBERS
             )
-        if target.role is Role.OWNER and await _owner_count(db, organization_id) <= 1:
+        if target.role is Role.OWNER and not await available_owners(
+            db, organization_id, target_user_id
+        ):
             raise ConflictError(LAST_OWNER)
         await db.execute(delete(Membership).where(Membership.id == target.id))
         # Sessions working in this organisation fall back to the user's default next request.

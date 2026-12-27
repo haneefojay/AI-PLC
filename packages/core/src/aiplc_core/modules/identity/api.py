@@ -406,3 +406,12 @@ async def cancel_recovery(
     body: TokenRequest, kernel: KernelDep, identity: IdentityDep, meta: MetaDep, uow: UowDep
 ) -> None:
     await respond(uow, kernel, identity, meta, body.token, None)
+
+
+@router.post("/deletion/cancel", status_code=204, responses=responses_for(400, 422, 429))
+async def cancel_account_deletion(
+    body: TokenRequest, kernel: KernelDep, db: DbDep, meta: MetaDep
+) -> None:
+    from .services.data import cancel_deletion
+
+    await cancel_deletion(db, kernel, body.token, meta)

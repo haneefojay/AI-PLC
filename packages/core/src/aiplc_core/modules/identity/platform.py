@@ -195,6 +195,7 @@ async def eligible(db: AsyncSession, actor: StaffActor, uid: UUID) -> None:
     if (
         not user
         or user.suspended_at
+        or user.deletion_due
         or not user.email_verified_at
         or not factor
         or not factor.confirmed_at
@@ -215,7 +216,11 @@ async def act(
     actor.check(event)
     db = uow.session
     user = await target(db, actor, identity, uid)
-    if event in (StaffEvent.SUSPEND, StaffEvent.RESTORE):
+    if event == StaffEvent.DELETE_ACCOUNT:
+        await identity.data.schedule(uow, kernel, user, identity)
+    elif user.deletion_due and event in (StaffEvent.START, StaffEvent.PASSWORD, StaffEvent.VERIFY):
+        raise ConflictError("Deletion is pending.")
+    elif event in (StaffEvent.SUSPEND, StaffEvent.RESTORE):
         pause = event == StaffEvent.SUSPEND
         if bool(user.suspended_at) == pause:
             raise ConflictError()

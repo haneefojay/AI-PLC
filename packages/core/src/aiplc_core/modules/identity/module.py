@@ -17,9 +17,19 @@ from aiplc_core.modules.identity.services.mfa import MfaService
 from aiplc_core.modules.identity.services.passwords import PasswordHasher
 from aiplc_core.modules.identity.services.sessions import SessionService
 
+from .services.data import AccountDataService
+
 
 @dataclass(frozen=True)
 class IdentityModule:
+    _data: AccountDataService | None
+
+    @property
+    def data(self) -> AccountDataService:
+        if self._data is None:
+            raise RuntimeError("Account data hooks unavailable in the staff CLI.")
+        return self._data
+
     role_for: PlatformRoleResolver
     sessions: SessionService
     mfa: MfaService
@@ -29,6 +39,7 @@ class IdentityModule:
 def build(
     kernel: Kernel,
     *,
+    data: AccountDataService | None = None,
     role_for: PlatformRoleResolver,
     on_registered: UserRegisteredHook = no_registration_hook,
     active_organization: ActiveOrganizationResolver = no_active_organization,
@@ -47,4 +58,6 @@ def build(
         on_registered=on_registered,
         active_organization=active_organization,
     )
-    return IdentityModule(role_for=role_for, sessions=sessions, mfa=mfa, accounts=accounts)
+    return IdentityModule(
+        _data=data, role_for=role_for, sessions=sessions, mfa=mfa, accounts=accounts
+    )

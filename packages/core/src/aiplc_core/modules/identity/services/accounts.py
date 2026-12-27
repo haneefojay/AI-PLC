@@ -314,8 +314,10 @@ class AccountService:
             await uow.commit()
             raise InvalidCredentialsError()
 
-        await db.refresh(user, attribute_names=["suspended_at"], with_for_update=True)
-        if user.suspended_at:
+        await db.refresh(
+            user, attribute_names=["suspended_at", "deletion_due"], with_for_update=True
+        )
+        if user.deletion_due or user.suspended_at:
             raise AccountSuspendedError()
         await self._limiter.clear_failures("sign_in_account", email_key)
         if new_hash is not None:
@@ -386,7 +388,7 @@ class AccountService:
         row.used_at = utcnow()
         await self._limiter.clear_failures("mfa_user", user_key)
         user = await db.get(User, row.user_id)
-        if user is None or user.suspended_at is not None:
+        if user is None or user.deletion_due or user.suspended_at is not None:
             raise InvalidCredentialsError()
         if check.used_recovery_code:
             record(db, AuditType.MFA_RECOVERY_CODE_USED, meta, actor_user_id=user.id)
@@ -418,7 +420,7 @@ class AccountService:
         await self._limit("reset_email", normalize_email(email), RESET_EMAIL)
         db = uow.session
         user = await self.user_by_email(db, email)
-        if user is None or user.suspended_at is not None:
+        if user is None or user.deletion_due or user.suspended_at is not None:
             return
         await self.send_reset(uow, user)
         record(db, AuditType.PASSWORD_RESET_REQUESTED, meta, actor_user_id=user.id)
@@ -447,7 +449,7 @@ class AccountService:
         db = uow.session
         row = await tokens.find_live(db, token, TokenPurpose.PASSWORD_RESET)
         user = await db.get(User, row.user_id) if row is not None else None
-        if row is None or user is None or user.suspended_at:
+        if row is None or user is None or user.deletion_due or user.suspended_at:
             raise InvalidTokenError()
         problem = check_password(new_password, email=user.email)
         if problem is not None:

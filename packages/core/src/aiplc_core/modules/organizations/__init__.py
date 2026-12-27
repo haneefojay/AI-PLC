@@ -30,6 +30,8 @@ from aiplc_core.modules.organizations.services.organizations import (
     default_organization_id,
 )
 
+from . import account as account
+
 __all__ = [
     "INVITATION_LIFETIME",
     "Action",

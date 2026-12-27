@@ -14,6 +14,7 @@ import { useMe } from "@/components/session/session";
 import { Button } from "@/components/ui/button";
 import {
   confirmPasswordReset,
+  cancelDeletion,
   recoverMfa,
   meKey,
   resendVerification,
@@ -394,6 +395,50 @@ export function MfaRecoveryScreen({ cancel = false }: { cancel?: boolean }) {
           {mutation.isPending ? "Submitting" : cancel ? "Cancel recovery" : "Confirm recovery"}
         </Button>
       </form>
+    </AuthCard>
+  );
+}
+
+export function CancelDeletionScreen() {
+  const fragment = useFragmentToken();
+  const mutation = useMutation({ mutationFn: cancelDeletion });
+  const wait = useRetryAfter(mutation.error);
+  const title = "Cancel account deletion";
+  if (fragment.status === "reading") return <AuthCardSkeleton />;
+  if (
+    fragment.status === "missing" ||
+    (isApiError(mutation.error) && mutation.error.code === "invalid_token")
+  ) {
+    return (
+      <InvalidLink title={title}>
+        The link expires after seven days and can only be used once.
+      </InvalidLink>
+    );
+  }
+  if (mutation.isSuccess)
+    return (
+      <AuthCard title="Deletion cancelled">
+        <p role="status" className="text-body-md">
+          Your account and personal workspace have been kept. Sign in again to continue.
+        </p>
+        <Button asChild className="w-full">
+          <Link href="/sign-in">Back to sign in</Link>
+        </Button>
+      </AuthCard>
+    );
+  return (
+    <AuthCard
+      title={title}
+      description="Keep your Zoralogic account and personal workspace. Your previous sessions will stay signed out."
+    >
+      <SubmitError error={mutation.error} secondsLeft={wait} />
+      <Button
+        className="w-full"
+        disabled={mutation.isPending || wait > 0}
+        onClick={() => mutation.mutate(fragment.token)}
+      >
+        {mutation.isPending ? "Cancelling deletion…" : "Keep my account"}
+      </Button>
     </AuthCard>
   );
 }
