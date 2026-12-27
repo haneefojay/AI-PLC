@@ -8,6 +8,7 @@ from aiplc_core.kernel.mail.render import register_templates
 
 
 class EmailTemplate(StrEnum):
+    ACCOUNT_NOTICE = "account_notice"
     VERIFY_EMAIL = "verify_email"
     PASSWORD_RESET = "password_reset"  # noqa: S105 - a template name
     PASSWORD_CHANGED = "password_changed"  # noqa: S105 - a template name

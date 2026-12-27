@@ -104,6 +104,61 @@ Stop services with `docker compose down` (data is kept in Docker volumes).
 - **Compiles need a session.** Sign in (the seed user, or an account you register and verify
   through Mailpit) before using the playground. The anonymous development flag was removed in F3.
 
+### Platform administration
+
+Run `uv run aiplc-admin` on the server with the API's environment and migrations. Restrict
+shell access to trusted operators. The command records the operating-system user for changes
+and searches. Use a short ticket reference as the reason (1–200 characters). Keep credentials
+and customer content out of reasons. Read commands print JSON.
+
+```sh
+uv run aiplc-admin list-staff
+uv run aiplc-admin grant-role operator@example.com support --reason "Duty rota 245"
+uv run aiplc-admin revoke-role operator@example.com --reason "Rota ended 245"
+uv run aiplc-admin overview
+uv run aiplc-admin audit --event-type admin.user.suspended
+uv run aiplc-admin suspend-user member@example.com --reason "Incident 316"
+uv run aiplc-admin reactivate-user member@example.com --reason "Resolved 316"
+uv run aiplc-admin revoke-sessions member@example.com --reason "Lost laptop 402"
+uv run aiplc-admin revoke-sessions --all --confirm "revoke all sessions" --reason "Incident 403"
+uv run aiplc-admin pause ai --confirm "pause ai" --reason "Budget review 581"
+uv run aiplc-admin resume ai --confirm "resume ai" --reason "Allocation approved 581"
+uv run aiplc-admin pause runs --confirm "pause runs" --reason "Maintenance 582"
+uv run aiplc-admin resume runs --confirm "resume runs" --reason "Maintenance complete 582"
+```
+
+- To provision the first administrator, verify the email and enrol TOTP on an active account.
+  Use `administrator` in place of `support` in the grant command. Cancel any outstanding MFA
+  recovery first. Change roles by revoking the existing role before granting the new one.
+  Only the CLI can manage roles or suspend a staff account. Check the next audit page with
+  `--cursor` and filter by actor or subject with `--user-id`.
+- Global revocation from the CLI ends **every** session. The web action keeps the operator's
+  current session. Pausing runs stops intake. Pausing AI also stops the next model call on
+  running jobs. Check the overview before resuming either switch.
+- The [admin API](../specs/admin.md) requires a recent MFA proof. For an additional network
+  restriction set e.g. `AIPLC_ADMIN_ALLOWED_NETWORKS=["10.0.0.0/24","192.0.2.18/32"]`.
+  Include the proxy and every client hop. Use only behind an ingress that records the actual
+  client address and prevents direct access to the API. An empty list disables this extra check.
+- Set registration to `invitation` for private beta. Send invites from an administrator account.
+  A new link replaces the previous one for that address. The recipient must register within
+  seven days and verify their email. `closed` also refuses outstanding links.
+- Keep the mail worker running for notifications and the once-a-minute recovery check. To
+  handle a lost authenticator and recovery codes, start recovery from the user's account.
+  The user proves control of their email and password. They can cancel by email for 24 hours.
+  Administrators can cancel pending requests too. Staff never handle a customer's code.
+
+For development only, `make seed` creates `administrator@zoralogic.example` and
+`support@zoralogic.example`, plus a suspended user and personal organisation. The seed prints
+each new staff account's authenticator secret once. For the live browser fixture, set
+`AIPLC_SEED_PASSWORD` **before** seeding and export the printed
+`AIPLC_SEED_ADMINISTRATOR_TOTP` and `AIPLC_SEED_SUPPORT_TOTP` in the test shell. Keep these
+out of logs and version control. With the API, mail worker and Mailpit running, allow the
+browser test origin (`http://localhost:3100`) and run
+
+```sh
+AIPLC_API_URL=http://localhost:8000 pnpm --filter @aiplc/web exec playwright test admin.live.spec.ts
+```
+
 ### PLC toolchain (compiler and runtime)
 
 The compile endpoint (`POST /v1/toolchain/compile`) runs STruC++ in a throwaway container from

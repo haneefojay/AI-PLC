@@ -37,6 +37,8 @@ PUBLIC = {
     ("POST", "/v1/auth/sign-out"),
     ("POST", "/v1/auth/password-reset"),
     ("POST", "/v1/auth/password-reset/confirm"),
+    ("POST", "/v1/auth/mfa-reset/confirm"),
+    ("POST", "/v1/auth/mfa-reset/cancel"),
     ("GET", "/v1/plants"),
     ("GET", "/v1/plants/{plant_id}"),
     ("GET", "/v1/plants/{plant_id}/reference-trace"),
@@ -350,6 +352,14 @@ def tenant_setup(harness: Harness) -> dict[str, Any]:
 
 # A valid body for every organisation and project route, so the 404 cannot be a 422 in disguise.
 TENANT_BODIES: dict[tuple[str, str], dict[str, Any] | None] = {
+    ("GET", "/v1/admin/organizations/{organization_id}"): None,
+    ("POST", "/v1/admin/organizations/{organization_id}/suspend"): {"reason": "Incident"},
+    ("POST", "/v1/admin/organizations/{organization_id}/reactivate"): {"reason": "Resolved"},
+    ("PUT", "/v1/admin/organizations/{organization_id}/limits"): {
+        "key": "runs.daily",
+        "value": 0,
+        "reason": "Incident",
+    },
     ("GET", "/v1/organizations/{organization_id}"): None,
     ("PATCH", "/v1/organizations/{organization_id}"): {"name": "Taken over"},
     ("GET", "/v1/organizations/{organization_id}/members"): None,

@@ -26,6 +26,7 @@ from aiplc_simulator.registry import PlantRegistry
 from aiplc_simulator.safety import rules_for
 
 from ....conftest import make_settings
+from ...admin.test_admin import BASE, WHY, operator
 from ..conftest import REPO
 from .conftest import RealRuns, docker, labelled_containers, sandbox_config
 
@@ -233,8 +234,10 @@ def _wait_until_simulating(real: RealRuns, client: Any, run_id: str) -> None:
     real.wait_for(client, run_id, lambda r: r["current_scenario"] is not None, timeout=120)
 
 
-def test_cancel_tears_the_real_pair_down(short_real_runs: RealRuns) -> None:
+@pytest.mark.parametrize("staff", [False, True], ids=["member", "staff"])
+def test_cancel_tears_the_real_pair_down(short_real_runs: RealRuns, staff: bool) -> None:
     real = short_real_runs
+    admin = operator(real.harness) if staff else None
     ada = real.harness.user("ada@example.com")
     project_id = real.project(ada)
     program = real.program(ada, project_id, _source("motor-start-stop", "golden.st"))
@@ -243,7 +246,10 @@ def test_cancel_tears_the_real_pair_down(short_real_runs: RealRuns) -> None:
     _wait_until_simulating(real, ada, run["id"])
     assert labelled_containers(), "the pair is running"
 
-    assert ada.post(f"/v1/runs/{run['id']}/cancel").status_code == 202
+    if admin:
+        assert admin.post(f"{BASE}/runs/{run['id']}/cancel", json=WHY).status_code == 204
+    else:
+        assert ada.post(f"/v1/runs/{run['id']}/cancel").status_code == 202
     future.result(timeout=60)
 
     done = ada.get(f"/v1/runs/{run['id']}").json()

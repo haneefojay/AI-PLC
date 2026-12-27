@@ -29,10 +29,12 @@ import json
 import os
 import secrets
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from pyotp.totp import TOTP
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +46,7 @@ from aiplc_core.kernel.db.engine import create_engine, create_session_factory
 from aiplc_core.kernel.http.request import RequestMeta
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules import Modules, build_modules, register_jobs
+from aiplc_core.modules.admin import seed_staff
 from aiplc_core.modules.identity import PasswordHasher, User, check_password, normalize_email
 from aiplc_core.modules.organizations import INVITATION_LIFETIME, Membership, Organization, Role
 from aiplc_core.modules.organizations.models import Invitation
@@ -381,11 +384,62 @@ async def _queue_demo(
         )
 
 
+async def seed_platform(settings: Settings) -> list[str]:
+    """Create separate staff identities. Never promote a pre-existing account."""
+    if settings.env.value != "development":
+        return []
+    kernel = build_kernel(settings)
+    register_jobs(kernel.queue, kernel.run_queue, kernel.long_run_queue, settings=settings)
+    identity = build_modules(kernel).identity
+    await kernel.startup()
+    lines: list[str] = []
+    try:
+        async with kernel.session_factory() as db:
+            uow = UnitOfWork(db, kernel.jobs)
+            for name in ("administrator", "support", "suspended"):
+                email = f"{name}@zoralogic.example"
+                if await identity.accounts.user_by_email(db, email):
+                    continue
+                password, generated = _password()
+                user = User(
+                    email=email,
+                    email_normalized=email,
+                    display_name=name.title(),
+                    password_hash=PasswordHasher().hash(password),
+                    email_verified_at=utcnow(),
+                )
+                org = Organization(name=f"{name.title()} sample", personal=True)
+                db.add_all([user, org])
+                await db.flush()
+                db.add(Membership(user_id=user.id, organization_id=org.id, role=Role.OWNER))
+                user.last_active_organization_id = org.id
+                if name == "suspended":
+                    user.suspended_at = org.suspended_at = utcnow()
+                    user.suspension_reason = org.suspension_reason = "Development example"
+                    continue
+                setup = await identity.mfa.begin_setup(db, user)
+                if not setup:
+                    raise RuntimeError("Expected a new account.")
+                code = TOTP(setup.secret).at(time.time() - 30)
+                if not await identity.mfa.confirm_setup(db, user.id, code):
+                    raise RuntimeError("Seed code expired. Repeat the seed command.")
+                await seed_staff(uow, kernel, identity, user.id, name)
+                lines.append(
+                    f"{email} password: {password if generated else '(from AIPLC_SEED_PASSWORD)'}"
+                )
+                lines.append(f"AIPLC_SEED_{name.upper()}_TOTP={setup.secret}")
+            await uow.commit()
+        return lines
+    finally:
+        await kernel.shutdown()
+
+
 def main() -> None:
     settings = get_settings()
     lines = asyncio.run(seed(settings))
     lines += asyncio.run(seed_ladders(settings))
     lines += asyncio.run(seed_runs(settings))
+    lines += asyncio.run(seed_platform(settings))
     for line in lines:
         sys.stdout.write(line + "\n")
 

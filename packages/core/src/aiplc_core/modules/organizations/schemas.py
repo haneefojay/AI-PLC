@@ -13,6 +13,7 @@ from fastapi import Query
 from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
 from aiplc_core.kernel.pagination import MAX_LIMIT
+from aiplc_core.modules.identity import PlatformRole
 from aiplc_core.modules.organizations.models import Role
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -100,6 +101,7 @@ class MembershipInfo(BaseModel):
 
 
 class Me(BaseModel):
+    platform_role: PlatformRole | None
     user: UserInfo
     active_organization_id: uuid.UUID | None
     memberships: list[MembershipInfo]

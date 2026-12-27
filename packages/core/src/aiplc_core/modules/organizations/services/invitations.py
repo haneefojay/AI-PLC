@@ -28,7 +28,7 @@ from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules.audit import record
 from aiplc_core.modules.identity import User, normalize_email, user_id_by_email
 from aiplc_core.modules.organizations.audit import AuditType
-from aiplc_core.modules.organizations.authz import Action, membership_for, require
+from aiplc_core.modules.organizations.authz import Action, membership_for, require, require_active
 from aiplc_core.modules.organizations.emails import EmailTemplate
 from aiplc_core.modules.organizations.models import Invitation, Membership, Organization, Role
 from aiplc_core.modules.organizations.services.organizations import require_verified
@@ -68,6 +68,7 @@ class InvitationService:
         db = uow.session
         organization, mine = await membership_for(db, actor.id, organization_id)
         require(mine, Action.MANAGE_OWNERS if role is Role.OWNER else Action.MANAGE_MEMBERS)
+        await require_active(db, organization_id)
         if organization.personal:
             raise ConflictError(PERSONAL)
         require_verified(actor)
@@ -220,6 +221,7 @@ class InvitationService:
         organization = await db.get(Organization, invitation.organization_id)
         if organization is None:
             raise InvalidTokenError()
+        await require_active(db, organization.id)
         invitation.accepted_at = utcnow()
         invitation.accepted_by_user_id = user.id
         membership = await db.scalar(

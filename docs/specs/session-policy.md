@@ -55,6 +55,12 @@ The 24-hour idle timeout ends a session left on a machine overnight or over a we
 14-day absolute lifetime makes every user prove their password at least every two weeks, and
 bounds the value of any token that leaks.
 
+## Platform staff and account recovery
+
+For admin.v1 only, MFA grants read access for 30 minutes. Writes need TOTP within
+10 minutes. Staff cannot use deployment actions, including stop. Suspension and
+completed support recovery revoke every session.
+
 ## Review triggers
 
 Revisit these values when any of these happen: the product handles regulated data or customer

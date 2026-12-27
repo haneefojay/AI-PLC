@@ -9,4 +9,6 @@ from aiplc_core.modules.audit import models  # noqa: F401  # pyright: ignore[rep
 from aiplc_core.modules.audit.models import AuditEvent
 from aiplc_core.modules.audit.service import organization_events, record
 
-__all__ = ["AuditEvent", "organization_events", "record"]
+from .staff import StaffActor, StaffEvent
+
+__all__ = ["AuditEvent", "StaffActor", "StaffEvent", "organization_events", "record"]

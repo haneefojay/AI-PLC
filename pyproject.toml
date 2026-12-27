@@ -102,9 +102,12 @@ forbidden_modules = ["aiplc_core.modules", "aiplc_api", "aiplc_worker"]
 
 [[tool.importlinter.contracts]]
 id = "module-layers"
-name = "2. Modules depend only downwards: evaluation, deployments, exports, agent, runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
+name = "2. Modules depend only downwards: admin, evaluation, deployments, exports, agent, runs, projects, organizations, plants | toolchain | ladder | usage, identity, audit"
 type = "layers"
+# The benchmark CLI is a composition root and builds the same modules as the API.
+ignored_imports = ["aiplc_core.modules.evaluation.cli -> aiplc_core.modules"]
 layers = [
+  "aiplc_core.modules.admin",
   "aiplc_core.modules.evaluation",
   "aiplc_core.modules.deployments",
   "aiplc_core.modules.exports",
@@ -152,6 +155,10 @@ name = "4. Only audit imports its own internals; everyone else uses aiplc_core.m
 type = "protected"
 protected_modules = ["aiplc_core.modules.audit.*"]
 allowed_importers = ["aiplc_core.modules.audit"]
+ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.audit.platform",
+]
 
 [[tool.importlinter.contracts]]
 id = "private-identity"
@@ -159,6 +166,10 @@ name = "4. Only identity imports its own internals; everyone else uses aiplc_cor
 type = "protected"
 protected_modules = ["aiplc_core.modules.identity.*"]
 allowed_importers = ["aiplc_core.modules.identity"]
+ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.identity.platform",
+]
 
 [[tool.importlinter.contracts]]
 id = "private-organizations"
@@ -167,6 +178,8 @@ type = "protected"
 protected_modules = ["aiplc_core.modules.organizations.*"]
 allowed_importers = ["aiplc_core.modules.organizations"]
 ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.organizations.platform",
   # Development seed (aiplc_api.seed) writes straight to the database by design: no emails and no
   # rate limits, and it prints the invitation link itself (see its docstring).
   "aiplc_api.seed -> aiplc_core.modules.organizations.models",
@@ -179,6 +192,8 @@ type = "protected"
 protected_modules = ["aiplc_core.modules.projects.*"]
 allowed_importers = ["aiplc_core.modules.projects"]
 ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.projects.platform",
   # Development seed (aiplc_api.seed) writes straight to the database by design, including an
   # archived demo project (see its docstring).
   "aiplc_api.seed -> aiplc_core.modules.projects.models",
@@ -211,6 +226,10 @@ name = "4. Only usage imports its own internals; everyone else uses aiplc_core.m
 type = "protected"
 protected_modules = ["aiplc_core.modules.usage.*"]
 allowed_importers = ["aiplc_core.modules.usage"]
+ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.usage.platform",
+]
 
 [[tool.importlinter.contracts]]
 id = "private-runs"
@@ -218,6 +237,10 @@ name = "4. Only runs imports its own internals; everyone else uses aiplc_core.mo
 type = "protected"
 protected_modules = ["aiplc_core.modules.runs.*"]
 allowed_importers = ["aiplc_core.modules.runs"]
+ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.runs.platform",
+]
 
 [[tool.importlinter.contracts]]
 id = "engines-framework-free"
@@ -243,6 +266,10 @@ name = "Only agent imports its internals"
 type = "protected"
 protected_modules = ["aiplc_core.modules.agent.*"]
 allowed_importers = ["aiplc_core.modules.agent"]
+ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.agent.platform",
+]
 
 [[tool.importlinter.contracts]]
 id = "private-evaluation"
@@ -264,3 +291,21 @@ name = "Only deployments imports its internals"
 type = "protected"
 protected_modules = ["aiplc_core.modules.deployments.*"]
 allowed_importers = ["aiplc_core.modules.deployments"]
+ignored_imports = [
+  # ADR-0018 rule 13. Only the declared platform interface is public to admin.
+  "aiplc_core.modules.admin.* -> aiplc_core.modules.deployments.platform",
+]
+
+[[tool.importlinter.contracts]]
+id = "private-admin"
+name = "Only admin imports its internals"
+type = "protected"
+protected_modules = ["aiplc_core.modules.admin.*"]
+allowed_importers = ["aiplc_core.modules.admin"]
+
+[[tool.importlinter.contracts]]
+id = "platform-only-admin"
+name = "Only admin uses cross-tenant platform interfaces"
+type = "protected"
+protected_modules = ["aiplc_core.modules.*.platform"]
+allowed_importers = ["aiplc_core.modules.admin"]

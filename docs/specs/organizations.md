@@ -83,3 +83,9 @@ Shapes:
 
 Cursor pagination as in [API conventions §6](api-conventions.md): newest first, `limit` 1–100
 (default 20).
+
+## 6. Suspension (B13)
+
+Preserve membership and reads. Cancel queued runs. New work including invitations,
+agent calls, runs and deployment starts returns 403 organization_suspended.
+Eligible non-staff members can still stop deployments.

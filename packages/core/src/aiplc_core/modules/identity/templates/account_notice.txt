@@ -1,0 +1,5 @@
+{{ message }}
+{% if link %}
+{{ link }}
+{% endif %}
+Zoralogic

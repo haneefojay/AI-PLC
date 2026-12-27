@@ -20,6 +20,12 @@ class ErrorCode(StrEnum):
     REAUTHENTICATION_REQUIRED = "reauthentication_required"
     MFA_REQUIRED = "mfa_required"
     MFA_SETUP_REQUIRED = "mfa_setup_required"
+    ACCOUNT_SUSPENDED = "account_suspended"
+    ORGANIZATION_SUSPENDED = "organization_suspended"
+    AI_PAUSED = "ai_paused"
+    RUNS_PAUSED = "runs_paused"
+    REGISTRATION_CLOSED = "registration_closed"
+    TOTP_REQUIRED = "totp_required"
     OFF_SITE = "off_site"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
@@ -45,6 +51,12 @@ ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
     ErrorCode.REAUTHENTICATION_REQUIRED: (403, "Confirm your password to continue.", False),
     ErrorCode.MFA_REQUIRED: (403, "Enter a code from your authenticator app to continue.", False),
     ErrorCode.MFA_SETUP_REQUIRED: (403, "Turn on two-step verification to continue.", False),
+    ErrorCode.ACCOUNT_SUSPENDED: (403, "This account is suspended.", False),
+    ErrorCode.ORGANIZATION_SUSPENDED: (403, "This organisation is suspended.", False),
+    ErrorCode.AI_PAUSED: (403, "AI calls are paused.", False),
+    ErrorCode.RUNS_PAUSED: (403, "New runs are paused.", False),
+    ErrorCode.REGISTRATION_CLOSED: (403, "Registration is closed.", False),
+    ErrorCode.TOTP_REQUIRED: (403, "Enter a current authenticator code.", False),
     ErrorCode.OFF_SITE: (403, "This is only possible at the rig, on the site's computer.", False),
     ErrorCode.NOT_FOUND: (404, "Not found.", False),
     ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed.", False),
@@ -191,3 +203,27 @@ class OperationTimeoutError(AppError):
     """Work that was stopped because it exceeded its time limit (named to avoid the built-in)."""
 
     code = ErrorCode.TIMEOUT
+
+
+class AccountSuspendedError(AppError):
+    code = ErrorCode.ACCOUNT_SUSPENDED
+
+
+class OrganizationSuspendedError(AppError):
+    code = ErrorCode.ORGANIZATION_SUSPENDED
+
+
+class AiPausedError(AppError):
+    code = ErrorCode.AI_PAUSED
+
+
+class RunsPausedError(AppError):
+    code = ErrorCode.RUNS_PAUSED
+
+
+class RegistrationClosedError(AppError):
+    code = ErrorCode.REGISTRATION_CLOSED
+
+
+class TotpRequiredError(AppError):
+    code = ErrorCode.TOTP_REQUIRED

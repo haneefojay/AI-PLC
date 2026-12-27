@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A run cancelled during final evaluation now ends as cancelled even when the worker had
+  already made its last cancellation check.
+
 - The benchmark page distinguishes difficulty from verification method and describes the limits
   of a held-out scenario for any task count.
 
@@ -39,6 +42,13 @@ All notable changes to this project are documented here. The format follows
   failing later in every generated program.
 
 ### Added
+
+- Platform administration API and server CLI with audited staff permissions, service health,
+  suspension, session revocation, usage limits, spending and run controls. Platform staff cannot
+  operate the rig.
+- Invitation-only beta registration with single-use email links and normal address verification.
+  Customers who lose their authenticator and recovery codes can confirm a staff-initiated reset
+  by email and password and have 24 hours to cancel.
 
 - The signed-in benchmark dashboard shows how the held-out pass rate changes from the first
   ladder answer to the repaired program. Compare published models on shared repeats, inspect

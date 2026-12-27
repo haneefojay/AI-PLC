@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from aiplc_core.kernel.app import Kernel
 from aiplc_core.modules.identity.hooks import (
     ActiveOrganizationResolver,
+    PlatformRoleResolver,
     UserRegisteredHook,
     no_active_organization,
     no_registration_hook,
@@ -19,6 +20,7 @@ from aiplc_core.modules.identity.services.sessions import SessionService
 
 @dataclass(frozen=True)
 class IdentityModule:
+    role_for: PlatformRoleResolver
     sessions: SessionService
     mfa: MfaService
     accounts: AccountService
@@ -27,6 +29,7 @@ class IdentityModule:
 def build(
     kernel: Kernel,
     *,
+    role_for: PlatformRoleResolver,
     on_registered: UserRegisteredHook = no_registration_hook,
     active_organization: ActiveOrganizationResolver = no_active_organization,
 ) -> IdentityModule:
@@ -44,4 +47,4 @@ def build(
         on_registered=on_registered,
         active_organization=active_organization,
     )
-    return IdentityModule(sessions=sessions, mfa=mfa, accounts=accounts)
+    return IdentityModule(role_for=role_for, sessions=sessions, mfa=mfa, accounts=accounts)

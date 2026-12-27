@@ -28,7 +28,7 @@ these documents.
 | [`benchmark.md`](benchmark.md) + `schemas/benchmark-task.schema.json` + `apps/api/openapi.json` | `benchmark.v1`: benchmark tasks with a held-out scenario, stages, scoring, reports, published summaries | Evaluation, web (F7), API | B7 | Accepted |
 | [`export.md`](export.md) + `apps/api/openapi.json` | `export.v1`: `.st` and PLCopen XML downloads, what they say about verification, and when there is no XML | Web (F8), API | B8 | Accepted |
 | [`deploy-protocol.md`](deploy-protocol.md) + `schemas/target-profile.schema.json` + `apps/api/openapi.json` | `deploy.v1`: target profiles, deployment request, approval at the rig, stop, the I/O board's safe state, audit record ([ADR-0021](../adr/0021-deploy-on-site-with-a-fail-safe-board.md)) | Web (F9), API, worker, firmware | B9 | Accepted |
-| `admin.md` + `apps/api/openapi.json` | `admin.v1`: platform staff roles and access checks, overview, users, organisations, runs, usage, switches, beta gate, audit ([ADR-0018](../adr/0018-platform-administration.md)) | Web (F13), API | B13 | Planned |
+| `admin.md` + `apps/api/openapi.json` | `admin.v1`: platform staff roles and access checks, overview, users, organisations, runs, usage, switches, beta gate, audit ([ADR-0018](../adr/0018-platform-administration.md)) | Web (F13), API | B13 | Accepted |
 
 ## Writing a spec
 

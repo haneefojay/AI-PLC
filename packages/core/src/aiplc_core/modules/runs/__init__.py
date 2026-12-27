@@ -26,6 +26,7 @@ from aiplc_core.modules.runs.models import (
     ProgramOrigin,
     ProgramVersion,
     Run,
+    RunMode,
     RunStatus,
 )
 from aiplc_core.modules.runs.module import RunsModule, build
@@ -53,6 +54,7 @@ __all__ = [
     "Run",
     "RunExecutor",
     "RunJobContext",
+    "RunMode",
     "RunStatus",
     "RunTls",
     "RunsModule",

@@ -13,22 +13,30 @@ import { register } from "@/lib/api/auth";
 
 import { AuthCard, AuthCardSkeleton } from "./auth-layout";
 import { useSignedInRedirect } from "./use-signed-in-redirect";
+import { useFragmentToken } from "./use-fragment-token";
 
 const FIELDS = ["display_name", "email", "password"] as const;
 
 /** `/sign-up` (design spec §12.3). Registration never signs the user in (auth.md §7.1). */
 export function SignUpScreen() {
   const { checking } = useSignedInRedirect("/projects");
+  const fragment = useFragmentToken();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const mutation = useMutation({
-    mutationFn: () => register({ email: email.trim(), password, display_name: displayName.trim() }),
+    mutationFn: () =>
+      register({
+        ...(fragment.status === "ready" ? { beta_token: fragment.token } : {}),
+        email: email.trim(),
+        password,
+        display_name: displayName.trim(),
+      }),
   });
   const wait = useRetryAfter(mutation.error);
   const errors = fieldErrors(mutation.error);
 
-  if (checking) return <AuthCardSkeleton />;
+  if (checking || fragment.status === "reading") return <AuthCardSkeleton />;
 
   if (mutation.isSuccess) {
     // The same text whether or not the address already had an account (auth.md §6).
@@ -62,7 +70,11 @@ export function SignUpScreen() {
   return (
     <AuthCard
       title="Create your account"
-      description="Your account comes with a personal organisation for your own projects."
+      description={
+        fragment.status === "ready"
+          ? "Use the email address on your beta invitation. You will verify it after registration."
+          : "Your account comes with a personal organisation for your own projects."
+      }
       footer={
         <p className="text-fg-muted">
           Already have an account?{" "}

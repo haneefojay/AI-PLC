@@ -622,7 +622,7 @@ mockup. Everything here traces to the F3 roadmap scope, [`auth.md`](../specs/aut
 | --- | --- | --- |
 | `/` | Landing (§12.2) | Goes to `/projects` |
 | `/sign-in`, `/sign-up`, `/forgot-password` | The form | Goes to `/projects` (or the `next` path) |
-| `/verify-email`, `/reset-password`, `/invitations/accept` | Token pages (§12.4) | Same |
+| `/verify-email`, `/reset-password`, `/invitations/accept`, `/mfa-reset`, `/mfa-reset/cancel` | Token pages (§12.4) | Same |
 | `/projects`, `/projects/[id]`, `/settings`, `/settings/organization`, `/playground` | Goes to `/sign-in?next=<path>` | The screen |
 | `/plants`, `/plants/[id]` | Public (the plants API is public) | Same, with the account menu |
 
@@ -715,9 +715,13 @@ secondary links. One primary button per form, full width.
   challenge (`401` on step 2 after 5 minutes or five wrong codes) shows the API's own message
   ("The sign-in has expired. Sign in again.") above the field, with "Start again" below.
 
+- A beta link opens sign-up with the token in the fragment. Clear the fragment as in §12.4,
+  prompt for the invited address and send the token with registration. Email verification
+  still follows. See [auth.v1 §13](../specs/auth.md).
+
 ### 12.4 Token pages
 
-`/verify-email`, `/reset-password` and `/invitations/accept` read `#token=…` from the fragment, then
+`/verify-email`, `/reset-password`, `/invitations/accept`, `/mfa-reset` and `/mfa-reset/cancel` read `#token=…` from the fragment, then
 remove the fragment from the address bar (`history.replaceState`), so it is not left in history or
 copied by accident. Same card as §12.3.
 
@@ -725,6 +729,8 @@ copied by accident. Same card as §12.3.
 | --- | --- | --- |
 | Verify email | Posts the token on load (one attempt), spinner "Verifying your email…" | "Email verified." with "Go to projects" (signed in) or "Sign in" |
 | Reset password | New password (`new-password`) + Set new password | "Password changed. Every session was signed out." with "Sign in" |
+| Recover two-step verification | Confirm the current password and explain the 24-hour wait | Recovery scheduled, with instructions to check email for a cancellation link |
+| Cancel two-step recovery | Explicit Cancel recovery button | Recovery cancelled, authenticator and recovery codes retained |
 | Accept invitation | Signed out: "Sign in or create an account with the invited address to accept." The token is kept in `sessionStorage` for this tab only and cleared after use or on sign-out. Signed in but unverified: "Verify your email first" with Resend. Signed in and verified: shows "Accept invitation" | "You joined <organisation>." Then the organisation becomes active and the user goes to `/projects` |
 
 A missing token or `400 invalid_token` shows one message for every cause: "This link is invalid or

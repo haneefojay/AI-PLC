@@ -27,9 +27,10 @@ from aiplc_core.kernel.http.errors import ERROR_RESPONSES, responses_for
 from aiplc_core.kernel.ids import uuid7_timestamp_ms
 from aiplc_core.kernel.ratelimit import Window
 from aiplc_core.modules import audit
-from aiplc_core.modules.organizations import Action, CurrentOrgDep, require
+from aiplc_core.modules.organizations import Action, CurrentOrgDep, require, require_active
 from aiplc_core.modules.plants import PlantDetail, PlantEvent, ProjectPlant, plant_detail
 from aiplc_core.modules.runs import AgentStopError, ReportCompile, ReportFailure, Run
+from aiplc_core.modules.usage import require_ai
 from aiplc_simulator.composer import CompositionValidator, PlantComposer, catalogue, topology
 
 from .bench import IOSpec, bench, validate
@@ -238,6 +239,8 @@ async def prepare_turn(
 ) -> tuple[uuid.UUID, str, str | None]:
     if org.user.email_verified_at is None:
         raise EmailNotVerifiedError()
+    await require_active(db, org.organization.id)
+    await require_ai(db)
     retry = await agent.kernel.limiter.hit("spec", str(org.user.id), Window(10, 60))
     if retry is not None:
         raise RateLimitedError(retry_after_seconds=retry)
@@ -469,6 +472,8 @@ async def request_proposal(
 ) -> PlantState:
     if org.user.email_verified_at is None:
         raise EmailNotVerifiedError()
+    await require_active(uow.session, org.organization.id)
+    await require_ai(uow.session)
     retry = await agent.kernel.limiter.hit("plant", str(org.user.id), Window(10, 60))
     if retry is not None:
         raise RateLimitedError(retry_after_seconds=retry)

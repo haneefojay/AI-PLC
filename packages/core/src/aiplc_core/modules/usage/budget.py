@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.app import Kernel
 from aiplc_core.kernel.db.base import utcnow
+from aiplc_core.kernel.errors import AiPausedError
 
 from .models import Budget, Charge
 
@@ -156,3 +157,8 @@ class BudgetGuard:
             )
             for c in charges
         ]
+
+
+async def require_ai(db: AsyncSession) -> None:
+    if await db.scalar(select(Budget.paused).where(Budget.id == 1)):
+        raise AiPausedError()

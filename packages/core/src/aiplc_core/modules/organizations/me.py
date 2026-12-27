@@ -56,6 +56,7 @@ async def build_me(db: DbDep, identity: IdentityDep, user: User, session: UserSe
     if active not in {m.organization.id for m in memberships}:
         active = await default_organization_id(db, user)
     return Me(
+        platform_role=await identity.role_for(db, user.id),
         user=UserInfo(
             id=user.id,
             email=user.email,

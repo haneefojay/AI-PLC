@@ -15,6 +15,7 @@ from aiplc_core.kernel.app import Kernel, register_kernel_jobs
 from aiplc_core.kernel.config import Settings, get_settings
 from aiplc_core.kernel.jobs import TaskiqJobQueue
 from aiplc_core.modules import (
+    admin,
     agent,
     audit,
     deployments,
@@ -32,6 +33,7 @@ from aiplc_core.modules import (
 
 __all__ = [
     "Modules",
+    "admin",
     "agent",
     "audit",
     "build_modules",
@@ -79,6 +81,7 @@ def build_modules(kernel: Kernel) -> Modules:
     return Modules(
         identity=identity.build(
             kernel,
+            role_for=admin.role_for,
             on_registered=organizations.create_personal_organization,
             active_organization=organizations.default_organization_id,
         ),
@@ -94,7 +97,7 @@ def build_modules(kernel: Kernel) -> Modules:
         ),
         exports=exports.ExportService(projects_module, plants_module, run_module, agent_module),
         deployments=deployments.build(
-            projects=projects_module, plants=plants_module, runs=run_module
+            role_for=admin.role_for, projects=projects_module, plants=plants_module, runs=run_module
         ),
     )
 

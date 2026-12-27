@@ -20,3 +20,6 @@ class AuditType(StrEnum):
     MFA_RECOVERY_CODES_REGENERATED = "auth.mfa.recovery_codes_regenerated"
     MFA_RECOVERY_CODE_USED = "auth.mfa.recovery_code_used"
     SESSION_REVOKED = "auth.session.revoked"
+    RESET_CONFIRMED = "auth.mfa_reset.confirmed"
+    RESET_CANCELLED = "auth.mfa_reset.cancelled"
+    RESET_COMPLETED = "auth.mfa_reset.completed"

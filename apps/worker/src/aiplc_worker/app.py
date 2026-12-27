@@ -9,6 +9,8 @@ and the connections close when it stops.
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import suppress
 from dataclasses import dataclass
 
 from aiplc_core.kernel.app import build_kernel
@@ -18,6 +20,7 @@ from aiplc_core.kernel.mail.job import EmailJobContext
 from aiplc_core.kernel.mail.sender import SmtpMailSender
 from aiplc_core.modules import build_modules, register_jobs
 from aiplc_core.modules.agent import AgentService
+from aiplc_core.modules.identity import monitor_recovery
 
 settings = get_settings()
 configure_logging(settings.log_level, json=settings.is_production)
@@ -36,7 +39,11 @@ class WorkerContext(EmailJobContext):
     agent: AgentService
 
 
+recovery_task: asyncio.Task[None] | None = None
+
+
 async def _startup() -> None:
+    global recovery_task
     queue.set_context(
         WorkerContext(
             agent=modules.agent,
@@ -45,10 +52,15 @@ async def _startup() -> None:
             sender=SmtpMailSender(settings),
         )
     )
+    recovery_task = asyncio.create_task(monitor_recovery(kernel, modules.identity))
     log.info("worker.ready", env=settings.env.value)
 
 
 async def _shutdown() -> None:
+    if recovery_task:
+        recovery_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await recovery_task
     # Taskiq starts and stops the broker itself, so only the kernel's connections are closed here.
     await kernel.redis.aclose()
     await kernel.engine.dispose()

@@ -421,3 +421,9 @@ enough to replay. A short press may be missing from the live view. The stored tr
 process times: they work on its base plant.
 
 See [plant-composer.v1](plant-composer.md) for agent runs pinned to level 2.
+
+## Platform controls (B13)
+
+Deny new runs with 403 runs_paused, new agent work with 403 ai_paused, and new
+work in suspended organisations with 403 organization_suspended. Running jobs
+survive intake pause. AI pause still stops the next model call. See admin.v1.

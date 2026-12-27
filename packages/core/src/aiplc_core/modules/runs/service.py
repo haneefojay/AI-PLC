@@ -18,11 +18,12 @@ from sqlalchemy import ColumnElement, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiplc_core.kernel.db.base import utcnow
-from aiplc_core.kernel.errors import ConflictError, NotFoundError, RateLimitedError
+from aiplc_core.kernel.errors import ConflictError, NotFoundError, RateLimitedError, RunsPausedError
 from aiplc_core.kernel.http.request import RequestMeta
 from aiplc_core.kernel.pagination import Page, decode_cursor, encode_cursor
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules import audit
+from aiplc_core.modules.organizations import require_active
 from aiplc_core.modules.plants import simulator_errors
 from aiplc_core.modules.projects import ProjectService
 from aiplc_core.modules.runs import events
@@ -44,13 +45,14 @@ from aiplc_core.modules.runs.models import (
     ProgramVersion,
     Run,
     RunEvent,
+    RunIntake,
     RunLane,
     RunMode,
     RunStatus,
     VerificationLevel,
 )
 from aiplc_core.modules.runs.programs import ARCHIVED, ProgramService
-from aiplc_core.modules.usage import UsageKey, UsageService, next_reset, utc_day
+from aiplc_core.modules.usage import UsageKey, UsageService, next_reset, require_ai, utc_day
 from aiplc_ladder import same_logic
 from aiplc_simulator.loader import Plant
 from aiplc_simulator.model import ScenarioStart
@@ -261,6 +263,7 @@ class RunService:
         mode: RunMode = RunMode.MANUAL,
     ) -> Run:
         db = uow.session
+        await admit(db, organization_id, mode == RunMode.AGENT)
         same_logic_as: dict[str, Any] | None = None
         if mode == RunMode.AGENT and self.agent and spec_version_id:
             project_id, plant = await self.agent.prepare(
@@ -426,6 +429,7 @@ class RunService:
         """A run of the benchmark (section 11): its own plant, no member quota. Internal: only
         the evaluation module calls it, and no route reaches it."""
         db = uow.session
+        await admit(db, organization_id, spec_version_id is not None)
         if (spec_version_id is None) == (program_id is None) or (
             (spec_version_id is None) != (agent_config is None)
         ):
@@ -521,6 +525,7 @@ class RunService:
         organization_id: uuid.UUID,
         user_id: uuid.UUID,
         run_id: uuid.UUID,
+        staff: bool = False,
     ) -> Run:
         run = await self.get(db, organization_id, run_id)
         if RunStatus(run.status).terminal:
@@ -534,7 +539,7 @@ class RunService:
             run.id,
             RunStatus.CANCELLED,
             FailureCategory.CANCELLED,
-            message="Cancelled by a member.",
+            message="Cancelled by platform staff." if staff else "Cancelled by a member.",
             only_from=(RunStatus.QUEUED,),
         ):
             requested = await db.scalar(
@@ -542,7 +547,10 @@ class RunService:
                 .where(Run.id == run.id)
                 .where(Run.status.in_(_values(RUNNING)))
                 .where(Run.cancel_requested_at.is_(None))
-                .values(cancel_requested_at=utcnow())
+                .values(
+                    cancel_requested_at=utcnow(),
+                    error_message="Cancelled by platform staff." if staff else None,
+                )
                 .returning(Run.id)
             )
             if requested is None:
@@ -553,18 +561,19 @@ class RunService:
             await events.append(
                 db, outbox, run.id, [(EventType.LOG, {"level": "info", "message": "Cancelling…"})]
             )
-        audit.record(
-            db,
-            AuditType.RUN_CANCELLED,
-            meta,
-            actor_user_id=user_id,
-            organization_id=organization_id,
-            details={
-                "run_id": str(run.id),
-                "program_sha256": run.program_sha256,
-                "plant": run.plant_id,
-            },
-        )
+        if not staff:
+            audit.record(
+                db,
+                AuditType.RUN_CANCELLED,
+                meta,
+                actor_user_id=user_id,
+                organization_id=organization_id,
+                details={
+                    "run_id": str(run.id),
+                    "program_sha256": run.program_sha256,
+                    "plant": run.plant_id,
+                },
+            )
         await db.flush()
         await db.refresh(run)
         return run
@@ -676,6 +685,18 @@ class RunService:
             category is not None and category not in allowed
         ):
             raise ValueError(f"{status} cannot end with category {category}")
+        # Serialize the last poll with the terminal update. Cancellation may have arrived
+        # after the executor checked, including during the final evaluation or worker shutdown.
+        pending = (
+            await db.execute(
+                select(Run.cancel_requested_at, Run.error_message)
+                .where(Run.id == run_id)
+                .with_for_update()
+            )
+        ).one_or_none()
+        if pending and pending.cancel_requested_at:
+            message = pending.error_message or "Cancelled by a member."
+            status, category = RunStatus.CANCELLED, FailureCategory.CANCELLED
         stmt = (
             update(Run)
             .where(Run.id == run_id)
@@ -752,3 +773,11 @@ class RunService:
             return {}
         rows = await db.execute(select(Run.id, Run.status, Run.worker_id).where(Run.id.in_(ids)))
         return {row.id: (row.status, row.worker_id) for row in rows}
+
+
+async def admit(db: AsyncSession, organization_id: uuid.UUID, agent: bool) -> None:
+    await require_active(db, organization_id)
+    if await db.scalar(select(RunIntake.paused).where(RunIntake.id == 1)):
+        raise RunsPausedError()
+    if agent:
+        await require_ai(db)

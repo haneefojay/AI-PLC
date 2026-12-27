@@ -10,7 +10,7 @@ import uuid
 from fastapi import APIRouter, Request, Response, status
 
 from aiplc_core.kernel.errors import ConflictError, InvalidCredentialsError, NotFoundError
-from aiplc_core.kernel.http.deps import DbDep, MetaDep, SettingsDep, UowDep
+from aiplc_core.kernel.http.deps import DbDep, KernelDep, MetaDep, SettingsDep, UowDep
 from aiplc_core.kernel.http.errors import responses_for
 from aiplc_core.modules.audit import record
 from aiplc_core.modules.identity.audit import AuditType
@@ -28,7 +28,7 @@ from aiplc_core.modules.identity.deps import (
     RecentAuthDep,
     require_recent_auth,
 )
-from aiplc_core.modules.identity.models import MfaMethod
+from aiplc_core.modules.identity.models import MfaMethod, User
 from aiplc_core.modules.identity.schemas import (
     Accepted,
     CodeRequest,
@@ -39,6 +39,7 @@ from aiplc_core.modules.identity.schemas import (
     PasswordResetRequest,
     ReauthenticateRequest,
     RecoveryCodes,
+    RecoveryProof,
     RegisterRequest,
     SessionInfo,
     SessionList,
@@ -47,13 +48,16 @@ from aiplc_core.modules.identity.schemas import (
     TokenRequest,
     TotpSetupResponse,
 )
+from aiplc_core.modules.identity.services.recovery import cancel, respond
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
 # --- registration and verification -------------------------------------------------------
 
 
-@router.post("/register", status_code=status.HTTP_202_ACCEPTED, responses=responses_for(422, 429))
+@router.post(
+    "/register", status_code=status.HTTP_202_ACCEPTED, responses=responses_for(400, 403, 422, 429)
+)
 async def register(
     body: RegisterRequest, identity: IdentityDep, uow: UowDep, meta: MetaDep
 ) -> Accepted:
@@ -63,6 +67,7 @@ async def register(
         email=str(body.email),
         password=body.password,
         display_name=body.display_name,
+        beta_token=body.beta_token,
         meta=meta,
     )
     return Accepted()
@@ -90,7 +95,7 @@ async def resend_verification(user: CurrentUserDep, identity: IdentityDep, uow: 
 # --- sign-in and sign-out ----------------------------------------------------------------
 
 
-@router.post("/sign-in", responses=responses_for(401, 422, 429))
+@router.post("/sign-in", responses=responses_for(401, 403, 422, 429))
 async def sign_in(
     body: SignInRequest,
     request: Request,
@@ -360,15 +365,20 @@ async def mfa_totp_disable(
     response: Response,
     identity: IdentityDep,
     settings: SettingsDep,
-    db: DbDep,
+    kernel: KernelDep,
+    uow: UowDep,
     meta: MetaDep,
 ) -> None:
+    db = uow.session
+    # A pending recovery must never remove a newly enrolled authenticator.
+    await db.get(User, auth.user.id, with_for_update=True)
+    await cancel(uow, kernel, auth.user, required=False)
     if not await identity.mfa.disable(db, auth.user.id):
         raise ConflictError("Two-step verification is not on.")
     await identity.sessions.forget_mfa(db, auth.user.id)
     token = await identity.sessions.rotate(db, auth.session)
     record(db, AuditType.MFA_DISABLED, meta, actor_user_id=auth.user.id)
-    await db.commit()
+    await uow.commit()
     set_session_cookie(response, settings, token, auth.session.absolute_expires_at)
 
 
@@ -382,3 +392,17 @@ async def mfa_regenerate_recovery_codes(
     record(db, AuditType.MFA_RECOVERY_CODES_REGENERATED, meta, actor_user_id=auth.user.id)
     await db.commit()
     return RecoveryCodes(recovery_codes=codes)
+
+
+@router.post("/mfa-reset/confirm", status_code=204, responses=responses_for(400, 401, 422, 429))
+async def confirm_recovery(
+    body: RecoveryProof, kernel: KernelDep, identity: IdentityDep, meta: MetaDep, uow: UowDep
+) -> None:
+    await respond(uow, kernel, identity, meta, body.token, body.password)
+
+
+@router.post("/mfa-reset/cancel", status_code=204, responses=responses_for(400, 422, 429))
+async def cancel_recovery(
+    body: TokenRequest, kernel: KernelDep, identity: IdentityDep, meta: MetaDep, uow: UowDep
+) -> None:
+    await respond(uow, kernel, identity, meta, body.token, None)

@@ -63,7 +63,7 @@ notes** are added when the phase closes.
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | PARTIAL |
 | B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | NOT STARTED |
-| B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | NOT STARTED |
+| B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | COMPLETE    |
 
 ---
 
@@ -887,7 +887,7 @@ meets them anyway or where they shaped a decision.
 | 6.4.1 | L1 | Met | No system-generated passwords; email tokens are random, single-use and expire |
 | 6.4.2 | L1 | Met | No hints or secret questions |
 | 6.4.3 | L2 | Met | A reset starts no session and leaves MFA on; the next sign-in still asks for the code |
-| 6.4.4 | L2 | Partly met | Recovery codes cover a lost authenticator; a support-led recovery when the codes are also lost needs an operator process (re-targeted 18 Dec from B12 to B13: [ADR-0018](../adr/0018-platform-administration.md) §6) |
+| 6.4.4 | L2 | Met (B13) | Recovery codes or staff-led email and password proof with 24 hours to cancel ([ADR-0018 §6](../adr/0018-platform-administration.md)) |
 | 6.5.1 | L2 | Met | TOTP steps and recovery codes are usable once (last used step stored; codes marked used) |
 | 6.5.2 | L2 | Met | Recovery codes are Argon2id hashes (fixed in this phase) |
 | 6.5.3, 6.5.4 | L2 | Met | `secrets` for codes and TOTP seeds; codes carry about 60 bits |
@@ -908,10 +908,10 @@ meets them anyway or where they shaped a decision.
 | 7.2.4 | L1 | Met | New token on sign-in, MFA completion, re-authentication, password change, MFA on and off, and organisation switch; the old token stops working (tested) |
 | 7.3.1, 7.3.2 | L2 | Met | Idle and absolute expiry enforced on every request (tested) |
 | 7.4.1 | L1 | Met | Sign-out and expiry revoke the server record |
-| 7.4.2 | L1 | Deferred to B13 and B12 | Accounts cannot be disabled or deleted yet; suspension (B13, [ADR-0018](../adr/0018-platform-administration.md) §6) and account deletion (B12) must revoke every session |
+| 7.4.2 | L1 | Met for disable (B13) | Suspension revokes all sessions in the same transaction. Account deletion remains B12 |
 | 7.4.3 | L2 | Met (F3) | A password change ends every other session and a reset ends all of them; after turning MFA on or off, the settings screen offers to sign out every other session |
 | 7.4.4 | L2 | Met (F3) | Sign out is in the account menu of the header on every authenticated page |
-| 7.4.5 | L2 | Deferred to B13 | No operator console in B3; the B13 console ([ADR-0018](../adr/0018-platform-administration.md)) ends one user's or everyone's sessions (re-targeted 18 Dec from B12) |
+| 7.4.5 | L2 | Met (B13) | Staff can revoke one user's sessions or every session through the admin API or CLI |
 | 7.5.1 | L2 | Met | MFA changes need step-up; a password change needs the current password; email change does not exist yet (Candidate) |
 | 7.5.2 | L2 | Met | List sessions; ending another session needs step-up (fixed in this phase) |
 | 7.5.3 | L3 | Met | Step-up before approving a deployment (B9, `require_recent_mfa`) |
@@ -3062,7 +3062,7 @@ Hosting account and budget agreed with the team.
 
 # B13 — Platform Administration
 
-**Status:** NOT STARTED · **Gating ADRs:** 0013, 0017, 0018 (accepted 18 Dec) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
+**Status:** COMPLETE · **Gating ADRs:** 0013, 0017, 0018 (accepted 18 Dec) · **Frontend pair:** F13 · **Target window:** May, after F11 and **before B12**
 
 **Backend module (ADR-0017, ADR-0018):** creates `aiplc_core.modules.admin`, the last module in
 the dependency order, and adds a `platform.py` to every module whose data staff need.
@@ -3089,8 +3089,8 @@ result.
 - **Access checks** on every `/v1/admin/*` route (ADR-0018 §2): session, platform role (else
   `404`), an MFA-verified session within 30 minutes, the role's permission; for writes a TOTP
   step-up within 10 minutes and a reason; for platform-wide actions a typed confirmation.
-  Optional `AIPLC_ADMIN_ALLOWED_NETWORKS`. Rate limits per staff user. `user_sessions` gains
-  `mfa_verified_at`, set at MFA sign-in and at TOTP or recovery-code step-up.
+  Optional `AIPLC_ADMIN_ALLOWED_NETWORKS`. Rate limits per staff user. Reuse B9’s
+  `sessions.mfa_verified_at` and `mfa_method` for sign-in and step-up.
 - **`platform.py` interfaces** in `identity`, `organizations`, `projects`, `runs`, `usage`,
   `agent`, `audit` and `deployments` (and any later module the console reads), and the
   import-linter contract that only `modules.admin` imports them.
@@ -3174,9 +3174,9 @@ the plan. `S` = `support`, `A` = `administrator`; every write needs a reason and
 | `GET /v1/admin/switches`                             | S    | AI calls and new runs: on or paused                  |
 | `PUT /v1/admin/switches/{switch}`                    | A    | Pause or resume (typed confirmation)                 |
 | `POST /v1/admin/sessions/revoke-all`                 | A    | End every session except this one (typed confirmation) |
-| `GET /v1/admin/registration`                         | S    | Registration mode                                    |
+| `GET /v1/admin/registration`                         | A    | Registration mode                                    |
 | `PUT /v1/admin/registration`                         | A    | Set `open`, `invitation` or `closed`                 |
-| `GET /v1/admin/beta-invitations`                     | S    | List beta invitations                                |
+| `GET /v1/admin/beta-invitations`                     | A    | List beta invitations                                |
 | `POST /v1/admin/beta-invitations`                    | A    | Invite an email address                              |
 | `DELETE /v1/admin/beta-invitations/{invitation_id}`  | A    | Revoke                                               |
 | `GET /v1/admin/deployments`                          | S    | Targets and deployments (read-only)                  |
@@ -3191,7 +3191,7 @@ the console. Missing reasons and wrong confirmations are `422 validation_error`.
 ## Database work
 
 `platform_staff` (admin); `users.suspended_at`, `users.suspension_reason`,
-`user_sessions.mfa_verified_at`, `mfa_reset_requests`, `beta_invitations` and the registration
+`mfa_reset_requests`, `beta_invitations` and the registration
 mode (identity); `organizations.suspended_at`, `organizations.suspension_reason`
 (organizations); the run-intake switch (runs). `usage_limits`, the budget and the AI switch
 already exist from B4 and B5. Every migration is reversible and every new cross-module foreign key
@@ -3201,7 +3201,7 @@ is listed in its owner's `models.py` docstring with its `ON DELETE` behaviour (A
 
 - `complete_mfa_reset`: runs when a reset's 24-hour waiting period ends, unless cancelled.
 - Notification emails through the existing outbox (ADR-0015), after the transaction commits.
-- Switches and registration mode are cached per process for at most 30 seconds.
+- Switches and registration mode must take effect in at most 30 seconds.
 
 ## Security and authorization work
 
@@ -3228,7 +3228,7 @@ Staff powers stop at the edge of verification (index §5):
 
 | Level       | Requirement                                                                                     |
 | ----------- | ----------------------------------------------------------------------------------------------- |
-| Unit        | Permission matrix (every action × `support`, `administrator`, customer); `StaffActor` checks; MFA reset state machine; switch cache expiry |
+| Unit        | Permission matrix (every action × `support`, `administrator`, customer); `StaffActor` checks; MFA reset state machine; switch propagation |
 | Integration | Suspend → every session revoked, sign-in `403 account_suspended`, no reset email; reactivate; organisation suspend → new run `403`, queued runs cancelled; pause AI → running agent run ends cleanly, next start refused; pause runs; end everyone's sessions; MFA reset start → link → password → wait → reset applied, and cancel; limits override takes effect on the next run; registration modes and beta invitations |
 | Security    | Every `/v1/admin/*` route answers `404` to a signed-in customer (parametrised route sweep); `403` without an MFA-verified session and without step-up for writes; staff cannot target staff; no route changes roles; a schema test fails if an admin response gains a content field (source, spec, prompt, log, trace); every write route writes exactly one `admin.*` event with a reason; detail views and searches write `admin.viewed`; rate limits; network allowlist when set |
 | Integrity   | Staff cancel ends `cancelled`; no admin route alters a completed run or a report (route sweep)  |
@@ -3248,19 +3248,19 @@ needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in w
 ## Definition of Done
 
 1. [x] ADR-0018 accepted (18 Dec).
-2. [ ] `docs/specs/admin.md` accepted before the code that depends on it.
-3. [ ] `admin` module and the `platform.py` interfaces in place; the import-linter contract is
+2. [x] `docs/specs/admin.md` accepted before the code that depends on it.
+3. [x] `admin` module and the `platform.py` interfaces in place; the import-linter contract is
    shown to fail on a deliberate bad import.
-4. [ ] Every `admin.v1` endpoint implemented with the permission matrix tested.
-5. [ ] Access checks (404, MFA-verified session, step-up, reason, typed confirmation) tested.
-6. [ ] Suspension, session ending, MFA reset, limits, switches, registration mode and beta
+4. [x] Every `admin.v1` endpoint implemented with the permission matrix tested.
+5. [x] Access checks (404, MFA-verified session, step-up, reason, typed confirmation) tested.
+6. [x] Suspension, session ending, MFA reset, limits, switches, registration mode and beta
    invitations work end to end, with their emails.
-7. [ ] Every staff write and view audited; the metadata-only schema test passes.
-8. [ ] `aiplc-admin` works and is documented in the development guide.
-9. [ ] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
-10. [ ] Seed data and the staff Playwright fixture exist.
-11. [ ] Architecture overview, glossary and CHANGELOG updated.
-12. [ ] Platform staff are refused all four deployment actions of B9 (register a target, request, approve, stop), with a
+7. [x] Every staff write and view audited; the metadata-only schema test passes.
+8. [x] `aiplc-admin` works and is documented in the development guide.
+9. [x] B3's ASVS rows 6.4.4, 7.4.2 (disable) and 7.4.5 marked met; the console checklist recorded.
+10. [x] Seed data and the staff Playwright fixture exist.
+11. [x] Architecture overview, glossary and CHANGELOG updated.
+12. [x] Platform staff are refused all four deployment actions of B9 (register a target, request, approve, stop), with a
     test for each.
 
 ## Exit criteria
@@ -3268,6 +3268,67 @@ needs no hand-made fixtures. A Playwright fixture for a staff session (sign-in w
 - The beta minimum works from the console and from the command line: suspend and reactivate,
   end sessions (one user and everyone), pause AI and runs, the overview and the audit view.
 - B12 can open the invitation-gated beta.
+
+## Implementation notes (27 Dec 2026)
+
+- [admin.v1](../specs/admin.md) was accepted before the staff routes. The 32 operations
+  are in OpenAPI and the generated TypeScript client. The server checks the current role on
+  every request and every owning module checks the action. Only the CLI manages roles.
+  It also covers overview, audit and both switches so the beta minimum works during a console
+  outage. See the [operator commands](../guides/development.md#platform-administration).
+- Migration 0017 adds staff, suspension, recovery, registration, invitations and run intake.
+  B9 already stored both MFA fields on `sessions`. A recovery code permits 30 minutes of
+  reads. A write requires TOTP within ten minutes and otherwise gives `totp_required` while
+  the read proof is fresh. Policy reads go directly to PostgreSQL, so no cache expiry is needed.
+  Worker availability uses the last successful queue sweep and sandbox inspection (150 s TTL).
+- Customer work for B13 is also recorded under F13. The invited address and a single-use,
+  seven-day email token must match, then normal verification follows. Recovery requires an
+  email link and password, then a 24-hour cancellation window. The mail worker processes due
+  resets from the database each minute. The sign-up and recovery pages clear URL fragments.
+  The console screens and the P13 browser walkthrough are F13 work.
+- The CLI and API share actions and audit records. Account changes notify the affected
+  address, role changes notify administrators, and staff see only the allowed metadata.
+  Suspension ends sessions in the same transaction. Organisation suspension cancels queued
+  runs and prevents new work. A member can still stop a rig for safety. Staff cannot perform
+  any of the four rig actions, even with a tenant role that normally permits one.
+- Cancellation and the terminal transition now serialize on the run row. A cancellation
+  accepted during evaluation wins over a late verdict. Tests cover the race, immutable
+  finished reports and a staff cancellation on the real sandbox and OpenPLC pair, including
+  container teardown.
+
+### ASVS 5.0 checklist
+
+| Requirement | Result | Evidence |
+| --- | --- | --- |
+| 6.4.4 | Met | Recovery codes or verified email link and password, delay, cancellation and notice |
+| 7.4.2 (disable) | Met | Suspension immediately revokes all sessions and challenges. Deletion remains B12 |
+| 7.4.5 | Met | End one user's sessions or all sessions, preserving only the web operator's current session |
+| 8.2.1, 8.3.1 | Met | Deny by default in the shared access dependency and staff action checks in owning modules |
+| 8.4.1 | Met | Customer route sweep gives 404. Only admin imports cross-tenant interfaces. Detail views, searches and writes audited per ADR-0018 |
+| 8.4.2 (L3) | Partly met | MFA, fresh TOTP, reasons, confirmations, rate limits and optional CIDRs. No device posture checks |
+| 16.3.2, 16.3.3 | Met | Append-only actor and subject records plus the existing denial, origin and throttling logs |
+
+### Verification
+
+- Migrated up, down to 0016 and back, and checked migration drift. A temporary import of
+  `identity.platform` from `projects.platform` failed the import check. With it removed,
+  all 20 contracts passed.
+- The assembled API tests use PostgreSQL, Redis and the mail job. They sweep all operations,
+  check roles, MFA windows, confirmations, rate and network limits, audit reasons, response
+  fields, session loss, recovery, invitations, spend controls, quotas and the CLI.
+- Chromium covered keyboard submission and the customer forms at 1024 and 1440 px in both
+  themes. The live test used development TOTP, the API, worker and Mailpit for a beta
+  invitation, verification, recovery confirmation and cancellation.
+
+- `make check` ran in stages across a workspace restart. Of 2,073 non-integration Python
+  cases, 2,062 passed and 11 skipped locally (nine require the PLCopen schema, whose host
+  was blocked, and two require the AVR toolchain). The security inventories now explicitly
+  classify both public recovery routes, the organisation endpoints and staff cancellation.
+  A 70-test recheck passed, including both benchmark cases and the simulator timing case
+  that had failed earlier. Timing thresholds were unchanged.
+- All 20 import contracts, lint, types, OpenAPI and generated-contract checks passed.
+  963 web tests passed in the default suite and the two live health tests passed separately
+  against the local API. This phase used scripted models, with no paid calls.
 
 ## Deferred items
 

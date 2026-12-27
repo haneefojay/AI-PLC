@@ -17,11 +17,17 @@ from aiplc_core.modules.identity.deps import (
     require_recent_mfa,
 )
 from aiplc_core.modules.identity.emails import EmailTemplate
-from aiplc_core.modules.identity.hooks import ActiveOrganizationResolver, UserRegisteredHook
+from aiplc_core.modules.identity.hooks import (
+    ActiveOrganizationResolver,
+    PlatformRole,
+    PlatformRoleResolver,
+    UserRegisteredHook,
+)
 from aiplc_core.modules.identity.models import User, UserSession
 from aiplc_core.modules.identity.module import IdentityModule, build
 from aiplc_core.modules.identity.services.accounts import normalize_email
 from aiplc_core.modules.identity.services.passwords import PasswordHasher, check_password
+from aiplc_core.modules.identity.services.recovery import complete_mfa_reset, monitor_recovery
 from aiplc_core.modules.identity.services.sessions import SessionService
 from aiplc_core.modules.identity.services.users import (
     clear_active_organization,
@@ -43,6 +49,8 @@ __all__ = [
     "IdentityModule",
     "OptionalUserDep",
     "PasswordHasher",
+    "PlatformRole",
+    "PlatformRoleResolver",
     "RecentAuthDep",
     "RecentMfaDep",
     "SessionService",
@@ -53,7 +61,9 @@ __all__ = [
     "build",
     "check_password",
     "clear_active_organization",
+    "complete_mfa_reset",
     "get_user",
+    "monitor_recovery",
     "normalize_email",
     "require_recent_mfa",
     "router",

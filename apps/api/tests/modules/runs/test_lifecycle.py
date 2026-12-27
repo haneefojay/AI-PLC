@@ -334,3 +334,77 @@ def test_the_service_refuses_illegal_endings(runs_harness: Runs) -> None:
     ]:
         with pytest.raises(ValueError):
             runs_harness.portal.call(finish, status, category)
+
+
+def test_committed_cancel_wins_even_after_last_worker_poll(runs_harness: Runs) -> None:
+    harness = runs_harness.harness
+    user = harness.user("end@example.com")
+    rid = runs_harness.new_run(user, GOOD)["id"]
+    for stage in ("compiling", "simulating", "evaluating"):
+        harness.sql("UPDATE runs SET status = :stage WHERE id = :id", id=rid, stage=stage)
+    assert user.post(f"/v1/runs/{rid}/cancel").status_code == 202
+
+    async def late_verdict() -> None:
+        service = harness.app.state.modules.runs.runs
+        async with harness.app.state.kernel.session_factory.begin() as db:
+            assert await service.finish(db, Outbox(), uuid.UUID(rid), RunStatus.PASSED, None)
+
+    runs_harness.portal.call(late_verdict)
+    assert user.get(f"/v1/runs/{rid}").json()["status"] == "cancelled"
+    assert events_of(runs_harness, rid)[-1].data["status"] == "cancelled"
+
+
+def test_staff_intake_limits_suspension_and_cancellation(runs_harness: Runs) -> None:
+    from ..admin.test_admin import BASE, WHY, operator
+
+    r = runs_harness
+    h = r.harness
+    user = h.user("qa@example.com")
+    staff = operator(h)
+    me = h.me(user)
+    org = BASE + "/organizations/" + me["active_organization_id"]
+    limit = BASE + "/users/" + me["user"]["id"] + "/limits"
+    run = r.new_run(user)
+    path = BASE + "/runs/" + run["id"]
+    assert staff.get(path).json()["status"] == "queued"
+    support = operator(h, "support")
+    assert support.get(path).status_code == 200
+    assert support.post(path + "/cancel", json=WHY).status_code == 403
+    before_cancel = len(h.audit_types())
+    assert staff.post(path + "/cancel", json=WHY).status_code == 204
+    assert h.audit_types()[before_cancel:] == ["admin.run.cancelled"]
+    assert (
+        h.sql("SELECT metadata->>'reason' FROM audit_events ORDER BY id DESC LIMIT 1")[0][0]
+        == WHY["reason"]
+    )
+    assert staff.get(path).json()["status"] == "cancelled"
+    before = user.get("/v1/runs/" + run["id"] + "/report").json()
+    assert staff.post(path + "/cancel", json=WHY).status_code == 409
+    assert user.get("/v1/runs/" + run["id"] + "/report").json() == before
+    assert staff.put(limit, json={**WHY, "key": "runs.daily", "value": 1}).status_code == 204
+    body = {"program_id": run["program_id"], "plant_id": "motor-start-stop"}
+    assert user.post("/v1/runs", json=body).status_code == 429
+    assert staff.put(limit, json={**WHY, "key": "runs.daily", "value": None}).status_code == 204
+    switch = BASE + "/switches/runs"
+    assert (
+        staff.put(switch, json={**WHY, "paused": True, "confirmation": "pause runs"}).status_code
+        == 204
+    )
+    assert user.post("/v1/runs", json=body).json()["error"]["code"] == "runs_paused"
+    assert (
+        staff.put(switch, json={**WHY, "paused": False, "confirmation": "resume runs"}).status_code
+        == 204
+    )
+    queued = r.create(user, run["program_id"])
+    assert staff.post(org + "/suspend", json=WHY).status_code == 204
+    assert staff.get(BASE + "/runs/" + queued["id"]).json()["status"] == "cancelled"
+    assert user.post("/v1/runs", json=body).json()["error"]["code"] == "organization_suspended"
+    assert staff.post(org + "/reactivate", json=WHY).status_code == 204
+    running = r.create(user, run["program_id"])
+    future = r.start_execute(running["id"])
+    r.wait_for(user, running["id"], lambda x: x["status"] == "simulating")
+    assert staff.post(BASE + "/runs/" + running["id"] + "/cancel", json=WHY).status_code == 204
+    future.result(timeout=30)
+    assert staff.get(BASE + "/runs/" + running["id"]).json()["status"] == "cancelled"
+    report = user.get("/v1/runs/" + running["id"] + "/report").json()
+    assert report["error"] == {"message": "Cancelled by platform staff."}
