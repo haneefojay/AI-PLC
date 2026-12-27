@@ -259,7 +259,11 @@ def test_no_route_can_set_an_outcome(runs_harness: Runs) -> None:
         for method in operations
         if "/runs" in path and method in {"post", "put", "patch", "delete"}
     }
-    assert writes == {("POST", "/v1/runs"), ("POST", "/v1/runs/{run_id}/cancel")}
+    assert writes == {
+        ("POST", "/v1/runs"),
+        ("POST", "/v1/runs/{run_id}/cancel"),
+        ("POST", "/v1/admin/runs/{run_id}/cancel"),
+    }
 
 
 def test_queue_positions_follow_creation_order(
