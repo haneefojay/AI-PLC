@@ -153,7 +153,7 @@ function OrganizationSwitcher() {
   );
 }
 
-function AccountMenu() {
+export function AccountMenu() {
   const me = useMe().data;
   const signOut = useSignOut();
   /** What would be lost: null when nothing exists only in this browser (auth.md §12.2). */
@@ -199,6 +199,13 @@ function AccountMenu() {
               Settings
             </Link>
           </DropdownMenuItem>
+          {me.platform_role && (
+            <DropdownMenuItem asChild>
+              <Link href="/admin" prefetch={false}>
+                Admin console
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem disabled={signingOut} onSelect={() => void start()}>
             <LogOutIcon aria-hidden="true" />
             {signingOut ? "Signing out" : "Sign out"}

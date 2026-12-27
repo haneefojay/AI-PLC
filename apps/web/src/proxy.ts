@@ -17,6 +17,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Keep in step with PROTECTED_PREFIXES in src/lib/session/routes.ts (matchers must be literals).
   matcher: [
+    "/admin/:path*",
     "/projects/:path*",
     "/settings/:path*",
     "/playground/:path*",

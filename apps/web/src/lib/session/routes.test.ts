@@ -45,6 +45,9 @@ describe("isProtectedPath", () => {
     expect(isProtectedPath("/projects/abc")).toBe(true);
     expect(isProtectedPath("/settings/organization")).toBe(true);
     expect(isProtectedPath("/playground")).toBe(true);
+    expect(isProtectedPath("/admin")).toBe(true);
+    expect(isProtectedPath("/admin/users/example")).toBe(true);
+    expect(isProtectedPath("/administrator")).toBe(false);
   });
 
   it("leaves public pages alone", () => {
