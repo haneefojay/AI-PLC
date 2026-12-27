@@ -101,3 +101,7 @@ including filters. Plain lists and overview need no view event. Send notificatio
 commit for suspension, reactivation, session revocation, recovery transitions and role changes.
 See auth.v1 for customer actions. Read policy from the database on each check to take effect
 immediately. Never grant staff deployment rights.
+
+## B12 deletion
+
+Administrator write POST /v1/admin/users/{user_id}/deletion follows [account data](account-data.md).

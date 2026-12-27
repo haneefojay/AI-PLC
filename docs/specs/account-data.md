@@ -1,0 +1,23 @@
+# Account data and policy versions
+
+B12 extends auth.v1 and admin.v1. Use the standard error envelope, trusted Origin
+on writes and the existing ten-minute recent authentication check on export and self-deletion.
+
+| Operation | Result |
+| --- | --- |
+| GET /v1/me/export | 200 private, non-cacheable ZIP. JSON records of profile, memberships, policy history and personal workspace, including run evidence. No credentials, shared content or staff notes. |
+| POST /v1/me/terms | Supply terms_version and privacy_version shown to the user. 204 including repeats, 409 for stale versions. |
+| DELETE /v1/me | 204 schedules deletion and clears the session. |
+| POST /v1/admin/users/{user_id}/deletion | 204. Administrator write rules including reason and TOTP apply. Record admin.user.deletion_requested. |
+| POST /v1/auth/deletion/cancel | 204 with token from /deletion/cancel#token=… after explicit confirmation, 400 for expired or spent link. No sign-in. |
+
+Me includes policy with terms_version, privacy_version and accepted_at (null until
+the current pair is accepted). Do not gate use until F12. Policy texts are in
+[terms](../product/terms.md) and [privacy](../product/privacy.md).
+
+Reject duplicate requests, staff targets, last available owners of shared organisations and
+personal deployments still pending or on a controller. Immediately invalidate sessions,
+challenges and recovery, deny sign-in and send a seven-day single-use cancellation link.
+Keep suspension independent. After seven days a worker rechecks eligibility, waits for
+unfinished work and removes the personal workspace and account atomically. Preserve shared
+projects, audit history and de-identified costs. A cancellation requires a fresh sign-in.
