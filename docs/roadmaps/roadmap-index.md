@@ -109,7 +109,7 @@ tools follow the same steps by hand.
 | `B11`             | **PARTIAL** on `feature/b11-evaluation-benchmark` (26 Dec). The [24-task benchmark](../../benchmark/README.md), paired sweep runner, reports and extended `benchmark.v1` are ready. Items 2–4 await the approved budget, provider runs, publication and model decision. |
 | `F11`             | **PARTIAL** on `feature/f11-evaluation-dashboard` (26 Dec). Dashboard and exports checked against fixtures. P11 awaits comparison with the published B11 report. |
 | `B13`             | **COMPLETE** on `feature/b13-platform-administration` (27 Dec). [admin.v1](../specs/admin.md), staff CLI, recovery and beta invitations verified. P13 awaits F13. |
-| `F13`             | **IN PROGRESS** on `feature/f13-platform-administration` (27 Dec). [Console mockups](../design/mockups/admin.html) await design approval. |
+| `F13`             | **IN PROGRESS** on `feature/f13-platform-administration` (27 Dec). [Console mockups](../design/mockups/admin.html) approved. Implementation in progress. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |

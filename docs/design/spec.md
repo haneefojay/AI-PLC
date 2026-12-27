@@ -1645,7 +1645,7 @@ sample figures or a fixed task count.
 
 ## 20. F13 in detail — Platform administration
 
-**Proposed for review, 27 Dec 2026.** [ADR-0018](../adr/0018-platform-administration.md),
+**Approved by Haneef, 27 Dec 2026.** [ADR-0018](../adr/0018-platform-administration.md),
 [admin.v1](../specs/admin.md) and [auth.v1](../specs/auth.md) govern these screens.
 The [phase roadmap](../roadmaps/frontend-roadmap.md#f13--platform-administration-console)
 lists all twelve routes. Reuse the existing design tokens.

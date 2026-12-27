@@ -211,7 +211,12 @@ of difference makes correct codes fail, so the site check shows the server's clo
 `Me`: `user` (`id`, `email`, `display_name`, `email_verified`, `mfa_enabled`, `created_at`),
 `active_organization_id`, `memberships` (each `organization` {`id`, `name`, `personal`} and
 `role`), `recent_auth_expires_at` (when step-up lapses, or null), `recent_mfa_expires_at` (when the proof of the
-second factor lapses, or null; added in B9).
+second factor lapses, or null; added in B9), `platform_role` and two nullable UTC
+timestamps for the current staff session. `admin_read_expires_at` expires 30 minutes
+after TOTP or recovery proof. `admin_write_expires_at` expires ten minutes after TOTP
+and is null after recovery proof. Expired or absent proofs, disabled MFA and non-staff
+accounts return null for the corresponding deadlines. These are display hints only.
+All three endpoints returning `Me` use the same rules.
 
 ## 8. Error codes added by this contract
 
@@ -287,7 +292,7 @@ The web app holds no token and no auth logic beyond these rules
 
 ### 12.1 Protected routes
 
-Protected pages (`/projects`, `/settings`, `/playground` and everything below them) redirect to
+Protected pages (`/admin`, `/projects`, `/settings`, `/playground` and everything below them) redirect to
 `/sign-in?next=<path>` before rendering when the browser has no session cookie (development
 `zl_session` or production `__Host-zl_session`). This is only a convenience: the API decides. Any
 API call that answers `401 unauthorized` clears the client state (§12.2) and sends the user to
