@@ -2948,8 +2948,15 @@ link and worker cleanup. [Operations](../guides/operations.md) covers the daily 
 drill, aggregate monitoring, incident actions and Locust profiles. See the
 [review and measurements](../evaluation/b12-local.md) for open critical image findings.
 Keep the hosted checks open until the hosting account and budget are agreed. Staging restore,
-TLS and mail DNS, live telemetry, final licence and security review, F12 policy enforcement
+TLS and mail DNS, live telemetry, final licence and security review, launch policy approval
 and invitation-only rollout remain outstanding.
+
+**F12 implementation notes (2026-12-28).** The local [account contract](../specs/account-data.md)
+now includes private acceptance history and checks on protected HTTP and live run access.
+Staff checks preserve route concealment and expose pending deletion on user detail. Account
+recovery, current identity, policy review, export and self-deletion remain available before
+acceptance. No schema migration was needed. [Local readiness evidence](../evaluation/f12-local.md)
+does not clear the hosting or security gates.
 
 **Backend module (ADR-0017):** adds account export and the deletion workflow to `identity` (and
 the modules whose data it must remove), and a staff entry point for deletion to `admin`. Under

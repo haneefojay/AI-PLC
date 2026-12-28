@@ -47,7 +47,8 @@ One Next.js 16 application (`apps/web`, App Router):
 /reports/[run]             → read-only verification report, printable (F7–F8)
 /benchmark                 → benchmark results (F7, F11)
 /targets, /deployments     → hardware targets and deployment (F9)
-/settings                  → account, usage and limits (F3, F12)
+/settings                  → account, usage, limits and privacy (F3, F12)
+/terms, /privacy           → public policy texts (F12)
 /admin                     → platform administration console, staff only (F13, ADR-0018)
 /workbench                 → development-only component workbench (F0)
 ```
@@ -81,7 +82,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | PARTIAL     |
 | F10 | Plant Composer Review                         | B10          | No                                 | COMPLETE    |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | PARTIAL |
-| F12 | Beta Readiness                                | B12          | Partially                          | IN PROGRESS |
+| F12 | Beta Readiness                                | B12          | Partially                          | PARTIAL     |
 | F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | COMPLETE    |
 
 ---
@@ -1915,7 +1916,20 @@ Record that check before closing P11. B13 may start in the meantime.
 
 # F12 — Beta Readiness
 
-**Status:** IN PROGRESS · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward, after F13
+**Status:** PARTIAL · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward, after F13
+
+**Implementation notes (2026-12-28).** [Local evidence and reproduction](../evaluation/f12-local.md).
+Projects has a three-step tour with a browser-local skip and replay preference. Settings keeps
+usage and limits and adds policy history, personal export and deletion. Administrators can
+schedule deletion on customer detail. The public texts come from the dated repository drafts.
+The API now checks acceptance on product and staff actions and live subscriptions. Production
+startup requires a separately approved pair with new dates. See the [account contract](../specs/account-data.md).
+
+The web build defers charts, retains on-demand editor loading and supports optional restricted
+browser error reports. CI checks the production route budgets, axe, the keyboard walkthrough
+on three engines and the live local account flow. The automated route and console checks passed.
+Manual keyboard coverage beyond the reviewed paths remains open. No hosted release or tester
+invitations were authorised. P12 stays open until the B12 release gates and tester trial clear.
 
 **B12 handoff (2026-12-27).** [Account APIs](../specs/account-data.md) and generated
 contracts are available. The emailed cancellation link lands on `/deletion/cancel` with
@@ -1953,7 +1967,8 @@ deletion button added to F13's user detail.
 | Route             | Screen                                  |
 | ----------------- | --------------------------------------- |
 | `/settings`       | Usage, limits, data export, deletion    |
-| Onboarding tour   | First-run guidance                      |
+| `/projects`       | First-run guidance and replay           |
+| `/terms`, `/privacy` | Public dated policy texts             |
 
 ## State management and data fetching
 
@@ -1961,7 +1976,7 @@ Standard queries.
 
 ## API calls
 
-`GET /v1/me/export` · `DELETE /v1/me` · `POST /v1/me/terms` ·
+`GET /v1/me/export` · `DELETE /v1/me` · `GET /v1/me/terms` · `POST /v1/me/terms` ·
 `POST /v1/admin/users/{user_id}/deletion` (a button on F13's user detail)
 
 ## Live-run and real-time considerations
@@ -1987,9 +2002,9 @@ B12 hosting and account data APIs; F13's console in place.
 ## Definition of Done
 
 1. [ ] Accessibility audit complete with no open AA failures.
-2. [ ] Performance budgets met.
-3. [ ] Onboarding, usage and privacy screens complete; staff deletion added to F13's user detail.
-4. [ ] `ai-plc-ui` checklist passes.
+2. [x] Performance budgets met.
+3. [x] Onboarding, usage and privacy screens complete. Staff deletion added to F13's user detail.
+4. [x] `ai-plc-ui` checklist passes for the new screens.
 
 ## Exit criteria
 
