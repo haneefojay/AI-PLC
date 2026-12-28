@@ -5,14 +5,16 @@ Run locally from ``apps/api`` with: ``uv run fastapi dev``
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from aiplc_api import __version__
 from aiplc_api.errors import ErrorNormalizationMiddleware, install_error_handlers
+from aiplc_api.metrics import LocalMetrics, MeasureHTTP
 from aiplc_api.request_id import HEADER as REQUEST_ID_HEADER
 from aiplc_api.request_id import RequestIdMiddleware
 from aiplc_api.routes import health
@@ -22,6 +24,7 @@ from aiplc_core.kernel.config import Settings, get_settings
 from aiplc_core.kernel.http.errors import ERROR_RESPONSES
 from aiplc_core.kernel.jobs import TaskiqJobQueue
 from aiplc_core.kernel.logging import configure_logging
+from aiplc_core.kernel.telemetry import configure_errors
 from aiplc_core.modules import (
     admin,
     agent,
@@ -49,6 +52,7 @@ def build_api_router() -> APIRouter:
     router = APIRouter(max_body_size=MAX_BODY_BYTES)
     router.include_router(health.router)
     router.include_router(identity.router)
+    router.include_router(identity.data_api.router, tags=["me"])
     router.include_router(admin.router)
     router.include_router(organizations.me_router)
     router.include_router(organizations.router)
@@ -71,9 +75,18 @@ def build_api_router() -> APIRouter:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     kernel = app.state.kernel
     await kernel.startup()
+    monitor = None
+    if kernel.settings.metrics_directory is not None:
+        monitor = asyncio.create_task(
+            app.state.metrics.monitor(kernel, kernel.settings.metrics_directory)
+        )
     try:
         yield
     finally:
+        if monitor:
+            monitor.cancel()
+            with suppress(asyncio.CancelledError):
+                await monitor
         await kernel.shutdown()
 
 
@@ -87,6 +100,7 @@ def create_app(
     without ``run_queue``, runs go to ``queue``)."""
     settings = settings or get_settings()
     configure_logging(settings.log_level, json=settings.is_production)
+    configure_errors(settings)
 
     app = FastAPI(
         lifespan=lifespan,
@@ -119,6 +133,9 @@ def create_app(
     app.add_middleware(ResponseHeadersMiddleware)
     # Added last so it is the outermost middleware and every response carries the id.
     app.add_middleware(RequestIdMiddleware)
+    if settings.metrics_directory is not None:
+        app.state.metrics = LocalMetrics()
+        app.add_middleware(MeasureHTTP, metrics=app.state.metrics)
     app.include_router(build_api_router())
     return app
 

@@ -373,3 +373,7 @@ and outstanding sign-in challenge. User-initiated MFA removal and suspension can
 pending recovery. Notify the address at each transition. Staff never receive proof material.
 Record `auth.mfa_reset.confirmed`, `auth.mfa_reset.cancelled` (customer cancellation) and
 `auth.mfa_reset.completed`. Staff starts and cancellations are covered by [admin.v1](admin.md).
+
+## B12 account data
+
+See [account data](account-data.md) for policy status, acceptance, export and deletion.

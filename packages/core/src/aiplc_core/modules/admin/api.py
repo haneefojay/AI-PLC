@@ -345,3 +345,8 @@ async def log(
     )
     await ctx.uow.commit()
     return result
+
+
+@router.post("/users/{user_id}/deletion", status_code=204)
+async def user_delete(ctx: AdminAccessDep, user_id: UUID, body: Reason) -> None:
+    await account_action(ctx, user_id, body, StaffEvent.DELETE_ACCOUNT)

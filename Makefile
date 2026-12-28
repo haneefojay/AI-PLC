@@ -132,3 +132,32 @@ skills-check:    ## Fail if the FastAPI skill is not installed
 check: skills-check lint typecheck test  ## Everything CI runs
 	uv run python -m aiplc_api.export_openapi --check
 	pnpm contracts:check
+
+.PHONY: load-local
+load-local:  ## Real sandbox burst on disposable test services (POOL_SIZE=1 or 2)
+	uv run pytest -m integration -s apps/api/tests/modules/runs/integration/load.py
+
+.PHONY: backup-local backup-daily verify-backup
+backup-local:  ## Dump Compose Postgres and verify an isolated restore
+	uv run python scripts/local_backup.py
+
+backup-daily:  ## Run the backup and restore drill every day while this process is running
+	uv run python scripts/local_backup.py --daily
+
+verify-backup:  ## Verify a previously saved dump (DUMP=var/backups/...)
+	uv run python scripts/local_backup.py --verify "$(DUMP)"
+
+OPERATIONS = docker compose -f compose.yaml -f compose.operations.yaml --profile monitoring
+.PHONY: monitoring monitoring-down test-alerts
+monitoring:  ## Loopback-only Prometheus and Grafana. Set GRAFANA_ADMIN_PASSWORD first.
+	@test -n "$$GRAFANA_ADMIN_PASSWORD" || (echo "Set GRAFANA_ADMIN_PASSWORD"; exit 1)
+	mkdir -p var/metrics
+	chmod 755 var/metrics
+	chmod 644 infra/ops/*.yml infra/ops/dashboard.json
+	$(OPERATIONS) up -d metrics prometheus grafana
+
+monitoring-down:  ## Stop only the optional monitoring services
+	$(OPERATIONS) stop grafana prometheus metrics
+
+test-alerts:  ## Exercise alert rules against synthetic time series
+	$(OPERATIONS) run --rm --no-deps --user 0 --entrypoint /bin/promtool -v "$(CURDIR)/infra/ops:/rules:ro" -w /rules prometheus test rules alert-test.yml

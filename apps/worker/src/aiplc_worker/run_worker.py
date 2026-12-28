@@ -23,6 +23,7 @@ from typing import Literal
 from aiplc_core.kernel.app import build_kernel
 from aiplc_core.kernel.config import get_settings
 from aiplc_core.kernel.logging import configure_logging, get_logger
+from aiplc_core.kernel.telemetry import configure_errors
 from aiplc_core.modules import build_modules, register_jobs, runs
 from aiplc_worker import __version__
 
@@ -35,6 +36,7 @@ class RunWorker:
     def __init__(self, lane: Lane) -> None:
         self.settings = get_settings()
         configure_logging(self.settings.log_level, json=self.settings.is_production)
+        configure_errors(self.settings)
         self.log = get_logger("aiplc.worker.runs")
         settings = self.settings
         self.kernel = build_kernel(settings)

@@ -18,12 +18,14 @@ from aiplc_core.kernel.config import get_settings
 from aiplc_core.kernel.logging import configure_logging, get_logger
 from aiplc_core.kernel.mail.job import EmailJobContext
 from aiplc_core.kernel.mail.sender import SmtpMailSender
+from aiplc_core.kernel.telemetry import configure_errors
 from aiplc_core.modules import build_modules, register_jobs
 from aiplc_core.modules.agent import AgentService
-from aiplc_core.modules.identity import monitor_recovery
+from aiplc_core.modules.identity import monitor_deletions, monitor_recovery
 
 settings = get_settings()
 configure_logging(settings.log_level, json=settings.is_production)
+configure_errors(settings)
 log = get_logger("aiplc.worker")
 
 kernel = build_kernel(settings)
@@ -40,10 +42,11 @@ class WorkerContext(EmailJobContext):
 
 
 recovery_task: asyncio.Task[None] | None = None
+deletion_task: asyncio.Task[None] | None = None
 
 
 async def _startup() -> None:
-    global recovery_task
+    global recovery_task, deletion_task
     queue.set_context(
         WorkerContext(
             agent=modules.agent,
@@ -53,10 +56,15 @@ async def _startup() -> None:
         )
     )
     recovery_task = asyncio.create_task(monitor_recovery(kernel, modules.identity))
+    deletion_task = asyncio.create_task(monitor_deletions(kernel, modules.identity))
     log.info("worker.ready", env=settings.env.value)
 
 
 async def _shutdown() -> None:
+    if deletion_task:
+        deletion_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await deletion_task
     if recovery_task:
         recovery_task.cancel()
         with suppress(asyncio.CancelledError):

@@ -21,7 +21,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from redis import exceptions as redis_errors
 from redis.asyncio import Redis
@@ -43,6 +43,7 @@ from taskiq_redis import RedisStreamBroker
 
 from aiplc_core.kernel.config import Settings
 from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.telemetry import report_failure
 
 log = get_logger("aiplc.jobs")
 
@@ -164,6 +165,7 @@ class _RetryMiddleware(TaskiqMiddleware):
             error=type(exception).__name__,
             permanent=permanent,
         )
+        report_failure("worker.dead_letter", exception)
         await self._sink.put(
             {
                 "job": spec.name,
@@ -257,11 +259,49 @@ class QueueRouter:
 class _ResilientStreamBroker(RedisStreamBroker):
     """Keep Taskiq's receiver alive when a blocking Redis read loses its connection."""
 
+    async def _poll(self) -> AsyncGenerator[AckableMessage, None]:
+        """Poll our single stream, also reclaiming after an empty blocking read.
+
+        XAUTOCLAIM moves each pending entry atomically. Keep its cursor so a long
+        busy prefix cannot strand an older message beyond the first page.
+        """
+        cursor = b"0-0"
+        async with Redis(connection_pool=self.connection_pool) as client:
+            while True:
+                fresh = await client.xreadgroup(
+                    self.consumer_group_name,
+                    self.consumer_name,
+                    {self.queue_name: ">"},
+                    count=self.count,
+                    block=self.block,
+                )
+                # RESP2 returns pairs. Redis also types the optional RESP3 map.
+                batches = cast(list[tuple[bytes, list[tuple[bytes, dict[bytes, bytes]]]]], fresh)
+                for _, batch in batches:
+                    for key, fields in batch:
+                        yield AckableMessage(
+                            data=fields[b"data"],
+                            ack=self._ack_generator(key.decode(), self.queue_name),
+                        )
+                claimed = await client.xautoclaim(
+                    self.queue_name,
+                    self.consumer_group_name,
+                    self.consumer_name,
+                    self.idle_timeout,
+                    start_id=cursor,
+                    count=self.unacknowledged_batch_size,
+                )
+                cursor = claimed[0]
+                for key, fields in claimed[1]:
+                    yield AckableMessage(
+                        data=fields[b"data"], ack=self._ack_generator(key.decode(), self.queue_name)
+                    )
+
     async def listen(self) -> AsyncGenerator[AckableMessage, None]:
         delay = 1
         while True:
             try:
-                async with aclosing(super().listen()) as messages:
+                async with aclosing(self._poll()) as messages:
                     async for message in messages:
                         delay = 1
                         yield message

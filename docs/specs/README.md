@@ -6,6 +6,8 @@ these documents.
 
 | Spec | Defines | Needed by | Phase | Status |
 | --- | --- | --- | --- | --- |
+| [Account data](account-data.md) | Export, deletion, cancellation and versioned acceptance | F12 | B12 | Published |
+| [Local operations](operations.md) | Recovery, monitoring and worker load | Operators | B12 | Local |
 | [Product overview](../product/overview.md) | Users, scope, success criteria | Everyone | B0 | Done |
 | [`plant-format.md`](plant-format.md) + `schemas/plant.schema.json` | Plant definition: I/O map, components, interlocks, operator scenarios, faults, assertion language, layout hints | Simulator, API, web, benchmark, agent | B2 | Accepted |
 | [`trace-format.md`](trace-format.md) + `schemas/trace.schema.json` | Simulation trace format, provenance and trace equivalence | Simulator, API, web | B2 | Accepted |

@@ -110,6 +110,7 @@ tools follow the same steps by hand.
 | `F11`             | **PARTIAL** on `feature/f11-evaluation-dashboard` (26 Dec). Dashboard and exports checked against fixtures. P11 awaits comparison with the published B11 report. |
 | `B13`             | **COMPLETE** on `feature/b13-platform-administration` (27 Dec). [admin.v1](../specs/admin.md), staff CLI, recovery and beta invitations verified. |
 | `F13`             | **COMPLETE** on `feature/f13-platform-administration` (27 Dec). All 12 [console views](../design/spec.md#20-f13-in-detail--platform-administration) verified. P13 passed against the live API. |
+| `B12` | **PARTIAL** (27 Dec). [Local review](../evaluation/b12-local.md). Hosting and security sign-off pending. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -417,15 +418,14 @@ reference plant, hardware deployment, and the §5 matrix.
 4. **B4, F4 and B5 are merged** (PRs #12, #14 and #16).
    Runs need `make compiler-image sandbox-image`, the runtime image (`make plc-up` pulls it) and
    `make worker` (both workers); `make seed` queues a passed and a failed demo run. On the laptop,
-   record the pair's start-up, reset and memory figures (§9 P4). Decide the taskiq-redis reclaim
-   Candidate by B12 (backend roadmap, B4 notes).
+   record the pair's start-up, reset and memory figures (§9 P4). B12 added idle Redis reclaim (backend roadmap, B4 notes).
    **F5 is complete** (22 Dec). **B6 is closed as PARTIAL** (22 Dec). **F6 is complete** (22 Dec).
    **B7 is closed as PARTIAL** (23 Dec). **F7 is closed as PARTIAL** (23 Dec).
    **B8 is closed as PARTIAL** (23 Dec); its CODESYS import test is the developer's ([checklist](../evaluation/codesys-import.md)).
    **F8 is complete** (23 Dec). **B9 is closed as PARTIAL** (23 Dec): the rig is not built. **F9 is PARTIAL** (25 Dec).
    **B10 and F10 are complete** (26 Dec). **B11 is PARTIAL** (26 Dec).
    **F11 is PARTIAL** (26 Dec). **B13 is complete** (27 Dec). **F13 and P13 are complete** (27 Dec).
-   **B12 Beta Hardening & Operations is next.** The developer approved
+   **B12 is PARTIAL** (27 Dec). F12 can start local readiness work. Keep P12 open pending hosting, budget and security clearance. The developer approved
    finishing the dashboard ahead of B11 publication. P11 remains open until the two published
    results match the reproducible report. B11 paid work needs a separate team-approved budget.
    Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and

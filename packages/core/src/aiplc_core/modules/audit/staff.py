@@ -17,6 +17,7 @@ class StaffEvent(StrEnum):
     GRANT = "admin.role.granted"
     REVOKE = "admin.role.revoked"
     SUSPEND = "admin.user.suspended"
+    DELETE_ACCOUNT = "admin.user.deletion_requested"
     RESTORE = "admin.user.reactivated"
     LOGOUT = "admin.user.sessions_revoked"
     VERIFY = "admin.user.verification_sent"

@@ -172,3 +172,13 @@ def test_platform_staff_cannot_operate_the_rig(rig: Rig, action: str) -> None:
     response = actions[action]()
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "forbidden"
+
+
+def test_pending_personal_deployment_prevents_account_deletion(rig: Rig) -> None:
+    owner = rig.at(rig.harness.user("owner@example.com"))
+    rig.prove(owner)
+    target = rig.target(owner)
+    run = rig.passed_run(owner)
+    rig.request(owner, run["id"], target["id"])
+    assert owner.delete("/v1/me").status_code == 409
+    assert owner.get("/v1/me").status_code == 200

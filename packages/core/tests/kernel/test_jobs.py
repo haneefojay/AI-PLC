@@ -115,7 +115,7 @@ async def test_stream_resumes_after_transient_read_errors(runs: bool) -> None:
             yield event
 
     with (
-        patch.object(RedisStreamBroker, "listen", reads),
+        patch.object(type(queue.broker), "_poll", reads),
         patch.object(asyncio, "sleep", new_callable=AsyncMock) as sleep,
     ):
         listener = queue.broker.listen()
@@ -166,5 +166,36 @@ async def test_redis_stream_delivers_and_acknowledges_only_when_told(
         assert pending["pending"] == 0
         await listener.aclose()
     finally:
+        await queue.shutdown()
+        await redis.delete(stream)
+
+
+async def test_idle_pending_message_reclaimed_without_new_traffic(
+    redis_url: str, redis: Redis
+) -> None:
+    stream = f"test:idle:{uuid.uuid4()}"
+    queue = create_redis_queue(
+        Settings(_env_file=None, redis_url=redis_url),  # type: ignore[call-arg]
+        stream=stream,
+        idle_timeout_ms=100,
+    )  # type: ignore[call-arg]
+    queue.register(FAST, Flaky(0))
+    await queue.startup()
+    listener = queue.broker.listen()
+    try:
+        await queue.enqueue("test.job", {"user": "test"})
+        first = await anext(listener)
+        await listener.aclose()
+        listener = queue.broker.listen()
+        recovered = await asyncio.wait_for(anext(listener), timeout=6)
+        assert isinstance(first, AckableMessage) and isinstance(recovered, AckableMessage)
+        assert first.data == recovered.data
+        assert recovered.ack
+        done = recovered.ack()
+        if done is not None:
+            await done
+        assert (await redis.xpending(stream, CONSUMER_GROUP))["pending"] == 0
+    finally:
+        await listener.aclose()
         await queue.shutdown()
         await redis.delete(stream)

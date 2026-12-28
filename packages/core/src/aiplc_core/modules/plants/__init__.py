@@ -9,6 +9,8 @@ from aiplc_core.modules.plants.module import PlantsModule, build
 from aiplc_core.modules.plants.reference import reference_toolchain
 from aiplc_core.modules.plants.schemas import PlantDetail
 
+from . import account as account
+
 __all__ = [
     "ENGINE_ERRORS",
     "PlantDetail",

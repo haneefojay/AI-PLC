@@ -6,6 +6,11 @@ from enum import StrEnum
 
 
 class AuditType(StrEnum):
+    ACCEPTED = "auth.terms.accepted"
+    EXPORTED = "auth.data.exported"
+    REQUESTED = "auth.deletion.requested"
+    CANCELLED = "auth.deletion.cancelled"
+    DELETED = "auth.deleted"
     REGISTERED = "auth.registered"
     SIGN_IN_SUCCEEDED = "auth.sign_in.succeeded"
     SIGN_IN_FAILED = "auth.sign_in.failed"

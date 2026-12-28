@@ -64,7 +64,7 @@ def test_console_deadlines(harness: Harness) -> None:
 
 def test_route_sweep(harness: Harness) -> None:
     routes = operations(harness)
-    assert len(routes) == 32
+    assert len(routes) == 33
     customer = harness.user("customer@example.com")
     assert harness.me(customer)["platform_role"] is None
     staff = operator(harness)
@@ -443,3 +443,17 @@ def test_suspension_blocks_outgoing_and_pending_team_invitations(harness: Harnes
         assert response.json()["error"]["code"] == "organization_suspended"
     assert staff.post(BASE + path + "/reactivate", json=WHY).status_code == 204
     assert member.post("/v1/invitations/accept", json={"token": token}).status_code == 200
+
+
+def test_staff_deletion(harness: Harness) -> None:
+    customer = harness.user("delete@example.com")
+    staff = operator(harness)
+    support = operator(harness, "support")
+    url = BASE + "/users/" + harness.me(customer)["user"]["id"] + "/deletion"
+    assert support.post(url, json=WHY).status_code == 403
+    assert staff.post(url, json={"reason": " "}).status_code == 422
+    assert staff.post(url, json=WHY).status_code == 204
+    assert staff.post(url, json=WHY).status_code == 409
+    assert customer.get("/v1/me").status_code == 401
+    assert harness.audit_types().count("admin.user.deletion_requested") == 1
+    assert staff.delete("/v1/me").status_code == 409

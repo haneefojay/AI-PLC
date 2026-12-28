@@ -39,7 +39,17 @@ from aiplc_core.modules.identity.services.users import (
     users_by_ids,
 )
 
+from . import data_api as data_api
+from .services.data import (
+    AccountDataService,
+    PolicyStatus,
+    monitor_deletions,
+    pending_ids,
+    policy_status,
+)
+
 __all__ = [
+    "AccountDataService",
     "ActiveOrganizationResolver",
     "AuthContext",
     "AuthDep",
@@ -51,6 +61,7 @@ __all__ = [
     "PasswordHasher",
     "PlatformRole",
     "PlatformRoleResolver",
+    "PolicyStatus",
     "RecentAuthDep",
     "RecentMfaDep",
     "SessionService",
@@ -63,8 +74,11 @@ __all__ = [
     "clear_active_organization",
     "complete_mfa_reset",
     "get_user",
+    "monitor_deletions",
     "monitor_recovery",
     "normalize_email",
+    "pending_ids",
+    "policy_status",
     "require_recent_mfa",
     "router",
     "set_display_name",

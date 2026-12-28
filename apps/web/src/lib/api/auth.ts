@@ -142,3 +142,7 @@ export async function recoverMfa(token: string, password?: string): Promise<void
     await unwrap(api.POST("/v1/auth/mfa-reset/confirm", { body: { token, password } }));
   }
 }
+
+export async function cancelDeletion(token: string): Promise<void> {
+  await unwrap(api.POST("/v1/auth/deletion/cancel", { body: { token } }));
+}

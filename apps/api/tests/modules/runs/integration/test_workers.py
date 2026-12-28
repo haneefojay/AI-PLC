@@ -105,17 +105,6 @@ class Workers:
     ) -> dict[str, Any]:
         return wait(lambda: _ok(client.get(f"/v1/runs/{run_id}").json(), predicate), timeout)
 
-    def oldest_pending_ms(self) -> int:
-        """How long the oldest unacknowledged run message has waited since its delivery."""
-        client = redis.Redis.from_url(self.redis_url)  # pyright: ignore[reportUnknownMemberType]
-        try:
-            entries: Any = client.xpending_range(
-                RUN_STREAM, RUN_CONSUMER_GROUP, min="-", max="+", count=10
-            )
-            return max((int(e["time_since_delivered"]) for e in entries), default=0)
-        finally:
-            client.close()
-
     def pending(self) -> int:
         """Messages on the run stream delivered to a worker and not yet acknowledged."""
         client = redis.Redis.from_url(self.redis_url)  # pyright: ignore[reportUnknownMemberType]
@@ -268,6 +257,7 @@ def test_a_killed_run_worker_is_reaped_and_not_run_again(workers: Workers) -> No
     assert labelled_containers(), "the pair is running"
 
     workers.kill("runs")
+    assert workers.pending() == 1
 
     # Once the heartbeat is older than the timeout, a new worker's first maintenance pass
     # ends the run and removes the dead worker's containers.
@@ -285,17 +275,13 @@ def test_a_killed_run_worker_is_reaped_and_not_run_again(workers: Workers) -> No
     assert run["status"] == "error" and run["failure_category"] == "worker_lost"
     wait(lambda: labelled_containers() == [], timeout=30)
 
-    # The killed worker never acknowledged the message. taskiq-redis reclaims messages idle for
-    # longer than the idle timeout only after a read that returned a new message, so once the
-    # message is old enough another run is queued: the worker executes it, then reclaims the old
-    # message, finds its run finished and drops it.
-    wait(
-        lambda: workers.oldest_pending_ms() >= IDLE_TIMEOUT_SECONDS * 1000, timeout=150, interval=2
-    )
+    # The replacement must reclaim and drop the abandoned message while the stream is idle.
+    # Only submit more work after the original delivery has been acknowledged.
+    wait(lambda: workers.pending() == 0, timeout=IDLE_TIMEOUT_SECONDS + 30, interval=2)
+    assert "run.dropped" in workers.log("runs-2")
     second = workers.new_run(client, project_id, program_id)
     assert workers.wait_for(client, second, _terminal, timeout=120)["status"] == "passed"
     wait(lambda: workers.pending() == 0, timeout=60, interval=2)
     rows = workers.harness.sql("SELECT status, attempt FROM runs WHERE id = :id", id=run_id)
     assert tuple(rows[0]) == ("error", 1)
-    assert "run.dropped" in workers.log("runs-2")
     assert labelled_containers() == []

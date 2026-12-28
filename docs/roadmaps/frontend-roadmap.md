@@ -1917,6 +1917,11 @@ Record that check before closing P11. B13 may start in the meantime.
 
 **Status:** NOT STARTED · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward, after F13
 
+**B12 handoff (2026-12-27).** [Account APIs](../specs/account-data.md) and generated
+contracts are available. The emailed cancellation link lands on `/deletion/cancel` with
+explicit confirmation. F12 owns the remaining account screens, staff deletion control,
+publication and enforcement of the current policy versions. B12 records acceptance only.
+
 The admin screens planned here moved to F13 (18 Dec, [ADR-0018](../adr/0018-platform-administration.md)).
 F12 keeps the customer side of beta readiness, and its accessibility and performance audits cover
 the F13 console too.

@@ -39,6 +39,7 @@ PUBLIC = {
     ("POST", "/v1/auth/password-reset/confirm"),
     ("POST", "/v1/auth/mfa-reset/confirm"),
     ("POST", "/v1/auth/mfa-reset/cancel"),
+    ("POST", "/v1/auth/deletion/cancel"),
     ("GET", "/v1/plants"),
     ("GET", "/v1/plants/{plant_id}"),
     ("GET", "/v1/plants/{plant_id}/reference-trace"),

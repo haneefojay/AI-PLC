@@ -17,6 +17,7 @@ from aiplc_core.modules.identity import (
     SessionService,
     User,
     UserSession,
+    policy_status,
     set_display_name,
     set_session_cookie,
     switch_organization,
@@ -59,6 +60,7 @@ async def build_me(db: DbDep, identity: IdentityDep, user: User, session: UserSe
     enabled = await identity.mfa.is_enabled(db, user.id)
     read, write = SessionService.admin_deadlines(session) if role and enabled else (None, None)
     return Me(
+        policy=await policy_status(db, user.id),
         platform_role=role,
         admin_read_expires_at=read,
         admin_write_expires_at=write,

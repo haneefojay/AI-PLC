@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from aiplc_core.kernel.db.base import utcnow
 from aiplc_core.kernel.logging import get_logger
+from aiplc_core.kernel.telemetry import report_failure
 from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.events import EventType, Outbox
 from aiplc_core.modules.runs.hooks import AgentStopError
@@ -342,7 +343,8 @@ class RunExecutor:
                     self._end(run, progress, _error(FailureCategory.WORKER_SHUTDOWN))
                 )
             raise
-        except Exception:
+        except Exception as exc:
+            report_failure("run.unhandled", exc)
             log.exception("run.failed", run_id=str(run_id))
             await self._end(run, progress, _error(FailureCategory.INTERNAL))
         finally:

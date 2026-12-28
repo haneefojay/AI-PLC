@@ -81,6 +81,17 @@ def build_modules(kernel: Kernel) -> Modules:
     return Modules(
         identity=identity.build(
             kernel,
+            data=identity.AccountDataService(
+                scope=organizations.account.scope,
+                check_site=deployments.account.check,
+                check_runs=runs.account.check,
+                cleanup=organizations.account.cleanup,
+                anonymize=usage.account.anonymize,
+                projects=projects.account.export,
+                runs=runs.account.export,
+                agent=agent.account.export,
+                plants=plants.account.export,
+            ),
             role_for=admin.role_for,
             on_registered=organizations.create_personal_organization,
             active_organization=organizations.default_organization_id,

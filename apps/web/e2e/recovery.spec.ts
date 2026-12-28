@@ -66,3 +66,40 @@ for (const width of [1024, 1440]) {
     });
   }
 }
+
+for (const width of [1024, 1440]) {
+  test(`account deletion requires explicit cancellation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let attempts = 0;
+    await page.route("**/api/v1/me", (route) =>
+      route.fulfill({ status: 401, json: { error: { code: "unauthorized" } } }),
+    );
+    await page.route("**/api/v1/auth/deletion/cancel", async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ token: "opaque" });
+      if (attempts++ === 0) await route.fulfill({ status: 204 });
+      else
+        await route.fulfill({
+          status: 400,
+          json: {
+            error: {
+              code: "invalid_token",
+              message: "Expired",
+              retryable: false,
+              request_id: "test",
+            },
+          },
+        });
+    });
+    for (const result of ["Deletion cancelled", "This link is invalid or has expired."]) {
+      await page.goto("/deletion/cancel#token=opaque");
+      const keep = page.getByRole("button", { name: "Keep my account" });
+      await expect(keep).toBeVisible();
+      expect(new URL(page.url()).hash).toBe("");
+      await keep.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(result, { exact: true })).toBeVisible();
+      await page.goto("/sign-in");
+    }
+    expect(attempts).toBe(2);
+  });
+}

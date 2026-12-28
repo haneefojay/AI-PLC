@@ -1,0 +1,41 @@
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: zl_worker_available
+        values: "0x20"
+      - series: zl_errors_total
+        values: "0+1x20"
+      - series: zl_budget_ratio
+        values: "0.9x20"
+      - series: zl_backup_timestamp
+        values: "-95000x20"
+      - series: zl_backup_failed
+        values: "1x20"
+      - series: zl_oldest_queue_seconds
+        values: "301x20"
+      - series: zl_sample_timestamp
+        values: "0x20"
+    alert_rule_test:
+      - alertname: MetricsUnavailable
+        eval_time: 4m
+        exp_alerts: [{}]
+      - alertname: WorkerUnavailable
+        eval_time: 4m
+        exp_alerts: [{}]
+      - alertname: QueueStalled
+        eval_time: 4m
+        exp_alerts: [{}]
+      - alertname: BackupOverdue
+        eval_time: 4m
+        exp_alerts: [{}]
+      - alertname: BackupFailed
+        eval_time: 4m
+        exp_alerts: [{}]
+      - alertname: BudgetApproaching
+        eval_time: 4m
+        exp_alerts: [{}]
+      - alertname: ElevatedErrors
+        eval_time: 4m
+        exp_alerts: [{}]

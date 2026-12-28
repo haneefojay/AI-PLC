@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Workers reclaim abandoned messages even on idle Redis streams. Compiler timeouts
+  also remove containers that were created but never started.
+
 - A run cancelled during final evaluation now ends as cancelled even when the worker had
   already made its last cancellation check.
 
@@ -42,6 +45,11 @@ All notable changes to this project are documented here. The format follows
   failing later in every generated program.
 
 ### Added
+
+- Personal ZIP export, versioned policy acceptance and account deletion with seven
+  days to cancel by email. Administrators can request deletion with a reason.
+- Local backup verification, Prometheus and Grafana monitoring, optional error reporting,
+  worker load profiles and CI security checks. See the [B12 review](docs/evaluation/b12-local.md).
 
 - Staff can open the Admin console from the account menu to review platform health,
   usage and audit history, manage accounts and invitations, and pause AI calls or new runs.

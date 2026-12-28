@@ -10,6 +10,8 @@ from aiplc_core.modules.deployments.api import router
 from aiplc_core.modules.deployments.module import DeploymentsModule, build
 from aiplc_core.modules.deployments.site import SiteLockedError, SiteRuntime, SiteWorker
 
+from . import account as account
+
 __all__ = [
     "DeploymentsModule",
     "SiteLockedError",
