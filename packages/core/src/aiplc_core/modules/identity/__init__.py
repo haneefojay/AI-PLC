@@ -48,6 +48,7 @@ from .services.data import (
     monitor_deletions,
     pending_ids,
     policy_status,
+    require_release_policies,
 )
 
 __all__ = [
@@ -84,6 +85,7 @@ __all__ = [
     "policy_status",
     "require_policy",
     "require_recent_mfa",
+    "require_release_policies",
     "router",
     "set_display_name",
     "set_session_cookie",

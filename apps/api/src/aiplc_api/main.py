@@ -74,6 +74,8 @@ def build_api_router() -> APIRouter:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     kernel = app.state.kernel
+    if kernel.settings.is_production:
+        identity.require_release_policies()
     await kernel.startup()
     monitor = None
     if kernel.settings.metrics_directory is not None:
