@@ -31,6 +31,9 @@ handoff is not proof of inbox delivery.
 Serve the dated local drafts at `/terms` and `/privacy`. Require explicit acceptance of the
 exact pair displayed. A mismatch blocks submission until a refresh loads matching texts.
 Use new versions for reviewed launch texts, so draft acceptance never grants launch access.
+In production the API must refuse startup while either local version is current or the
+current pair lacks explicit release approval. Local builds continue to use the drafts.
+
 GET /v1/me/terms returns the signed-in user's acceptance history, newest first, as an array
 of terms_version, privacy_version and accepted_at. Never cache this history publicly.
 

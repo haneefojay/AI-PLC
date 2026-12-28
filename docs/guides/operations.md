@@ -64,6 +64,24 @@ metrics service serves only the aggregate file. Refresh and scrape intervals are
   client sends a fixed operation and exception class without request bodies, stack frames,
   exception text or user context. Check the local transport in `apps/api/tests/test_metrics.py`.
 
+## Browser errors and policy changes
+
+Leave `NEXT_PUBLIC_SENTRY_DSN` empty for local work. Only supply an approved public HTTPS
+project DSN at web build time. Use the form `https://PUBLIC_KEY@HOST/PROJECT_NUMBER`.
+The build adds that origin to CSP connect-src. The secure browser sends a Sentry envelope
+with a random event ID, a fixed operation and an allowlisted error class. No credentials,
+referrer, exception message, stack, account or PLC data are included in the payload.
+The receiver can see network metadata including the IP address. Review retention and
+disclosure before enabling it. Rebuild with the variable empty to turn reporting off.
+
+For release, replace both dated drafts in `docs/product` with approved, newly dated texts.
+Update TERMS and PRIVACY in the identity module's `services/data.py`. Record the
+approved pair in APPROVED_VERSIONS only after review. Production API startup refuses a
+draft date or a missing or mismatched approval. Publish the
+matching web build and API together. Check the displayed documents, a stale submission,
+renewed acceptance and history on a disposable account. Do not reuse the draft versions.
+See [F12 checks](../evaluation/f12-local.md) and keep beta invitations closed until P12 clears.
+
 ## Triage and containment
 
 1. Record UTC time, environment, alert, last healthy sample and incident reference. Check
