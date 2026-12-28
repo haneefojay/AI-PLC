@@ -152,6 +152,11 @@ export { expect };
 export async function signInAsStaff(page: Page, role: "administrator" | "support") {
   const secret = process.env[`AIPLC_SEED_${role.toUpperCase()}_TOTP`];
   if (!SEED_PASSWORD || !secret) throw new Error("Set seed password and staff TOTP secret");
+  // A retried test can still be in the time step consumed by its first login.
+  if (test.info().retry > 0) {
+    const nextStep = (totpStep() + 1) * 30_000;
+    await new Promise((resolve) => setTimeout(resolve, nextStep - Date.now()));
+  }
   const first = await apiPost(page.request, "/v1/auth/sign-in", {
     email: `${role}@zoralogic.example`,
     password: SEED_PASSWORD,

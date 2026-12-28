@@ -73,6 +73,10 @@ export async function prepare(page: Page, path: string) {
 export async function audit(page: Page, path: string) {
   await page.evaluate(async () => {
     await document.fonts.ready;
+    // A theme switch transitions foregrounds and backgrounds independently.
+    // Measure the settled colours, without waiting on looping loading animations.
+    const transitions = document.getAnimations().filter((a) => a instanceof CSSTransition);
+    await Promise.allSettled(transitions.map((transition) => transition.finished));
   });
   const issues = await page.evaluate(async (source) => {
     const script = document.createElement("script");
