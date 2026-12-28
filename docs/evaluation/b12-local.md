@@ -98,3 +98,26 @@ timing assertion. The table records the separate rerun. The two-worker profile d
 the job count, so queue times and p95 are descriptive rather than a controlled speed
 comparison. Keep the laptop default at one worker. These short bursts cannot
 establish long-term memory stability, paid agent throughput or safe beta capacity.
+
+## Verification record
+
+- All 32 unpaid run integration cases passed across the original run and targeted
+  retries. The first attempt hit timing limits and exhausted disk while other Docker
+  operations were running. Retries used the VFS test overrides below. The paid live
+  generation case stayed disabled. No timing assertions were relaxed.
+- The worker-loss check also passed after being strengthened to require acknowledgement
+  of the abandoned delivery on an idle stream, before submitting another job. The lost
+  job kept one attempt, its containers were removed and the next job passed.
+- The full Python run passed 2,082 cases. Two simulator driver checks each reported
+  one late step during concurrent worker testing. All 27 driver tests passed in isolation
+  with the same assertions. Both skipped firmware tests passed separately with the
+  Debian AVR compiler, Arduino core and AVR libc unpacked in a temporary directory.
+- Eight Chromium recovery tests passed. Alembic reported no schema drift at 0018.
+
+To reproduce on slow VFS storage, run the integration suite separately from builds,
+image downloads and the load profiles. These overrides apply only to this test invocation.
+
+```sh
+AIPLC_TEST_SANDBOX_START_SECONDS=90 AIPLC_DEV_CONTAINER_TIMEOUT_SECONDS=90 \
+  AIPLC_COMPILE_TIMEOUT_SECONDS=60 make integration-runs
+```
