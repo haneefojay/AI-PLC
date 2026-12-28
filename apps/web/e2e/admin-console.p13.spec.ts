@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import axe from "axe-core";
+import { audit } from "./fixtures/readiness";
 import spec from "../../../schemas/examples/io-spec/valid-start.json";
 import {
   test,
@@ -16,7 +16,7 @@ import {
 // Run only against the disposable development seed, after other browser tests.
 // Global revocation invalidates the sessions used by every other fixture.
 test.skip(process.env.AIPLC_P13_TEST !== "1", "Requires isolated P13 development services");
-test.setTimeout(240000);
+test.setTimeout(480000);
 test.use({ actionTimeout: 15000 });
 const origin = () => new URL(test.info().project.use.baseURL!).origin;
 async function act(page: Page, name: string, reason: string, confirmation?: string) {
@@ -53,20 +53,11 @@ async function checkView(page: Page, path: string) {
     page.getByRole("main").locator('a[href^="/projects"],a[href^="/reports"]'),
   ).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(spec.io[0].tag);
-  const issues = await page.evaluate(async (source) => {
-    const script = document.createElement("script");
-    script.textContent = source;
-    document.head.append(script);
-    const result = await (window as unknown as { axe: typeof axe }).axe.run(document, {
-      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] },
-    });
-    return result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]);
-  }, axe.source);
-  expect.soft(issues, path).toEqual([]);
   for (const width of [1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const dark of [true, false]) {
       await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+      await audit(page, path + " " + width + (dark ? " dark" : " light"));
       await expect(page.getByText(/Admin console ·/)).toBeInViewport();
       expect(
         await page.locator("main").evaluate((el) => el.scrollWidth <= el.clientWidth),
