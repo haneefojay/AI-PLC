@@ -10,7 +10,7 @@ jobs:
   dependencies:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: bash scripts/scan-local.sh
       - run: python3 scripts/test_local_backup.py
       - run: POSTGRES_PASSWORD=unused make test-alerts
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: make compiler-image sandbox-image
       - name: Scan every image in the local deployment
         env:
