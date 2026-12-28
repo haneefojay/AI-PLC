@@ -92,6 +92,7 @@ test("P13 staff controls, role isolation, audit and session loss", async ({
   await support.goto("/admin" + user);
   await expect(support.getByRole("button", { name: "End sessions" })).toBeVisible();
   await expect(support.getByText("Suspend user")).toHaveCount(0);
+  await expect(support.getByText("Schedule deletion")).toHaveCount(0);
   await expect(support.getByText("Beta invitations")).toHaveCount(0);
   expect(
     (

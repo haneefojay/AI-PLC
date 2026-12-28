@@ -27,6 +27,11 @@ test("local readiness with current policies, personal ZIP, self and administrato
   await page.getByRole("button", { name: "Accept terms and privacy notice" }).click();
   await expect(page.getByRole("heading", { name: /1 of 3 · Describe/ })).toBeVisible();
   await expect(page).toHaveURL(/projects\?status=active$/);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET" && request.url().includes("/api/v1/"))
+      writes.push(request.method());
+  });
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByRole("heading", { name: /2 of 3 · Verify/ })).toBeFocused();
   await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -35,6 +40,7 @@ test("local readiness with current policies, personal ZIP, self and administrato
   await page.reload();
   await page.getByRole("button", { name: "Replay tour" }).click();
   await page.getByRole("button", { name: "Skip tour" }).click();
+  expect(writes).toEqual([]);
   await page.goto("/settings#privacy");
   await expect(page.getByText(/Terms 2026-12-27 · Privacy/)).toBeVisible();
   const file = page.waitForEvent("download");

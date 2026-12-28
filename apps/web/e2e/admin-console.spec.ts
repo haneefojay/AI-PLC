@@ -205,6 +205,7 @@ test("all staff actions open from the keyboard, focus Cancel, and restore focus 
   }
   const limits = ["Edit daily runs", "Edit concurrent runs", "Edit concurrent long runs"];
   await review("users/bola", [
+    "Schedule deletion",
     "Suspend user",
     "End sessions",
     "Resend verification",
