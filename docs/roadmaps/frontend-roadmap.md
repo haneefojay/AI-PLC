@@ -81,7 +81,7 @@ One Next.js 16 application (`apps/web`, App Router):
 | F9  | Deploy & On-site Approval                     | B9           | No                                 | PARTIAL     |
 | F10 | Plant Composer Review                         | B10          | No                                 | COMPLETE    |
 | F11 | Evaluation Dashboard                          | B11          | Layout only                        | PARTIAL |
-| F12 | Beta Readiness                                | B12          | Partially                          | NOT STARTED |
+| F12 | Beta Readiness                                | B12          | Partially                          | IN PROGRESS |
 | F13 | Platform Administration Console (before F12)  | B13          | Design and layout only             | COMPLETE    |
 
 ---
@@ -1915,7 +1915,7 @@ Record that check before closing P11. B13 may start in the meantime.
 
 # F12 — Beta Readiness
 
-**Status:** NOT STARTED · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward, after F13
+**Status:** IN PROGRESS · **Backend pair:** B12 · **Can start before backend:** accessibility and performance work yes · **Target window:** May onward, after F13
 
 **B12 handoff (2026-12-27).** [Account APIs](../specs/account-data.md) and generated
 contracts are available. The emailed cancellation link lands on `/deletion/cancel` with
