@@ -62,7 +62,7 @@ notes** are added when the phase closes.
 | B9  | Hardware Targets & Deployment             | 0004, 0009, 0011, 0020, 0021   | F9            | PARTIAL     |
 | B10 | Composed Plants (verification level 2)    | 0008                           | F10           | COMPLETE    |
 | B11 | Evaluation & Benchmark v1                 | 0012                           | F11           | PARTIAL |
-| B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | IN PROGRESS |
+| B12 | Beta Hardening & Operations               | 0010, 0018                     | F12           | PARTIAL     |
 | B13 | Platform Administration (worked before B12) | 0013, 0017, 0018             | F13           | COMPLETE    |
 
 ---
@@ -908,7 +908,7 @@ meets them anyway or where they shaped a decision.
 | 7.2.4 | L1 | Met | New token on sign-in, MFA completion, re-authentication, password change, MFA on and off, and organisation switch; the old token stops working (tested) |
 | 7.3.1, 7.3.2 | L2 | Met | Idle and absolute expiry enforced on every request (tested) |
 | 7.4.1 | L1 | Met | Sign-out and expiry revoke the server record |
-| 7.4.2 | L1 | Met for disable (B13) | Suspension revokes all sessions in the same transaction. Account deletion remains B12 |
+| 7.4.2 | L1 | Met (B13, B12) | Suspension and scheduling deletion revoke all sessions in the same transaction. |
 | 7.4.3 | L2 | Met (F3) | A password change ends every other session and a reset ends all of them; after turning MFA on or off, the settings screen offers to sign out every other session |
 | 7.4.4 | L2 | Met (F3) | Sign out is in the account menu of the header on every authenticated page |
 | 7.4.5 | L2 | Met (B13) | Staff can revoke one user's sessions or every session through the admin API or CLI |
@@ -1578,8 +1578,8 @@ left; an email is delivered while a run executes (both workers as processes).
 - **taskiq-redis reclaims a crashed consumer's messages only after a read that returned a new
   message** (`RedisStreamBroker.listen`, 1.2.4). On an idle stream a dead worker's message stays
   pending until other traffic arrives. Runs are safe: maintenance ends the run, and the reclaimed
-  copy is dropped (tested). A crashed email job waits for the next email. Candidate: a periodic
-  `XAUTOCLAIM` of our own in `kernel/jobs.py`, or an upstream fix; decide by B12.
+  copy is dropped (tested). **Resolved locally in B12.** The broker in `kernel/jobs.py` now
+  advances an `XAUTOCLAIM` cursor even on empty reads. A Redis regression covers idle recovery.
 - Laptop measurements of pair start-up, reset and memory (index §9 P4 risk).
 - Faster-than-real-time simulation; parallel scenarios in one run.
 - Rootless Docker or a Docker socket proxy for the run worker; multi-host workers (B12).
@@ -2940,9 +2940,16 @@ Record the default model decision under ADR-0012 only after reviewing those meas
 
 # B12 — Beta Hardening & Operations
 
-**Status:** IN PROGRESS · **Gating ADRs:** 0010, 0018 (accepted 18 Dec) · **Frontend pair:** F12 · **Target window:** May onward, after B13/F13
+**Status:** PARTIAL · **Gating ADRs:** 0010, 0018 (accepted 18 Dec) · **Frontend pair:** F12 · **Target window:** May onward, after B13/F13
 
-**Implementation notes (2026-12-27).** Local preparation approved ahead of hosting and budget. Production rollout and invitations remain blocked.
+**Implementation notes (2026-12-27).** Local work includes the [account contract](../specs/account-data.md),
+migration 0018, versioned acceptance, immediate session revocation, a seven-day cancellation
+link and worker cleanup. [Operations](../guides/operations.md) covers the daily restore
+drill, aggregate monitoring, incident actions and Locust profiles. See the
+[review and measurements](../evaluation/b12-local.md) for open critical image findings.
+Keep the hosted checks open until the hosting account and budget are agreed. Staging restore,
+TLS and mail DNS, live telemetry, final licence and security review, F12 policy enforcement
+and invitation-only rollout remain outstanding.
 
 **Backend module (ADR-0017):** adds account export and the deletion workflow to `identity` (and
 the modules whose data it must remove), and a staff entry point for deletion to `admin`. Under
@@ -3002,6 +3009,7 @@ is B13's ([ADR-0018](../adr/0018-platform-administration.md)).
 | ----------------------------------------------- | ----------------------------------------------------------- |
 | `GET /v1/me/export`                             | Export my data                                              |
 | `DELETE /v1/me`                                 | Request account deletion                                    |
+| `POST /v1/auth/deletion/cancel`                  | Cancel a pending deletion with the emailed token              |
 | `POST /v1/me/terms`                             | Record terms and privacy acceptance                         |
 | `POST /v1/admin/users/{user_id}/deletion`       | Staff start the same deletion workflow (administrator, reason) |
 
@@ -3044,10 +3052,10 @@ Hosting account and budget agreed with the team.
 
 1. [ ] Staging and production deployed from CI.
 2. [ ] Sentry, metrics and alerts live.
-3. [ ] Backup restore tested.
+3. [ ] Backup restore tested. Local disposable restore passed, staging remains open.
 4. [ ] Security review complete with no open critical findings.
 5. [ ] Invitation-gated beta open (registration mode and beta invitations from B13).
-6. [ ] Privacy notice states what platform staff can see and that it is recorded.
+6. [x] [Draft privacy notice](../product/privacy.md) states staff visibility and which access is recorded. F12 publication remains open.
 
 ## Exit criteria
 
