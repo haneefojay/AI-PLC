@@ -23,7 +23,7 @@ test("an owner invites a new member, who accepts from the email", async ({ page,
   await page.getByRole("button", { name: /^Organisation: .*Switch organisation$/ }).click();
   await page.getByRole("menuitem", { name: /Demo Water Works/ }).click();
   await expect(
-    page.getByRole("button", { name: "Organisation: Demo Water Works. Switch organisation" }),
+    page.getByRole("button", { name: "Organisation: Demo Water Works Owner. Switch organisation" }),
   ).toBeVisible();
 
   const invitee = await newVerifiedUser(page.request, "invitee");

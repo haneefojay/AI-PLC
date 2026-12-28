@@ -125,7 +125,12 @@ export function RunWalkthrough() {
 
   return (
     <figure className="m-0 rounded-3xl border border-border bg-panel p-3">
-      <div className="overflow-x-auto rounded-2xl border border-border-strong bg-canvas">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Run workspace example"
+        className="overflow-x-auto rounded-2xl border border-border-strong bg-canvas"
+      >
         <div
           role="img"
           aria-label={`Zoralogic run workspace, step ${shown + 1} of ${SCENES.length}: ${current.title}. ${current.text}`}

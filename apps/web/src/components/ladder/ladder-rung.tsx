@@ -16,7 +16,7 @@ import {
   TurnMark,
   WirePath,
 } from "./ladder-symbols";
-import { elementName, rungSentence } from "./ladder-words";
+import { elementName, rungSentence, valueText } from "./ladder-words";
 
 export interface RungViewProps {
   rung: LadderRung;
@@ -78,9 +78,9 @@ function Rung({
 
   const header = (
     <>
-      <span className="w-[2em] shrink-0 text-right font-mono text-fg-muted">{number}</span>
+      <span className="w-[2em] shrink-0 text-right font-mono text-fg-muted">{number} </span>
       <span className="min-w-0 flex-1 break-words">
-        {rung.comment}
+        {rung.comment}{" "}
         {editedPaths.has("") ? <span className="text-fg-muted"> · edited</span> : null}
       </span>
       <span className="shrink-0 font-mono text-fg-muted">{rung.id}</span>
@@ -103,7 +103,7 @@ function Rung({
           data-path=""
           tabIndex={current === "" ? 0 : -1}
           aria-pressed={selected === ""}
-          aria-label={`Rung ${number}, ${rung.id}: ${rung.comment}`}
+          aria-label={`Rung ${number} ${rung.comment}${editedPaths.has("") ? " · edited" : ""} ${rung.id}`}
           onClick={() => onPick(rung.id, "")}
           className={cn(
             "flex w-full gap-[0.75em] px-[0.5em] py-[0.35em] text-left leading-snug hover:bg-sunken",
@@ -168,6 +168,23 @@ function Rung({
           const active = isSelected || print;
           const tag = addressOf(box.element, locations);
           const isEdited = editedPaths.has(path);
+          // Keep the visible pin labels in reading order for voice control.
+          const block = box.element.kind === "block" ? box.element.item : null;
+          const label = block
+            ? [
+                block.name,
+                block.type.toUpperCase(),
+                isEdited ? "edited" : null,
+                ...(box.pins ?? []).flatMap((pin) => {
+                  if (!pin.value) return [pin.left, pin.right];
+                  const member = block.name + "." + pin.value;
+                  const value = read?.(member);
+                  return [pin.value, value == null ? null : valueText(member, value)];
+                }),
+              ]
+                .filter(Boolean)
+                .join(" ") + ". "
+            : "";
           return (
             <g
               key={path}
@@ -179,12 +196,15 @@ function Rung({
                     "aria-pressed": isSelected,
                     onClick: () => onPick(rung.id, path),
                   })}
-              aria-label={elementName(
-                box.element,
-                locations,
-                read ? { read, power: elementPower } : undefined,
-                times,
-              )}
+              aria-label={
+                label +
+                elementName(
+                  box.element,
+                  locations,
+                  read ? { read, power: elementPower } : undefined,
+                  times,
+                )
+              }
               data-rung-id={rung.id}
               data-path={path}
               data-power={elementPower?.pass}

@@ -5,27 +5,6 @@ import { Button } from "@/components/ui/button";
 import { saveFile } from "@/lib/api/exports";
 import { type Distribution, type Estimate, quantiles } from "./metrics";
 
-export function CsvButton({
-  label,
-  filename,
-  content,
-}: {
-  label: string;
-  filename: string;
-  content: () => string;
-}) {
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => saveFile(new Blob([content()], { type: "text/csv;charset=utf-8" }), filename)}
-    >
-      <DownloadIcon aria-hidden="true" />
-      {label}
-    </Button>
-  );
-}
-
 type FigureProps = {
   title: string;
   context: string;

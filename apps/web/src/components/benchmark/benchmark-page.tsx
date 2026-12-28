@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { BenchmarkStage, BenchmarkSummary, BenchmarkSummaryItem } from "@aiplc/ts-contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ChartColumnIcon, InfoIcon } from "lucide-react";
@@ -31,11 +32,15 @@ import { useOnlineStatus } from "@/lib/use-online-status";
 
 import { MatchedComparison, EstimateCell } from "./comparison";
 import { taskCsv } from "./csv";
-import { Distributions } from "./distributions";
-import { CsvButton } from "./figures";
+const Distributions = dynamic(() => import("./distributions").then((m) => m.Distributions), {
+  loading: () => <p role="status">Loading chart…</p>,
+});
+import { CsvButton } from "./csv-button";
 import { heldOutFaults, interval, PARTS, points, PRIMARY } from "./metrics";
 import { TaskTable } from "./task-table";
-import { RateChart } from "./rate-chart";
+const RateChart = dynamic(() => import("./rate-chart").then((m) => m.RateChart), {
+  loading: () => <p role="status">Loading chart…</p>,
+});
 import { dropWords, rateWords, REASON_WORDS, STAGE_WORDS, preciseUsd } from "./words";
 
 /** `/benchmark` (design spec §19): published results only, never a sample number. */

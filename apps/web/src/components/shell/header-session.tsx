@@ -95,11 +95,11 @@ function OrganizationSwitcher() {
             variant="ghost"
             size="sm"
             className="max-w-64"
-            aria-label={`Organisation: ${active?.organization.name ?? "none"}. Switch organisation`}
+            aria-label={`Organisation: ${active ? active.organization.name + " " + (active.organization.personal ? "Personal" : ROLE_LABELS[active.role]) : "No organisation"}. Switch organisation`}
           >
             <BuildingIcon aria-hidden="true" className="text-fg-muted" />
             <span className="truncate max-md:sr-only">
-              {active?.organization.name ?? "No organisation"}
+              {active?.organization.name ?? "No organisation"}{" "}
             </span>
             {active ? (
               <Badge variant="outline" className="font-normal max-md:hidden">
@@ -177,7 +177,7 @@ export function AccountMenu() {
             variant="ghost"
             size="icon-sm"
             className="rounded-full"
-            aria-label={`Account: ${me.user.display_name}`}
+            aria-label={`Account: ${me.user.display_name}, ${initials(me.user.display_name)}`}
           >
             <span
               aria-hidden="true"

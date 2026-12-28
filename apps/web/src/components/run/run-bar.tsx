@@ -162,7 +162,12 @@ export function RunBar({
             </SelectContent>
           </Select>
         </div>
-        <div className="min-w-0 flex-1 overflow-x-auto">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Run stages"
+          className="min-w-0 flex-1 overflow-x-auto"
+        >
           <StageTimeline run={run} />
         </div>
         {run ? <Elapsed run={run} limitGivesWay={secondsLeft !== null} /> : null}
