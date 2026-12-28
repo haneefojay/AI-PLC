@@ -110,10 +110,13 @@ class Harness:
             self.verify(client, email)
         self.sign_in(client, email)
         if accepted:
-            versions = self.me(client)["policy"]
-            versions.pop("accepted_at")
-            assert client.post("/v1/me/terms", json=versions).status_code == 204
+            self.accept_policies(client)
         return client
+
+    def accept_policies(self, client: TestClient) -> None:
+        versions = self.me(client)["policy"]
+        versions.pop("accepted_at")
+        assert client.post("/v1/me/terms", json=versions).status_code == 204
 
     def me(self, client: TestClient) -> dict[str, Any]:
         response = client.get("/v1/me")

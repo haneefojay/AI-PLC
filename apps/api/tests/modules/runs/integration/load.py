@@ -48,6 +48,7 @@ def test_worker_pool(workers: Workers, tmp_path: Path) -> None:
     h.register(staff, email)
     h.sql("UPDATE users SET email_verified_at=now() WHERE email=:email", email=email)
     h.sign_in(staff, email)
+    h.accept_policies(staff)
     from ...identity.test_auth import enable_totp
 
     enable_totp(h, staff)
