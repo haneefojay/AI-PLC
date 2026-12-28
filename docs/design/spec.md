@@ -1748,3 +1748,17 @@ return to the product are illustrated only. Times and proof counters are fixed i
   announcing a countdown every second. Pair colour with words or icons. Respect reduced
   motion. Keep wide tables locally scrollable, stack narrow panels and use read-only
   views below 1024 px. Check light and dark at 1440 px and 1024 px.
+
+## 21. F12 local beta readiness
+
+Public Terms and Privacy pages show the dated drafts. On protected pages, keep the intended
+URL while showing both texts, a single explicit acceptance action, sign-out and data controls.
+Settings adds Privacy and data with acceptance history, a personal ZIP and deletion. Focus
+Cancel first and explain immediate sign-out, retained records and the seven-day email link.
+Use the existing audited staff action dialog for deletion and show a pending state.
+
+On Projects, a compact inline tour covers Describe, Verify and Report. Allow Back, Next,
+Skip and replay. Never submit work or incur usage. Keep usage and limits in Settings.
+Meet WCAG 2.2 AA in both themes. For production routes measure the median LCP of five cold
+loads (2.5 s maximum) and gzip initial script bytes (350 KiB, 500 KiB for project and run
+workspaces). Load editor and chart implementations only where needed.

@@ -60,6 +60,7 @@ exceptions), has this body:
 | 401  | `unauthorized`        | false       | No valid session (from B3)                             |
 | 401  | `invalid_credentials` | false       | Wrong email, password or code (B3, `auth.v1`)          |
 | 403  | `forbidden`           | false       | Untrusted origin, or a role that may not do this (see §5) |
+| 403 | `policy_acceptance_required` | false | Review and accept the current policy versions |
 | 403  | `email_not_verified`  | false       | The action needs a verified email address (B3)         |
 | 403  | `reauthentication_required` | false | The action needs a recent password or TOTP entry (B3)  |
 | 403  | `mfa_required`        | false       | The action needs a recent TOTP or recovery code (B9)   |

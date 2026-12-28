@@ -27,6 +27,7 @@ its `/api` rewrite, like every other endpoint).
 | --- | --- | --- |
 | 4401 | `unauthorized` | No valid session |
 | 4403 | `forbidden` | Untrusted or missing `Origin` |
+| 4403 | `policy_acceptance_required` | Current policy versions have not been accepted |
 | 4404 | `not_found` | Unknown run, or another organisation's |
 | 4422 | `validation_error` | `after_seq` is not an integer ≥ 0 |
 | 1011 | `internal_error` / `service_unavailable` | Server or Redis failure; the client may reconnect |
