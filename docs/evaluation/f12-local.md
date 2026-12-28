@@ -85,6 +85,19 @@ project and run workspaces only. Sizes below round up to the next KiB.
 | `/reports/[run]` | 1536 | 333 |
 | `/admin/staff` | 1040 | 242 |
 
+## Regression results
+
+The full local Python run passed 2,087 tests. One simulator case
+(`test_reading_internal_values_never_changes_the_run[partial]`) measured one late step
+against an expectation of zero. The 124 integration tests were outside that selection.
+A follow-up `make check` with the Python selection set to the driver, account data,
+administration and health files passed all 50, including all 27 driver tests. The timing
+assertion was unchanged. The whole Python suite was not repeated. Lint, formatting,
+module boundaries, type checks and both contract checks passed. Web unit tests finished
+with 1,015 passes and two skips. A separate Chromium regression pass covered 61 tests
+including sign-in, hydration, benchmark downloads, staff actions and ladder printing.
+Live sign-up, email verification and password reset also passed.
+
 ## Reproduction
 
 From the repository root install the locked dependencies and browser engines. Run
