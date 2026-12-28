@@ -15,6 +15,7 @@ class ErrorCode(StrEnum):
     INVALID_TOKEN = "invalid_token"  # noqa: S105 - an error code
     UNAUTHORIZED = "unauthorized"
     INVALID_CREDENTIALS = "invalid_credentials"
+    POLICY_ACCEPTANCE_REQUIRED = "policy_acceptance_required"
     FORBIDDEN = "forbidden"
     EMAIL_NOT_VERIFIED = "email_not_verified"
     REAUTHENTICATION_REQUIRED = "reauthentication_required"
@@ -46,6 +47,11 @@ ERROR_CATALOGUE: dict[ErrorCode, tuple[int, str, bool]] = {
     ErrorCode.INVALID_TOKEN: (400, "This link is invalid or has expired.", False),
     ErrorCode.UNAUTHORIZED: (401, "Authentication is required.", False),
     ErrorCode.INVALID_CREDENTIALS: (401, "Email or password is incorrect.", False),
+    ErrorCode.POLICY_ACCEPTANCE_REQUIRED: (
+        403,
+        "Review the current terms and privacy notice.",
+        False,
+    ),
     ErrorCode.FORBIDDEN: (403, "You are not allowed to do this.", False),
     ErrorCode.EMAIL_NOT_VERIFIED: (403, "Verify your email address to continue.", False),
     ErrorCode.REAUTHENTICATION_REQUIRED: (403, "Confirm your password to continue.", False),
@@ -139,6 +145,10 @@ class MfaSetupRequiredError(AppError):
     """The account has no second factor to prove."""
 
     code = ErrorCode.MFA_SETUP_REQUIRED
+
+
+class PolicyAcceptanceRequiredError(AppError):
+    code = ErrorCode.POLICY_ACCEPTANCE_REQUIRED
 
 
 class ForbiddenError(AppError):

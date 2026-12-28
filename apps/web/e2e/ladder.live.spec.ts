@@ -43,7 +43,7 @@ test("edit a preset, run it, and see its power flow live and stored", async ({ p
     .click();
 
   await diagram(page)
-    .getByRole("button", { name: /^FEEDBACK_TMR, on-delay timer/i })
+    .getByRole("button", { name: /FEEDBACK_TMR, on-delay timer/i })
     .click();
   const panel = page.getByRole("region", { name: "Edit the ladder" });
   const preset = panel.getByRole("textbox", { name: "Preset FEEDBACK_TMR" });

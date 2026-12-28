@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import type { BenchmarkComparison, BenchmarkSummaryItem } from "@aiplc/ts-contracts";
 import { useQuery } from "@tanstack/react-query";
 
@@ -15,7 +16,10 @@ import { benchmarkComparisonQuery } from "@/lib/api/benchmark";
 import { isApiError } from "@/lib/api/errors";
 
 import { comparisonCsv } from "./csv";
-import { ComparisonChart, CsvButton } from "./figures";
+const ComparisonChart = dynamic(() => import("./figures").then((m) => m.ComparisonChart), {
+  loading: () => <p role="status">Loading chart…</p>,
+});
+import { CsvButton } from "./csv-button";
 import { type Estimate, interval, metricLabel, PARTS, points, PRIMARY } from "./metrics";
 
 type Pair = { left: BenchmarkSummaryItem; right: BenchmarkSummaryItem };

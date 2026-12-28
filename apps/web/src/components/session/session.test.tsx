@@ -25,6 +25,7 @@ import { handleUnauthorized, navigation, resetUnauthorizedHandling, useSignOut }
 // What sign-out and an expired session clear (docs/specs/auth.md §12.1, §12.2).
 
 function seedStorage() {
+  localStorage.setItem("zoralogic-tour", "done");
   localStorage.setItem("zoralogic-theme", "dark");
   localStorage.setItem("zoralogic-compile-when-paused", "true");
   localStorage.setItem("zoralogic-autosave", "false");

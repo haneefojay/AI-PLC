@@ -36,6 +36,14 @@ if TYPE_CHECKING:
 
 TERMS = "2026-12-27"
 PRIVACY = "2026-12-27"
+# Set only after both release texts have been reviewed and newly versioned.
+APPROVED_VERSIONS: tuple[str, str] | None = None
+
+
+def require_release_policies() -> None:
+    current = (TERMS, PRIVACY)
+    if "2026-12-27" in current or current != APPROVED_VERSIONS:
+        raise RuntimeError("Production requires approved terms and privacy versions.")
 
 
 class PolicyVersions(BaseModel):

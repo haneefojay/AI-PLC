@@ -19,7 +19,9 @@ import { WORKSPACE_LAYOUT_STORAGE_KEY } from "@/components/shell/use-workspace-l
 export const INVITATION_TOKEN_KEY = "zoralogic-invitation-token";
 
 /** localStorage keys that may stay after sign-out (no user content). */
+export const TOUR_KEY = "zoralogic-tour";
 export const KEPT_LOCAL_STORAGE_KEYS = [
+  TOUR_KEY,
   "zoralogic-theme",
   "zoralogic-compile-when-paused",
   "zoralogic-autosave",

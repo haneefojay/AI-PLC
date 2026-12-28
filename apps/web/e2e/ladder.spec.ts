@@ -247,7 +247,7 @@ test("the recorded text and the open project stay as they were", async ({ page }
 
 const panel = (page: Page) => page.getByRole("region", { name: "Edit the ladder" });
 const timer = (page: Page) =>
-  diagram(page).getByRole("button", { name: /^FEEDBACK_TMR, on-delay timer/i });
+  diagram(page).getByRole("button", { name: /FEEDBACK_TMR, on-delay timer/i });
 
 async function changePreset(page: Page, text: string) {
   await timer(page).click();

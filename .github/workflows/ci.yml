@@ -152,6 +152,17 @@ jobs:
         run: |
           while IFS= read -r entry; do export "$entry"; done < "$RUNNER_TEMP/staff.env"
           pnpm --filter @aiplc/web exec playwright test admin-console.p13.spec.ts --workers=1
+      - name: P12 policy acceptance, export and deletion against local services
+        env:
+          AIPLC_API_URL: http://localhost:8000
+          AIPLC_MAILPIT_URL: http://localhost:8025
+          AIPLC_P12_TEST: "1"
+          E2E_SKIP_BUILD: "1"
+        run: |
+          while IFS= read -r entry; do export "$entry"; done < "$RUNNER_TEMP/staff.env"
+          # The staff authenticator rejects reuse of the last TOTP time step.
+          sleep $((31 - $(date +%s) % 30))
+          pnpm --filter @aiplc/web exec playwright test account.p12.spec.ts --workers=1
       - name: Runtime logs
         if: failure()
         run: docker compose --profile plc logs --no-color openplc-runtime | tail -n 300
@@ -369,9 +380,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium
-        run: pnpm --filter @aiplc/web exec playwright install --with-deps chromium
+      - name: Install browser engines
+        run: pnpm --filter @aiplc/web exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:e2e
+      - name: Keyboard and slow responses in Firefox and WebKit
+        env:
+          E2E_SKIP_BUILD: "1"
+          F12_BROWSERS: "1"
+        run: pnpm --filter @aiplc/web exec playwright test browsers.spec.ts --project=firefox --project=webkit --workers=1
+      - name: Production route budgets
+        env:
+          E2E_SKIP_BUILD: "1"
+          F12_BUDGETS: "1"
+        run: pnpm --filter @aiplc/web exec playwright test performance.spec.ts --workers=1 --retries=0
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

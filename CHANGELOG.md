@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Keyboard users can scroll the run stages. Organisation, stage and ladder controls now
+  include their visible labels in their accessible names. Account links are underlined.
+
 - Workers reclaim abandoned messages even on idle Redis streams. Compiler timeouts
   also remove containers that were created but never started.
 
@@ -45,6 +48,13 @@ All notable changes to this project are documented here. The format follows
   failing later in every generated program.
 
 ### Added
+
+- Local terms and privacy review, version checks for product and staff access, personal ZIP
+  export, acceptance history and seven-day deletion requests in Settings. Administrators
+  can schedule deletion from user detail. Launch requires new, approved policy versions.
+- Projects has a skippable, replayable Describe, Verify and Report tour with no AI calls.
+- Production route budgets, accessibility and browser checks, deferred chart loading
+  and optional browser error reporting with a restricted payload. Hosted beta stays closed.
 
 - Personal ZIP export, versioned policy acceptance and account deletion with seven
   days to cancel by email. Administrators can request deletion with a reason.

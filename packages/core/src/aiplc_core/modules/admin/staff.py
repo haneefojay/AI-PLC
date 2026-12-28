@@ -26,11 +26,12 @@ from aiplc_core.kernel.ratelimit import Window
 from aiplc_core.kernel.uow import UnitOfWork
 from aiplc_core.modules.audit import StaffActor, StaffEvent
 from aiplc_core.modules.identity import (
-    AuthDep,
     IdentityDep,
     IdentityModule,
     PlatformRole,
+    SessionDep,
     SessionService,
+    require_policy,
     users_by_ids,
 )
 from aiplc_core.modules.identity import platform as accounts
@@ -63,7 +64,7 @@ class Access:
 
 async def access(
     request: Request,
-    auth: AuthDep,
+    auth: SessionDep,
     identity: IdentityDep,
     kernel: KernelDep,
     uow: UowDep,
@@ -74,6 +75,7 @@ async def access(
     role = await role_for(db, uid)
     if not role:
         raise NotFoundError()
+    await require_policy(auth, db)
     retry = await kernel.limiter.hit("platform", str(uid), Window(120, 60))
     if retry:
         raise RateLimitedError(retry_after_seconds=retry)

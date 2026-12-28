@@ -103,6 +103,7 @@ export async function signIn(page: Page, email: string, password: string) {
   const response = await apiPost(page.request, "/v1/auth/sign-in", { email, password });
   expect(response.status(), await response.text()).toBe(200);
   expect(await response.json()).toEqual({ status: "signed_in" });
+  await acceptPolicies(page);
 }
 
 let seedSession: Cookie[] | null = null;
@@ -151,6 +152,11 @@ export { expect };
 export async function signInAsStaff(page: Page, role: "administrator" | "support") {
   const secret = process.env[`AIPLC_SEED_${role.toUpperCase()}_TOTP`];
   if (!SEED_PASSWORD || !secret) throw new Error("Set seed password and staff TOTP secret");
+  // A retried test can still be in the time step consumed by its first login.
+  if (test.info().retry > 0) {
+    const nextStep = (totpStep() + 1) * 30_000;
+    await new Promise((resolve) => setTimeout(resolve, nextStep - Date.now()));
+  }
   const first = await apiPost(page.request, "/v1/auth/sign-in", {
     email: `${role}@zoralogic.example`,
     password: SEED_PASSWORD,
@@ -158,5 +164,19 @@ export async function signInAsStaff(page: Page, role: "administrator" | "support
   expect((await first.json()).status).toBe("mfa_required");
   const second = await apiPost(page.request, "/v1/auth/sign-in/mfa", { code: totp(secret) });
   expect((await second.json()).status).toBe("signed_in");
+  await acceptPolicies(page);
   expect((await (await page.request.get("/api/v1/me")).json()).platform_role).toBe(role);
+}
+
+async function acceptPolicies(page: Page) {
+  const { policy } = await (await page.request.get("/api/v1/me")).json();
+  if (!policy.accepted_at)
+    expect(
+      (
+        await apiPost(page.request, "/v1/me/terms", {
+          terms_version: policy.terms_version,
+          privacy_version: policy.privacy_version,
+        })
+      ).status(),
+    ).toBe(204);
 }

@@ -15,7 +15,7 @@ CANCEL = "/v1/auth/deletion/cancel"
 
 
 def test_policy_and_export(harness: Harness) -> None:
-    client = harness.user(EMAIL)
+    client = harness.user(EMAIL, accepted=False)
     versions = harness.me(client)["policy"]
     assert versions.pop("accepted_at") is None
     for _ in range(2):
@@ -132,3 +132,33 @@ def test_missing_notice_receipt_prevents_purge(harness: Harness) -> None:
     assert client.get("/v1/me").status_code == 401
     harness.sign_in(client, EMAIL)
     assert "auth.deletion.cancelled" in harness.audit_types()
+
+
+def test_policy_gate(harness: Harness) -> None:
+    from ...conftest import ORIGIN
+
+    client = harness.user(EMAIL, accepted=False)
+    assert client.get("/v1/me/export").status_code == 200
+    assert client.get("/v1/me/terms").json() == []
+    assert client.get("/v1/admin/overview").status_code == 404
+    for url in ("/v1/projects", "/v1/me/usage"):
+        denied = client.get(url)
+        assert denied.status_code == 403
+        assert denied.json()["error"]["code"] == "policy_acceptance_required"
+    with client.websocket_connect(
+        f"/v1/runs/{UUID(int=1)}/events",
+        headers={
+            "Origin": ORIGIN,
+            "Cookie": "; ".join(f"{k}={v}" for k, v in client.cookies.items()),
+        },
+    ) as ws:
+        assert ws.receive_json()["error"]["code"] == "policy_acceptance_required"
+        assert ws.receive()["code"] == 4403
+    versions = harness.me(client)["policy"]
+    versions.pop("accepted_at")
+    assert client.post("/v1/me/terms", json=versions).status_code == 204
+    assert client.get("/v1/projects").status_code == 200
+    assert client.get("/v1/me/terms").json() == [harness.me(client)["policy"]]
+    harness.sql("UPDATE terms_acceptances SET terms_version='old'")
+    assert client.get("/v1/projects").status_code == 403
+    assert client.delete("/v1/me").status_code == 204

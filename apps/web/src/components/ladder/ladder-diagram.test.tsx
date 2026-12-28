@@ -75,9 +75,9 @@ describe("LadderDiagram", () => {
       screen.getByRole("button", { name: "STOP_PB, normally closed contact, %IX1.2" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "T_ON, on-delay timer, preset FILL_TIME T#2s" }),
+      screen.getByRole("button", { name: /T_ON, on-delay timer, preset FILL_TIME T#2s/ }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "C_UP, up counter, preset 5" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /C_UP, up counter, preset 5/ })).toBeVisible();
     // The ST block is shown as text inside the rung.
     expect(rung("scale_level")).toHaveTextContent("ST block");
     expect(rung("scale_level")).toHaveTextContent(
@@ -122,7 +122,7 @@ describe("LadderDiagram", () => {
     render(<Diagram model={MOTOR} onSelect={onSelect} />);
     expect(document.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
     await user.tab();
-    expect(document.activeElement).toHaveAccessibleName(/^Rung 1, run_motor/);
+    expect(document.activeElement).toHaveAccessibleName(/^Rung 1 Latch/);
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(at("run_motor", "logic.items[0].items[0]"));
     await user.keyboard("{End}{Enter}");

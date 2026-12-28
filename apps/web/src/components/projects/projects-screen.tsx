@@ -1,5 +1,6 @@
 "use client";
 
+import { ProjectTour } from "./project-tour";
 import type { Project, ProjectPage, ProjectStatus } from "@aiplc/ts-contracts";
 import {
   useInfiniteQuery,
@@ -129,6 +130,7 @@ export function ProjectsScreen() {
             Each holds a process description, its I/O spec, its programs and their runs.
           </p>
         </div>
+        <ProjectTour />
         <div
           role="toolbar"
           aria-label="Projects"

@@ -323,7 +323,7 @@ function BlockSymbol({
   return (
     <>
       <text x={x + width / 2} y={wire - 29} {...LABEL} className="fill-fg font-mono">
-        {block.name}
+        {block.name}{" "}
       </text>
       <rect
         x={x}
@@ -345,7 +345,7 @@ function BlockSymbol({
         className="fill-fg font-mono"
       >
         {block.type.toUpperCase()}
-        {edited ? <tspan fontWeight={400}> · edited</tspan> : null}
+        {edited ? <tspan fontWeight={400}> · edited</tspan> : null}{" "}
       </text>
       {pins.map((pin) => {
         const [name, ...rest] = (pin.left ?? "").split(" ");
@@ -357,7 +357,7 @@ function BlockSymbol({
               {rest.length ? ` ${rest.join(" ")}` : null}
               {member && read ? (
                 <tspan data-slot="ladder-value">{` ${read(member) === null ? "?" : valueText(member, read(member))}`}</tspan>
-              ) : null}
+              ) : null}{" "}
             </text>
             {pin.right ? (
               <text
@@ -367,7 +367,7 @@ function BlockSymbol({
                 textAnchor="end"
                 className="fill-fg-muted font-mono"
               >
-                {pin.right}
+                {pin.right}{" "}
               </text>
             ) : null}
           </g>

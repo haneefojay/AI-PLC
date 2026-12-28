@@ -100,14 +100,23 @@ class Harness:
         assert response.status_code == 200, response.text
         assert response.json() == {"status": "signed_in"}
 
-    def user(self, email: str, *, name: str = "Ada", verified: bool = True) -> TestClient:
+    def user(
+        self, email: str, *, name: str = "Ada", verified: bool = True, accepted: bool = True
+    ) -> TestClient:
         """A new browser signed in as a newly registered (and by default verified) user."""
         client = self.browser()
         self.register(client, email, name=name)
         if verified:
             self.verify(client, email)
         self.sign_in(client, email)
+        if accepted:
+            self.accept_policies(client)
         return client
+
+    def accept_policies(self, client: TestClient) -> None:
+        versions = self.me(client)["policy"]
+        versions.pop("accepted_at")
+        assert client.post("/v1/me/terms", json=versions).status_code == 204
 
     def me(self, client: TestClient) -> dict[str, Any]:
         response = client.get("/v1/me")

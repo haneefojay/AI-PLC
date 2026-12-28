@@ -84,10 +84,9 @@ export function EvidenceDock({ problemsTabRef, ...props }: EvidenceDockProps) {
         <TabsList variant="line" aria-label="Evidence" className="h-8 border-b-0">
           <TabsTrigger
             value="assertions"
-            aria-label={failed ? `Assertions, ${failed} failed` : undefined}
+            aria-label={failed ? `Assertions ${failed} failed` : undefined}
           >
-            Assertions
-            {failed ? <Badge variant="danger">{failed}</Badge> : null}
+            Assertions {failed ? <Badge variant="danger">{failed}</Badge> : null}
           </TabsTrigger>
           <TabsTrigger value="trace">
             {props.plant && !props.plant.definition.components.length ? "Trace" : "Trace & plant"}
@@ -95,9 +94,9 @@ export function EvidenceDock({ problemsTabRef, ...props }: EvidenceDockProps) {
           <TabsTrigger
             value="problems"
             ref={problemsTabRef}
-            aria-label={props.problemCount !== null ? `Problems, ${props.problemCount}` : undefined}
+            aria-label={props.problemCount !== null ? `Problems ${props.problemCount}` : undefined}
           >
-            Problems
+            Problems{" "}
             {props.problemCount !== null ? (
               <Badge variant="neutral">{props.problemCount}</Badge>
             ) : null}

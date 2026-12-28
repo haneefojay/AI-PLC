@@ -111,6 +111,7 @@ tools follow the same steps by hand.
 | `B13`             | **COMPLETE** on `feature/b13-platform-administration` (27 Dec). [admin.v1](../specs/admin.md), staff CLI, recovery and beta invitations verified. |
 | `F13`             | **COMPLETE** on `feature/f13-platform-administration` (27 Dec). All 12 [console views](../design/spec.md#20-f13-in-detail--platform-administration) verified. P13 passed against the live API. |
 | `B12` | **PARTIAL** (27 Dec). [Local review](../evaluation/b12-local.md). Hosting and security sign-off pending. |
+| `F12` | **PARTIAL** (28 Dec). [Local checks](../evaluation/f12-local.md). Manual audit and hosted P12 remain open. |
 | Everything else   | NOT STARTED                                                                                                   |
 | Hardware track    | Block diagram revision 2 done; firmware written and tried without a Mega (B9); circuit diagram and serial test next (§10)                                                     |
 | Product name      | **Zoralogic** (chosen 17 Dec); domain, CAC name search and trademark search outstanding ([overview](../product/overview.md#name)) |
@@ -425,7 +426,9 @@ reference plant, hardware deployment, and the §5 matrix.
    **F8 is complete** (23 Dec). **B9 is closed as PARTIAL** (23 Dec): the rig is not built. **F9 is PARTIAL** (25 Dec).
    **B10 and F10 are complete** (26 Dec). **B11 is PARTIAL** (26 Dec).
    **F11 is PARTIAL** (26 Dec). **B13 is complete** (27 Dec). **F13 and P13 are complete** (27 Dec).
-   **B12 is PARTIAL** (27 Dec). F12 can start local readiness work. Keep P12 open pending hosting, budget and security clearance. The developer approved
+   **B12 is PARTIAL** (27 Dec). **F12 is PARTIAL** (28 Dec). Complete the remaining manual
+   keyboard audit. Keep P12 open pending hosting, budget, approved policies, licence and
+   security clearance and invited tester verification. The developer approved
    finishing the dashboard ahead of B11 publication. P11 remains open until the two published
    results match the reproducible report. B11 paid work needs a separate team-approved budget.
    Before the proposal seminar: the laptop rehearsal and backup video (F7 item 3), the live check, and

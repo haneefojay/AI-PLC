@@ -78,13 +78,24 @@ export function SignUpScreen() {
       footer={
         <p className="text-fg-muted">
           Already have an account?{" "}
-          <Link href="/sign-in" className="text-primary underline-offset-2 hover:underline">
+          <Link href="/sign-in" className="text-primary underline underline-offset-2">
             Sign in
           </Link>
         </p>
       }
     >
       <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
+        <p>
+          Review the{" "}
+          <Link className="underline" href="/terms">
+            terms of use
+          </Link>{" "}
+          and{" "}
+          <Link className="underline" href="/privacy">
+            privacy notice
+          </Link>{" "}
+          before signing up.
+        </p>
         <Field
           label="Display name"
           name="display_name"

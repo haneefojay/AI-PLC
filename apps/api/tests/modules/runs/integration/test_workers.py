@@ -184,6 +184,7 @@ def _member(workers: Workers) -> tuple[TestClient, str, str]:
     harness.register(client, "ada@example.com")
     harness.sql("UPDATE users SET email_verified_at = now()")
     harness.sign_in(client, "ada@example.com")
+    harness.accept_policies(client)
     project = client.post("/v1/projects", json={"name": "Motor"})
     assert project.status_code == 201, project.text
     project_id = str(project.json()["id"])

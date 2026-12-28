@@ -51,6 +51,7 @@ _CUSTOMER_FIELDS = load_only(
     User.email_verified_at,
     User.suspended_at,
     User.suspension_reason,
+    User.deletion_due,
     raiseload=True,
 )
 
@@ -63,6 +64,7 @@ class StaffSessionInfo(BaseModel):
 
 class Profile(Customer):
     mfa_enabled: bool
+    deletion_pending: bool
     recovery_pending: bool
     last_activity: datetime | None
     sessions: list[StaffSessionInfo]
@@ -169,6 +171,7 @@ async def profile(
     return Profile(
         **Customer.model_validate(user, from_attributes=True).model_dump(),
         mfa_enabled=await identity.mfa.is_enabled(db, uid),
+        deletion_pending=user.deletion_due is not None,
         recovery_pending=await db.get(MfaReset, uid) is not None,
         last_activity=await db.scalar(
             select(func.max(UserSession.last_seen_at)).where(UserSession.user_id == uid)

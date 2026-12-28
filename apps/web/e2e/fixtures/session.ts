@@ -28,6 +28,11 @@ export function me({ emailVerified = true, mfaEnabled = false }: MeOptions = {})
       { organization: { id: ORG_ID, name: "Ada Okafor", personal: true }, role: "owner" },
       { organization: { id: TEAM_ID, name: "Demo Water Works", personal: false }, role: "admin" },
     ],
+    policy: {
+      terms_version: "2026-12-27",
+      privacy_version: "2026-12-27",
+      accepted_at: "2026-12-27T12:00:00Z",
+    },
     recent_auth_expires_at: null,
     recent_mfa_expires_at: null,
     platform_role: null,

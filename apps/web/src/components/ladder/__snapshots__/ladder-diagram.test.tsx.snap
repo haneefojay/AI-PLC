@@ -240,27 +240,25 @@ exports[`LadderDiagram > draws the batch mixer ladder as it did before 1`] = `
 <path d="M47.8 29V51M59.8 29V51" class="stroke-fg" stroke-width="1.5">
 </path>
 </g>
-<g aria-label="MIX_TMR, on-delay timer, preset T#5s" data-rung-id="mix_time" data-path="block" data-element="ton" class="ladder-element">
+<g aria-label="MIX_TMR TON IN Q PT T#5s ET. MIX_TMR, on-delay timer, preset T#5s" data-rung-id="mix_time" data-path="block" data-element="ton" class="ladder-element">
 <rect x="788.9" y="0" width="99.10000000000001" height="81" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
 </rect>
-<text x="838.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">MIX_TMR</text>
+<text x="838.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">MIX_TMR </text>
 <rect x="786.9" y="16" width="103.10000000000001" height="65" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
 </rect>
-<text x="838.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON</text>
+<text x="838.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON </text>
 <g>
 <text x="792.9" y="44" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">IN</tspan>
-</text>
-<text x="884" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+<tspan class="fill-fg-muted">IN</tspan> </text>
+<text x="884" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q </text>
 </g>
 <g>
 <text x="792.9" y="59" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">PT</tspan> T#5s</text>
+<tspan class="fill-fg-muted">PT</tspan> T#5s </text>
 </g>
 <g>
 <text x="792.9" y="74" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">ET</tspan>
-</text>
+<tspan class="fill-fg-muted">ET</tspan> </text>
 </g>
 </g>
 <g aria-label="STEP_MIX, reset coil" data-rung-id="mix_time" data-path="outputs[0]" data-element="reset" class="ladder-element">
@@ -329,32 +327,29 @@ exports[`LadderDiagram > draws the batch mixer ladder as it did before 1`] = `
 <path d="M57.85 97V119M69.85 97V119" class="stroke-fg" stroke-width="1.5">
 </path>
 </g>
-<g aria-label="BATCH_CTR, up counter, preset 10000" data-rung-id="count_batches" data-path="block" data-element="ctu" class="ladder-element">
+<g aria-label="BATCH_CTR CTU CU Q PV 10000 CV R. BATCH_CTR, up counter, preset 10000" data-rung-id="count_batches" data-path="block" data-element="ctu" class="ladder-element">
 <rect x="930.7" y="0" width="72.30000000000001" height="119" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
 </rect>
-<text x="966.85" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">BATCH_CTR</text>
+<text x="966.85" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">BATCH_CTR </text>
 <rect x="928.7" y="16" width="76.30000000000001" height="103" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
 </rect>
-<text x="966.85" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">CTU</text>
+<text x="966.85" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">CTU </text>
 <g>
 <text x="934.7" y="44" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">CU</tspan>
-</text>
-<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+<tspan class="fill-fg-muted">CU</tspan> </text>
+<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q </text>
 </g>
 <g>
 <text x="934.7" y="59" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">PV</tspan> 10000</text>
+<tspan class="fill-fg-muted">PV</tspan> 10000 </text>
 </g>
 <g>
 <text x="934.7" y="74" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">CV</tspan>
-</text>
+<tspan class="fill-fg-muted">CV</tspan> </text>
 </g>
 <g>
 <text x="934.7" y="112" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">R</tspan>
-</text>
+<tspan class="fill-fg-muted">R</tspan> </text>
 </g>
 </g>
 <path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
@@ -985,27 +980,25 @@ exports[`LadderDiagram > draws the motor ladder as it did before 1`] = `
 </path>
 <text x="120" y="65" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.3</text>
 </g>
-<g aria-label="FEEDBACK_TMR, on-delay timer, preset T#2s" data-rung-id="feedback_time" data-path="block" data-element="ton" class="ladder-element">
+<g aria-label="FEEDBACK_TMR TON IN Q PT T#2s ET. FEEDBACK_TMR, on-delay timer, preset T#2s" data-rung-id="feedback_time" data-path="block" data-element="ton" class="ladder-element">
 <rect x="903.9" y="0" width="99.10000000000001" height="81" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
 </rect>
-<text x="953.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">FEEDBACK_TMR</text>
+<text x="953.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">FEEDBACK_TMR </text>
 <rect x="901.9" y="16" width="103.10000000000001" height="65" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
 </rect>
-<text x="953.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON</text>
+<text x="953.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON </text>
 <g>
 <text x="907.9" y="44" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">IN</tspan>
-</text>
-<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+<tspan class="fill-fg-muted">IN</tspan> </text>
+<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q </text>
 </g>
 <g>
 <text x="907.9" y="59" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">PT</tspan> T#2s</text>
+<tspan class="fill-fg-muted">PT</tspan> T#2s </text>
 </g>
 <g>
 <text x="907.9" y="74" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">ET</tspan>
-</text>
+<tspan class="fill-fg-muted">ET</tspan> </text>
 </g>
 </g>
 <path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">
@@ -1307,27 +1300,25 @@ exports[`LadderDiagram > draws the tank ladder as it did before 1`] = `
 </path>
 <text x="247.8" y="65" font-size="11" text-anchor="middle" class="fill-fg-muted font-mono">%IX0.4</text>
 </g>
-<g aria-label="SENSOR_TMR, on-delay timer, preset T#1s" data-rung-id="sensor_check" data-path="block" data-element="ton" class="ladder-element">
+<g aria-label="SENSOR_TMR TON IN Q PT T#1s ET. SENSOR_TMR, on-delay timer, preset T#1s" data-rung-id="sensor_check" data-path="block" data-element="ton" class="ladder-element">
 <rect x="903.9" y="0" width="99.10000000000001" height="81" rx="3" class="ladder-hit fill-transparent" stroke-width="0">
 </rect>
-<text x="953.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">SENSOR_TMR</text>
+<text x="953.4499999999999" y="11" font-size="11" text-anchor="middle" class="fill-fg font-mono">SENSOR_TMR </text>
 <rect x="901.9" y="16" width="103.10000000000001" height="65" rx="2" class="fill-panel stroke-fg" stroke-width="1.5">
 </rect>
-<text x="953.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON</text>
+<text x="953.4499999999999" y="30" font-size="11" text-anchor="middle" font-weight="700" class="fill-fg font-mono">TON </text>
 <g>
 <text x="907.9" y="44" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">IN</tspan>
-</text>
-<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q</text>
+<tspan class="fill-fg-muted">IN</tspan> </text>
+<text x="999" y="44" font-size="11" text-anchor="end" class="fill-fg-muted font-mono">Q </text>
 </g>
 <g>
 <text x="907.9" y="59" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">PT</tspan> T#1s</text>
+<tspan class="fill-fg-muted">PT</tspan> T#1s </text>
 </g>
 <g>
 <text x="907.9" y="74" font-size="11" class="fill-fg font-mono">
-<tspan class="fill-fg-muted">ET</tspan>
-</text>
+<tspan class="fill-fg-muted">ET</tspan> </text>
 </g>
 </g>
 <path d="M0 32H18" fill="none" stroke-linecap="square" class="stroke-fg" stroke-width="1.5">

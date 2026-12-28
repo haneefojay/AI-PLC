@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
@@ -20,6 +21,15 @@ def test_interactive_docs_are_disabled_in_production() -> None:
     settings = Settings(_env_file=None, env="production", secrets_key=new_secrets_key())  # type: ignore[call-arg]
     client = TestClient(create_app(settings))
     assert client.get("/docs").status_code == 404
+
+
+def test_local_policy_drafts_block_production_startup() -> None:
+    settings = Settings(_env_file=None, env="production", secrets_key=new_secrets_key())  # type: ignore[call-arg]
+    with (
+        pytest.raises(RuntimeError, match="approved terms and privacy"),
+        TestClient(create_app(settings)),
+    ):
+        pass
 
 
 def test_ready_checks_postgres_and_redis(harness: Harness) -> None:

@@ -105,3 +105,7 @@ immediately. Never grant staff deployment rights.
 ## B12 deletion
 
 Administrator write POST /v1/admin/users/{user_id}/deletion follows [account data](account-data.md).
+
+User detail includes deletion_pending (boolean). While true, show the pending state and
+withhold duplicate scheduling and unavailable recovery or notification actions. A request
+revokes sessions immediately. Only an administrator may schedule it.

@@ -45,7 +45,7 @@ export function StageBar({
               data-stage={stage.id}
               data-state={stage.state}
               onClick={href || locked ? undefined : () => onSelect(stage.id)}
-              aria-label={[stage.name, STATE_WORDS[stage.state], stage.detail]
+              aria-label={[stage.name, STATE_WORDS[stage.state], stage.detail, `Step ${i + 1}`]
                 .filter(Boolean)
                 .join(", ")}
               className={cn(

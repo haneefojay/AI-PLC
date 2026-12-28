@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { PlantDetail, Trace } from "@aiplc/ts-contracts";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -23,7 +24,10 @@ import { AppShell } from "@/components/shell/app-shell";
 import { PlaybackControls } from "@/components/trace/playback-controls";
 import { formatSeconds, signalContext } from "@/components/trace/trace-math";
 import { TraceStore, useTraceSnapshot } from "@/components/trace/trace-store";
-import { TraceViewer } from "@/components/trace/trace-viewer";
+const TraceViewer = dynamic(
+  () => import("@/components/trace/trace-viewer").then((m) => m.TraceViewer),
+  { loading: () => <p role="status">Loading chart…</p> },
+);
 import { usePlayback, type Playback } from "@/components/trace/use-playback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

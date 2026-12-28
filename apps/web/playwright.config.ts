@@ -20,6 +20,12 @@ export default defineConfig({
     trace: "off",
   },
   projects: [
+    ...(process.env.F12_BROWSERS === "1"
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "webkit", use: { ...devices["Desktop Safari"] } },
+        ]
+      : []),
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"], launchOptions: { executablePath } },

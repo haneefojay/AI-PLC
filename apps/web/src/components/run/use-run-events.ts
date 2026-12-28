@@ -1,5 +1,6 @@
 "use client";
 
+import { meKey } from "@/lib/api/auth";
 import type { Run } from "@aiplc/ts-contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
@@ -44,6 +45,7 @@ export function useRunEvents(
       url: (afterSeq) => runEventsUrl(runId, afterSeq, window.location),
       isOnline: () => navigator.onLine,
       onUnauthorized: () => handleUnauthorized(queryClient),
+      onPolicyRequired: () => void queryClient.invalidateQueries({ queryKey: meKey }),
       onCompleted: () => {
         void queryClient.invalidateQueries({ queryKey: runKey(runId) });
         void queryClient.invalidateQueries({ queryKey: reportQuery(runId).queryKey });

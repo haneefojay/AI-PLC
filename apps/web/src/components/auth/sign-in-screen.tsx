@@ -96,7 +96,7 @@ function PasswordStep({
       footer={
         <p className="text-fg-muted">
           No account yet?{" "}
-          <Link href="/sign-up" className="text-primary underline-offset-2 hover:underline">
+          <Link href="/sign-up" className="text-primary underline underline-offset-2">
             Create an account
           </Link>
         </p>
@@ -127,7 +127,7 @@ function PasswordStep({
           labelAside={
             <Link
               href="/forgot-password"
-              className="text-body-sm text-primary underline-offset-2 hover:underline"
+              className="text-body-sm text-primary underline underline-offset-2"
             >
               Forgot password?
             </Link>

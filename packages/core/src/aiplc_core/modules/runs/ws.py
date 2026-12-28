@@ -22,7 +22,7 @@ from aiplc_core.kernel.app import Kernel
 from aiplc_core.kernel.errors import ERROR_CATALOGUE, ErrorCode, NotFoundError
 from aiplc_core.kernel.ids import uuid7
 from aiplc_core.kernel.logging import get_logger
-from aiplc_core.modules.identity import IdentityModule
+from aiplc_core.modules.identity import IdentityModule, policy_status
 from aiplc_core.modules.organizations import default_organization_id, membership_for
 from aiplc_core.modules.runs import events
 from aiplc_core.modules.runs.events import EventType
@@ -39,6 +39,7 @@ POLL_SECONDS = 5.0
 CLOSE_CODES: dict[ErrorCode, int] = {
     ErrorCode.UNAUTHORIZED: 4401,
     ErrorCode.FORBIDDEN: 4403,
+    ErrorCode.POLICY_ACCEPTANCE_REQUIRED: 4403,
     ErrorCode.NOT_FOUND: 4404,
     ErrorCode.VALIDATION_ERROR: 4422,
     ErrorCode.INTERNAL_ERROR: 1011,
@@ -99,6 +100,8 @@ async def _authorize(
         if resolved is None:
             raise _Reject(ErrorCode.UNAUTHORIZED)
         session, user = resolved
+        if (await policy_status(db, user.id)).accepted_at is None:
+            raise _Reject(ErrorCode.POLICY_ACCEPTANCE_REQUIRED)
         organization_id: uuid.UUID | None = None
         if session.active_organization_id is not None:
             with contextlib.suppress(NotFoundError):

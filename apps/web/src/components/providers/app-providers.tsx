@@ -1,5 +1,6 @@
 "use client";
 
+import { PolicyGate } from "@/components/policy/policy-gate";
 import type { ReactNode } from "react";
 
 import { SessionEvents } from "@/components/session/session";
@@ -16,7 +17,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <SessionEvents />
       <TooltipProvider>
         <StepUpProvider>
-          {children}
+          <PolicyGate>{children}</PolicyGate>
           <Toaster />
         </StepUpProvider>
       </TooltipProvider>

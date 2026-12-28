@@ -377,3 +377,8 @@ Record `auth.mfa_reset.confirmed`, `auth.mfa_reset.cancelled` (customer cancella
 ## B12 account data
 
 See [account data](account-data.md) for policy status, acceptance, export and deletion.
+
+F12 requires current policy acceptance for protected product calls as defined in
+[account data](account-data.md). A 403 policy_acceptance_required refreshes Me and presents
+the current pair in place. Do not replay writes. A browser-local tour dismissal contains
+no account data and may survive sign-out.
