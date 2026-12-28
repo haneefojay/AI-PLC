@@ -14,6 +14,7 @@ from aiplc_core.kernel.http.errors import responses_for
 from aiplc_core.modules.identity import (
     AuthDep,
     IdentityDep,
+    SessionDep,
     SessionService,
     User,
     UserSession,
@@ -80,7 +81,7 @@ async def build_me(db: DbDep, identity: IdentityDep, user: User, session: UserSe
 
 
 @router.get("", responses=responses_for(401))
-async def get_me(auth: AuthDep, identity: IdentityDep, db: DbDep) -> Me:
+async def get_me(auth: SessionDep, identity: IdentityDep, db: DbDep) -> Me:
     return await build_me(db, identity, auth.user, auth.session)
 
 

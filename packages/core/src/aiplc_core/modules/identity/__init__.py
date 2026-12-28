@@ -13,7 +13,9 @@ from aiplc_core.modules.identity.deps import (
     OptionalUserDep,
     RecentAuthDep,
     RecentMfaDep,
+    SessionDep,
     VerifiedUserDep,
+    require_policy,
     require_recent_mfa,
 )
 from aiplc_core.modules.identity.emails import EmailTemplate
@@ -64,6 +66,7 @@ __all__ = [
     "PolicyStatus",
     "RecentAuthDep",
     "RecentMfaDep",
+    "SessionDep",
     "SessionService",
     "User",
     "UserRegisteredHook",
@@ -79,6 +82,7 @@ __all__ = [
     "normalize_email",
     "pending_ids",
     "policy_status",
+    "require_policy",
     "require_recent_mfa",
     "router",
     "set_display_name",

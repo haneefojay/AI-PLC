@@ -18,12 +18,14 @@ from aiplc_core.kernel.errors import (
     EmailNotVerifiedError,
     MfaRequiredError,
     MfaSetupRequiredError,
+    PolicyAcceptanceRequiredError,
     ReauthenticationRequiredError,
     UnauthorizedError,
 )
 from aiplc_core.kernel.http.deps import DbDep, SettingsDep
 from aiplc_core.modules.identity.models import User, UserSession
 from aiplc_core.modules.identity.module import IdentityModule
+from aiplc_core.modules.identity.services.data import policy_status
 from aiplc_core.modules.identity.services.sessions import SessionService
 
 
@@ -59,7 +61,16 @@ async def get_auth(
     return AuthContext(session=session, user=user)
 
 
-AuthDep = Annotated[AuthContext, Depends(get_auth)]
+SessionDep = Annotated[AuthContext, Depends(get_auth)]
+
+
+async def require_policy(auth: SessionDep, db: DbDep) -> AuthContext:
+    if (await policy_status(db, auth.user.id)).accepted_at is None:
+        raise PolicyAcceptanceRequiredError()
+    return auth
+
+
+AuthDep = Annotated[AuthContext, Depends(require_policy)]
 
 
 def get_current_user(auth: AuthDep) -> User:
@@ -77,7 +88,10 @@ async def get_optional_user(
     if not token:
         return None
     resolved = await identity.sessions.resolve(db, token)
-    return resolved[1] if resolved else None
+    if not resolved:
+        return None
+    await require_policy(AuthContext(*resolved), db)
+    return resolved[1]
 
 
 OptionalUserDep = Annotated[User | None, Depends(get_optional_user)]
@@ -92,7 +106,7 @@ def get_verified_user(user: CurrentUserDep) -> User:
 VerifiedUserDep = Annotated[User, Depends(get_verified_user)]
 
 
-def require_recent_auth(auth: AuthDep) -> AuthContext:
+def require_recent_auth(auth: SessionDep) -> AuthContext:
     if SessionService.recent_auth_expires_at(auth.session) is None:
         raise ReauthenticationRequiredError()
     return auth
@@ -101,7 +115,7 @@ def require_recent_auth(auth: AuthDep) -> AuthContext:
 RecentAuthDep = Annotated[AuthContext, Depends(require_recent_auth)]
 
 
-async def require_recent_mfa(auth: AuthDep, identity: IdentityDep, db: DbDep) -> AuthContext:
+async def require_recent_mfa(auth: SessionDep, identity: IdentityDep, db: DbDep) -> AuthContext:
     """A TOTP or recovery code entered on this session in the last 10 minutes, never a password."""
     if not await identity.mfa.is_enabled(db, auth.user.id):
         raise MfaSetupRequiredError()
@@ -114,7 +128,7 @@ RecentMfaDep = Annotated[AuthContext, Depends(require_recent_mfa)]
 
 
 async def require_recent_auth_or_mfa(
-    auth: AuthDep, identity: IdentityDep, db: DbDep
+    auth: SessionDep, identity: IdentityDep, db: DbDep
 ) -> AuthContext:
     """For changing the second factor: the factor itself while there is one, so that a password
     alone can neither replace it nor get new recovery codes. Else a recent authentication."""

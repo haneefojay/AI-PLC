@@ -21,11 +21,10 @@ from aiplc_core.modules.identity.cookies import (
     set_session_cookie,
 )
 from aiplc_core.modules.identity.deps import (
-    AuthDep,
-    CurrentUserDep,
     FactorChangeDep,
     IdentityDep,
     RecentAuthDep,
+    SessionDep,
     require_recent_auth,
 )
 from aiplc_core.modules.identity.models import MfaMethod, User
@@ -87,8 +86,8 @@ async def verify_email(
     status_code=status.HTTP_202_ACCEPTED,
     responses=responses_for(401, 429),
 )
-async def resend_verification(user: CurrentUserDep, identity: IdentityDep, uow: UowDep) -> Accepted:
-    await identity.accounts.resend_verification(uow, user=user)
+async def resend_verification(auth: SessionDep, identity: IdentityDep, uow: UowDep) -> Accepted:
+    await identity.accounts.resend_verification(uow, user=auth.user)
     return Accepted()
 
 
@@ -193,7 +192,7 @@ async def confirm_password_reset(
 )
 async def change_password(
     body: PasswordChange,
-    auth: AuthDep,
+    auth: SessionDep,
     response: Response,
     identity: IdentityDep,
     settings: SettingsDep,
@@ -219,7 +218,7 @@ async def change_password(
 )
 async def reauthenticate(
     body: ReauthenticateRequest,
-    auth: AuthDep,
+    auth: SessionDep,
     response: Response,
     identity: IdentityDep,
     settings: SettingsDep,
@@ -239,7 +238,7 @@ async def reauthenticate(
 
 
 @router.get("/sessions", responses=responses_for(401))
-async def list_sessions(auth: AuthDep, identity: IdentityDep, db: DbDep) -> SessionList:
+async def list_sessions(auth: SessionDep, identity: IdentityDep, db: DbDep) -> SessionList:
     rows = await identity.sessions.list_active(db, auth.user.id)
     return SessionList(
         items=[
@@ -265,7 +264,7 @@ async def list_sessions(auth: AuthDep, identity: IdentityDep, db: DbDep) -> Sess
 )
 async def revoke_session(
     session_id: uuid.UUID,
-    auth: AuthDep,
+    auth: SessionDep,
     response: Response,
     identity: IdentityDep,
     settings: SettingsDep,
@@ -314,10 +313,10 @@ async def revoke_other_sessions(
 
 
 @router.get("/mfa", responses=responses_for(401))
-async def mfa_status(user: CurrentUserDep, identity: IdentityDep, db: DbDep) -> MfaStatus:
+async def mfa_status(auth: SessionDep, identity: IdentityDep, db: DbDep) -> MfaStatus:
     return MfaStatus(
-        totp_enabled=await identity.mfa.is_enabled(db, user.id),
-        recovery_codes_remaining=await identity.mfa.recovery_codes_remaining(db, user.id),
+        totp_enabled=await identity.mfa.is_enabled(db, auth.user.id),
+        recovery_codes_remaining=await identity.mfa.recovery_codes_remaining(db, auth.user.id),
     )
 
 

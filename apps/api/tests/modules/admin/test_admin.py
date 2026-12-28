@@ -456,4 +456,5 @@ def test_staff_deletion(harness: Harness) -> None:
     assert staff.post(url, json=WHY).status_code == 409
     assert customer.get("/v1/me").status_code == 401
     assert harness.audit_types().count("admin.user.deletion_requested") == 1
+    assert staff.get(url.removesuffix("/deletion")).json()["deletion_pending"] is True
     assert staff.delete("/v1/me").status_code == 409

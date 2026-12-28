@@ -448,7 +448,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Terms History */
+        get: operations["terms_history_v1_me_terms_get"];
         put?: never;
         /** Accept Terms */
         post: operations["accept_terms_v1_me_terms_post"];
@@ -3067,7 +3068,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "bad_request" | "invalid_token" | "unauthorized" | "invalid_credentials" | "forbidden" | "email_not_verified" | "reauthentication_required" | "mfa_required" | "mfa_setup_required" | "account_suspended" | "organization_suspended" | "ai_paused" | "runs_paused" | "registration_closed" | "totp_required" | "off_site" | "not_found" | "method_not_allowed" | "conflict" | "approval_changed" | "payload_too_large" | "validation_error" | "not_deployable" | "rate_limited" | "internal_error" | "service_unavailable" | "timeout";
+        ErrorCode: "bad_request" | "invalid_token" | "unauthorized" | "invalid_credentials" | "policy_acceptance_required" | "forbidden" | "email_not_verified" | "reauthentication_required" | "mfa_required" | "mfa_setup_required" | "account_suspended" | "organization_suspended" | "ai_paused" | "runs_paused" | "registration_closed" | "totp_required" | "off_site" | "not_found" | "method_not_allowed" | "conflict" | "approval_changed" | "payload_too_large" | "validation_error" | "not_deployable" | "rate_limited" | "internal_error" | "service_unavailable" | "timeout";
         /**
          * ErrorResponse
          * @description The body of every error response.
@@ -6225,6 +6226,8 @@ export interface components {
             suspension_reason: string | null;
             /** Mfa Enabled */
             mfa_enabled: boolean;
+            /** Deletion Pending */
+            deletion_pending: boolean;
             /** Recovery Pending */
             recovery_pending: boolean;
             /** Last Activity */
@@ -7692,6 +7695,53 @@ export interface operations {
             };
             /** @description Too many attempts; see Retry-After */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error (see docs/specs/api-conventions.md) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    terms_history_v1_me_terms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyStatus"][];
+                };
+            };
+            /** @description Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

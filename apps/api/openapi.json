@@ -1545,6 +1545,59 @@
       }
     },
     "/v1/me/terms": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Terms History",
+        "operationId": "terms_history_v1_me_terms_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyStatus"
+                  },
+                  "type": "array",
+                  "title": "Response Terms History V1 Me Terms Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see docs/specs/api-conventions.md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or wrong credentials (`unauthorized`, `invalid_credentials`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "me"
@@ -14475,6 +14528,7 @@
           "invalid_token",
           "unauthorized",
           "invalid_credentials",
+          "policy_acceptance_required",
           "forbidden",
           "email_not_verified",
           "reauthentication_required",
@@ -23061,6 +23115,10 @@
             "type": "boolean",
             "title": "Mfa Enabled"
           },
+          "deletion_pending": {
+            "type": "boolean",
+            "title": "Deletion Pending"
+          },
           "recovery_pending": {
             "type": "boolean",
             "title": "Recovery Pending"
@@ -23124,6 +23182,7 @@
           "suspended_at",
           "suspension_reason",
           "mfa_enabled",
+          "deletion_pending",
           "recovery_pending",
           "last_activity",
           "sessions",
