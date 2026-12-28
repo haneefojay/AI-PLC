@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacySection } from "./privacy-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/components/session/session";
 
@@ -20,6 +21,7 @@ export function SettingsScreen() {
           <SecuritySection />
           <SessionsSection />
           <UsageSection />
+          <PrivacySection />
         </>
       ) : (
         <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading settings">

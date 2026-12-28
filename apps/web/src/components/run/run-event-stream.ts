@@ -57,6 +57,7 @@ export interface RunEventStreamOptions {
   /** The run finished (`completed` applied): re-read the run and its report. */
   onCompleted?: () => void;
   onUnauthorized?: () => void;
+  onPolicyRequired?: () => void;
   isOnline?: () => boolean;
 }
 
@@ -152,6 +153,8 @@ export class RunEventStream {
 
   private receive(data: unknown): void {
     const frame = parseFrame(data);
+    if (frame.kind === "error" && frame.code === "policy_acceptance_required")
+      this.options.onPolicyRequired?.();
     if (frame.kind !== "event") return; // the error frame is followed by its close code
     const { state, applied, gap } = mergeEvents(this.snapshot.live, [frame.event]);
     if (applied.length) this.applyToTraces(applied);

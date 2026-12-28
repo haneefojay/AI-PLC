@@ -28,7 +28,7 @@ import { signInUrl } from "@/lib/session/routes";
 import { AuthCard, AuthCardSkeleton } from "./auth-layout";
 import { useFragmentToken } from "./use-fragment-token";
 
-const LINK_CLASS = "text-primary underline-offset-2 hover:underline";
+const LINK_CLASS = "text-primary underline underline-offset-2";
 
 /** One message for every bad link: unknown, expired or used (auth.md §5). */
 function InvalidLink({ title, children }: { title: string; children: ReactNode }) {

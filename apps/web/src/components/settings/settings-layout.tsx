@@ -11,6 +11,7 @@ export const ACCOUNT_SECTIONS = [
   { id: "security", label: "Security" },
   { id: "sessions", label: "Sessions" },
   { id: "usage", label: "Usage" },
+  { id: "privacy", label: "Privacy and data" },
 ] as const;
 
 /** `/settings` and `/settings/organization` (design spec §12.8): section list and content. */

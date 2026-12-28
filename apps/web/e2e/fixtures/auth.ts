@@ -103,6 +103,7 @@ export async function signIn(page: Page, email: string, password: string) {
   const response = await apiPost(page.request, "/v1/auth/sign-in", { email, password });
   expect(response.status(), await response.text()).toBe(200);
   expect(await response.json()).toEqual({ status: "signed_in" });
+  await acceptPolicies(page);
 }
 
 let seedSession: Cookie[] | null = null;
@@ -158,5 +159,19 @@ export async function signInAsStaff(page: Page, role: "administrator" | "support
   expect((await first.json()).status).toBe("mfa_required");
   const second = await apiPost(page.request, "/v1/auth/sign-in/mfa", { code: totp(secret) });
   expect((await second.json()).status).toBe("signed_in");
+  await acceptPolicies(page);
   expect((await (await page.request.get("/api/v1/me")).json()).platform_role).toBe(role);
+}
+
+async function acceptPolicies(page: Page) {
+  const { policy } = await (await page.request.get("/api/v1/me")).json();
+  if (!policy.accepted_at)
+    expect(
+      (
+        await apiPost(page.request, "/v1/me/terms", {
+          terms_version: policy.terms_version,
+          privacy_version: policy.privacy_version,
+        })
+      ).status(),
+    ).toBe(204);
 }

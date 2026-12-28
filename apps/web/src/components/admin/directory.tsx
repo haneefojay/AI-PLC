@@ -213,6 +213,23 @@ export function UserDetail({ id }: { id: string }) {
         <>
           <div className={group + " justify-between"}>
             <Subject name={u.display_name} record={u} kind={staff ? "Staff account" : "User"} />
+            {u.deletion_pending ? (
+              <StatusChip label="Deletion pending" warn />
+            ) : (
+              !staff && (
+                <Action
+                  dangerous
+                  label="Schedule deletion"
+                  target={u.email}
+                  effect="Sign out this user everywhere. They can cancel by email within seven days. After that their personal workspace and account will be removed when safe. Shared work remains."
+                  execute={(reason) =>
+                    unwrap(
+                      api.POST("/v1/admin/users/{user_id}/deletion", { params, body: { reason } }),
+                    )
+                  }
+                />
+              )
+            )}
             {!staff &&
               (u.suspended_at ? (
                 <Action
@@ -314,7 +331,7 @@ export function UserDetail({ id }: { id: string }) {
                     ["AI spend this month", usd(u.month_usd)],
                   ]}
                 />
-                {!staff && !u.suspended_at && (
+                {!staff && !u.suspended_at && !u.deletion_pending && (
                   <div className={group + " p-3"}>
                     {!u.email_verified_at && (
                       <Action

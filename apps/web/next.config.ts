@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
 import { securityHeaders } from "./src/lib/security-headers";
@@ -8,6 +9,10 @@ import { securityHeaders } from "./src/lib/security-headers";
 const apiOrigin = (process.env.AIPLC_API_ORIGIN ?? "http://localhost:8000").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  env: {
+    ZL_TERMS: readFileSync("../../docs/product/terms.md", "utf8"),
+    ZL_PRIVACY: readFileSync("../../docs/product/privacy.md", "utf8"),
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

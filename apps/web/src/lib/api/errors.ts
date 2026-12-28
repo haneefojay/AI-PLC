@@ -55,6 +55,8 @@ export class ApiError extends Error {
     const retryAfterSeconds = parseRetryAfter(response.headers.get("Retry-After"));
     if (isErrorResponse(body)) {
       const { error } = body;
+      if (error.code === "policy_acceptance_required" && typeof window !== "undefined")
+        window.dispatchEvent(new Event("zoralogic-policy-required"));
       return new ApiError({
         code: error.code,
         message: error.message,

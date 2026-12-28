@@ -96,6 +96,11 @@ export function SessionEvents() {
   const queryClient = useQueryClient();
   const signedOut = useMe().data === null;
   useEffect(() => {
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: meKey });
+    window.addEventListener("zoralogic-policy-required", refresh);
+    return () => window.removeEventListener("zoralogic-policy-required", refresh);
+  }, [queryClient]);
+  useEffect(() => {
     // App start: local draft copies older than seven days are deleted (auth.md §12.2).
     void purgeOldLocalCopies();
   }, []);

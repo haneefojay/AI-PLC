@@ -555,6 +555,12 @@ function LandingFooter() {
           </p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-2">
+          <Link href="/terms" className={navLink}>
+            Terms of use
+          </Link>
+          <Link href="/privacy" className={navLink}>
+            Privacy notice
+          </Link>
           <Link href="/plants" className={navLink}>
             Reference plants
           </Link>

@@ -19,7 +19,7 @@ export function ForgotPasswordScreen() {
   const wait = useRetryAfter(mutation.error);
   const errors = fieldErrors(mutation.error);
   const backLink = (
-    <Link href="/sign-in" className="text-primary underline-offset-2 hover:underline">
+    <Link href="/sign-in" className="text-primary underline underline-offset-2">
       Back to sign in
     </Link>
   );
