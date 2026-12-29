@@ -1,5 +1,5 @@
 import type { Schemas } from "@aiplc/ts-contracts";
-import { useRef, useState } from "react";
+import { useRef, useState, type Ref } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -172,6 +172,7 @@ export function Runs() {
 function RunList({ filters: f }: { filters: Filters }) {
   const [id, setId] = useState<string>();
   const opener = useRef<HTMLButtonElement>(null);
+  const confirmationEscape = useRef<(event: KeyboardEvent) => void>(null);
   const { cursor, pager } = useCursor();
   const query = useRead(
     ["runs", f, cursor],
@@ -238,6 +239,8 @@ function RunList({ filters: f }: { filters: Filters }) {
       >
         {id && (
           <DialogContent
+            // Radix can focus the confirmation before its Escape listener takes over.
+            onEscapeKeyDown={(event) => confirmationEscape.current?.(event)}
             onCloseAutoFocus={(e) => {
               if (opener.current?.isConnected) {
                 e.preventDefault();
@@ -248,14 +251,20 @@ function RunList({ filters: f }: { filters: Filters }) {
           >
             <DialogTitle>Run metadata</DialogTitle>
             <DialogDescription>{id}</DialogDescription>
-            <Metadata id={id} />
+            <Metadata id={id} confirmationEscape={confirmationEscape} />
           </DialogContent>
         )}
       </Dialog>
     </Pane>
   );
 }
-function Metadata({ id }: { id: string }) {
+function Metadata({
+  id,
+  confirmationEscape,
+}: {
+  id: string;
+  confirmationEscape: Ref<(event: KeyboardEvent) => void>;
+}) {
   const params = { path: { run_id: id } };
   const query = useRead(
     ["runs", id],
@@ -292,6 +301,7 @@ function Metadata({ id }: { id: string }) {
             !r.cancel_requested_at && (
               <StaffActionDialog
                 label="Cancel run"
+                escapeRef={confirmationEscape}
                 target={id}
                 dangerous
                 effect="Stop this run without a verification verdict. A finished run cannot be changed."

@@ -121,24 +121,35 @@ test("a cancellation conflict keeps the final server verdict and never renders c
     r.fulfill({ json: { items: [run], next_cursor: null } }),
   );
   await page.route("**/api/v1/admin/runs/motor-run", (r) => r.fulfill({ json: run }));
+  const cancellations: unknown[] = [];
   await page.route("**/api/v1/admin/runs/motor-run/cancel", (r) => {
+    cancellations.push(r.request().postDataJSON());
     run.status = "passed";
     return r.fulfill(apiError(409, "conflict", "Already finished."));
   });
   await page.goto("/admin/runs");
-  await page.getByText("motor-run").press("Enter");
-  const cancelRun = page.getByRole("button", { name: "Cancel run" });
+  const runOpener = page.getByRole("button", { name: "motor-run" });
+  await runOpener.press("Enter");
+  const metadata = page.getByRole("dialog", { name: "Run metadata" });
+  const cancelRun = metadata.getByRole("button", { name: "Cancel run" });
   await cancelRun.press("Enter");
   const confirm = page.getByRole("dialog", { name: "Cancel run" });
   await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(cancelRun).toBeFocused();
-  await cancelRun.press("Enter");
+  await expect(confirm).toHaveCount(0);
+  await expect(metadata).toBeVisible();
+  expect(cancellations).toEqual([]);
+  await page.keyboard.press("Enter");
   await confirm.getByLabel(/Reason/).fill("Test cancellation");
   await confirm.getByRole("button", { name: "Cancel run" }).press("Enter");
-  await expect(page.getByRole("dialog", { name: "Run metadata" })).toContainText("passed");
+  await expect(metadata).toContainText("passed");
+  expect(cancellations).toEqual([{ reason: "Test cancellation" }]);
   await expect(page.getByText("Cancel run")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("DO NOT RENDER");
+  await page.keyboard.press("Escape");
+  await expect(metadata).toHaveCount(0);
+  await expect(runOpener).toBeFocused();
 });
 
 test("all staff actions open from the keyboard, focus Cancel, and restore focus on Escape", async ({

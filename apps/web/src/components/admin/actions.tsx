@@ -1,4 +1,12 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -121,6 +129,7 @@ type Action = {
   shortLabel?: string;
   confirmation?: string;
   fields?: ReactNode;
+  escapeRef?: Ref<(event: KeyboardEvent) => void>;
   execute: (reason: string, form: FormData) => Promise<unknown>;
 };
 export function StaffActionDialog(action: Action) {
@@ -170,6 +179,13 @@ function ActionForm({
   const cancel = useRef<HTMLButtonElement>(null);
   const cache = useQueryClient();
   const online = useOnlineStatus();
+  function handleEscape(event: KeyboardEvent) {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    if (!busy) close();
+  }
+  useImperativeHandle(action.escapeRef, () => handleEscape);
+
   async function run(data: FormData, retried = false) {
     if (busy || !online || uncertain || wait) return;
     setBusy(true);
@@ -208,9 +224,7 @@ function ActionForm({
         e.preventDefault();
         cancel.current?.focus();
       }}
-      onEscapeKeyDown={(e) => {
-        if (busy) e.preventDefault();
-      }}
+      onEscapeKeyDown={handleEscape}
       onInteractOutside={(e) => e.preventDefault()}
     >
       {verify ? (

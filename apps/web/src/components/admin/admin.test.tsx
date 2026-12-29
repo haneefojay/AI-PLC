@@ -71,6 +71,41 @@ it("requires a reason, exact confirmation and TOTP, then retries only the reject
   expect(await (fetch.mock.calls[0][0] as Request).json()).toEqual({ code: "123456" });
   await waitFor(() => expect(trigger).toHaveFocus());
 });
+it("keeps run metadata open when Escape arrives as Cancel receives focus", async () => {
+  const run = { id: "motor-run", status: "queued", failing_assertions: [], cost_usd: 0 };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ items: [run], next_cursor: null }))
+    .mockResolvedValueOnce(Response.json(run));
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  setup(<Runs />);
+  const row = await screen.findByRole("button", { name: run.id });
+  await user.click(row);
+  const metadata = screen.getByRole("dialog", { name: "Run metadata" });
+  const opener = await within(metadata).findByRole("button", { name: "Cancel run" });
+
+  // Exercise the handoff before the new dialog's document listener takes over.
+  function escapeOnFocus(event: FocusEvent) {
+    if (event.target instanceof HTMLButtonElement && event.target.textContent === "Cancel") {
+      event.target.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    }
+  }
+  document.addEventListener("focusin", escapeOnFocus);
+  try {
+    await user.click(opener);
+  } finally {
+    document.removeEventListener("focusin", escapeOnFocus);
+  }
+  expect(screen.queryByRole("dialog", { name: "Cancel run" })).toBeNull();
+  expect(metadata).toBeVisible();
+  await waitFor(() => expect(opener).toHaveFocus());
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(row).toHaveFocus());
+});
 it("hides administrator actions from support", () => {
   const props = { target: "Customer", effect: "Account", execute: vi.fn() };
   setup(
